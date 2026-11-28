@@ -227,11 +227,11 @@ void DeliveryOrder::SyncCompetitors(PlayerId owner) {
     const int32 destTownId = ownerOrder->mDestTownId;
 
     for (auto wp = mWaypoints.begin(); wp != mWaypoints.end();) {
-        AI_Player& ai = *wp->mPlayer;
-        if (ai.mMagic != AI_Player::kMagicAlive) {
+        if (IsPlayerIdInvalid(wp->mPlayer)) {
             wp = mWaypoints.erase(wp);
             continue;
         }
+        AI_Player& ai                    = *wp->mPlayer;
         const DeliveryOrder* const other = GetAiPlayerVehData(&ai);
         if (other && other->mMerchId == merchId && other->mDestTownId == destTownId) {
             ++wp;

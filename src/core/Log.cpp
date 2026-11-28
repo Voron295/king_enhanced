@@ -139,10 +139,12 @@ static char* FormatAimsMessage(int code, int severity, const char* file, const c
 int PrintAimsLog(int code, int severity, const char* file, const char* id, int line, const char* msg, const char* msg2, const char* text) {
     gAimsLastSeverity  = severity;
     char* const buffer = FormatAimsMessage(code, severity, file, id, line, msg, msg2, text);
-    FILE* const log    = FilePath::OpenFile("aimsg.log", "at");
-    fputs(buffer, log);
-    fputs("\n", log);
-    fclose(log);
+    // Файл может не открыться (только чтение, занят): сообщение всё равно уходит дальше
+    if (FILE* const log = FilePath::OpenFile("aimsg.log", "at")) {
+        fputs(buffer, log);
+        fputs("\n", log);
+        fclose(log);
+    }
     if (severity >= kAimsSeverityWarning) {
         WriteDebugWarning(buffer, 0);
     } else if (severity > kAimsSeverityError) {

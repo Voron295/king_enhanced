@@ -715,7 +715,8 @@ void Car_V::Run() {
     }
 
     // ---- AI-ветка ----
-    if (veh->GetTask()->mVrIndex != veh->mPlayerId->mVrId) {
+    // У машины без водителя (end()) записи игрока нет
+    if (veh->mPlayerId != gPlayersPool.end() && veh->GetTask()->mVrIndex != veh->mPlayerId->mVrId) {
         char buf[264];
         sprintf(buf, "vr index not eqvivalent %d,%d", veh->GetTask()->mVrIndex, veh->mPlayerId->mVrId);
         LogError(buf, nullptr);
