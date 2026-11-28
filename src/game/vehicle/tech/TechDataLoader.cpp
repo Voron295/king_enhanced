@@ -438,7 +438,12 @@ int ReadTechCache() {
         return gTechCacheValid;
     }
 
-    fread(&gTechDataCount, 4, 1, file);
+    // Число записей из чужого или битого кэша не должно выводить обход за таблицу: такой кэш не годен
+    if (fread(&gTechDataCount, 4, 1, file) != 1 || gTechDataCount < 0 || gTechDataCount > kTechDataCapacity) {
+        gTechDataCount = 0;
+        fclose(file);
+        return gTechCacheValid;
+    }
     for (int i = 0; i < kTechClassCount; ++i) {
         fread(&gTechClassFirst[i], 4, 1, file);
     }
