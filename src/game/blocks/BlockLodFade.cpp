@@ -145,10 +145,10 @@ int BlockLodFade::Render(int renderFlags, Renderer* renderer) {
         return 1;
     }
 
-    // Кроссфейд: t - позиция метрики между порогами уровней level-1 и level.
-    // При level == 0 читается mLodDistances[-1]: t потом клампится, а ветка level-1 отсекается проверкой level > 0
-    uint8 savedAlpha = renderer->mFadeAlpha;
-    double t         = (metric - mLodDistances[level - 1]) / (mLodDistances[level] - mLodDistances[level - 1]);
+    // Кроссфейд: t - позиция метрики между порогами уровней level-1 и level; у уровня 0 нижний порог - 0
+    uint8 savedAlpha  = renderer->mFadeAlpha;
+    const float lower = level > 0 ? mLodDistances[level - 1] : 0.0f;
+    double t          = (metric - lower) / (mLodDistances[level] - lower);
     if (t < 0.0) {
         t = 0.0;
     } else if (t > 1.0) {

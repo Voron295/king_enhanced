@@ -411,7 +411,6 @@
 | `game/blocks/BlockEnv.cpp` | BlockEnv::CreateFromFile | буфер 64 байта, из файла читается 32, без гарантированного терминатора | токенайзер может читать неинициализированный хвост буфера |
 | `game/blocks/BlockGlow.h` | BlockGlow::SetElements | прежний массив элементов не освобождается | утечка, если массив уже был |
 | `game/blocks/BlockLoad.cpp` | LoadBlock | при ошибке ReadFromFile созданный блок не удаляется | утечка блока на битом .b3d |
-| `game/blocks/BlockLodFade.cpp` | BlockLodFade::Render | при level == 0 кроссфейд читает mLodDistances[-1] | чтение за началом массива (значение потом отбрасывается клампом) |
 | `game/blocks/BlockPeople.cpp` | BlockPeople::AddQuad | проверка переполнения на == 100, а не >= 100 | счётчик, перескочивший 100, писал бы за границу массива квадов |
 | `game/blocks/BlockPeople.cpp` | BlockPeople::Create | при parent == nullptr блок создаётся и parent разыменовывается | падение; вызыватель всегда передаёт живой контейнер |
 | `game/blocks/BlockRef.h` | BlockRef::GetEffectiveList | номер списка клампится до числа списков, а не до последнего индекса | индекс == mChildrenCount выходит за массив списков |
