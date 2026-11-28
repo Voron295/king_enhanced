@@ -99,9 +99,9 @@ static void AssertPositionRangesPlay(const PositionId& pos, int line) {
 
 // Аксессоры
 
-// 0x456970 - запись не жива.
+// 0x456970 - запись не жива. У хендла "игрока нет" (end()) записи нет: голова списка не инициализирована
 int IsPlayerIdInvalid(PlayerId p) {
-    return p->mMagic != AI_Player::kMagicAlive;
+    return p == gPlayersPool.end() || p->mMagic != AI_Player::kMagicAlive;
 }
 
 // Запись реестра техники либо nullptr, если id вне реестра
@@ -267,11 +267,8 @@ void ScheduleBankruptcyCheck(PlayerId p) {
 
 // 0x43F890
 uint32 GetPlayerFlags(PlayerId p) {
-    if (p->mMagic != AI_Player::kMagicAlive) {
-        return 0;
-    }
     if (IsPlayerIdInvalid(p)) {
-        AimsFatalLog(16571);
+        return 0;
     }
     RefreshPlayerFlags(p);
     return p->mFlags;
@@ -3610,7 +3607,7 @@ void xLoadEntities() {
     if (mainPlayer == gPlayersPool.end()) {
         PlayerId current = GetCurrentPlayerId();
         mainPlayer       = current;
-        if (mainPlayer->mMagic != AI_Player::kMagicAlive) {
+        if (mainPlayer == gPlayersPool.end() || mainPlayer->mMagic != AI_Player::kMagicAlive) {
             XLoadEntitiesComplete();
             return;
         }
@@ -5978,7 +5975,7 @@ public:
 
 void FineForBribingJob::Run() {
     const PlayerId p(mPlayer);
-    if (p->mMagic != AI_Player::kMagicAlive) {
+    if (IsPlayerIdInvalid(p)) {
         return;
     }
     cleanBeforeLaw(p);
