@@ -1,5 +1,6 @@
 #include "SpriteScroll.h"
 
+#include "core/GameClock.h"
 #include "game/world/NamedResourceStorage.h"
 #include "graphics/GfxSurface.h"
 #include "platform/Events.h"
@@ -8,6 +9,14 @@
 
 #include <cstdio>
 #include <cstring>
+
+namespace {
+
+// Повтор шага зажатой стрелки: задержка до второго шага и период дальше, мс
+constexpr double kScrollRepeatDelayMs  = 200.0;
+constexpr double kScrollRepeatPeriodMs = 50.0;
+
+} // namespace
 
 // 0x5BE690
 SpriteScroll::SpriteScroll(const char* text, int flags, int a4, int a5)
@@ -94,8 +103,24 @@ int SpriteScroll::Draw(GfxSurface* a2, int x, int y, bool ignoreDisabled) {
         }
     }
 
+    // Шаг идёт при нажатии, затем, пока зажато, повторяется с задержкой и периодом в миллисекундах:
+    // число шагов определяется временем удержания, частота кадров на него не влияет
+    const bool stepping = mPressedElement == kElementIncArrow || mPressedElement == kElementTrackInc ||
+                          mPressedElement == kElementDecArrow || mPressedElement == kElementTrackDec;
+    bool due = false;
+    if (stepping) {
+        const double now = GameTimeMs();
+        if (!(now < mRepeatDueMs)) {
+            due            = true;
+            mRepeatDueMs   = now + (mRepeatStarted ? kScrollRepeatPeriodMs : kScrollRepeatDelayMs);
+            mRepeatStarted = true;
+        }
+    }
+
     bool changed = true;
-    if (mPressedElement == kElementIncArrow) {
+    if (!due) {
+        changed = false;
+    } else if (mPressedElement == kElementIncArrow) {
         *mValue += static_cast<int16>(mScrollStep);
         if (*mValue > mMaxValue) {
             *mValue = mMaxValue;
@@ -198,6 +223,8 @@ int SpriteScroll::ProcessEvent(int eventId, int x, int y) {
                 mPressedElement = kElementTrackDec;
             }
         }
+        mRepeatDueMs   = 0.0;
+        mRepeatStarted = false;
         SetCapturedSprite(this, x, y);
         return kEventHandled;
     }

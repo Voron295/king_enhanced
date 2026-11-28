@@ -464,6 +464,8 @@ void TaskPager::Draw() {
         avgFrame = 0.001;
     }
     int32 fps = static_cast<int32>(1.0 / avgFrame);
+    // Мигание (топливо и износ на исходе, тревога) - раз в секунду и поверх меню
+    const int32 blinkPeriod = fps;
 
     // Пока открыто меню заправки, СТО или подключения - пересчитывать значения каждый кадр
     if (gGameApp.mInputScreen == gMenuInGameService || gGameApp.mInputScreen == gMenuInGameGas || gGameApp.mInputScreen == gMenuInGameConnect) {
@@ -475,7 +477,7 @@ void TaskPager::Draw() {
     const int32 remainder = drawCounter % fps;
     const bool refresh    = remainder == 0 || remainder == 1 || drawCounter < 10;
     if (refresh) {
-        if (remainder == 0) {
+        if (drawCounter % blinkPeriod == 0) {
             gHudBlinkPhase ^= 1;
         }
         gHudAlarmBeep = 0;
