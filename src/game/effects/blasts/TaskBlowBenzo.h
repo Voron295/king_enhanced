@@ -27,7 +27,8 @@ public:
     TheGame* mGame;
     Matrix mPose; // поза заправки
     BenzoPumpCallback mCallback;
-    ItemBenzo* mBenzo;
+    // Заправка - по записи реестра: взрыв и пожар переживают выгрузку её модуля
+    int32 mBenzoVrIndex;
 
     // 0x4DD320 - pump вне 0..1 - как 2
     TaskBlowBenzo(TheGame* game, const Matrix* pose, int32 pump, BenzoPumpCallback callback, ItemBenzo* benzo);
@@ -38,3 +39,6 @@ public:
 
 // 0x4BA220 - взрыв колонки pump заправки benzo в позе pose
 TaskBlowBenzo* CreateTaskBlowBenzo(const Matrix* pose, int32 pump, BenzoPumpCallback callback, ItemBenzo* benzo);
+
+// Колбэк колонки заправки записи benzoVrIndex. Выгруженная заправка считается уже взорванной: колбэк не зовётся
+int32 CallBenzoPump(BenzoPumpCallback callback, int32 pump, int32 mode, int32 benzoVrIndex);

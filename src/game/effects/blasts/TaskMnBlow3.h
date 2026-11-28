@@ -6,7 +6,6 @@
 
 #include <stddef.h>
 
-class ItemBenzo;
 class TheGame;
 
 // 0x64D50C - огненный шар взорванной колонки: 2 с поднимается и дымит, частицы
@@ -26,7 +25,7 @@ public:
     float mPuffSize {0.5f};
     // Ставит создатель
     BenzoPumpCallback mCallback {};
-    ItemBenzo* mBenzo {};
+    int32 mBenzoVrIndex {};
     int32 mPumpId {};
 
     // 0x4DC0F0

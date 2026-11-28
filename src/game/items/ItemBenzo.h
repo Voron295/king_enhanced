@@ -26,6 +26,9 @@ public:
 
     ItemBenzo(TheGame* game, BlockBase* container, BlockBase* anmObj);
 
+    // Заправка записи реестра модулей; nullptr, пока её модуль выгружен
+    static ItemBenzo* FromVrIndex(int32 vrIndex);
+
     // 0x573690 - записать состояние в реестр модулей (0x4C байт).
     ~ItemBenzo() override;
 

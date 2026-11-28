@@ -6,6 +6,7 @@
 #include "game/effects/AEffects.h"
 #include "game/effects/SoundRef.h"
 #include "game/effects/blasts/TaskMnBlow3.h"
+#include "game/items/ItemBenzo.h"
 #include "game/tasks/TaskManager.h"
 
 namespace {
@@ -20,9 +21,9 @@ TaskBlowBenzo::TaskBlowBenzo(TheGame* game, const Matrix* pose, int32 pump, Benz
     : Task(0, "BlowProcessBenzo") {
     mGame = game;
     game->mTaskManager.Add(this);
-    mPose     = *pose;
-    mCallback = callback;
-    mBenzo    = benzo;
+    mPose         = *pose;
+    mCallback     = callback;
+    mBenzoVrIndex = benzo->mVrIndex;
     if (pump == 0) {
         mOffsets[0] = kLeftPump;
         mOffsets[1] = kCenterPump;
@@ -75,19 +76,19 @@ void TaskBlowBenzo::Process() {
         }
         if (mBlowStarted[i]) {
             if (mBlowFrames[i] == 3 && mCallback) {
-                mCallback(mPumpIds[i], 0, mBenzo);
+                CallBenzoPump(mCallback, mPumpIds[i], 0, mBenzoVrIndex);
             }
             ++mBlowFrames[i];
             continue;
         }
         mBlowStarted[i] = 1;
         // Без колбэка колонка не взрывается вовсе
-        if (!mCallback || mCallback(mPumpIds[i], 2, mBenzo)) {
+        if (!mCallback || CallBenzoPump(mCallback, mPumpIds[i], 2, mBenzoVrIndex)) {
             continue;
         }
         TaskMnBlow3* const blow = new TaskMnBlow3(mGame, &mPose, &mOffsets[i]);
         blow->mCallback         = mCallback;
-        blow->mBenzo            = mBenzo;
+        blow->mBenzoVrIndex     = mBenzoVrIndex;
         blow->mPumpId           = mPumpIds[i];
         blow->Activate(1);
         const Matrix toWorld  = mGame->GetViewMatrix().GetInverse();
@@ -107,4 +108,9 @@ void TaskBlowBenzo::Process() {
 
 TaskBlowBenzo* CreateTaskBlowBenzo(const Matrix* pose, int32 pump, BenzoPumpCallback callback, ItemBenzo* benzo) {
     return new TaskBlowBenzo(gTheGamePtr, pose, pump, callback, benzo);
+}
+
+int32 CallBenzoPump(BenzoPumpCallback callback, int32 pump, int32 mode, int32 benzoVrIndex) {
+    ItemBenzo* const benzo = ItemBenzo::FromVrIndex(benzoVrIndex);
+    return benzo ? callback(pump, mode, benzo) : 1;
 }
