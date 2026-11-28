@@ -56,6 +56,8 @@ struct DisplayLabels {
     const char* mTrafficDensityTip;
     const char* mLicenceMovieOnce;
     const char* mLicenceMovieOnceTip;
+    const char* mTyreSmoke;
+    const char* mTyreSmokeTip;
 };
 
 extern const DisplayLabels kDisplayLabelsRussian;
@@ -96,6 +98,7 @@ struct GameplayValues {
     bool trailerFraming     = true;
     double trafficDensity   = 1.0;
     bool licenceMovieOnce   = true;
+    bool tyreSmoke          = true;
 };
 // Колонка шириной width от текущей позиции курсора; text рисует подпись (в главном меню - с
 // тенью); true - значение изменено

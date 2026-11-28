@@ -2,6 +2,7 @@
 #include "core/DisplaySettings.h"
 #include "core/config/Section.h"
 #include "game/ai/CareerSettings.h"
+#include "game/effects/EffectsUserSettings.h"
 #include "game/tasks/viewer/CameraSettings.h"
 #include "game/vehicle/TrafficSettings.h"
 #include "graphics/frame/ReflectionUserSettings.h"
@@ -30,6 +31,7 @@ struct UserSettings : config::Section<UserSettings, config::Scope::User> {
     CONFIG_FIELD(CameraSettings, camera, {}, {.label = "Камера"})
     CONFIG_FIELD(TrafficSettings, traffic, {}, {.label = "Трафик"})
     CONFIG_FIELD(CareerSettings, career, {}, {.label = "Карьера"})
+    CONFIG_FIELD(EffectsUserSettings, effects, {}, {.label = "Эффекты"})
     CONFIG_FIELD(ControlsSettings, controls, {}, {.label = "Управление"})
     CONFIG_FIELD(NetSettings, net, {}, {.label = "Сеть"})
 
