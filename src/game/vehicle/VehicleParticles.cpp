@@ -173,7 +173,9 @@ void Vehicle::EmitParticles() {
         EmitFireSmoke(this);
     }
     const int32 flags = mNetVehIn.mFlags;
-    if (flags & (NetVehIn::kFlagWheelVapor | NetVehIn::kFlagWheelVaporStrong)) {
+    if (mCarData && TyreSmoke::IsOn()) {
+        mTyreSmoke.Emit(*mCarData);
+    } else if (flags & (NetVehIn::kFlagWheelVapor | NetVehIn::kFlagWheelVaporStrong)) {
         const float scale       = (flags & NetVehIn::kFlagWheelVaporStrong) ? 2.0f : 0.5f;
         const Vector3 wheelDrop = gWorldUp * td.mWheelRadius;
         Vector3 left            = body.TransformPoint(td.mRs[0] - wheelDrop);

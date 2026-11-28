@@ -8,6 +8,7 @@ ReflectionUserSettings& gReflectionUserSettings = gUserSettings.graphics.reflect
 CameraSettings& gCameraSettings                 = gUserSettings.camera;
 TrafficSettings& gTrafficSettings               = gUserSettings.traffic;
 CareerSettings& gCareerSettings                 = gUserSettings.career;
+EffectsUserSettings& gEffectsUserSettings       = gUserSettings.effects;
 ControlsSettings& gControlsSettings             = gUserSettings.controls;
 NetSettings& gNetSettings                       = gUserSettings.net;
 
