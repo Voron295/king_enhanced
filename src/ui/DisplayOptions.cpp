@@ -52,6 +52,8 @@ const DisplayLabels kDisplayLabelsRussian = {
     "С полуприцепом внешняя камера отходит за его конец и поднимается над крышей: дорогу впереди видно поверх прицепа. Выключено - как в оригинале: камера над серединой прицепа",
     "Плотность трафика",
     "Во сколько раз больше попутных машин может ездить вокруг игрока и во сколько раз чаще они появляются. 1 - как в оригинале. Частота появления меняется со следующей загрузки игры",
+    "Ролик о лицензиях один раз",
+    "Ролик, который идёт, когда за победу в соревновании выдают лицензии, показывается только в первый раз за прохождение. Выключено - как в оригинале: при каждой выдаче, с паузой на перезагрузку сцены после него",
 };
 
 const DisplayLabels kDisplayLabelsEnglish = {
@@ -99,6 +101,8 @@ const DisplayLabels kDisplayLabelsEnglish = {
     "With a semitrailer the chase camera moves back past its end and rises over its roof: the road ahead shows over the trailer. Off - as in the original: the camera sits over the middle of the trailer",
     "Traffic density",
     "How many times more traffic vehicles may drive around the player and how many times more often they appear. 1 - as in the original. The spawn rate changes from the next game load",
+    "Licence movie only once",
+    "The movie played when a competition win grants licences is shown only the first time in a playthrough. Off - as in the original: at every grant, with a pause to reload the scene after it",
 };
 
 std::vector<std::string> MakeMonitorItems(const std::vector<platform::MonitorInfo>& monitors, const DisplayLabels& labels) {
@@ -202,7 +206,7 @@ float CheckboxWidth(const char* label) {
 } // namespace
 
 float GameplayOptionsWidth(const DisplayLabels& labels, float sliderWidth) {
-    return std::max({GameplayLabelsWidth(labels) + sliderWidth, CheckboxWidth(labels.mHighCabinEye), CheckboxWidth(labels.mCabZoom), CheckboxWidth(labels.mEarlyTraffic), CheckboxWidth(labels.mTrailerFraming)});
+    return std::max({GameplayLabelsWidth(labels) + sliderWidth, CheckboxWidth(labels.mHighCabinEye), CheckboxWidth(labels.mCabZoom), CheckboxWidth(labels.mEarlyTraffic), CheckboxWidth(labels.mTrailerFraming), CheckboxWidth(labels.mLicenceMovieOnce)});
 }
 
 bool DrawGameplayOptions(const DisplayLabels& labels, GameplayValues& values, float width, void (*text)(const char*)) {
@@ -295,5 +299,14 @@ bool DrawGameplayOptions(const DisplayLabels& labels, GameplayValues& values, fl
         changed               = true;
     }
     ItemTooltip(labels.mTrafficDensityTip);
+    ImGui::SetCursorPosX(startX);
+    if (ImGui::Checkbox("##licenceMovieOnce", &values.licenceMovieOnce)) {
+        changed = true;
+    }
+    ItemTooltip(labels.mLicenceMovieOnceTip);
+    ImGui::SameLine(0.0f, ImGui::GetStyle().ItemInnerSpacing.x);
+    ImGui::AlignTextToFramePadding();
+    text(labels.mLicenceMovieOnce);
+    ItemTooltip(labels.mLicenceMovieOnceTip);
     return changed;
 }

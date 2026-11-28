@@ -247,6 +247,13 @@ struct AI_Player {
     double mRaceElapsedTime;   // +0x320
     PositionId mNavPosition;   // +0x328
     uint8 mChasesMainPlayer;   // +0x348 - ctor: 0
+
+    // Ролик о выданных лицензиях уже показан в этом прохождении; в сохранении - первый из трёх
+    // пустых double под-блока "SBLK"
+    bool mLicenceMovieShown {};
+    static constexpr double kLicenceMovieShownMark    = 1.0;
+    static constexpr double kLicenceMovieNotShownMark = -1.0;
+
     // Комната и модуль, в которых игрок сейчас (ctor: -1); смена любого из
     // двух шлёт игроку сообщение 5.
     int mRoomId;              // +0x34C
