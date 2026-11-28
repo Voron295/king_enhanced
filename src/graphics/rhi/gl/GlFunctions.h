@@ -42,6 +42,7 @@
     X(PFNGLTEXSUBIMAGE3DPROC, TexSubImage3D)                     \
     X(decltype(&::glPolygonOffset), PolygonOffset)               \
     X(decltype(&::glTexParameteri), TexParameteri)               \
+    X(decltype(&::glTexParameterf), TexParameterf)               \
     X(decltype(&::glDrawArrays), DrawArrays)                     \
     X(decltype(&::glDrawElements), DrawElements)                 \
     X(PFNGLDRAWRANGEELEMENTSPROC, DrawRangeElements)             \

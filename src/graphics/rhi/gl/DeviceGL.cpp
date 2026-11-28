@@ -274,17 +274,19 @@ bool DeviceGL::Init(const WindowHandles& window) {
     if (invalidate) {
         mInvalidateFramebuffer = reinterpret_cast<PFNGLINVALIDATEFRAMEBUFFERPROC>(SDL_GL_GetProcAddress("glInvalidateFramebuffer"));
     }
-    mHasAnisotropy = false;
-    mMaxAnisotropy = 1.0f;
+    mHasAnisotropy   = false;
+    mTextureSampling = false;
+    mMaxAnisotropy   = 1.0f;
     if (anisotropy) {
         mGl.GetFloatv(GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT, &mMaxAnisotropy);
-        mHasAnisotropy = mMaxAnisotropy > 1.0f && ProbeSamplerAnisotropy();
+        mHasAnisotropy   = mMaxAnisotropy > 1.0f && ProbeSamplerAnisotropy();
+        mTextureSampling = mMaxAnisotropy > 1.0f && !mHasAnisotropy && ProbeTextureAnisotropy();
     }
     GLint alignment = 0;
     mGl.GetIntegerv(GL_UNIFORM_BUFFER_OFFSET_ALIGNMENT, &alignment);
     mUniformAlignment            = alignment > 0 ? static_cast<uint32>(alignment) : 256;
     const char* const baseVertex = mGl.DrawRangeElementsBaseVertex ? "range" : (mGl.DrawElementsBaseVertex ? "yes" : "no");
-    DebugLog("OpenGL: anisotropy %s (%.0f), base vertex %s, persistent buffers %s, invalidate %s, sRGB views %s", mHasAnisotropy ? "yes" : "no", mMaxAnisotropy, baseVertex, mBufferStorage ? "yes" : "no", mInvalidateFramebuffer ? "yes" : "no", SupportsSrgbViews() ? "yes" : "no");
+    DebugLog("OpenGL: anisotropy %s (%.0f), base vertex %s, persistent buffers %s, invalidate %s, sRGB views %s", mHasAnisotropy ? "yes" : (mTextureSampling ? "texture" : "no"), mMaxAnisotropy, baseVertex, mBufferStorage ? "yes" : "no", mInvalidateFramebuffer ? "yes" : "no", SupportsSrgbViews() ? "yes" : "no");
     TargetEntry windowTarget;
     windowTarget.mWindow = true;
 #ifdef SDL_PLATFORM_IOS
@@ -305,7 +307,6 @@ bool DeviceGL::Init(const WindowHandles& window) {
     return true;
 }
 
-// Mali (r20) объявляет анизотропию, но объект сэмплера её параметр не принимает
 // Отказ вида после этой пробы - только нехватка памяти: поток рендера выдаёт
 // хэндл вида раньше, чем бэкенд его создаст
 bool DeviceGL::ProbeSrgbView() {
@@ -325,6 +326,8 @@ bool DeviceGL::ProbeSrgbView() {
     return accepted;
 }
 
+// Mali (r20) объявляет анизотропию, но объект сэмплера её параметр не принимает
+// (GL_INVALID_ENUM при любом значении)
 bool DeviceGL::ProbeSamplerAnisotropy() {
     for (uint32 i = 0; i < 16 && mGl.GetError() != GL_NO_ERROR; ++i) {
     }
@@ -334,8 +337,21 @@ bool DeviceGL::ProbeSamplerAnisotropy() {
     const bool accepted = mGl.GetError() == GL_NO_ERROR;
     mGl.DeleteSamplers(1, &sampler);
     if (!accepted) {
-        DebugLog("OpenGL: sampler objects reject anisotropy, it is turned off");
+        DebugLog("OpenGL: sampler objects reject anisotropy");
     }
+    return accepted;
+}
+
+bool DeviceGL::ProbeTextureAnisotropy() {
+    for (uint32 i = 0; i < 16 && mGl.GetError() != GL_NO_ERROR; ++i) {
+    }
+    GLuint texture = 0;
+    mGl.GenTextures(1, &texture);
+    BindTextureForEdit(texture);
+    mGl.TexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY_EXT, mMaxAnisotropy);
+    const bool accepted = mGl.GetError() == GL_NO_ERROR;
+    BindTextureForEdit(0);
+    mGl.DeleteTextures(1, &texture);
     return accepted;
 }
 
@@ -398,6 +414,7 @@ void DeviceGL::Shutdown() {
         shader = 0;
     }
     mSamplers.clear();
+    mSamplerDescs.clear();
     mPipelines.clear();
     mLayouts.clear();
     mTextures = {};
@@ -707,6 +724,7 @@ Sampler DeviceGL::CreateSampler(const SamplerDesc& desc) {
         mGl.SamplerParameteri(sampler, GL_TEXTURE_COMPARE_FUNC, static_cast<GLint>(GL_NEVER + static_cast<GLenum>(desc.mCompareFunc)));
     }
     mSamplers.push_back(sampler);
+    mSamplerDescs.push_back(desc);
     return Sampler {static_cast<uint32>(mSamplers.size())};
 }
 
@@ -1613,6 +1631,11 @@ void DeviceGL::SetTextures(uint32 first, uint32 count, const Texture* textures) 
         BindTextureUnit(slot, name, target);
         ++gBackendCounters.mTextureBinds;
     }
+    if (mTextureSampling) {
+        for (uint32 i = 0; i < count && first + i < kTextureSlots; ++i) {
+            mSlotTextures[first + i] = textures[i].mId;
+        }
+    }
 }
 
 void DeviceGL::SetSamplers(uint32 first, uint32 count, const Sampler* samplers) {
@@ -1620,9 +1643,55 @@ void DeviceGL::SetSamplers(uint32 first, uint32 count, const Sampler* samplers) 
         const uint32 slot = first + i;
         const uint32 id   = samplers[i].mId;
         const GLuint name = (id != 0 && id <= mSamplers.size()) ? mSamplers[id - 1] : 0;
+        if (mTextureSampling) {
+            mSlotSamplers[slot] = name ? id : 0;
+            if (mBoundSamplers[slot].Change(0)) {
+                mGl.BindSampler(slot, 0);
+            }
+            continue;
+        }
         if (mBoundSamplers[slot].Change(name)) {
             mGl.BindSampler(slot, name);
         }
+    }
+}
+
+void DeviceGL::ApplySamplersToTextures() {
+    for (uint32 slot = 0; slot < kTextureSlots; ++slot) {
+        const uint32 id = mSlotSamplers[slot];
+        if (id == 0) {
+            continue;
+        }
+        TextureEntry* const entry = mTextures.Get(mSlotTextures[slot]);
+        if (!entry || !entry->mTexture || entry->mAppliedSampler == id || !mBoundTextures[slot].mKnown || mBoundTextures[slot].mValue != entry->mTexture) {
+            continue;
+        }
+        const SamplerDesc& desc = mSamplerDescs[id - 1];
+        GLint minFilter         = desc.mMin == Filter::Linear ? GL_LINEAR : GL_NEAREST;
+        if (desc.mMipmaps) {
+            if (desc.mMin == Filter::Linear) {
+                minFilter = desc.mMip == Filter::Linear ? GL_LINEAR_MIPMAP_LINEAR : GL_LINEAR_MIPMAP_NEAREST;
+            } else {
+                minFilter = desc.mMip == Filter::Linear ? GL_NEAREST_MIPMAP_LINEAR : GL_NEAREST_MIPMAP_NEAREST;
+            }
+        }
+        const GLint wrap      = desc.mAddress == Address::Clamp ? GL_CLAMP_TO_EDGE : GL_REPEAT;
+        const GLenum target   = entry->mTarget;
+        const float requested = desc.mMaxAnisotropy > 1 ? static_cast<float>(desc.mMaxAnisotropy) : 1.0f;
+        if (mBoundActiveUnit.Change(slot)) {
+            mGl.ActiveTexture(GL_TEXTURE0 + slot);
+        }
+        mGl.TexParameteri(target, GL_TEXTURE_MIN_FILTER, minFilter);
+        mGl.TexParameteri(target, GL_TEXTURE_MAG_FILTER, desc.mMag == Filter::Linear ? GL_LINEAR : GL_NEAREST);
+        mGl.TexParameteri(target, GL_TEXTURE_WRAP_S, wrap);
+        mGl.TexParameteri(target, GL_TEXTURE_WRAP_T, wrap);
+        mGl.TexParameteri(target, GL_TEXTURE_WRAP_R, wrap);
+        mGl.TexParameterf(target, GL_TEXTURE_MAX_ANISOTROPY_EXT, requested < mMaxAnisotropy ? requested : mMaxAnisotropy);
+        mGl.TexParameteri(target, GL_TEXTURE_COMPARE_MODE, desc.mCompare ? GL_COMPARE_REF_TO_TEXTURE : GL_NONE);
+        if (desc.mCompare) {
+            mGl.TexParameteri(target, GL_TEXTURE_COMPARE_FUNC, static_cast<GLint>(GL_NEVER + static_cast<GLenum>(desc.mCompareFunc)));
+        }
+        entry->mAppliedSampler = id;
     }
 }
 
@@ -1640,6 +1709,9 @@ bool DeviceGL::PrepareDraw(uintptr_t vertexOffset) {
         return false;
     }
     BindFramebuffer(target->mFramebuffer);
+    if (mTextureSampling) {
+        ApplySamplersToTextures();
+    }
 
     // Переворот y в текстуре зеркалит обход граней
     if (mBoundFrontClockwise.Change(mTargetIsWindow)) {

@@ -108,6 +108,8 @@ private:
         uint32 mFlags {};
         // Память под MapTexture и MapReadback
         std::vector<uint8> mCpuCopy;
+        // Сэмплер, чьи параметры поставлены самой текстуре (mTextureSampling); 0 - свои
+        uint32 mAppliedSampler {};
     };
 
     struct ProgramEntry {
@@ -195,6 +197,9 @@ private:
     bool PrepareDraw(uintptr_t vertexOffset);
     void SwapRedBlue(const uint8* src, uint32 srcPitch, uint32 width, uint32 height);
     bool ProbeSamplerAnisotropy();
+    bool ProbeTextureAnisotropy();
+    // Параметры сэмплеров слотов - текстурам слотов (mTextureSampling)
+    void ApplySamplersToTextures();
     bool ProbeSrgbView();
     uint8* ReservePersistent(BufferEntry& entry, uint32 offset, uint32 size);
     void UseConstantSlot(BufferEntry& entry, uint32 offset);
@@ -207,6 +212,9 @@ private:
     // Контекст CGL, заблокированный LockContext
     void* mLockedContext {};
     bool mHasAnisotropy {};
+    // Сэмплер не принимает анизотропию, текстура принимает, а привязанный сэмплер
+    // перекрывает её параметры: сэмплеры не привязываются, их параметры ставятся текстурам
+    bool mTextureSampling {};
     float mMaxAnisotropy {1.0f};
     bool mSrgbViews {};
     // 1x1 вместо пустой привязки: программа сцены читает все свои текстуры, а
@@ -229,6 +237,7 @@ private:
     ScratchFramebuffer mReadScratch;
     ScratchFramebuffer mDrawScratch;
     std::vector<GLuint> mSamplers;
+    std::vector<SamplerDesc> mSamplerDescs;
     std::vector<ProgramEntry> mPrograms;
     std::unordered_map<SceneShaderKey, Program, SceneShaderKeyHash> mScenePrograms;
     // Вершинные стадии сцены: со светом и без
@@ -258,6 +267,9 @@ private:
     Bound<GLuint> mBoundTextures[kTextureSlots];
     GLenum mBoundTextureTargets[kTextureSlots] {};
     Bound<GLuint> mBoundSamplers[kTextureSlots];
+    // Запрошенные сэмплеры и текстуры слотов при mTextureSampling
+    uint32 mSlotSamplers[kTextureSlots] {};
+    uint32 mSlotTextures[kTextureSlots] {};
     Bound<GLuint> mBoundConstants[kConstantSlots];
     uint32 mBoundConstantOffsets[kConstantSlots] {};
     uint32 mBoundConstantSizes[kConstantSlots] {};
