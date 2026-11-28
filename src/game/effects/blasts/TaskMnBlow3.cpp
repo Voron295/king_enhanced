@@ -93,7 +93,7 @@ TaskMnBlow3::~TaskMnBlow3() {
     lightFire->mSmokeShare = 0.7f;
     // NaN - второй срок
     const float delay = !(heavyLifetime >= lightLifetime) ? lightLifetime : heavyLifetime;
-    new TaskBenzoNotify(mGame, mPumpId, mCallback, mBenzo, delay);
+    new TaskBenzoNotify(mGame, mPumpId, mCallback, mBenzoVrIndex, delay);
 }
 
 void TaskMnBlow3::Process() {
