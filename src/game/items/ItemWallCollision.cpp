@@ -12,6 +12,7 @@
 #include "game/blocks/collision/ColPoint.h"
 #include "game/core/TheGame.h"          // полный тип: SyncGame::SendMsgToAllPlayers
 #include "game/items/ItemNode.h"        // база с блочным подобъектом на +0x100
+#include "game/items/ItemWallSettings.h"
 #include "game/items/Matrix4d.h"
 #include "game/items/MovingBox.h"
 #include "game/items/MovingItem.h"
@@ -513,6 +514,7 @@ int32 PerformItemWallRoughCollision(MovingItem* item, const Vector3* colPoint, c
 // 0x580980. impulse = (|d|*m + |d|*m) / m считается в double без сокращения m/m:
 // при m == 0 получается NaN. Длина скольжения сравнивается с нулём неокруглённой,
 // NaN обнуляет скольжение. Коэффициент - mSlideCollisionCoeff, трение - 1.0f.
+// У перевёрнутого тела (ось up ниже overturnedUpZ) импульс - |d| * overturnedFriction, без деления на массу.
 int32 PerformItemWallSmoothCollision(MovingItem* item, const Vector3* colPoint, const Vector3* colNormal) {
     Matrix bodyM    = item->mCollisionPose;
     Matrix invBodyM = bodyM.GetInverse();
@@ -539,9 +541,13 @@ int32 PerformItemWallSmoothCollision(MovingItem* item, const Vector3* colPoint, 
         outLinVel -= n * inward;
     }
 
-    // |(n . (outLinVel - linVel))| * m * 2 / m
-    const double a      = std::fabs((dVector3(outLinVel) - dVector3(linVel)).Dot(dVector3(n)));
-    const float impulse = static_cast<float>((a * mass + a * mass) / mass);
+    // |(n . (outLinVel - linVel))| * m * 2 / m. Вместе с трением решателя 1.0 это трение около 2:
+    // машине на боку или на крыше хватает overturnedFriction, чтобы скользить вдоль стены.
+    const double a = std::fabs((dVector3(outLinVel) - dVector3(linVel)).Dot(dVector3(n)));
+    float impulse  = static_cast<float>((a * mass + a * mass) / mass);
+    if (bodyM.up.z < gItemWallSettings.overturnedUpZ) {
+        impulse = static_cast<float>(a * gItemWallSettings.overturnedFriction);
+    }
 
     const float normalDot = outLinVel.Dot(n);
     const Vector3 tangent = n.Cross(outLinVel).Cross(n);
