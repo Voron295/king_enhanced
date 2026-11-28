@@ -121,12 +121,14 @@ void TaskFire::Process() {
     const float sway    = static_cast<float>((1.0 - blend) * mPrevWobbleScale + blend * mWobbleScale);
     const float fade    = remaining > 0.75f ? remaining : 0.75f;
     const Vector3 drift = mVelocity + gWorldRight * swayX + gWorldFront * swayY;
-    if (mHeavy) {
-        Vector3 velocity = drift * (fade + 0.1f) * sway;
-        EmitFireSmoke(&mPos, &velocity, 1.0f);
-    } else {
-        Vector3 velocity = drift * (fade + 0.15f) * sway;
-        EmitFireSmokeLite(&mPos, &velocity, mSmokeShare);
+    if (FireEmitChance()) {
+        if (mHeavy) {
+            Vector3 velocity = drift * (fade + 0.1f) * sway;
+            EmitFireSmoke(&mPos, &velocity, 1.0f);
+        } else {
+            Vector3 velocity = drift * (fade + 0.15f) * sway;
+            EmitFireSmokeLite(&mPos, &velocity, mSmokeShare);
+        }
     }
 
     if (!gFireLamp) {
