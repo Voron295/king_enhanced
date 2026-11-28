@@ -2,6 +2,8 @@
 
 Версия задаётся в `src/core/Version.h`. Подробный список исправлений ошибок оригинала - [docs/fixes.md](docs/fixes.md), известные проблемы - [docs/known-issues.md](docs/known-issues.md).
 
+## Не выпущено
+
 ## 0.1.0
 
 Первый публичный выпуск.
