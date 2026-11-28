@@ -49,6 +49,7 @@ struct CarVCabState {
     int16 mControlsResetPending {};   // +0x48 (0x2748) - Reset -> 0
     int16 mMaterialRecEnable {1};     // +0x4A (0x274A) - гейт записи material-record decay в IntegrateStep
     int mAbsSteerAssist {};           // +0x4C (0x274C) - доп. гейт сброса таймеров руления (UpdateSteering: с mIsPlayerDriven разрешает сброс таймеров при смене источника ввода)
+    int mAbsFitted {};                // ABS с СТО: тормоз не блокирует колёса
     int mAbsTractionLimit {1};        // +0x54 (0x2754) - гейт сцепления/тормоза двигателя (make_inner: != 0 или (dword_696C6C && mIsPlayerDriven) -> обход clutch-cap)
     int mUseRoomHint {};              // +0x5C (0x275C) - флаг передачи комнаты-подсказки в ColPoint (ground-probe)
     int mConsumesFuel {};             // +0x60 (0x2760) - гейт расхода топлива/зажигания (make_inner: != 0 -> BlendCurveDown mFuelCurve)
