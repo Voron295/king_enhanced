@@ -5,6 +5,7 @@
 #include "core/Log.h"
 #include "game/achievements/Achievements.h"
 #include "game/ai/AiWorldStart.h" // SearchForNodeId
+#include "game/ai/CareerSettings.h"
 #include "game/ai/Player.h"
 #include "game/core/TheGame.h"
 #include "game/ovl/OvlBase.h"
@@ -293,7 +294,13 @@ int RacePlayerEventHandler(PlayerIdNode* node, int32 code, void* arg) {
             }
             if (report->mFlags & RaceFinishReport::kFlagWin) {
                 if (!gMenuControls->GetMultiplayerMode()) {
-                    PlayMovie("\\trw.avi", MoviePlayer::kModeInGameClip);
+                    // Ролик гасит внутриигровые экраны и после конца перезагружает сцену
+                    AI_Player& me = *player;
+                    if (!gCareerSettings.licenceMovieOnce || !me.mLicenceMovieShown) {
+                        if (PlayMovie("\\trw.avi", MoviePlayer::kModeInGameClip) != 0) {
+                            me.mLicenceMovieShown = true;
+                        }
+                    }
                     ShowTaskMessage(TaskMess::kMessRaceResult, nullptr, report->mWinCount, report->mStars + 100 * (int32)(int64)report->mLicenceDuration);
                     return 0;
                 }

@@ -2356,8 +2356,11 @@ void AI_Player::ProcessVehData(char** data) {
                     mDisplayName.push_back(b);
                 }
 
-                // Три нулевых double, у которых нет поля-приёмника.
-                *data += 24;
+                // Три double без поля у оригинала: в первом - отметка ролика о лицензиях, два
+                // других пропускаются.
+                double licenceMovieMark = 0.0;
+                InetReadRaw(data, &licenceMovieMark);
+                *data += 16;
 
                 InetReadRaw(data, &mPrevPosX);
                 InetReadRaw(data, &mPrevPosY);
@@ -2386,6 +2389,9 @@ void AI_Player::ProcessVehData(char** data) {
                     rec.ReadInetData(data);
                     mLicenceExpiries.push_back(rec);
                 }
+                // 0.0 - сохранение оригинала: ролик показывался при каждой выдаче, у игрока с
+                // лицензиями он уже был
+                mLicenceMovieShown = licenceMovieMark > 0.0 || (licenceMovieMark == 0.0 && !mLicenceExpiries.empty());
 
                 InetReadRaw(data, &mSlotIndex);
 

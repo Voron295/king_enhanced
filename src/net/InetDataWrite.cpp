@@ -171,10 +171,11 @@ void AI_Player::WriteVehData(std::vector<char>& out) {
 
         InetWriteString(out, mDisplayName); // имя VR-личности
 
-        // 24 мёртвых байта: три раза по 8 нулей, читатель их пропускает. Без них
-        // съедет весь хвост под-блока
-        const double deadZero = 0.0;
-        InetWriteRaw(out, deadZero);
+        // 24 байта без поля у оригинала: три double, оригинал пишет нули и пропускает их при чтении.
+        // В первом - отметка ролика о лицензиях, остальные - нули. Без них съедет весь хвост под-блока
+        const double licenceMovieMark = mLicenceMovieShown ? kLicenceMovieShownMark : kLicenceMovieNotShownMark;
+        const double deadZero         = 0.0;
+        InetWriteRaw(out, licenceMovieMark);
         InetWriteRaw(out, deadZero);
         InetWriteRaw(out, deadZero);
 
