@@ -976,6 +976,8 @@ public:
     // (mSaddleOffset по ведущим mWheelDriven контактным mWheelAirborne==0 колёсам) *
     // m_aGearsData[gear] / (2*pi); floor = mRedlineRpm*0.05.
     double PredictedRpmAtGear(int gear);
+    // Ни одно ведущее колесо не касается земли (по mWheelAirborne).
+    bool DrivenWheelsAirborne() const;
     // 0x4FF600 - драйвтрейн-сила для передачи gear = TechDriveForce(mTechId, x, gear).
     double DriveForceAtGear(float x, int gear);
     // 0x4FF5E0 - то же для текущей передачи mGearIndex.

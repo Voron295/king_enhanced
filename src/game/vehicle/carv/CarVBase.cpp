@@ -3361,6 +3361,19 @@ double CarVBase::PredictedRpmAtGear(int gear) {
     return (rpm >= flr) ? rpm : flr; // NaN и меньше floor -> floor
 }
 
+bool CarVBase::DrivenWheelsAirborne() const {
+    int driven = 0;
+    for (int i = 0; i < mWheelsCount; i++) {
+        if (mWheelDriven[i] != 0) {
+            if (mWheelAirborne[i] == 0) {
+                return false;
+            }
+            driven++;
+        }
+    }
+    return driven > 0;
+}
+
 // 0x4FF600 - драйвтрейн-сила для передачи gear.
 double CarVBase::DriveForceAtGear(float x, int gear) {
     return TechDriveForce(mTechId, x, gear);
@@ -4087,7 +4100,9 @@ void CarVBase::make_inner_EngineGearboxUpdate() {
         }
 
     LABEL_108:
-        if (shiftCmd == CarVCabState::kShiftNone) {
+        // В воздухе обороты по ведущим колёсам не видны (PredictedRpmAtGear даёт 0): без газа
+        // поиск ушёл бы в нейтраль, из которой выводит только газ. Передача держится до касания.
+        if (shiftCmd == CarVCabState::kShiftNone && !DrivenWheelsAirborne()) {
             float curTorque     = (float)EngineTorqueAtRpm(rpm);
             float curDriveForce = (float)DriveForceCurGear(curTorque);
             if (!((double)mRedlineRpm * 0.2 > std::fabs((double)rpm))  // redline*0.2 <= |rpm| или NaN
