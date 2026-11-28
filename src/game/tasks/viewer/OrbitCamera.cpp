@@ -83,7 +83,9 @@ BlockRoom* OrbitCamera::UpdatePose(Matrix* out, double k) {
     Vehicle* const vehicle = gViewerInstance->mAttachedVehicle;
     if (vehicle->GetTowRole() == Vehicle::kTowTractor) {
         trailer = static_cast<Tractor*>(vehicle)->mTrailer;
-        if (vehicle->mHasTrailerCoupled != 0) {
+        // mHasTrailerCoupled приходит только из сетевой записи чужой машины; у своего тягача
+        // о сцепке говорит сам прицеп
+        if (vehicle->mHasTrailerCoupled != 0 || trailer != nullptr) {
             zoomMax = 25;
             zoomMin = 18;
         }
