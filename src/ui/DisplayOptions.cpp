@@ -1,6 +1,7 @@
 #include "ui/DisplayOptions.h"
 
 #include "game/tasks/viewer/CameraSettings.h"
+#include "game/vehicle/TrafficSettings.h"
 #include "third_party/imgui/imgui.h"
 
 #include <algorithm>
@@ -49,6 +50,8 @@ const DisplayLabels kDisplayLabelsRussian = {
     "Машины трафика переходят на полную физику в 150 м от игрока, а не в 80 м, как в оригинале: переход не виден, машины меньше дёргаются и реже едут задом",
     "Камера охватывает автопоезд",
     "С полуприцепом внешняя камера отходит за его конец и поднимается над крышей: дорогу впереди видно поверх прицепа. Выключено - как в оригинале: камера над серединой прицепа",
+    "Плотность трафика",
+    "Во сколько раз больше попутных машин может ездить вокруг игрока и во сколько раз чаще они появляются. 1 - как в оригинале. Частота появления меняется со следующей загрузки игры",
 };
 
 const DisplayLabels kDisplayLabelsEnglish = {
@@ -94,6 +97,8 @@ const DisplayLabels kDisplayLabelsEnglish = {
     "Traffic vehicles switch to full physics 150 m from the player instead of 80 m as in the original: the switch is out of sight, less jerking and reversing",
     "Chase camera frames the whole rig",
     "With a semitrailer the chase camera moves back past its end and rises over its roof: the road ahead shows over the trailer. Off - as in the original: the camera sits over the middle of the trailer",
+    "Traffic density",
+    "How many times more traffic vehicles may drive around the player and how many times more often they appear. 1 - as in the original. The spawn rate changes from the next game load",
 };
 
 std::vector<std::string> MakeMonitorItems(const std::vector<platform::MonitorInfo>& monitors, const DisplayLabels& labels) {
@@ -187,7 +192,7 @@ void ItemTooltip(const char* text) {
 namespace {
 
 float GameplayLabelsWidth(const DisplayLabels& labels) {
-    return std::max(ImGui::CalcTextSize(labels.mChaseSmoothing).x, ImGui::CalcTextSize(labels.mChaseRotate).x) + ImGui::GetStyle().ItemSpacing.x * 2.0f;
+    return std::max({ImGui::CalcTextSize(labels.mChaseSmoothing).x, ImGui::CalcTextSize(labels.mChaseRotate).x, ImGui::CalcTextSize(labels.mTrafficDensity).x}) + ImGui::GetStyle().ItemSpacing.x * 2.0f;
 }
 
 float CheckboxWidth(const char* label) {
@@ -278,5 +283,17 @@ bool DrawGameplayOptions(const DisplayLabels& labels, GameplayValues& values, fl
     ImGui::AlignTextToFramePadding();
     text(labels.mTrailerFraming);
     ItemTooltip(labels.mTrailerFramingTip);
+    float trafficDensityValue = static_cast<float>(values.trafficDensity);
+    ImGui::SetCursorPosX(startX);
+    ImGui::AlignTextToFramePadding();
+    text(labels.mTrafficDensity);
+    ItemTooltip(labels.mTrafficDensityTip);
+    ImGui::SameLine(fieldX);
+    ImGui::SetNextItemWidth(fieldWidth);
+    if (ImGui::SliderFloat("##trafficDensity", &trafficDensityValue, static_cast<float>(TrafficSettings::kMinDensity), static_cast<float>(TrafficSettings::kMaxDensity), "%.2f", ImGuiSliderFlags_AlwaysClamp)) {
+        values.trafficDensity = trafficDensityValue;
+        changed               = true;
+    }
+    ItemTooltip(labels.mTrafficDensityTip);
     return changed;
 }
