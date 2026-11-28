@@ -20,6 +20,7 @@
 #include "game/vehicle/VehicleGlobals.h"
 #include "game/vehicle/VehicleNodes.h"
 #include "game/vehicle/VehicleRunTrace.h"
+#include "game/vehicle/carv/AbsSettings.h"
 #include "game/vehicle/tech/TechData.h"
 #include "game/vehicle/wear/VehicleWearSnapshot.h"
 #include "game/vrstate/ModuleRegistry.h"
@@ -2987,6 +2988,13 @@ float CarVBase::DistributeWheelForces() {
         }
 
         double diff = (double)drivenShare[i] - (double)torqueMag[i];
+
+        // ABS: тормоз сильнее сцепления колеса держится на доле сцепления, колесо катится и
+        // сохраняет боковые силы
+        if (mCabState.mAbsFitted != 0 && std::fabs(diff) > std::fabs((double)slipLoad) &&
+            std::fabs((double)torqueMag[i]) > std::fabs((double)drivenShare[i]) && std::fabs((double)mForwardSpeed) > gAbsSettings.minSpeed) {
+            diff = std::copysign(gAbsSettings.gripShare * std::fabs((double)slipLoad), diff);
+        }
 
         if (std::fabs((double)slipLoad) >= std::fabs(diff)) {
             // SIMPLE: |slipLoad| >= |diff|.

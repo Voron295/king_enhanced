@@ -224,6 +224,7 @@ int32 Vehicle::NewPosCarV(float dt, Matrix& pose) {
     task->mBoxFlags &= ~MovingItem::kBoxRestHandling;
     mCarData->mCabState.mAbsTractionLimit  = mResponseCurves[Vehicle::kCurveAbs].mIndex;
     mCarData->mCabState.mAbsSteerAssist    = mResponseCurves[Vehicle::kCurveAbs].mIndex;
+    mCarData->mCabState.mAbsFitted         = mResponseCurves[Vehicle::kCurveAbs].mIndex != 0 ? 1 : 0;
     mCarData->mCabState.mEffectDecayActive = (GetPlayerFlags(mPlayerId) & AI_Player::kFlagDiscountedTractor) != 0 ? 1 : 0;
 
     if (mIsUncoupled != 0) {
