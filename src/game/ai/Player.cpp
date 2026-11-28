@@ -20,6 +20,7 @@
 #include "game/scheme/SchemeSymbol.h" // SchemeSymbol_NameEquals
 #include "game/tasks/TaskMess.h"      // gTaskMess - строка сообщений HUD
 #include "game/tasks/viewer/Viewer.h"
+#include "game/vehicle/TrafficSettings.h"
 #include "game/vehicle/Vehicle.h"
 #include "game/vehicle/VehicleGlobals.h"
 #include "game/vehicle/tech/TechData.h"
@@ -3141,7 +3142,8 @@ void updateGhosts() {
     if (gTrafficJam) {
         return;
     }
-    if (gSpawnCounts[kRoleGhost] >= gAiTypeCounts[kRoleGhost]) {
+    const int32 ghostCap = static_cast<int32>(gAiTypeCounts[kRoleGhost] * gTrafficSettings.DensityScale(gIsMultiplayerRunning != 0) + 0.5);
+    if (gSpawnCounts[kRoleGhost] >= ghostCap) {
         return;
     }
     if (mainAi->mActivity == AI_Player::kActivityRacing) {
