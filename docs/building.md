@@ -26,6 +26,8 @@ cmake --build build64 --config Release
 
 Решение для Visual Studio - `build/king_enhanced.sln`, запускаемый проект - `king`.
 
+Библиотека времени выполнения C++ (CRT) собирается в exe статически (`CMAKE_MSVC_RUNTIME_LIBRARY`), Visual C++ Redistributable игрокам не нужен.
+
 Бэкенд рендера выбирается ключом `renderApi` в `config/dev/render.json`: `"d3d11"` (по умолчанию на Windows) или `"gl"`, например `{"renderApi": "gl"}`.
 
 ## Linux и macOS
