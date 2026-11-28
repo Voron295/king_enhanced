@@ -10,7 +10,6 @@
 #include "graphics/DisplayState.h"
 #include "graphics/GraphicsDevice.h"
 #include "graphics/frame/FrameRenderer.h"
-#include "graphics/frame/ReflectionSettings.h"
 #include "platform/Window.h"
 #include "third_party/imgui/imgui.h"
 #include "ui/DisplayOptions.h"
@@ -456,7 +455,6 @@ void ApplyGraphicsSettingsChanges() {
         ApplyReflectionLevel(state.mReflectionLevel);
         if (state.mReflectionLevel > 0) {
             gReflectionUserSettings.ssr = state.mSsr;
-            gReflectionSettings.Sanitize();
         }
     }
     if (pending.mGameplay) {

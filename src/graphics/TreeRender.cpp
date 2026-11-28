@@ -1259,7 +1259,7 @@ int TreeRender::TreeGeneratorCallback1(int renderFlags, Renderer* renderer, Bloc
     if (!TreeCastsShadow(renderer, gen)) {
         return 0;
     }
-    if (renderer->GetPassKind() == Renderer::PassKind::EnvFace && !gReflectionSettings.probeTrees) {
+    if (renderer->GetPassKind() == Renderer::PassKind::EnvFace && !gReflectionSettings.Active().probeTrees) {
         return 0;
     }
     ShapeParams& params = gen->mParams;

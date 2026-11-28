@@ -103,7 +103,7 @@ TerrainDetailChunkLayer::TerrainDetailChunkLayer(TheGame* game, int32 count, con
 void TerrainDetailChunkLayer::Render(Renderer* renderer) {
     // Растительность теней не отбрасывает; в отражении она мелочь
     const Renderer::PassKind pass = renderer->GetPassKind();
-    if (mVerts.empty() || pass == Renderer::PassKind::Shadow || (pass == Renderer::PassKind::EnvFace && !gReflectionSettings.probeGrass)) {
+    if (mVerts.empty() || pass == Renderer::PassKind::Shadow || (pass == Renderer::PassKind::EnvFace && !gReflectionSettings.Active().probeGrass)) {
         return;
     }
     if (!mMaterial) {

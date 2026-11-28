@@ -199,7 +199,7 @@ ShadowCascade CascadeShadows::FitSphere(const Vector3& center, double radius, co
     const double x    = std::floor(onAxis(basis.right) / step + 0.5) * step;
     const double y    = std::floor(onAxis(basis.up) / step + 0.5) * step;
     const double z    = onAxis(basis.front);
-    const double back = radius + gShadowSettings.cascadeCasterReach + kOrthoNear;
+    const double back = radius + gShadowSettings.Active().cascadeCasterReach + kOrthoNear;
 
     ShadowCascade fit;
     fit.mCamera         = basis;
@@ -286,10 +286,11 @@ void CascadeShadows::RenderCascade(SceneElement* game, uint32 index, const Shado
 }
 
 void CascadeShadows::Render(SceneElement* game) {
-    const ShadowSettings& s = gShadowSettings;
-    const uint64 now        = platform::PerfCounter();
-    const float step        = mLastTicks != 0 ? std::min(static_cast<float>(static_cast<double>(now - mLastTicks) / static_cast<double>(platform::PerfFrequency())), kMaxFadeStep) : 0.0f;
-    mLastTicks              = now;
+    const ShadowSettings& s    = gShadowSettings;
+    const ShadowPreset& preset = s.Active();
+    const uint64 now           = platform::PerfCounter();
+    const float step           = mLastTicks != 0 ? std::min(static_cast<float>(static_cast<double>(now - mLastTicks) / static_cast<double>(platform::PerfFrequency())), kMaxFadeStep) : 0.0f;
+    mLastTicks                 = now;
     ++mFrame;
     for (ShadowCascade& cascade : mCascades) {
         cascade.mDrawn = false;
@@ -301,7 +302,7 @@ void CascadeShadows::Render(SceneElement* game) {
     }
     mBlobWeight        = 0.0f;
     const bool usable  = game && game->mRenderer && game->mIniParams && game->mGameModules && gFrameRenderer.InGBufferPhase() && !gFrameRenderer.InOffscreenView();
-    const bool enabled = usable && gShadowUserSettings.enabled && s.cascadeCount > 0;
+    const bool enabled = usable && gShadowUserSettings.enabled && preset.cascadeCount > 0;
 
     // Кандидаты: направленные записи списка этого вида, лампа - один раз
     mCandidates.clear();
@@ -396,8 +397,8 @@ void CascadeShadows::Render(SceneElement* game) {
     if (!base.mValid || proj._34 == 0.0f || proj._11 == 0.0f || proj._22 == 0.0f || proj._33 == 0.0f || proj._33 == 1.0f) {
         return;
     }
-    const uint32 count = std::min(s.cascadeCount, kMaxCascades);
-    if (!gShadowMaps.PrepareCascades(count, s.cascadeSize) || !PrepareRenderer(game)) {
+    const uint32 count = std::min(preset.cascadeCount, kMaxCascades);
+    if (!gShadowMaps.PrepareCascades(count, preset.cascadeSize) || !PrepareRenderer(game)) {
         return;
     }
 
@@ -411,14 +412,14 @@ void CascadeShadows::Render(SceneElement* game) {
     const float tanY      = (1.0f + std::fabs(proj._32)) / std::fabs(proj._22);
     const float nearPlane = std::max(-proj._43 / proj._33, 0.01f);
     const float farPlane  = proj._43 / (1.0f - proj._33);
-    float distance        = s.cascadeDistance;
+    float distance        = preset.cascadeDistance;
     if (s.cascadeFogLimit) {
         distance = std::min({distance, static_cast<float>(game->mIniParams->mFogFar), farPlane});
         distance = std::floor(distance / kFogDistanceStep) * kFogDistanceStep;
     }
     distance            = std::max(distance, std::max(kMinDistance, nearPlane + kMinSliceDepth * static_cast<float>(count)));
     mDistance           = distance;
-    const uint32 manual = s.cascadeManualSplits ? std::min(s.cascadeSplitCount, count - 1) : 0;
+    const uint32 manual = preset.cascadeManualSplits ? std::min(preset.cascadeSplitCount, count - 1) : 0;
     float splits[kMaxCascades] {};
     float previous = nearPlane;
     float logBase  = nearPlane;
@@ -426,10 +427,10 @@ void CascadeShadows::Render(SceneElement* game) {
         float split = distance;
         if (i + 1 < count) {
             if (i < manual) {
-                split = s.cascadeSplits[i];
+                split = preset.cascadeSplits[i];
             } else {
                 const float share = static_cast<float>(i + 1 - manual) / static_cast<float>(count - manual);
-                split             = s.cascadeLambda * logBase * powf(distance / logBase, share) + (1.0f - s.cascadeLambda) * (logBase + (distance - logBase) * share);
+                split             = preset.cascadeLambda * logBase * powf(distance / logBase, share) + (1.0f - preset.cascadeLambda) * (logBase + (distance - logBase) * share);
             }
             split = std::clamp(split, previous + kMinSliceDepth, distance - kMinSliceDepth * static_cast<float>(count - 1 - i));
         }
@@ -459,8 +460,8 @@ void CascadeShadows::Render(SceneElement* game) {
 
     const Vector3 light       = Quantize(current->mDirection, s.cascadeAngleStep * kDegToRad);
     const Matrix basis        = LightBasis(light);
-    const ShadowFilter filter = current->mMoon ? s.moonFilter : s.cascadeFilter;
-    const float radius        = current->mMoon ? s.moonPcfRadius : s.cascadePcfRadius;
+    const ShadowFilter filter = current->mMoon ? preset.moonFilter : preset.cascadeFilter;
+    const float radius        = current->mMoon ? preset.moonPcfRadius : preset.cascadePcfRadius;
     const float margin        = ShadowSettings::FilterReach(filter, radius) + kFrameMarginTexels;
     const uint64 start        = platform::PerfCounter();
     bool drawn                = false;
@@ -474,7 +475,7 @@ void CascadeShadows::Render(SceneElement* game) {
             fit = FitSlice(i == 0 ? nearPlane : splits[i - 1], splits[i], basis, tanX * tanX + tanY * tanY, eye, forward, margin);
         }
         const ShadowCascade& map = mCascades[i];
-        bool due                 = !map.mValid || map.mGeneration != gShadowMaps.GetCascadeGeneration() || !s.cascadeStagger || IsDue(i, count, mFrame);
+        bool due                 = !map.mValid || map.mGeneration != gShadowMaps.GetCascadeGeneration() || !preset.cascadeStagger || IsDue(i, count, mFrame);
         due                      = due || std::fabs(fit.mRadius - map.mRadius) > 0.001f || std::fabs(fit.mMap.mSplit - map.mMap.mSplit) > 0.001f;
         due                      = due || (fit.mCenter - map.mCenter).Length() > kRedrawShift * fit.mRadius;
         // Шаг квантованного направления света - все каскады в этом же кадре: при
@@ -503,7 +504,7 @@ void CascadeShadows::Render(SceneElement* game) {
     if (frame.mCount == 0) {
         return;
     }
-    frame.mBlend       = s.cascadeBlend;
+    frame.mBlend       = preset.cascadeBlend;
     frame.mSpheres     = mSpheres;
     frame.mStart       = mSpheres ? 0.0f : nearPlane;
     frame.mFilter      = filter;

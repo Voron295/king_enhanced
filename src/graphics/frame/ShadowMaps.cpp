@@ -143,7 +143,7 @@ bool ShadowMaps::PrepareAtlas() {
     if (!mDevice) {
         return false;
     }
-    const uint32 size = gShadowSettings.atlasSize;
+    const uint32 size = gShadowSettings.Active().atlasSize;
     if (mAtlasTarget.IsValid() && mAtlasSize == size) {
         return true;
     }
@@ -328,6 +328,7 @@ void ShadowMaps::Upload(const RenderMatrix& mainView, bool valid) {
         return;
     }
     rhi::ShadowConstants c {};
+    const ShadowPreset& preset = gShadowSettings.Active();
     Matrix4 viewMatrix;
     Matrix4 viewToWorld;
     ToDouble(mainView, viewMatrix);
@@ -349,8 +350,8 @@ void ShadowMaps::Upload(const RenderMatrix& mainView, bool valid) {
         c.rect[i][3] = static_cast<float>(view.mRegion.bottom / atlas);
     }
     c.params[0]           = static_cast<float>(1.0 / atlas);
-    c.params[1]           = static_cast<float>(gShadowSettings.filter);
-    c.params[2]           = gShadowSettings.pcfRadius;
+    c.params[1]           = static_cast<float>(preset.filter);
+    c.params[2]           = preset.pcfRadius;
     const CascadeFrame& f = mCascadeFrame;
     const uint32 cascades = inverted && mCascades.IsValid() ? std::min(f.mCount, mCascadeLayers) : 0;
     for (uint32 i = 0; i < cascades; ++i) {
@@ -376,7 +377,7 @@ void ShadowMaps::Upload(const RenderMatrix& mainView, bool valid) {
     c.cascadePcf[1]    = f.mPcfRadius;
     c.cascadePcf[2]    = f.mDebugColors ? 1.0f : 0.0f;
     c.cascadePcf[3]    = f.mStart;
-    c.filter[0]        = static_cast<float>(gShadowSettings.diskSamples);
+    c.filter[0]        = static_cast<float>(preset.diskSamples);
     c.filter[1]        = gShadowSettings.kernelNormalBias ? 1.0f : 0.0f;
     c.filter[2]        = gShadowSettings.cascadeKernelMeters ? 1.0f : 0.0f;
     void* const mapped = mDevice->MapBuffer(mConstants, 0, sizeof(c), rhi::MapMode::Discard);

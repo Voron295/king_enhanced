@@ -2,14 +2,8 @@
 #include "core/config/Section.h"
 #include "graphics/frame/ReflectionUserSettings.h"
 
-#include <span>
-
-// Параметры отражений окружения отложенного освещения: файл config/dev/reflections.json;
-// на лету - раздел "Отражения" отладочной панели. Включение, уровень качества и SSR -
-// выбор игрока (ReflectionUserSettings). Одна проба в точке камеры главного вида: куб, грани которого по кругу
-// рисуются видами без побочных эффектов, проход "Отражения" после света и тумана;
-// поверх куба - отражение по экрану (SSR) из копии цели света
-struct ReflectionSettings : config::Section<ReflectionSettings> {
+// Пределы полей отражений: общие для набора качества и общих полей
+struct ReflectionLimits {
     static constexpr uint32 kMinProbeSize     = 32;
     static constexpr uint32 kMaxProbeSize     = 512;
     static constexpr float kMaxProbeFaces     = 6.0f;
@@ -50,7 +44,43 @@ struct ReflectionSettings : config::Section<ReflectionSettings> {
     static constexpr float kMinProbeLightSize = 0.05f;
     static constexpr float kMaxProbeLightSize = 5.0f;
     static constexpr uint32 kMaxProbeLightMax = 64;
+};
 
+// Значения отражений, которые задаёт уровень качества игрока
+struct ReflectionPreset : ReflectionLimits, config::Section<ReflectionPreset> {
+    // Сторона грани куба, степень двойки
+    CONFIG_FIELD(uint32, probeSize, 128, {.min = kMinProbeSize, .max = kMaxProbeSize, .label = "Сторона куба", .tooltip = "Сторона грани куба HDR в пикселях; смена - куб заново"})
+    // Граней за кадр: дробное - грань раз в несколько кадров
+    CONFIG_FIELD(float, probeFaces, 1.0f, {.min = 0.0, .max = kMaxProbeFaces, .label = "Граней за кадр", .tooltip = "1 - куб за 6 кадров, 0.5 - грань раз в 2 кадра, 6 - весь куб каждый кадр; на ходу граней больше, чтобы куб не отставал от камеры дальше 15 м", .format = "%.2f"})
+    // Дальняя плоскость граней, м (не дальше дальней плоскости главного вида)
+    CONFIG_FIELD(float, probeFar, 300.0f, {.min = kMinProbeFar, .max = kMaxProbeFar, .label = "Дальность, м", .tooltip = "Дальняя плоскость граней (не дальше дальней плоскости главного вида)", .format = "%.0f", .sliderMax = 1000.0})
+    // Детализация граней в процентах детализации главного вида
+    CONFIG_FIELD(int32, probeDetail, 50, {.min = 0, .max = kMaxProbeDetail, .label = "Детализация, %", .tooltip = "Детализация граней в процентах детализации главного вида"})
+    CONFIG_FIELD(bool, probeGrass, {}, {.label = "Трава", .tooltip = "Трава в гранях куба"})
+    CONFIG_FIELD(bool, probeTrees, true, {.label = "Деревья", .tooltip = "Деревья в гранях куба"})
+    // Уровни куба чтения: свёртка с лепестком GGX шероховатости уровня, выборок на
+    // тексель; без префильтра - копии уровней куба граней (усреднение 2x2)
+    CONFIG_FIELD(bool, prefilter, false, {.label = "Префильтр", .tooltip = "Уровни куба - свёртка с лепестком GGX шероховатости уровня (матовое размыто ровно, без кубиков, но хвост лепестка на маленьком кубе выцветает отражение дымкой); выключено - уровни усреднением 2x2; действует со следующего обмена кубов"})
+    CONFIG_FIELD(uint32, filterSamples, 32, {.min = kMinFilterSamples, .max = kMaxFilterSamples, .label = "Выборок", .tooltip = "Выборок на тексель префильтра; мало - пятна на матовом, много - дороже обмен кубов (время - filter в строке env)", .ui = config::Ui::Log, .width = 8.0f})
+    CONFIG_FIELD(uint32, ssrSteps, 24, {.min = kMinSsrSteps, .max = kMaxSsrSteps, .label = "Шагов луча", .tooltip = "Шагов по экрану до уточнения; мало - тонкие предметы (столбы) пропадают из отражения"})
+    CONFIG_FIELD(float, ssrMaxDistance, 300.0f, {.min = kMinSsrMaxDistance, .max = kMaxSsrMaxDistance, .label = "Дальность луча, м", .tooltip = "Длина луча; к концу SSR гаснет в куб", .format = "%.0f", .sliderMax = 300.0})
+    CONFIG_FIELD(bool, ssrWater, true, {.label = "На воде", .tooltip = "SSR на воде по нормали с волнами (реки и озёра G-прохода - по кадру прошлого кадра)"})
+    CONFIG_FIELD(bool, ssrHalfRes, {}, {.label = "Половинное разрешение", .tooltip = "Резкий проход SSR шероховатого (влажный асфальт) вдвое меньше по сторонам - вчетверо меньше лучей; почти зеркало трассируется в полном"})
+    CONFIG_FIELD(float, ssrBlurMax, 48.0f, {.min = kMinSsrBlurMax, .max = kMaxSsrBlurMax, .label = "Предел размытия, пикс", .tooltip = "Наибольшее отклонение размытия SSR шероховатого в пикселях кадра; где нужно больше вдвое и сильнее, SSR уступает кубу", .format = "%.0f", .sliderMax = 128.0})
+    CONFIG_FIELD(bool, probeLights, true, {.label = "Огни в кубе", .tooltip = "Фонари и светофоры (свечения), лампы и огни машин, найденные гранями куба, - ночью их отражают мокрый асфальт, лужи, вода и краска тем же лепестком, что и куб (в самом кубе огней нет); действует с ближайшего круга граней"})
+    CONFIG_FIELD(bool, probeLamps, true, {.label = "Лампы", .tooltip = "И лампы главного вида и граней (кроме скрытых, ламп неба и трюковых ламп фар; рядом со свечением - один огонь); выключено - только свечения и машины"})
+    CONFIG_FIELD(uint32, probeLightMax, 32, {.min = 0, .max = kMaxProbeLightMax, .label = "Огней на грань", .tooltip = "Самых ярких (яркость на телесный угол тела) огней с грани, всего не больше 32; 0 - без огней"})
+
+    // Значения вне пределов - в пределы, нечисловые - умолчание поля
+    void Sanitize();
+};
+
+// Параметры отражений окружения отложенного освещения: файл config/dev/reflections.json;
+// на лету - раздел "Отражения" отладочной панели. Включение, уровень качества и SSR -
+// выбор игрока (ReflectionUserSettings). Одна проба в точке камеры главного вида: куб, грани которого по кругу
+// рисуются видами без побочных эффектов, проход "Отражения" после света и тумана;
+// поверх куба - отражение по экрану (SSR) из копии цели света
+struct ReflectionSettings : ReflectionLimits, config::Section<ReflectionSettings> {
     using Quality = ReflectionUserSettings::Quality;
 
     // Обход грани: от комнаты камеры по порталам или все комнаты загруженных
@@ -73,18 +103,13 @@ struct ReflectionSettings : config::Section<ReflectionSettings> {
     static constexpr const char* kTraverseNames[] = {"portals", "rooms"};
     static constexpr const char* kProxyNames[]    = {"off", "box", "sphere", "depth"};
 
-    // Сторона грани куба, степень двойки
-    CONFIG_FIELD(uint32, probeSize, 128, {.min = kMinProbeSize, .max = kMaxProbeSize, .label = "Сторона куба", .tooltip = "Сторона грани куба HDR в пикселях; смена - куб заново"})
-    // Граней за кадр: дробное - грань раз в несколько кадров
-    CONFIG_FIELD(float, probeFaces, 1.0f, {.min = 0.0, .max = kMaxProbeFaces, .label = "Граней за кадр", .tooltip = "1 - куб за 6 кадров, 0.5 - грань раз в 2 кадра, 6 - весь куб каждый кадр; на ходу граней больше, чтобы куб не отставал от камеры дальше 15 м", .format = "%.2f"})
-    // Дальняя плоскость граней, м (не дальше дальней плоскости главного вида)
-    CONFIG_FIELD(float, probeFar, 300.0f, {.min = kMinProbeFar, .max = kMaxProbeFar, .label = "Дальность, м", .tooltip = "Дальняя плоскость граней (не дальше дальней плоскости главного вида)", .format = "%.0f", .sliderMax = 1000.0})
-    // Детализация граней в процентах детализации главного вида
-    CONFIG_FIELD(int32, probeDetail, 50, {.min = 0, .max = kMaxProbeDetail, .label = "Детализация, %", .tooltip = "Детализация граней в процентах детализации главного вида"})
+    // Наборы уровней качества; действует набор уровня игрока gReflectionUserSettings.quality
+    CONFIG_FIELD(ReflectionPreset, low, (ReflectionPreset {.probeSize = 128, .probeFaces = 6.0f, .probeFar = 45.0f, .filterSamples = 16, .ssrSteps = 12, .ssrWater = false, .ssrHalfRes = true, .probeLights = false, .probeLightMax = 16}), {.label = "Низкое", .tooltip = "Набор уровня low"})
+    CONFIG_FIELD(ReflectionPreset, medium, (ReflectionPreset {.probeFaces = 2.0f, .probeFar = 69.0f, .filterSamples = 16, .ssrSteps = 16, .ssrWater = false, .ssrHalfRes = true, .probeLightMax = 16}), {.label = "Среднее", .tooltip = "Набор уровня medium"})
+    CONFIG_FIELD(ReflectionPreset, high, (ReflectionPreset {.probeFaces = 6.0f, .probeFar = 155.0f}), {.label = "Высокое", .tooltip = "Набор уровня high"})
+    CONFIG_FIELD(ReflectionPreset, ultra, (ReflectionPreset {.probeSize = 256, .probeFaces = 6.0f, .probeFar = 155.0f, .filterSamples = 64, .ssrSteps = 40, .probeLightMax = 64}), {.label = "Ультра", .tooltip = "Набор уровня ultra"})
     CONFIG_FIELD(Traverse, traverse, Traverse::Portals, {.label = "Обход граней", .tooltip = "rooms - все комнаты загруженных модулей в пирамиде грани, как у теней; portals - от комнаты камеры по порталам, как главный вид", .names = kTraverseNames})
     CONFIG_FIELD(bool, probeSea, true, {.label = "Море", .tooltip = "Море в гранях куба"})
-    CONFIG_FIELD(bool, probeGrass, {}, {.label = "Трава", .tooltip = "Трава в гранях куба"})
-    CONFIG_FIELD(bool, probeTrees, true, {.label = "Деревья", .tooltip = "Деревья в гранях куба"})
     // Машина игрока в пробе: без неё отражение не показывает её саму на капоте и
     // на дороге перед ней
     // Точка съёмки - центр кузова машины игрока, пока камера не дальше probePlayerRange;
@@ -113,10 +138,6 @@ struct ReflectionSettings : config::Section<ReflectionSettings> {
     CONFIG_FIELD(float, wetF0, 0.03f, {.min = 0.0, .max = kMaxF0, .label = "F0 мокрого", .tooltip = "Доля отражения при взгляде сверху", .format = "%.3f", .sliderMax = 0.25})
     CONFIG_FIELD(float, wetPower, 256.0f, {.min = kMinWetPower, .max = kMaxWetPower, .label = "Степень блика", .tooltip = "Степень Блинна бликов ламп и размытие отражения без луж (больше - резче); при лужах размытие - шероховатость асфальта", .ui = config::Ui::Log, .format = "%.0f", .sliderMax = 2048.0})
     CONFIG_FIELD(float, wetSpecGain, 4.0f, {.min = 0.0, .max = kMaxWetSpecGain, .label = "Сила бликов", .tooltip = "Сила блика = вес слоя (0.2 при полном дожде) x это", .format = "%.2f"})
-    // Уровни куба чтения: свёртка с лепестком GGX шероховатости уровня, выборок на
-    // тексель; без префильтра - копии уровней куба граней (усреднение 2x2)
-    CONFIG_FIELD(bool, prefilter, false, {.label = "Префильтр", .tooltip = "Уровни куба - свёртка с лепестком GGX шероховатости уровня (матовое размыто ровно, без кубиков, но хвост лепестка на маленьком кубе выцветает отражение дымкой); выключено - уровни усреднением 2x2; действует со следующего обмена кубов"})
-    CONFIG_FIELD(uint32, filterSamples, 32, {.min = kMinFilterSamples, .max = kMaxFilterSamples, .label = "Выборок", .tooltip = "Выборок на тексель префильтра; мало - пятна на матовом, много - дороже обмен кубов (время - filter в строке env)", .ui = config::Ui::Log, .width = 8.0f})
     // Вода (море, реки, озёра): слой окружения воды за bump-стадией заменяется кубом
     // по нормали воды, наклонённой смещением bump на waterBump; вес - альфа
     // текстуры слоя, доля waterFresnel его - Френель с F0 waterF0; размытие -
@@ -133,17 +154,12 @@ struct ReflectionSettings : config::Section<ReflectionSettings> {
     // ssrBlur - множитель размытия (конус лепестка). У шероховатых (мокрое вне луж)
     // резкий проход идёт отдельной целью (ssrHalfRes - вдвое меньшей) и размывается
     // целиком, с уверенностью; отклонение размытия не больше ssrBlurMax пикселей
-    CONFIG_FIELD(uint32, ssrSteps, 24, {.min = kMinSsrSteps, .max = kMaxSsrSteps, .label = "Шагов луча", .tooltip = "Шагов по экрану до уточнения; мало - тонкие предметы (столбы) пропадают из отражения"})
     CONFIG_FIELD(float, ssrThickness, 1.0f, {.min = kMinSsrThickness, .max = kMaxSsrThickness, .label = "Толщина, м", .tooltip = "Насколько луч может уйти за поверхность и считаться попавшим (плюс длина шага); много - тянутся тени за предметами, мало - дыры", .format = "%.2f", .sliderMax = 5.0})
-    CONFIG_FIELD(float, ssrMaxDistance, 300.0f, {.min = kMinSsrMaxDistance, .max = kMaxSsrMaxDistance, .label = "Дальность луча, м", .tooltip = "Длина луча; к концу SSR гаснет в куб", .format = "%.0f", .sliderMax = 300.0})
     CONFIG_FIELD(float, ssrRoughness, 0.35f, {.min = 0.0, .max = 1.0, .label = "Порог шероховатости", .tooltip = "Шероховатость GGX, выше которой только куб (лак машин - paintRoughness, мокрое и вода при степени 256 - 0.09, влажный асфальт при лужах - wetRoughness)", .format = "%.2f"})
     CONFIG_FIELD(float, ssrEdge, 0.1f, {.min = 0.0, .max = kMaxSsrEdge, .label = "Угасание у края", .tooltip = "Доля вьюпорта у края, на которой SSR гаснет в куб", .format = "%.2f"})
     CONFIG_FIELD(float, ssrBlur, 0.13f, {.min = 0.0, .max = kMaxSsrBlur, .label = "Размытие", .tooltip = "Множитель размытия SSR конусом лепестка шероховатости на пути луча; у шероховатого размывается всё отражение вместе с краем силуэта, у почти зеркала (лужа, лак) - только цвет; 0 - резко", .format = "%.2f"})
     // На выпуклом кузове SSR на скользящих углах берёт соседние предметы кадра: тонкие светлые полосы
     CONFIG_FIELD(bool, ssrPaint, false, {.label = "На краске", .tooltip = "SSR и на машинах (мокрая дорога - всегда при SSR). Выключено - краска отражает только куб"})
-    CONFIG_FIELD(bool, ssrWater, true, {.label = "На воде", .tooltip = "SSR на воде по нормали с волнами (реки и озёра G-прохода - по кадру прошлого кадра)"})
-    CONFIG_FIELD(bool, ssrHalfRes, {}, {.label = "Половинное разрешение", .tooltip = "Резкий проход SSR шероховатого (влажный асфальт) вдвое меньше по сторонам - вчетверо меньше лучей; почти зеркало трассируется в полном"})
-    CONFIG_FIELD(float, ssrBlurMax, 48.0f, {.min = kMinSsrBlurMax, .max = kMaxSsrBlurMax, .label = "Предел размытия, пикс", .tooltip = "Наибольшее отклонение размытия SSR шероховатого в пикселях кадра; где нужно больше вдвое и сильнее, SSR уступает кубу", .format = "%.0f", .sliderMax = 128.0})
     // Лужи на мокром (только при wet): маска процедурным шумом в мировых
     // координатах, пятна puddleScale м, доля площади puddleAmount при полной
     // мокрости (её ведёт погода, высыхание - puddleDry с игрового времени). Середина
@@ -163,11 +179,8 @@ struct ReflectionSettings : config::Section<ReflectionSettings> {
     // светящееся тело радиуса probeLightSize м с яркостью probeLightGain (у ламп -
     // с долей по цвету, у направленных огней - по направлению на точку съёмки); с
     // грани не больше probeLightMax самых ярких, всего - rhi::kEnvMaxReflectLights
-    CONFIG_FIELD(bool, probeLights, true, {.label = "Огни в кубе", .tooltip = "Фонари и светофоры (свечения), лампы и огни машин, найденные гранями куба, - ночью их отражают мокрый асфальт, лужи, вода и краска тем же лепестком, что и куб (в самом кубе огней нет); действует с ближайшего круга граней"})
-    CONFIG_FIELD(bool, probeLamps, true, {.label = "Лампы", .tooltip = "И лампы главного вида и граней (кроме скрытых, ламп неба и трюковых ламп фар; рядом со свечением - один огонь); выключено - только свечения и машины"})
     CONFIG_FIELD(float, probeLightGain, 5.0f, {.min = 0.0, .max = kMaxProbeLightGain, .label = "Яркость огней", .tooltip = "Яркость светящегося тела (1 - белое); в луже и на лаке огонь - пятно этой яркости, на шероховатом асфальте та же энергия расплывается по лепестку и тусклее", .ui = config::Ui::Log, .format = "%.0f", .sliderMin = 1.0, .sliderMax = 2000.0})
     CONFIG_FIELD(float, probeLightSize, 0.3f, {.min = kMinProbeLightSize, .max = kMaxProbeLightSize, .label = "Размер огня, м", .tooltip = "Радиус светящегося тела огня", .format = "%.2f", .sliderMax = 2.0})
-    CONFIG_FIELD(uint32, probeLightMax, 32, {.min = 0, .max = kMaxProbeLightMax, .label = "Огней на грань", .tooltip = "Самых ярких (яркость на телесный угол тела) огней с грани, всего не больше 32; 0 - без огней"})
     // Отладка: куб не обновляется
     bool frozen {};
     // Отладка: вода - только куб, вес слоя 1
@@ -184,13 +197,12 @@ struct ReflectionSettings : config::Section<ReflectionSettings> {
     bool WaterActive() const { return Enabled() && water; }
     static bool SsrActive() { return Enabled() && gReflectionUserSettings.ssr; }
     bool PuddlesActive() const { return WetActive() && puddles; }
-    bool ProbeLightsActive() const { return Enabled() && probeLights && probeLightMax > 0; }
+    bool ProbeLightsActive() const { return Enabled() && Active().probeLights && Active().probeLightMax > 0; }
 
-    // Наборы качества: номер - уровень игрока gReflectionUserSettings.quality, значения
-    // набора - код, отличия от набора - "presets" файла
-    static std::span<const char* const> PresetNames() { return ReflectionUserSettings::kQualityNames; }
-    uint32 PresetIndex() const;
-    void ApplyPreset(uint32 index);
+    ReflectionPreset& Preset(Quality quality);
+    const ReflectionPreset& Preset(Quality quality) const;
+    // Набор уровня игрока
+    const ReflectionPreset& Active() const { return Preset(gReflectionUserSettings.quality); }
     static const char* ProxyName(Proxy proxy);
     static const char* TraverseName(Traverse traverse);
 

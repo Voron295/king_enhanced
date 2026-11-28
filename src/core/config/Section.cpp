@@ -1,7 +1,5 @@
 #include "core/config/Section.h"
 
-#include "core/Log.h"
-
 namespace config::detail {
 
 void ApplyFields(std::span<const Field* const> fields, void* owner, const Value& object, const Context& context) {
@@ -82,18 +80,6 @@ bool FindSectionPath(std::span<const Field* const> fields, const void* owner, co
         }
     }
     return false;
-}
-
-void LogPresetKeys(std::span<const Field* const> fields, const Value& object, const Context& context) {
-    if (!context.log || !object.IsObject()) {
-        return;
-    }
-    for (const Field* field : fields) {
-        if (object.Find(field->GetKey())) {
-            const Context child = context.Child(field->GetKey());
-            DebugLog("Config: %s: %s: поле набора качества, его место - %s.<набор>; пропущено", child.file.c_str(), child.path.c_str(), kPresetsKey);
-        }
-    }
 }
 
 bool IsEmptyObject(const Value& value) {

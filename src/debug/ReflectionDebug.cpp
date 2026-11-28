@@ -1,5 +1,6 @@
 #include "debug/DebugPanel.h"
 #include "debug/DebugUi.h"
+#include "debug/QualityPresetsUi.h"
 #include "game/world/EnvProbeLights.h"
 #include "game/world/EnvProbeViews.h"
 #include "graphics/FrameProfiler.h"
@@ -14,6 +15,7 @@
 #include <cmath>
 #include <cstdio>
 #include <iterator>
+#include <string>
 
 namespace {
 
@@ -61,44 +63,54 @@ void DrawBox(const Vector3& low, const Vector3& high, uint32 color) {
     }
 }
 
-void DrawQualityButtons(ReflectionSettings& s) {
-    static const char* const kLabels[] = {"Низкое", "Среднее", "Высокое", "Ультра"};
-    static const char* const kHints[]  = {
-        "Куб 64, грань за 2 кадра, дальность 150 м, без префильтра, без SSR, без огней в кубе",
-        "Куб 128, грань за кадр, дальность 250 м, префильтр 16 выборок, SSR 16 шагов без воды, резкий проход SSR в половинном разрешении, 16 огней на грань",
-        "Умолчания: куб 128, грань за кадр, дальность 300 м, префильтр 32 выборки, SSR 24 шага без воды, 32 огня на грань",
-        "Куб 256, две грани за кадр, дальность 400 м, префильтр 64 выборки, SSR 40 шагов с водой, 64 огня на грань",
-    };
-    static_assert(std::size(kLabels) == static_cast<size_t>(ReflectionUserSettings::Quality::Count));
-    ImGui::Text("Качество:");
-    for (size_t i = 0; i < std::size(kLabels); ++i) {
-        const auto quality     = static_cast<ReflectionUserSettings::Quality>(i);
-        const char* const name = ReflectionUserSettings::QualityName(quality);
-        ImGui::SameLine();
-        if (ImGui::Button(kLabels[i])) {
-            gReflectionUserSettings.ApplyQuality(quality);
-            s.SelectPreset();
-        }
-        ImGui::SetItemTooltip("%s\n(settings.json: graphics.reflections.quality=%s; отличия от набора - dev/reflections.json: presets.%s)", kHints[i], name, name);
-    }
-}
-
-void DrawProbeSettings(ReflectionSettings& s) {
+bool DrawPreset(ReflectionPreset& p) {
+    bool changed = false;
     ImGui::SeparatorText("Проба");
-    DrawQualityButtons(s);
     ImGui::Text("Сторона куба:");
     for (uint32 size : kProbeSizes) {
         ImGui::SameLine();
         char label[16];
         snprintf(label, sizeof(label), "%u", size);
-        if (ImGui::RadioButton(label, s.probeSize == size)) {
-            s.probeSize = size;
+        if (ImGui::RadioButton(label, p.probeSize == size)) {
+            p.probeSize = size;
+            changed     = true;
         }
     }
-    ImGui::SetItemTooltip("Сторона грани куба HDR в пикселях; смена - куб заново\n(dev/reflections.json: presets.<набор>.probeSize)");
-    s.DrawField(s.probeFaces);
-    s.DrawField(s.probeFar);
-    s.DrawField(s.probeDetail);
+    ImGui::SetItemTooltip("Сторона грани куба HDR в пикселях; смена - куб заново\n(%s)", p.KeyPath(p.probeSize).c_str());
+    changed |= p.DrawField(p.probeFaces);
+    changed |= p.DrawField(p.probeFar);
+    changed |= p.DrawField(p.probeDetail);
+    changed |= p.DrawField(p.probeGrass);
+    ImGui::SameLine();
+    changed |= p.DrawField(p.probeTrees);
+    changed |= p.DrawField(p.prefilter);
+    ImGui::SameLine();
+    changed |= p.DrawField(p.filterSamples);
+
+    ImGui::SeparatorText("SSR");
+    changed |= p.DrawField(p.ssrWater);
+    ImGui::SameLine();
+    changed |= p.DrawField(p.ssrHalfRes);
+    changed |= p.DrawField(p.ssrSteps);
+    changed |= p.DrawField(p.ssrMaxDistance);
+    changed |= p.DrawField(p.ssrBlurMax);
+
+    ImGui::SeparatorText("Огни");
+    changed |= p.DrawField(p.probeLights);
+    ImGui::SameLine();
+    changed |= p.DrawField(p.probeLamps);
+    changed |= p.DrawField(p.probeLightMax);
+    return changed;
+}
+
+void DrawPresets(ReflectionSettings& s) {
+    constexpr const char* kHint = "Уровень качества игрока и SSR по умолчанию для него; значения уровня - в его наборе ниже";
+    const auto apply            = [](ReflectionUserSettings::Quality quality) { gReflectionUserSettings.ApplyQuality(quality); };
+    DrawQualityPresets(s, gReflectionUserSettings, kHint, apply, DrawPreset);
+}
+
+void DrawProbeSettings(ReflectionSettings& s) {
+    ImGui::SeparatorText("Проба: общее для уровней");
     bool rooms = s.traverse == ReflectionSettings::Traverse::Rooms;
     if (ImGui::Checkbox("Обход по комнатам модулей", &rooms)) {
         s.traverse = rooms ? ReflectionSettings::Traverse::Rooms : ReflectionSettings::Traverse::Portals;
@@ -106,19 +118,12 @@ void DrawProbeSettings(ReflectionSettings& s) {
     ImGui::SetItemTooltip("Все комнаты загруженных модулей в пирамиде грани, как у теней; выключено - от комнаты камеры по порталам, как главный вид\n(dev/reflections.json: traverse=rooms)");
     s.DrawField(s.probeSea);
     ImGui::SameLine();
-    s.DrawField(s.probeGrass);
-    ImGui::SameLine();
-    s.DrawField(s.probeTrees);
-    ImGui::SameLine();
     s.DrawField(s.probeSelf);
     s.DrawField(s.probeOnPlayer);
     ImGui::SameLine();
     s.DrawField(s.probePlayerRange);
     ImGui::Checkbox("Заморозить пробу", &s.frozen);
     ImGui::SetItemTooltip("Куб не обновляется: при езде видно, как отражение держится коррекцией параллакса");
-    s.DrawField(s.prefilter);
-    ImGui::SameLine();
-    s.DrawField(s.filterSamples);
 }
 
 void DrawReflectionSettings(ReflectionSettings& s) {
@@ -190,15 +195,10 @@ void DrawReflectionSettings(ReflectionSettings& s) {
 
 void DrawProbeLightSettings(ReflectionSettings& s) {
     ImGui::SeparatorText("Огни в кубе");
-    s.DrawField(s.probeLights);
-    ImGui::SameLine();
-    s.DrawField(s.probeLamps);
-    ImGui::SameLine();
     ImGui::Checkbox("Огни в мире", &sShowLights);
     ImGui::SetItemTooltip("Сферы огней последней снятой грани (жёлтые, радиус - размер огня)");
     s.DrawField(s.probeLightGain);
     s.DrawField(s.probeLightSize);
-    s.DrawField(s.probeLightMax);
     ImGui::Text("Источников: свечений %u, ламп %u, огней машин %u; на последней грани %u", gEnvProbeLights.GetGlowCount(), gEnvProbeLights.GetLampCount(), gEnvProbeLights.GetVehicleLightCount(), static_cast<uint32>(gEnvProbeLights.GetLastLights().size()));
     ImGui::SetItemTooltip("Свечения и лампы обхода - последней снятой грани, лампы главного вида и машины - кадра; пятен на гранях - lights в строке env");
     if (sShowLights) {
@@ -214,18 +214,12 @@ void DrawScreenReflectionSettings(ReflectionSettings& s) {
     ImGui::SameLine();
     s.DrawField(s.ssrPaint);
     ImGui::SameLine();
-    s.DrawField(s.ssrWater);
-    ImGui::SameLine();
     ImGui::Checkbox("Только SSR", &s.ssrOnly);
     ImGui::SetItemTooltip("Отладка: отражение без куба - где SSR не попал, отражения нет");
-    s.DrawField(s.ssrSteps);
     s.DrawField(s.ssrThickness);
-    s.DrawField(s.ssrMaxDistance);
     s.DrawField(s.ssrRoughness);
     s.DrawField(s.ssrEdge);
     s.DrawField(s.ssrBlur);
-    s.DrawField(s.ssrBlurMax);
-    s.DrawField(s.ssrHalfRes);
     const uint32 tile = 1u << static_cast<uint32>(rhi::GBufferView::ScreenReflection);
     if (ImGui::Button("Плитка уверенности SSR")) {
         gGBufferViewMask ^= tile;
@@ -324,6 +318,7 @@ void DrawReflectionSection() {
     ReflectionSettings& s = gReflectionSettings;
     gReflectionUserSettings.DrawField(gReflectionUserSettings.enabled);
     DrawStatus();
+    DrawPresets(s);
     DrawProbeSettings(s);
     DrawReflectionSettings(s);
     DrawProbeLightSettings(s);

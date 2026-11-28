@@ -46,8 +46,7 @@ extern DisplaySettings& gDisplaySettings;
 void ResolveDisplaySettings();
 
 // Уровни теней и отражений deferred окон настроек: 0 - выключено, 1-4 - наборы
-// low, medium, high, ultra. Смена уровня ставит значения нового набора поверх
-// прежних, тот же уровень ничего не меняет
+// low, medium, high, ultra; новый уровень отражений ставит SSR по умолчанию для него
 int32 GetShadowLevel();
 int32 GetReflectionLevel();
 void ApplyShadowLevel(int32 level);

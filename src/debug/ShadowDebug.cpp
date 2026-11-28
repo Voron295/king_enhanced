@@ -1,5 +1,6 @@
 #include "debug/DebugPanel.h"
 #include "debug/DebugUi.h"
+#include "debug/QualityPresetsUi.h"
 #include "game/world/CascadeShadows.h"
 #include "game/world/ShadowViews.h"
 #include "graphics/FrameProfiler.h"
@@ -12,6 +13,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <iterator>
+#include <string>
 
 namespace {
 
@@ -118,8 +120,8 @@ constexpr FilterChoice kFilterChoices[] = {
 };
 static_assert(std::size(kFilterChoices) == static_cast<size_t>(ShadowFilter::Count));
 
-// Выбор фильтра края; key - ключ раздела shadows
-bool FilterCombo(const char* label, ShadowFilter& filter, const char* key) {
+// Выбор фильтра края; where - файл и путь ключа
+bool FilterCombo(const char* label, ShadowFilter& filter, const std::string& where) {
     bool changed = false;
     ImGui::SetNextItemWidth(ImGui::GetFontSize() * kSliderWidth);
     if (ImGui::BeginCombo(label, kFilterChoices[static_cast<size_t>(filter)].mName)) {
@@ -129,19 +131,19 @@ bool FilterCombo(const char* label, ShadowFilter& filter, const char* key) {
                 filter  = value;
                 changed = true;
             }
-            ImGui::SetItemTooltip("%s\n(dev/shadows.json: %s=%s)", kFilterChoices[i].mHint, key, ShadowSettings::FilterName(value));
+            ImGui::SetItemTooltip("%s\n(%s=%s)", kFilterChoices[i].mHint, where.c_str(), ShadowSettings::FilterName(value));
         }
         ImGui::EndCombo();
     }
-    ImGui::SetItemTooltip("Фильтр края тени: %s\n(dev/shadows.json: %s)", kFilterChoices[static_cast<size_t>(filter)].mHint, key);
+    ImGui::SetItemTooltip("Фильтр края тени: %s\n(%s)", kFilterChoices[static_cast<size_t>(filter)].mHint, where.c_str());
     return changed;
 }
 
 // Ползунок разноса сетки или радиуса диска; у PCF и одной выборки не действует
-bool FilterRadius(ShadowSettings& s, float& radius, ShadowFilter filter) {
+bool FilterRadius(ShadowPreset& p, float& radius, ShadowFilter filter) {
     const bool used = filter == ShadowFilter::Grid4 || filter == ShadowFilter::Grid9 || filter == ShadowFilter::Disk;
     ImGui::BeginDisabled(!used);
-    const bool changed = s.DrawField(radius);
+    const bool changed = p.DrawField(radius);
     ImGui::EndDisabled();
     return changed;
 }
@@ -243,10 +245,11 @@ void DrawCascadeTable() {
     }
 }
 
-bool DrawCascadeSettings(ShadowSettings& s) {
-    ImGui::SeparatorText("Каскады солнца и луны");
-    bool changed = s.DrawField(s.cascadeCount);
-    int32 size   = s.cascadeSize >= 4096 ? 2 : (s.cascadeSize >= 2048 ? 1 : 0);
+// Каскады набора: число, слой, дальность и границы, фильтры солнца и луны
+bool DrawPresetCascades(ShadowPreset& p) {
+    ImGui::SeparatorText("Каскады");
+    bool changed = p.DrawField(p.cascadeCount);
+    int32 size   = p.cascadeSize >= 4096 ? 2 : (p.cascadeSize >= 2048 ? 1 : 0);
     ImGui::Text("Слой:");
     ImGui::SameLine();
     changed |= ImGui::RadioButton("1024##cascade", &size, 0);
@@ -254,9 +257,40 @@ bool DrawCascadeSettings(ShadowSettings& s) {
     changed |= ImGui::RadioButton("2048##cascade", &size, 1);
     ImGui::SameLine();
     changed |= ImGui::RadioButton("4096##cascade", &size, 2);
-    ImGui::SetItemTooltip("Сторона слоя каскада D32F\n(dev/shadows.json: presets.<набор>.cascadeSize)");
-    s.cascadeSize = size == 2 ? 4096 : (size == 1 ? 2048 : 1024);
-    int32 center  = s.cascadeCenter == ShadowSettings::CascadeCenter::Camera ? 1 : 0;
+    ImGui::SetItemTooltip("Сторона слоя каскада D32F\n(%s)", p.KeyPath(p.cascadeSize).c_str());
+    p.cascadeSize = size == 2 ? 4096 : (size == 1 ? 2048 : 1024);
+    changed |= p.DrawField(p.cascadeDistance);
+    changed |= p.DrawField(p.cascadeManualSplits);
+    const uint32 splits = p.cascadeCount > 0 ? p.cascadeCount - 1 : 0;
+    if (p.cascadeManualSplits) {
+        const std::string hint = "Дальняя граница каскада: радиус сферы вокруг машины (камеры) или глубина вида главной камеры - по выбору центра. Сдвиг ползунка границы \"авто\" делает её и все прежние ручными\n(" + p.KeyPath(p.cascadeSplits) + ")";
+        for (uint32 i = 0; i < splits; ++i) {
+            const bool manual = i < p.cascadeSplitCount;
+            char label[48];
+            std::snprintf(label, sizeof(label), manual ? "Граница %u, м" : "Граница %u, м (авто)", i + 1);
+            if (SliderFloat(label, &p.cascadeSplits[i], ShadowSettings::kMinSplitGap, ShadowSettings::kMaxSplit, "%.1f", hint.c_str(), ImGuiSliderFlags_Logarithmic)) {
+                p.cascadeSplitCount = std::max(p.cascadeSplitCount, i + 1);
+                changed             = true;
+            }
+        }
+    }
+    if (!p.cascadeManualSplits || p.cascadeSplitCount < splits) {
+        changed |= p.DrawField(p.cascadeLambda);
+    }
+    changed |= p.DrawField(p.cascadeBlend);
+    changed |= p.DrawField(p.cascadeCasterReach);
+    changed |= FilterCombo("Фильтр солнца", p.cascadeFilter, p.KeyPath(p.cascadeFilter));
+    changed |= FilterRadius(p, p.cascadePcfRadius, p.cascadeFilter);
+    changed |= FilterCombo("Фильтр луны", p.moonFilter, p.KeyPath(p.moonFilter));
+    changed |= FilterRadius(p, p.moonPcfRadius, p.moonFilter);
+    changed |= p.DrawField(p.cascadeStagger);
+    return changed;
+}
+
+bool DrawCascadeSettings(ShadowSettings& s) {
+    ImGui::SeparatorText("Каскады солнца и луны");
+    bool changed = false;
+    int32 center = s.cascadeCenter == ShadowSettings::CascadeCenter::Camera ? 1 : 0;
     ImGui::Text("Центр:");
     ImGui::SameLine();
     changed |= ImGui::RadioButton("Машина игрока##cascadecenter", &center, 0);
@@ -268,37 +302,13 @@ bool DrawCascadeSettings(ShadowSettings& s) {
     if (center == 0) {
         changed |= s.DrawField(s.cascadePlayerRange);
     }
-    changed |= s.DrawField(s.cascadeDistance);
     changed |= s.DrawField(s.cascadeFogLimit);
-    changed |= s.DrawField(s.cascadeManualSplits);
-    const uint32 splits = s.cascadeCount > 0 ? s.cascadeCount - 1 : 0;
-    if (s.cascadeManualSplits) {
-        for (uint32 i = 0; i < splits; ++i) {
-            const bool manual = i < s.cascadeSplitCount;
-            char label[48];
-            std::snprintf(label, sizeof(label), manual ? "Граница %u, м" : "Граница %u, м (авто)", i + 1);
-            if (SliderFloat(label, &s.cascadeSplits[i], ShadowSettings::kMinSplitGap, ShadowSettings::kMaxSplit, "%.1f", "Дальняя граница каскада: радиус сферы вокруг машины (камеры) или глубина вида главной камеры - по выбору центра. Сдвиг ползунка границы \"авто\" делает её и все прежние ручными\n(dev/shadows.json: cascadeSplits)", ImGuiSliderFlags_Logarithmic)) {
-                s.cascadeSplitCount = std::max(s.cascadeSplitCount, i + 1);
-                changed             = true;
-            }
-        }
-    }
-    if (!s.cascadeManualSplits || s.cascadeSplitCount < splits) {
-        changed |= s.DrawField(s.cascadeLambda);
-    }
-    changed |= s.DrawField(s.cascadeBlend);
-    changed |= s.DrawField(s.cascadeCasterReach);
     changed |= s.DrawField(s.cascadeDepthBias);
     changed |= s.DrawField(s.cascadeSlopeBias);
     changed |= s.DrawField(s.cascadeNormalBias);
-    changed |= FilterCombo("Фильтр солнца", s.cascadeFilter, "cascadeFilter");
-    changed |= FilterRadius(s, s.cascadePcfRadius, s.cascadeFilter);
     changed |= s.DrawField(s.moonShadows);
-    changed |= FilterCombo("Фильтр луны", s.moonFilter, "moonFilter");
-    changed |= FilterRadius(s, s.moonPcfRadius, s.moonFilter);
     changed |= s.DrawField(s.cascadeKernelMeters);
     changed |= s.DrawField(s.terrainShadows);
-    changed |= s.DrawField(s.cascadeStagger);
     changed |= s.DrawField(s.sunMinBrightness);
     changed |= s.DrawField(s.sunFullBrightness);
     changed |= s.DrawField(s.horizonFadeHigh);
@@ -426,30 +436,29 @@ void DrawSourceTable() {
     }
 }
 
-// Уровни качества: атлас, теневые источники, тени чужих фар, каскады, фильтры
-bool DrawQualityButtons(ShadowSettings& s) {
-    static const char* const kLabels[] = {"Низкое", "Среднее", "Высокое", "Ультра"};
-    static const char* const kHints[]  = {
-        "Атлас 2048, 2 теневых источника, без чужих фар; 2 каскада 1024 на 200 м; PCF 3x3 (луна 5x5)",
-        "Атлас 2048, 4 теневых источника; 3 каскада 2048 на 300 м; PCF 5x5 (луна 7x7)",
-        "Умолчания: атлас 4096, 6 теневых источников; 3 каскада 2048 на 500 м; PCF 5x5 (луна 7x7)",
-        "Атлас 4096, 8 теневых источников; 4 каскада 4096 на 800 м, все каждый кадр; PCF 7x7",
-    };
-    static_assert(std::size(kLabels) == static_cast<size_t>(ShadowUserSettings::Quality::Count));
-    bool changed = false;
-    ImGui::Text("Качество:");
-    for (size_t i = 0; i < std::size(kLabels); ++i) {
-        const auto quality     = static_cast<ShadowUserSettings::Quality>(i);
-        const char* const name = ShadowUserSettings::QualityName(quality);
-        ImGui::SameLine();
-        if (ImGui::Button(kLabels[i])) {
-            gShadowUserSettings.quality = quality;
-            s.SelectPreset();
-            changed = true;
-        }
-        ImGui::SetItemTooltip("%s\n(settings.json: graphics.shadows.quality=%s; отличия от набора - dev/shadows.json: presets.%s)", kHints[i], name, name);
-    }
+bool DrawPreset(ShadowPreset& p) {
+    ImGui::SeparatorText("Фары и прожекторы");
+    bool changed = p.DrawField(p.remoteShadows);
+    changed |= p.DrawField(p.spotShadows);
+    int32 atlas = p.atlasSize >= 4096 ? 1 : 0;
+    ImGui::Text("Атлас:");
+    ImGui::SameLine();
+    changed |= ImGui::RadioButton("2048", &atlas, 0);
+    ImGui::SameLine();
+    changed |= ImGui::RadioButton("4096", &atlas, 1);
+    ImGui::SetItemTooltip("Сторона атласа карт D32F: карта фары игрока - половина ширины и четверть высоты\n(%s)", p.KeyPath(p.atlasSize).c_str());
+    p.atlasSize = atlas != 0 ? 4096 : 2048;
+    changed |= FilterCombo("Фильтр фар", p.filter, p.KeyPath(p.filter));
+    changed |= FilterRadius(p, p.pcfRadius, p.filter);
+    changed |= p.DrawField(p.diskSamples);
+    changed |= DrawPresetCascades(p);
     return changed;
+}
+
+bool DrawPresets(ShadowSettings& s) {
+    constexpr const char* kHint = "Уровень качества игрока; значения уровня - в его наборе ниже";
+    const auto apply            = [](ShadowUserSettings::Quality quality) { gShadowUserSettings.quality = quality; };
+    return DrawQualityPresets(s, gShadowUserSettings, kHint, apply, DrawPreset);
 }
 
 // Пятна-тени оригинала и затенение отражения неба на воде
@@ -491,17 +500,7 @@ void DrawShadowSection() {
     bool changed      = false;
     changed |= gShadowUserSettings.DrawField(gShadowUserSettings.enabled);
     changed |= s.DrawField(s.playerHeadlights);
-    changed |= s.DrawField(s.remoteShadows);
-    changed |= s.DrawField(s.spotShadows);
-    int32 atlas = s.atlasSize >= 4096 ? 1 : 0;
-    ImGui::Text("Атлас:");
-    ImGui::SameLine();
-    changed |= ImGui::RadioButton("2048", &atlas, 0);
-    ImGui::SameLine();
-    changed |= ImGui::RadioButton("4096", &atlas, 1);
-    ImGui::SetItemTooltip("Сторона атласа карт D32F: карта фары игрока - половина ширины и четверть высоты\n(dev/shadows.json: presets.<набор>.atlasSize)");
-    s.atlasSize = atlas != 0 ? 4096 : 2048;
-    changed |= DrawQualityButtons(s);
+    changed |= DrawPresets(s);
     changed |= s.DrawField(s.twoSided);
     changed |= s.DrawField(s.treesMainView);
 
@@ -513,9 +512,6 @@ void DrawShadowSection() {
     changed |= s.DrawField(s.spotNearPlane);
 
     ImGui::SeparatorText("Мягкость");
-    changed |= FilterCombo("Фильтр фар", s.filter, "filter");
-    changed |= FilterRadius(s, s.pcfRadius, s.filter);
-    changed |= s.DrawField(s.diskSamples);
     changed |= s.DrawField(s.kernelNormalBias);
     changed |= s.DrawField(s.fadeTime);
 

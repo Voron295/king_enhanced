@@ -780,9 +780,9 @@ void DeferredRenderer::FillScreenReflection(rhi::SsrConstants& out, bool availab
     const ReflectionSettings& s = gReflectionSettings;
     out                         = mSsrView;
     out.target[3]               = available ? 1.0f : 0.0f;
-    out.params[0]               = static_cast<float>(s.ssrSteps);
+    out.params[0]               = static_cast<float>(s.Active().ssrSteps);
     out.params[1]               = s.ssrThickness;
-    out.params[2]               = s.ssrMaxDistance;
+    out.params[2]               = s.Active().ssrMaxDistance;
     out.params[3]               = s.ssrRoughness;
     out.fade[0]                 = s.ssrEdge;
     out.fade[1]                 = s.ssrBlur;
@@ -790,7 +790,7 @@ void DeferredRenderer::FillScreenReflection(rhi::SsrConstants& out, bool availab
 }
 
 void DeferredRenderer::FillScreenReflectionBlur(float* out) const {
-    out[0] = gReflectionSettings.ssrBlurMax;
+    out[0] = gReflectionSettings.Active().ssrBlurMax;
     out[1] = mSsrTraceLevels > 0 ? static_cast<float>(mSsrTraceLevels - 1) : 0.0f;
     out[2] = static_cast<float>(std::max(mSsrTraceStep, 1u));
     out[3] = SsrTraceOf(gScene3D.GetFrameSerial()) ? 1.0f : 0.0f;
@@ -908,7 +908,7 @@ bool DeferredRenderer::PrepareScreenReflectionTrace() {
     if (!mSsrTracePipeline.IsValid() || mSsrTraceFailed || !SsrCopyOf(gScene3D.GetFrameSerial())) {
         return false;
     }
-    const uint32 step = s.ssrHalfRes ? kSsrHalfStep : 1;
+    const uint32 step = s.Active().ssrHalfRes ? kSsrHalfStep : 1;
     if (mSsrTraceTarget.IsValid() && mSsrTraceStep != step) {
         ReleaseScreenReflectionTrace();
     }
@@ -1058,7 +1058,7 @@ void DeferredRenderer::BindWaterReflections() {
     // G-проход берёт копию только прошлого кадра: копия многокадровой давности (были
     // кадры без deferred) уже чужая
     const uint32 serial = gScene3D.GetFrameSerial();
-    const bool screen   = cube && s.ssrWater && s.SsrActive() && SsrCopyOf(late ? serial : serial - 1);
+    const bool screen   = cube && s.Active().ssrWater && s.SsrActive() && SsrCopyOf(late ? serial : serial - 1);
     if (!mWaterUploaded || mWaterUploadedLate != late || mWaterUploadedCube != cube) {
         rhi::SceneWaterConstants* const c = static_cast<rhi::SceneWaterConstants*>(mDevice->MapBuffer(mWaterConstants, 0, sizeof(rhi::SceneWaterConstants), rhi::MapMode::Discard));
         if (!c) {

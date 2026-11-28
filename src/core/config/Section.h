@@ -3,7 +3,6 @@
 
 #include <algorithm>
 #include <cassert>
-#include <concepts>
 #include <memory>
 #include <span>
 #include <string_view>
@@ -19,18 +18,6 @@ enum class Scope : uint8 {
     User,
 };
 
-// Раздел с наборами качества: набор выбирает уровень игрока из другого раздела
-// (PresetIndex), значения набора задаёт код (ApplyPreset), отличия от набора хранятся
-// в объекте "presets" файла раздела под именем набора
-template <class T>
-concept HasPresets = requires(T& t, const T& c) {
-    { c.PresetIndex() } -> std::convertible_to<uint32>;
-    t.ApplyPreset(uint32 {});
-    { T::PresetNames() } -> std::convertible_to<std::span<const char* const>>;
-};
-
-inline constexpr const char kPresetsKey[] = "presets";
-
 namespace detail {
 
 // Значения ключей object поверх полей owner; ключи без поля и поля без ключа не трогаются
@@ -44,8 +31,6 @@ const Field* FindField(std::span<const Field* const> fields, const void* owner, 
 // Одно поле; context - путь владельца
 bool DrawOne(const Field* field, void* owner, const Context& context);
 bool FindSectionPath(std::span<const Field* const> fields, const void* owner, const void* target, TypeKey type, std::string& path);
-// Ключи полей набора вне "presets" пропускаются, в журнал - строка
-void LogPresetKeys(std::span<const Field* const> fields, const Value& object, const Context& context);
 bool IsEmptyObject(const Value& value);
 // Файл и путь раздела из реестра (вложенного - внутри корня); не из реестра - пустые
 Context ContextOf(const void* instance, TypeKey type);
@@ -65,9 +50,9 @@ ButtonAction DrawSectionButtons(std::span<const void* const> parts);
 // умолчанием и описание для файла и панели. Base - структура настроек, от которой
 // наследуется T: её поля идут первыми.
 //
-// Отсчёт значений - T::MakeBaseline(), если он есть, у раздела с наборами - умолчания с
-// текущим набором, иначе T{}: при записи в файл попадают только отличия от отсчёта,
-// ключа нет - значение отсчёта. T::Sanitize(), если он есть, зовётся после загрузки и правки
+// Отсчёт значений - T::MakeBaseline(), если он есть, иначе T{}: при записи в файл
+// попадают только отличия от отсчёта, ключа нет - значение отсчёта. T::Sanitize(),
+// если он есть, зовётся после загрузки и правки
 template <class T, Scope S = Scope::Dev, class Base = SectionTag>
 class Section : public Base {
 public:
@@ -79,78 +64,22 @@ public:
         return sFields;
     }
 
-    // Поля, значения которых зависят от набора качества; без наборов - пусто
-    static std::span<const Field* const> PresetFields() {
-        static const std::vector<const Field*> sFields = SplitFields(true);
-        return sFields;
-    }
-
-    static std::span<const Field* const> PlainFields() {
-        static const std::vector<const Field*> sFields = SplitFields(false);
-        return sFields;
-    }
-
     // Отсчёт берётся по значениям файла: например, по уровню качества в нём
     void Load(const Value& object, const Context& context) {
         T probe {};
         detail::ApplyFields(Fields(), &probe, object, context.Quiet());
         T result = probe.Baseline();
-        if constexpr (HasPresets<T>) {
-            detail::ApplyFields(PlainFields(), &result, object, context);
-            detail::LogPresetKeys(PresetFields(), object, context);
-            const Value* const presets = object.IsObject() ? object.Find(kPresetsKey) : nullptr;
-            PresetStore()              = presets && presets->IsObject() ? *presets : Value::MakeObject();
-            const uint32 index         = result.PresetIndex();
-            if (const Value* const patch = PresetPatch(index)) {
-                detail::ApplyFields(PresetFields(), &result, *patch, context.Child(kPresetsKey).Child(T::PresetNames()[index]));
-            }
-        } else {
-            detail::ApplyFields(Fields(), &result, object, context);
-        }
+        detail::ApplyFields(Fields(), &result, object, context);
         detail::CopyFields(Fields(), &Get(), &result);
         SanitizeIfAny();
     }
 
     void Save(Value& object) const {
         const T base = Baseline();
-        if constexpr (HasPresets<T>) {
-            detail::StoreFields(PlainFields(), &Get(), &base, object);
-            for (const Field* field : PresetFields()) {
-                object.Erase(field->GetKey());
-            }
-            Value& presets = object.Slot(kPresetsKey);
-            if (!presets.IsObject()) {
-                presets = Value::MakeObject();
-            }
-            const char* const name = T::PresetNames()[Get().PresetIndex()];
-            Value& patch           = presets.Slot(name);
-            detail::StoreFields(PresetFields(), &Get(), &base, patch);
-            if (detail::IsEmptyObject(patch)) {
-                presets.Erase(name);
-            }
-            PresetStore() = presets;
-            if (detail::IsEmptyObject(presets)) {
-                object.Erase(kPresetsKey);
-            }
-        } else {
-            detail::StoreFields(Fields(), &Get(), &base, object);
-        }
+        detail::StoreFields(Fields(), &Get(), &base, object);
     }
 
-    // Значения текущего набора на поля набора: код, поверх - отличия набора из файла;
-    // прочие поля не меняются
-    void SelectPreset() {
-        static_assert(HasPresets<T>, "SelectPreset: у раздела нет наборов");
-        const T base = Baseline();
-        detail::CopyFields(PresetFields(), &Get(), &base);
-        if (const Value* const patch = PresetPatch(Get().PresetIndex())) {
-            detail::ApplyFields(PresetFields(), &Get(), *patch, Context {}.Quiet());
-        }
-        SanitizeIfAny();
-    }
-
-    // Отсчёт умолчаний T{} (уровень набора - по умолчанию T или по выбору игрока, профили
-    // погоды - из файлов оригинала); файл не меняется
+    // Отсчёт умолчаний T{} (профили погоды - из файлов оригинала); файл не меняется
     void ResetToDefaults() {
         const T defaults = T {}.Baseline();
         detail::CopyFields(Fields(), &Get(), &defaults);
@@ -160,10 +89,6 @@ public:
     T Baseline() const {
         if constexpr (requires(const T& t) { t.MakeBaseline(); }) {
             return Get().MakeBaseline();
-        } else if constexpr (HasPresets<T>) {
-            T base {};
-            base.ApplyPreset(Get().PresetIndex());
-            return base;
         } else {
             return T {};
         }
@@ -179,7 +104,7 @@ public:
         bool changed = false;
         for (const Field* field : Fields()) {
             if (field->GetMeta().ui != Ui::Hidden) {
-                changed |= detail::DrawOne(field, &Get(), FieldOwnerContext(field));
+                changed |= detail::DrawOne(field, &Get(), OwnContext());
             }
         }
         if (changed) {
@@ -197,7 +122,7 @@ public:
         if (!field) {
             return false;
         }
-        const bool changed = detail::DrawOne(field, &Get(), FieldOwnerContext(field));
+        const bool changed = detail::DrawOne(field, &Get(), OwnContext());
         if (changed) {
             SanitizeIfAny();
         }
@@ -215,6 +140,15 @@ public:
         (also.ResetToDefaults(), ...);
         ResetToDefaults();
         return true;
+    }
+
+    // Файл и путь ключа поля для подсказок ручных панелей ("config/dev/shadows.json: ultra.atlasSize")
+    template <class V>
+    std::string KeyPath(const V& member) const {
+        const Field* const field = FindField(Get(), member);
+        assert(field && "KeyPath: поле не объявлено через CONFIG_FIELD");
+        const Context context = field ? OwnContext().Child(field->GetKey()) : OwnContext();
+        return context.path.empty() ? context.file : context.file + ": " + context.path;
     }
 
     static void CopyFields(T& to, const T& from) { detail::CopyFields(Fields(), &to, &from); }
@@ -236,31 +170,8 @@ private:
     T& Get() { return static_cast<T&>(*this); }
     const T& Get() const { return static_cast<const T&>(*this); }
 
-    // Путь в файле, к которому добавляется ключ поля: у поля набора - presets.<набор>
-    Context FieldOwnerContext(const Field* field) const {
-        const Context context = detail::ContextOf(&Get(), TypeKeyOf<T>());
-        if constexpr (HasPresets<T>) {
-            if (std::find(PresetFields().begin(), PresetFields().end(), field) != PresetFields().end()) {
-                return context.Child(kPresetsKey).Child(T::PresetNames()[Get().PresetIndex()]);
-            }
-        }
-        return context;
-    }
-
-    // Объект "presets" файла: отличия всех наборов, не только текущего
-    static Value& PresetStore() {
-        static Value sStore = Value::MakeObject();
-        return sStore;
-    }
-
-    static const Value* PresetPatch(uint32 index) {
-        if constexpr (HasPresets<T>) {
-            const Value* const patch = PresetStore().Find(T::PresetNames()[index]);
-            return patch && patch->IsObject() ? patch : nullptr;
-        } else {
-            return nullptr;
-        }
-    }
+    // Путь раздела в файле, к которому добавляется ключ поля
+    Context OwnContext() const { return detail::ContextOf(&Get(), TypeKeyOf<T>()); }
 
     static std::vector<const Field*> BuildFields() {
         std::vector<const Field*> fields;
@@ -275,25 +186,6 @@ private:
         std::stable_sort(own.begin(), own.end(), [](const Field* a, const Field* b) { return a->GetLine() < b->GetLine(); });
         fields.insert(fields.end(), own.begin(), own.end());
         return fields;
-    }
-
-    static std::vector<const Field*> SplitFields(bool preset) {
-        std::vector<const Field*> result;
-        for (const Field* field : Fields()) {
-            bool varies = false;
-            if constexpr (HasPresets<T>) {
-                const T defaults {};
-                for (uint32 i = 0; i < T::PresetNames().size(); ++i) {
-                    T variant {};
-                    variant.ApplyPreset(i);
-                    varies |= !field->Equal(&variant, &defaults);
-                }
-            }
-            if (varies == preset) {
-                result.push_back(field);
-            }
-        }
-        return result;
     }
 };
 

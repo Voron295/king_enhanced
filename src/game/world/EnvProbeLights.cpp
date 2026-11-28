@@ -93,7 +93,7 @@ bool EnvProbeLights::IsListed(const std::vector<Source>& list, const BlockLamp* 
 
 void EnvProbeLights::AddLamp(const BlockLamp* lamp, const Vector3& position, const Vector3& direction, bool face) {
     const LightData& light = lamp->mLight;
-    if (!mCollecting || !gReflectionSettings.probeLamps || lamp->mHidden || !lamp->mEmitsLight || lamp->mKeepScoped || lamp->mVehicleHeadlight) {
+    if (!mCollecting || !gReflectionSettings.Active().probeLamps || lamp->mHidden || !lamp->mEmitsLight || lamp->mKeepScoped || lamp->mVehicleHeadlight) {
         return;
     }
     if (light.mType != LightData::kTypePoint && light.mType != LightData::kTypeSpot) {
@@ -299,7 +299,7 @@ EnvFaceLights EnvProbeLights::Gather(const Vector3& origin, float ground, float 
     }
     result.mLights    = mOut.data();
     result.mCount     = static_cast<uint32>(mOut.size());
-    result.mMaxLights = gReflectionSettings.probeLightMax;
+    result.mMaxLights = gReflectionSettings.Active().probeLightMax;
     return result;
 }
 

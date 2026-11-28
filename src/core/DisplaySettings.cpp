@@ -4,8 +4,6 @@
 #include "core/StringCompare.h"
 #include "core/UserSettings.h"
 #include "graphics/RenderSettings.h"
-#include "graphics/frame/ReflectionSettings.h"
-#include "graphics/frame/ShadowSettings.h"
 
 #include <SDL3/SDL_platform.h>
 #include <algorithm>
@@ -48,9 +46,9 @@ int32 QualityLevel(const User& user) {
     return user.enabled ? static_cast<int32>(user.quality) + 1 : 0;
 }
 
-// Новый уровень ставит значения своего набора на поля набора dev, SSR отражений - по уровню
-template <class User, class Dev>
-void ApplyQualityLevel(User& user, Dev& dev, int32 level) {
+// SSR отражений при смене уровня - по уровню
+template <class User>
+void ApplyQualityLevel(User& user, int32 level) {
     user.enabled = level > 0;
     if (level > 0 && level <= kQualityLevels) {
         const auto quality = static_cast<typename User::Quality>(level - 1);
@@ -60,10 +58,8 @@ void ApplyQualityLevel(User& user, Dev& dev, int32 level) {
             } else {
                 user.quality = quality;
             }
-            dev.SelectPreset();
         }
     }
-    dev.Sanitize();
 }
 
 } // namespace
@@ -129,11 +125,11 @@ int32 GetReflectionLevel() {
 }
 
 void ApplyShadowLevel(int32 level) {
-    ApplyQualityLevel(gShadowUserSettings, gShadowSettings, level);
+    ApplyQualityLevel(gShadowUserSettings, level);
 }
 
 void ApplyReflectionLevel(int32 level) {
-    ApplyQualityLevel(gReflectionUserSettings, gReflectionSettings, level);
+    ApplyQualityLevel(gReflectionUserSettings, level);
 }
 
 bool RunDisplayDialog(const char* commandLine) {

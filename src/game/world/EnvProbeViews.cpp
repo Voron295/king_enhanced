@@ -142,7 +142,7 @@ void EnvProbeViews::BeginFrame() {
         return;
     }
     // Замороженный готовый куб Render не пересоздаёт и при другой стороне
-    const bool keep = gReflectionUserSettings.enabled && (size == s.probeSize || (s.frozen && gEnvProbe.IsReady()));
+    const bool keep = gReflectionUserSettings.enabled && (size == s.Active().probeSize || (s.frozen && gEnvProbe.IsReady()));
     if (!keep) {
         gEnvProbe.Release();
         mSize     = 0;
@@ -151,8 +151,9 @@ void EnvProbeViews::BeginFrame() {
 }
 
 void EnvProbeViews::Render(SceneElement* game) {
-    ReflectionSettings& s = gReflectionSettings;
-    const bool usable     = game && game->mRenderer && game->mIniParams && game->mGameModules && game->mCurrentRoom && game->mCurrentRoom->GetRoom() && gFrameRenderer.InGBufferPhase() && !gFrameRenderer.InOffscreenView();
+    ReflectionSettings& s          = gReflectionSettings;
+    const ReflectionPreset& preset = s.Active();
+    const bool usable              = game && game->mRenderer && game->mIniParams && game->mGameModules && game->mCurrentRoom && game->mCurrentRoom->GetRoom() && gFrameRenderer.InGBufferPhase() && !gFrameRenderer.InOffscreenView();
     if (!usable || !gReflectionUserSettings.enabled || !gEnvProbe.IsAvailable()) {
         return;
     }
@@ -167,7 +168,7 @@ void EnvProbeViews::Render(SceneElement* game) {
         gEnvProbe.MarkFresh(false);
         return;
     }
-    if (!gEnvProbe.Prepare(s.probeSize) || !PrepareRenderer(game)) {
+    if (!gEnvProbe.Prepare(preset.probeSize) || !PrepareRenderer(game)) {
         return;
     }
     // Точка съёмки: центр машины игрока, пока камера рядом с ней, иначе камера
@@ -206,7 +207,7 @@ void EnvProbeViews::Render(SceneElement* game) {
         faces     = EnvProbe::kFaces;
     } else {
         const float lagFaces = 2.0f * EnvProbe::kFaces * step / kMaxLag;
-        mFaceBudget          = std::min(mFaceBudget + std::max(s.probeFaces, lagFaces), static_cast<float>(EnvProbe::kFaces));
+        mFaceBudget          = std::min(mFaceBudget + std::max(preset.probeFaces, lagFaces), static_cast<float>(EnvProbe::kFaces));
         faces                = static_cast<uint32>(mFaceBudget);
         mFaceBudget -= static_cast<float>(faces);
     }
@@ -218,7 +219,7 @@ void EnvProbeViews::Render(SceneElement* game) {
     mParams.mNext = nullptr;
     // Детализация - доля детализации главного вида
     const int32 mainDetail = std::clamp(kFullDetail - game->mIniParams->mDetailLevel, 0, kFullDetail);
-    mParams.mDetailLevel   = kFullDetail - mainDetail * s.probeDetail / kFullDetail;
+    mParams.mDetailLevel   = kFullDetail - mainDetail * preset.probeDetail / kFullDetail;
     // Сетка рельефа главного вида уточнена только в клине его камеры: у граней своя,
     // у точки съёмки первой грани кадра
     const Vector3 terrainPoint = mNextFace == 0 ? camera : mPending.mPosition;
@@ -246,7 +247,7 @@ void EnvProbeViews::Render(SceneElement* game) {
         env.mLights += gEnvProbe.StoreFace(mNextFace, capture.mProjection._33, capture.mProjection._43, list);
         if (++mNextFace == EnvProbe::kFaces) {
             const uint64 filterStart = platform::PerfCounter();
-            gEnvProbe.Complete(mPending, s.prefilter ? s.filterSamples : 0);
+            gEnvProbe.Complete(mPending, preset.prefilter ? preset.filterSamples : 0);
             rhi::gFrameCounters.mEnv.mFilterTicks += platform::PerfCounter() - filterStart;
             mNextFace = 0;
             mAge      = 0;
@@ -335,7 +336,7 @@ SceneViewCapture EnvProbeViews::RenderFace(SceneElement* game, uint32 face) {
 }
 
 float EnvProbeViews::FaceFarPlane() const {
-    return std::min(gReflectionSettings.probeFar, static_cast<float>(mParams.mFarPlane));
+    return std::min(gReflectionSettings.Active().probeFar, static_cast<float>(mParams.mFarPlane));
 }
 
 void EnvProbeViews::Shutdown() {

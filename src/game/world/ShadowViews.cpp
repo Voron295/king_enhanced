@@ -83,7 +83,7 @@ ShadowFrustum BeamFrustum(const VehicleLight& light, const BeamShape& s, const R
     const float stretch    = 1.0f / std::max(std::min(nearTop, nearBottom), 0.1f);
     const float width      = static_cast<float>(std::max(region.Width(), 1));
     const float height     = static_cast<float>(std::max(region.bottom - region.top, 1));
-    const float margin     = ShadowSettings::FilterReach(gShadowSettings.filter, gShadowSettings.pcfRadius) + kFrustumMarginTexels;
+    const float margin     = ShadowSettings::FilterReach(gShadowSettings.Active().filter, gShadowSettings.Active().pcfRadius) + kFrustumMarginTexels;
     ShadowFrustum frustum;
     frustum.mCamera.right = axes.mRight;
     frustum.mCamera.front = axis;
@@ -108,7 +108,7 @@ ShadowFrustum SpotFrustum(const rhi::DeferredLightConstants& light, const Rect& 
     const Vector3 up         = (reference - dir * reference.Dot(dir)).Normalized();
     const float half         = acosf(std::clamp(light.spot[1], -1.0f, 1.0f));
     const float size         = static_cast<float>(std::max(region.Width(), 1));
-    const float margin       = ShadowSettings::FilterReach(gShadowSettings.filter, gShadowSettings.pcfRadius) + kFrustumMarginTexels;
+    const float margin       = ShadowSettings::FilterReach(gShadowSettings.Active().filter, gShadowSettings.Active().pcfRadius) + kFrustumMarginTexels;
     ShadowFrustum frustum;
     frustum.mCamera.right = dir.Cross(up);
     frustum.mCamera.front = dir;
@@ -317,7 +317,7 @@ void ShadowViews::Release(ShadowSource& source) {
 // продержался kMinHoldTime; источник вне кадра отдаёт место сам
 void ShadowViews::Select(bool enabled) {
     const ShadowSettings& s = gShadowSettings;
-    const uint32 limit      = enabled ? s.spotShadows : 0;
+    const uint32 limit      = enabled ? s.Active().spotShadows : 0;
     uint32 playerHeld       = 0;
     for (uint32 slot = 0; slot < kPlayerBeams; ++slot) {
         for (Offer& offer : mOffers) {
@@ -332,7 +332,7 @@ void ShadowViews::Select(bool enabled) {
             break;
         }
     }
-    const uint32 places = enabled && s.remoteShadows ? limit - std::min(limit, playerHeld) : 0;
+    const uint32 places = enabled && s.Active().remoteShadows ? limit - std::min(limit, playerHeld) : 0;
     uint32 held         = 0;
     for (const ShadowSource& source : mSources) {
         held += source.mActive && source.mHeld && source.mKind != ShadowSourceKind::PlayerBeam ? 1 : 0;
