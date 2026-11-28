@@ -124,7 +124,9 @@ void EmitFireSmoke(Vehicle* veh) {
             pos.z = bodyMin.z;
         }
         pos = box->mPosMatrixA.TransformPoint(box->mBodyMatrixInv.TransformPoint(pos));
-        EmitDamageSmoke(&pos, &velocity, density, 1);
+        if (FireEmitChance()) {
+            EmitDamageSmoke(&pos, &velocity, density, 1);
+        }
     } while (--count);
 }
 
