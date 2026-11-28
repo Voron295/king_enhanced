@@ -188,6 +188,7 @@ struct DisplayChoice {
     int32 shadowLevel     = 3;
     int32 reflectionLevel = 3;
     bool ssr              = true;
+    bool paintReflections = true;
     // Вкладка "Геймплей": камеры
     double chaseSmoothing   = 0.0;
     double chaseRotateSpeed = 0.0;

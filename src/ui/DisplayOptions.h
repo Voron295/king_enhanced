@@ -32,6 +32,7 @@ struct DisplayLabels {
     const char* mVsyncShort;
     const char* mNoLodShort;
     const char* mSsrShort;
+    const char* mPaint;
     const char* mDetail;
     const char* mQuality;
     const char* mBack;

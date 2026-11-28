@@ -44,6 +44,7 @@ struct DialogState {
     int32 mShadowLevel     = 3;
     int32 mReflectionLevel = 3;
     bool mSsr              = true;
+    bool mPaint            = true;
     bool mNoLod            = true;
     GameplayValues mGameplay;
     bool mHide            = false;
@@ -90,6 +91,7 @@ void InitState(DialogState& state) {
     state.mShadowLevel     = std::clamp(state.mInitial.shadowLevel, 0, 4);
     state.mReflectionLevel = std::clamp(state.mInitial.reflectionLevel, 0, 4);
     state.mSsr             = state.mInitial.ssr;
+    state.mPaint           = state.mInitial.paintReflections;
     state.mNoLod           = state.mInitial.noLod;
     state.mHide            = !state.mInitial.showDialog;
     state.mGameplay        = {state.mInitial.chaseSmoothing, state.mInitial.chaseRotateSpeed, state.mInitial.highCabinEye, state.mInitial.earlyTraffic};
@@ -103,6 +105,7 @@ void ReadState(const DialogState& state, DisplayChoice& choice) {
     choice.shadowLevel      = state.mShadowLevel;
     choice.reflectionLevel  = state.mReflectionLevel;
     choice.ssr              = state.mSsr;
+    choice.paintReflections = state.mPaint;
     choice.noLod            = state.mNoLod;
     choice.chaseSmoothing   = state.mGameplay.chaseSmoothing;
     choice.chaseRotateSpeed = state.mGameplay.chaseRotateSpeed;
@@ -156,6 +159,8 @@ void DrawGraphicsTab(DialogState& state, float fieldX, float comboWidth) {
             if (state.mReflectionLevel > 0) {
                 ImGui::SetCursorPosX(levelX + levelCombo);
                 ImGui::Checkbox(labels.mSsr, &state.mSsr);
+                ImGui::SetCursorPosX(levelX + levelCombo);
+                ImGui::Checkbox(labels.mPaint, &state.mPaint);
             }
         }
     }

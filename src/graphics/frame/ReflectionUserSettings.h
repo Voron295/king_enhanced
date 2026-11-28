@@ -18,6 +18,7 @@ struct ReflectionUserSettings : config::Section<ReflectionUserSettings, config::
 
     CONFIG_FIELD(bool, enabled, true, {.label = "Отражения окружения", .tooltip = "Выключено - прежний вид deferred, куб не рисуется"})
     CONFIG_FIELD(Quality, quality, Quality::High, {.label = "Качество", .tooltip = "Набор значений отражений; правки набора разработчиком - в config/dev/reflections.json", .names = kQualityNames})
+    CONFIG_FIELD(bool, paint, true, {.label = "Отражения на машинах", .tooltip = "Краска машин отражает окружение лаком по Френелю"})
     CONFIG_FIELD(bool, ssr, true, {.label = "SSR", .tooltip = "Поверх куба - отражение того, что видно на экране (копия освещённого кадра до отражений); где луч не попал - куб"})
 
     // Уровень и SSR по умолчанию для него

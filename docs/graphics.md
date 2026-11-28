@@ -140,7 +140,7 @@ GameApp::DrawFrame
 | `width`, `height` | размер кадра при `frameSize=custom`, не меньше 640x480 |
 | `windowed` | оконный режим, по умолчанию выключен; на Android и iOS всегда полный экран |
 | `vsync` | вертикальная синхронизация, по умолчанию включена |
-| `showDialog` | окно выбора при старте, по умолчанию включено; при `false` его открывают Shift или ключ командной строки `-display`. При включённой улучшенной графике окно задаёт уровни теней и отражений (выкл, low, medium, high, ultra) - поля `enabled` и `quality` групп `graphics.shadows` и `graphics.reflections`, а при включённых отражениях - `graphics.reflections.ssr` |
+| `showDialog` | окно выбора при старте, по умолчанию включено; при `false` его открывают Shift или ключ командной строки `-display`. При включённой улучшенной графике окно задаёт уровни теней и отражений (выкл, low, medium, high, ultra) - поля `enabled` и `quality` групп `graphics.shadows` и `graphics.reflections`, а при включённых отражениях - `graphics.reflections.ssr` и `graphics.reflections.paint` |
 | `graphics.quality.lighting` | улучшенная графика: `deferred` (по умолчанию) или `forward`, действует со следующего запуска; на GLES всегда `forward` |
 | `noLod` | рисовать самый детальный список LOD, по умолчанию включено |
 

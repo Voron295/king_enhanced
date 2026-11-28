@@ -166,6 +166,7 @@ bool RunDisplayDialog(const char* commandLine) {
     choice.shadowLevel      = GetShadowLevel();
     choice.reflectionLevel  = GetReflectionLevel();
     choice.ssr              = gReflectionUserSettings.ssr;
+    choice.paintReflections = gReflectionUserSettings.paint;
     choice.chaseSmoothing   = gCameraSettings.chaseSmoothing;
     choice.chaseRotateSpeed = gCameraSettings.chaseRotateSpeed;
     choice.highCabinEye     = gCameraSettings.highCabinEye;
@@ -191,7 +192,8 @@ bool RunDisplayDialog(const char* commandLine) {
                     ApplyShadowLevel(choice.shadowLevel);
                     ApplyReflectionLevel(choice.reflectionLevel);
                     if (choice.reflectionLevel > 0) {
-                        gReflectionUserSettings.ssr = choice.ssr;
+                        gReflectionUserSettings.ssr   = choice.ssr;
+                        gReflectionUserSettings.paint = choice.paintReflections;
                     }
                 }
             }

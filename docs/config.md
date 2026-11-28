@@ -20,7 +20,7 @@
 | `graphics.display` | `DisplaySettings` (`core/DisplaySettings.h`) | монитор, размер кадра, окно, vsync, окно выбора при старте, бэкенд, без LOD | [graphics.md](graphics.md#вывод) |
 | `graphics.quality` | `GraphicsQualitySettings` (`core/UserSettings.h`) | `lighting` - улучшенная графика (deferred) | [graphics.md](graphics.md#вывод) |
 | `graphics.shadows` | `ShadowUserSettings` (`graphics/frame/ShadowUserSettings.h`) | `enabled`, `quality` | [shadows.md](shadows.md#ключи) |
-| `graphics.reflections` | `ReflectionUserSettings` (`graphics/frame/ReflectionUserSettings.h`) | `enabled`, `quality`, `ssr` | [reflections.md](reflections.md#ключи) |
+| `graphics.reflections` | `ReflectionUserSettings` (`graphics/frame/ReflectionUserSettings.h`) | `enabled`, `quality`, `ssr`, `paint` | [reflections.md](reflections.md#ключи) |
 | `camera` | `CameraSettings` (`game/tasks/viewer/CameraSettings.h`) | внешняя камера и глаз в высокой кабине | [game-core.md](game-core.md#камера-и-ввод-игрока) |
 | `traffic` | `TrafficSettings` (`game/vehicle/TrafficSettings.h`) | переход трафика в подробный режим | [game-core.md](game-core.md#камера-и-ввод-игрока) |
 | `controls` | `ControlsSettings` (`input/ControlsSettings.h`) | экранное управление | [platform.md](platform.md#джойстик-руль-геймпад-сенсорное-управление) |

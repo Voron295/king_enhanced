@@ -148,7 +148,7 @@ void DrawReflectionSettings(ReflectionSettings& s) {
     ImGui::SetItemTooltip("Сфера в точке съёмки куба чтения (голубая, как бокс) и круга в работе (оранжевая)");
 
     ImGui::SeparatorText("Краска машин");
-    s.DrawField(s.paint);
+    gReflectionUserSettings.DrawField(gReflectionUserSettings.paint);
     s.DrawField(s.paintF0);
     s.DrawField(s.paintRoughness);
 

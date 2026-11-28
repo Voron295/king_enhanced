@@ -194,7 +194,7 @@ void SetFarProbe(float* out) {
 void SetReflectionParams(float* paint, float* wet, float* puddle, float* stretch) {
     const ReflectionSettings& s = gReflectionSettings;
     const bool puddles          = s.PuddlesActive();
-    paint[0]                    = s.paint ? s.paintF0 : 0.0f;
+    paint[0]                    = gReflectionUserSettings.paint ? s.paintF0 : 0.0f;
     paint[1]                    = s.ssrPaint ? 1.0f : 0.0f;
     paint[2]                    = s.paintRoughness;
     wet[0]                      = 1.0f / kFullWetLayer;
@@ -900,7 +900,7 @@ bool DeferredRenderer::DrawScreenReflectionSource() {
 
 bool DeferredRenderer::PrepareScreenReflectionTrace() {
     const ReflectionSettings& s = gReflectionSettings;
-    const bool rough            = s.WetActive() || (s.paint && s.ssrPaint && s.paintRoughness >= kSsrBlurRoughness);
+    const bool rough            = s.WetActive() || (gReflectionUserSettings.paint && s.ssrPaint && s.paintRoughness >= kSsrBlurRoughness);
     if (!rough) {
         ReleaseScreenReflectionTrace();
         return false;

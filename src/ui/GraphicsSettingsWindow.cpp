@@ -68,6 +68,7 @@ struct WindowState {
     int32 mShadowLevel     = 3;
     int32 mReflectionLevel = 3;
     bool mSsr              = true;
+    bool mPaint            = true;
     // Проценты от шкалы оригинала
     int32 mDetail  = 55;
     int32 mQuality = 55;
@@ -161,6 +162,7 @@ void InitState(WindowState& state, Place place, const DisplayLabels& labels) {
     state.mShadowLevel     = GetShadowLevel();
     state.mReflectionLevel = GetReflectionLevel();
     state.mSsr             = gReflectionUserSettings.ssr;
+    state.mPaint           = gReflectionUserSettings.paint;
     state.mGameplay        = {gCameraSettings.chaseSmoothing, gCameraSettings.chaseRotateSpeed, gCameraSettings.highCabinEye, gTrafficSettings.earlyDetail};
     if (gMenuGraphics) {
         state.mDetail  = OriginalToPercent(gMenuGraphics->GetDetailLevel());
@@ -263,6 +265,9 @@ void DrawGraphicsTab(float width) {
     if (deferredNow && state.mReflectionLevel > 0) {
         ImGui::SameLine(halfX);
         if (ShadowCheckbox(labels.mSsrShort, "##ssr", &state.mSsr, labels.mSsr)) {
+            sPending.mReflections = true;
+        }
+        if (ShadowCheckbox(labels.mPaint, "##paint", &state.mPaint)) {
             sPending.mReflections = true;
         }
     }
@@ -454,7 +459,8 @@ void ApplyGraphicsSettingsChanges() {
     if (pending.mReflections) {
         ApplyReflectionLevel(state.mReflectionLevel);
         if (state.mReflectionLevel > 0) {
-            gReflectionUserSettings.ssr = state.mSsr;
+            gReflectionUserSettings.ssr   = state.mSsr;
+            gReflectionUserSettings.paint = state.mPaint;
         }
     }
     if (pending.mGameplay) {
