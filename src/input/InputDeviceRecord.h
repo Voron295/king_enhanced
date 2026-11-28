@@ -27,4 +27,6 @@ struct InputDeviceRecord {
     InputDeviceRecord();
     // 0x52FD50 - раскладка клавиатуры по умолчанию
     void SetDefaults();
+    // Код клавиши основной привязки действия по умолчанию, -1 - без клавиши
+    static int32 GetDefaultKey(int32 action);
 };
