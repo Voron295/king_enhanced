@@ -1,0 +1,94 @@
+---
+Language: Cpp
+BasedOnStyle: Microsoft
+
+# --- Отступы ---
+IndentWidth: 4                    # размер отступа
+TabWidth: 4
+UseTab: Never                     # только пробелы
+AccessModifierOffset: -4          # public:/private: чуть левее тела класса
+ContinuationIndentWidth: 4        # отступ при переносе длинной строки
+NamespaceIndentation: None        # содержимое namespace не отступает
+
+# --- Длина строки ---
+ColumnLimit: 0                    # лимита не делаем
+
+# --- Фигурные скобки ---
+BreakBeforeBraces: Attach         # { на той же строке
+IndentCaseLabels: true            # case: с отступом внутри switch
+
+# --- Указатели ---
+PointerAlignment: Left            # int* ptr (Left)
+DerivePointerAlignment: false     # не угадывать из кода, а соблюдать правило
+
+# --- Короткие конструкции ---
+AllowShortFunctionsOnASingleLine: Inline   # только inline в классе — на одной строке
+AllowShortIfStatementsOnASingleLine: Never # if всегда с переносом
+AllowShortLoopsOnASingleLine: false
+
+# --- Перенос аргументов ---
+BinPackArguments: false           # если не влезло — каждый аргумент на свою строку
+BinPackParameters: false          # то же для параметров объявления
+
+# --- Пробелы ---
+SpaceBeforeParens: ControlStatements   # пробел перед ( только у if/for/while
+SpaceBeforeCpp11BracedList: true       # пробел перед {} инициализацией
+SpaceAfterCStyleCast: false
+
+# --- #include ---
+SortIncludes: CaseSensitive       # сортировать include
+IncludeBlocks: Regroup
+IncludeIsMainRegex: ''
+IncludeCategories:
+  # 1. pch.h
+  - Regex: '^"pch\.h"'
+    Priority: 1
+
+  # 2. Заголовки без пути 
+  - Regex: '^"[^/]+"'
+    Priority: 3
+
+  # 3. Заголовки с путём (подпапки)
+  - Regex: '^"[^/]+/[^"]+"'
+    Priority: 3
+
+  # 4. Внешние через <>
+  - Regex: '^<.+>'
+    Priority: 4
+
+# --- Прочее ---
+FixNamespaceComments: true        # авто-добавлять // namespace X
+Standard: c++20                   # стандарт разбора (или c++20)
+MaxEmptyLinesToKeep: 1            # не более одной пустой строки подряд
+
+# Пустая строка после последнего #include перед кодом
+InsertNewlineAtEOF: true
+
+# Удалять лишние ; после определений функций
+RemoveSemicolon: true
+
+# Макросы с двойным вызовом — MACRO(args)(call_args) — держать на одной строке
+AttributeMacros:
+  - ORIG_THISCALL
+  - ORIG_CDECL
+  - ORIG_STDCALL
+
+# Выравнивание #define-констант
+AlignConsecutiveMacros:
+  Enabled: true
+  AcrossEmptyLines: false
+  AcrossComments: false
+
+# Выравнивание присваиваний
+AlignConsecutiveAssignments:
+  Enabled: true
+  AcrossEmptyLines: false
+  AcrossComments: false
+
+# Выравнивание комментариев
+AlignTrailingComments:
+  Kind: Always
+  OverEmptyLines: 1
+
+# Иначе он выравнивает странно по открывающейся скобке
+AlignAfterOpenBracket: false

@@ -1,0 +1,13 @@
+{
+    "graphics": {
+        "display": {
+            "monitor": 2,
+            "frameSize": "custom",
+            "width": 1600,
+            "height": 900,
+            "windowed": true,
+            "showDialog": false,
+            "noLod": false
+        }
+    }
+}

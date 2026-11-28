@@ -1,0 +1,20 @@
+---
+# Аудит неинициализированной памяти. Запуск - tools/tidy/run_tidy.py
+Checks: >
+  -*,
+  cppcoreguidelines-pro-type-member-init,
+  modernize-use-default-member-init,
+  clang-analyzer-core.uninitialized.*,
+  clang-analyzer-cplusplus.*,
+  clang-diagnostic-uninitialized,
+  clang-diagnostic-sometimes-uninitialized,
+  clang-diagnostic-conditional-uninitialized
+HeaderFilterRegex: '.*[/\\]src[/\\](audio|core|debug|game|graphics|input|io|math|net|platform|test|ui)[/\\].*'
+CheckOptions:
+  - key: modernize-use-default-member-init.UseAssignment
+    value: false
+  - key: modernize-use-default-member-init.IgnoreMacros
+    value: true
+  - key: cppcoreguidelines-pro-type-member-init.IgnoreArrays
+    value: false
+...

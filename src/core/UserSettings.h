@@ -1,0 +1,39 @@
+#pragma once
+#include "core/DisplaySettings.h"
+#include "core/config/Section.h"
+#include "game/tasks/viewer/CameraSettings.h"
+#include "game/vehicle/TrafficSettings.h"
+#include "graphics/frame/ReflectionUserSettings.h"
+#include "graphics/frame/ShadowUserSettings.h"
+#include "input/ControlsSettings.h"
+#include "net/NetSettings.h"
+
+// Качество картинки: группа graphics.quality
+struct GraphicsQualitySettings : config::Section<GraphicsQualitySettings, config::Scope::User> {
+    // "Улучшенная графика" - отложенное освещение; действует со следующего запуска
+    CONFIG_FIELD(DisplaySettings::Lighting, lighting, DisplaySettings::Lighting::Deferred, {.label = "Освещение", .names = DisplaySettings::kLightingNames})
+};
+
+// Графика: группа graphics
+struct GraphicsUserSettings : config::Section<GraphicsUserSettings, config::Scope::User> {
+    CONFIG_FIELD(DisplaySettings, display, {}, {.label = "Вывод"})
+    CONFIG_FIELD(GraphicsQualitySettings, quality, {}, {.label = "Качество"})
+    CONFIG_FIELD(ShadowUserSettings, shadows, {}, {.label = "Тени"})
+    CONFIG_FIELD(ReflectionUserSettings, reflections, {}, {.label = "Отражения"})
+};
+
+// Выбор игрока: корень файла config/settings.json. Пишут окно выбора при старте, окно
+// настроек графики и отладочная панель
+struct UserSettings : config::Section<UserSettings, config::Scope::User> {
+    CONFIG_FIELD(GraphicsUserSettings, graphics, {}, {.label = "Графика"})
+    CONFIG_FIELD(CameraSettings, camera, {}, {.label = "Камера"})
+    CONFIG_FIELD(TrafficSettings, traffic, {}, {.label = "Трафик"})
+    CONFIG_FIELD(ControlsSettings, controls, {}, {.label = "Управление"})
+    CONFIG_FIELD(NetSettings, net, {}, {.label = "Сеть"})
+
+    // Умолчания, у SSR - по уровню отражений
+    UserSettings MakeBaseline() const;
+};
+
+extern UserSettings gUserSettings;
+extern GraphicsQualitySettings& gGraphicsQuality;

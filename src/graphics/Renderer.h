@@ -1,0 +1,296 @@
+#pragma once
+#include "core/common.h"
+#include "graphics/LightData.h"
+#include "graphics/RendererBase.h"
+#include "graphics/rhi/FrameCounters.h"
+#include "graphics/scene3d/ColorVertex.h"
+#include "graphics/scene3d/MaterialDesc.h"
+#include "graphics/scene3d/StaticMeshArena.h"
+#include "math/BoundSphere.h"
+#include "math/Matrix.h"
+#include "math/Plane.h"
+#include "math/Vector3.h"
+#include "math/Vector4.h"
+
+#include <vector>
+
+class BlockLamp;
+class GfxSurface;
+class GameModule;
+class Material;
+class Texture;
+class Mask;
+class TheGame;
+struct MeshVertex;
+class RendererBase;
+class Renderer;
+struct GameRenderer;
+
+class BlockBase;
+struct BlockGlowElement;
+
+struct EffectMaterialOverride;
+struct GlowOutline;
+
+// 0x652760 - игровой 3D-рендерер (vtable). Держит методы, которые работают с полями
+// RendererBase; свои данные - только кэши IsPointVisible и GetInverseOrigin.
+class Renderer : public RendererBase {
+public:
+    // Привязка маски BlitMask относительно точки
+    enum : int32 {
+        kAlignLeftTop      = 0,
+        kAlignCenterTop    = 1,
+        kAlignRightTop     = 2,
+        kAlignLeftMiddle   = 3,
+        kAlignCenter       = 4,
+        kAlignRightMiddle  = 5,
+        kAlignLeftBottom   = 6,
+        kAlignCenterBottom = 7,
+        kAlignRightBottom  = 8,
+    };
+
+    // Отладочный диффуз материала (ini "showfacemode")
+    enum : int32 {
+        kShowFaceOff   = 0,
+        kShowFaceRed   = 1,
+        kShowFaceGreen = 2,
+        kShowFaceBlue  = 3,
+    };
+
+    void RenderOvlNode(void* ovlNode) override;            // 0x5ED950
+    void SetupFromGameModule(GameModule* module) override; // 0x5ED940
+    virtual void OnRenderBegin();                          // 0x5E2E30
+    virtual void OnRenderEnd();                            // 0x5E2E30
+    // Объект удаляется по указателю на базу
+    virtual ~Renderer() = default;
+
+    // 0x5ED910
+    Renderer(GfxSurface* surface);
+
+    // 0x5B4CD0 - блит маски по id блиттером DrawMask2: проекция полной матрицей при
+    // projectByCamera == 1, привязка alignType kAlign*, отсев вне вьюпорта; счётчик gMasksCount
+    void BlitMask(int32 projectByCamera, int32 alignType, float x, float y, float z, int32 maskId);
+
+    // 0x5B4C60 - блит маски материала (materialId -> mMaskId при
+    // MATERIAL_HAS_MASK)
+    void BlitMaterialMask(int32 projectByCamera, int32 alignType, float x, float y, float z, int32 materialId);
+
+    // 0x5B0FB0 - материал отрисовки из арены: цепочка родителей mParentId
+    // пропускается mMaterialPassSkip раз (от passIdx), lightmapFlag - освещение
+    // нормалями, showFaceMode kShowFace* - отладочный R/G/B диффуз. Описание для
+    // Scene3D пересобирается при смене материала, прохода, прозрачности или флагов
+    // тумана и глубины области. false - палитры нет, рисовать нечем
+    bool PrepareStaticMaterial(Material* mat, int32 lightmapFlag, int32 showFaceMode, int32 passIdx);
+
+    // Полное состояние отрисовки материала без записи в устройство: стадии по цепочке
+    // mInternalId, цвета, смешивание, туман и глубина
+    scene3d::MaterialDesc BuildMaterialDesc(const Material* mat, int32 lightmapFlag, int32 showFaceMode, const EffectMaterialOverride* effect = nullptr) const;
+
+    // Описание материала для отрисовки Scene3D: та же цепочка родителей, что у
+    // PrepareStaticMaterial от прохода 0. false - палитры нет, рисовать нечем
+    bool DescribeMaterial(Material* mat, int32 lightmapFlag, scene3d::MaterialDesc* desc, const EffectMaterialOverride* effect = nullptr);
+    // Флаги всех слоёв цепочки mInternalId
+    int32 GetMaterialChainFlags(const Material* mat) const;
+    // Учёт отрисовки модели в статистике кадра (rhi::MeshPath)
+    void CountMeshDraw(uint32 path, const Material* mat, bool cullCcw);
+    // Цепочка материала анимирует координаты текстур (MOVE, ROTATION, ENV)
+    bool IsMaterialAnimated(const Material* mat) const;
+    // Отрисовка из арены модуля материалом последнего PrepareStaticMaterial: вершины
+    // range, индексы [firstIndex, firstIndex + indexCount) (0 - без индексов).
+    // false - не нарисовано
+    // animation - материал элемента, чья цепочка анимирует координаты текстур в
+    // вершинной стадии (faceAnimation - вариант граней); reverseCull - отсечение,
+    // обратное отсечению вида (грани Face::kCullCCW)
+    bool DrawStatic(const StaticMeshRange& range, uint32 firstIndex, uint32 indexCount, uint32 uvCount, bool vertexSpecular, const Material* animation = nullptr, bool faceAnimation = false, bool reverseCull = false);
+    // Сфера следующих DrawStatic в пространстве текущей матрицы (выбор ламп
+    // отложенного прозрачного); nullptr - неизвестна
+    void SetDrawBounds(const BoundSphere* bounds) { mDrawBounds = bounds; }
+    // Анимация координат текстур цепочки mat по наборам UV в вершинной стадии; false - цепочка не
+    // анимирует
+    bool BuildUvAnimation(const Material* mat, bool face, scene3d::UvAnimation* animation) const;
+    // Буферы арены готовы (или создаются сейчас) для отрисовки материалом с
+    // освещением lit
+    bool CanDrawStatic(const StaticMeshRange& range, bool lit);
+
+    // 0x5B2FA0 - billboard-рендер элемента BlockGlow (TRIANGLEFAN вокруг pos по осям right/up к
+    // камере). Реализация в BlockGlow.cpp
+    void RenderGlowElement(BlockGlowElement* elem, Vector3 pos, rhi::EffectPath path, const EffectMaterialOverride* effect = nullptr);
+    // Тот же билборд по контуру, собранному вызывающим
+    void RenderGlowOutline(const GlowOutline& outline, Vector3 pos, rhi::EffectPath path, const EffectMaterialOverride* effect);
+
+    // Блок-ссылка source на время отрисовки рисует список детей list вместо своего
+    // активного; nullptr снимает подмену. Активный список самого блока не меняется
+    void ForceRefList(const BlockBase* source, int32 list) {
+        mForcedRefSource = source;
+        mForcedRefList   = list;
+    }
+    const BlockBase* GetForcedRefSource() const { return mForcedRefSource; }
+    int32 GetForcedRefList() const { return mForcedRefList; }
+
+    // --- Трансформ-стеки ---
+
+    // 0x5AE070 - задаёт view+proj, сбрасывает стеки на уровень 1, строит обратную view
+    // (mProjMatrixStack[0]) и полные матрицы; в VIEW уходит view * RotationX(-pi/2) *
+    // Scale(1, 1, -1)
+    void SetCameraTransform(Matrix* view, Matrix* proj);
+
+    // 0x5AE510 - push мировой матрицы (relative != nullptr - домножить на текущую вершину;
+    // relative - флаг, не разыменовывается). false - стек на пределе, матрица не положена
+    bool SetupWorldTransform(Matrix* localMat, Matrix* relative);
+
+    // 0x5AE830 - pop мировой матрицы парного SetupWorldTransform (уровень 1 не выталкивается)
+    void ResetWorldTransform();
+
+    // 0x5ADE30 - вьюпорт и проекция из вершины mProjMatrixStack (ось глубины - Y). Зовётся только
+    // из SetCameraTransform
+    void ApplyViewportAndProjection();
+
+    // 0x5AE4E0 - позиция камеры в мировых координатах (&mProjMatrixStack[0].pos)
+    Vector3* GetWorldCameraPos();
+
+    // 0x5AE4F0 - позиция камеры в текущем локальном пространстве
+    Vector3* GetCameraPos();
+    // Глаз LOD (RendererBase::SetLodEye, иначе камера) в мире и в текущем
+    // локальном пространстве
+    Vector3 GetLodWorldPos();
+    Vector3 GetLodLocalPos();
+    // Расстояние от глаза LOD до точки текущего локального пространства
+    float GetLodDistance(const Vector3& local);
+    // Глубина точки текущего локального пространства в виде главной камеры
+    // (Scene3D::GetViewBase), как её меряет LOD главного вида; точка не перед
+    // главной камерой или вида нет - расстояние от глаза LOD
+    float GetLodDepth(const Vector3& local);
+    // Ортографическая проекция следующих SetCameraTransform: полуширина и
+    // полувысота вида в мире; 0 - перспектива
+    void SetOrtho(float halfWidth, float halfHeight) {
+        mOrthoHalfWidth  = halfWidth;
+        mOrthoHalfHeight = halfHeight;
+    }
+    bool IsOrtho() const { return mOrthoHalfWidth > 0.0f; }
+
+    // 0x5AD110 - регистрирует источник света и кладёт запись в стек света: mPosition/mDirection
+    // переводятся текущей мировой матрицей, собранный RenderLight отдаётся менеджеру света.
+    // Каждому вызову соответствует ровно один PopLight или конец прохода (EndRenderPass).
+    // subtree - сфера поддерева лампы в текущем пространстве, если
+    // лампа светит только ему: счётчики кадра, а при отложенном освещении - предел дальности.
+    // source - блок лампы для отладочной панели
+    void ApplyLight(LightData* light, const BoundSphere* subtree = nullptr, const BlockLamp* source = nullptr);
+    // Дальность света лампы в списке вида отложенного освещения при мировой
+    // матрице world: по затуханию, урезанная сферой поддерева лампы
+    static float GetDeferredLampRange(const BlockLamp& lamp, const Matrix& world);
+    // Лампа, до которой обход главного вида не дошёл: в список вида тем же
+    // источником, что дал бы ApplyLight из BlockLamp::Render при мировой матрице world
+    void AddOffscreenLamp(const BlockLamp& lamp, const Matrix& world);
+
+    // 0x5ADBB0 - снимает верхнюю запись стека света
+    void PopLight();
+
+    // 0x5ADC10 - кэш нормированных границ тумана; при kRenderFog - цвет из палитры
+    // и границы в Scene3D
+    void SetFog(double fogStart, double fogEnd, int colorIdx);
+
+    // 0x5ADD80 - ambient (кэш R в mAmbientR); g/b < 0 - "как r"; ARGB в сцену
+    void SetAmbient(double r, double g, double b);
+
+    // 0x5B4F00 - камера с лицевой стороны плоскости (в локальных координатах):
+    // dot(camPosLocal, normal) + dist > 0.001. Возврат 0/1
+    int IsCameraFrontOfPlane(Plane* plane);
+
+    // 0x5B4F50 - frustum-тест bounding-сферы: 0 вне, 64 целиком внутри, иначе
+    // маска пересекаемых плоскостей -> mClipPlaneMask
+    int IsPointVisible(BoundSphere* sphere);
+
+    // Плоскости отсечения IsPointVisible для текущей полной матрицы уровня (после
+    // SetCameraTransform - в мире); точка внутри при dot(p, normal) + dist >= 0
+    static constexpr uint32 kFrustumPlaneCount = 6;
+    void GetFrustumPlanes(Plane (&planes)[kFrustumPlaneCount]);
+
+    // pos аффинной инверсии (GetInverse) матрицы m - начало вида в системе
+    // узла. Соседние и вложенные LOD одного объекта спрашивают одну матрицу
+    const Vector3& GetInverseOrigin(const Matrix& m);
+
+    // 0x5B56A0 - push портального окна: клип квада 4 угла, NDC-bbox, суб-проекция
+    // + суб-вьюпорт (mirrorFlag - матрица отражения в world). 0 = портал не виден или стеки на пределе
+    int PushPortalWindow(Vector3* corners, int mirrorFlag);
+
+    // 0x5B60B0 - pop портального окна (снимает проекцию, вьюпорт, world-трансформ)
+    int PopPortalWindow();
+
+    // 0x5B4970 - 3D-отрезок: обе точки через mFullMatrixStack[top], клип frustum, проекция на
+    // mSurface и DrawLine
+    void DrawLine3D(Vector3 from, Vector3 to, int32 color);
+
+    // 0x5AE940 - начало кадра/прохода рендера: сброс стат-счётчиков кадра, стека света и кэша
+    // материала, опциональный clear устройства (clearArg >= 0 -> цвет)
+    void BeginRenderPass(int clearArg);
+
+    // 0x5AE9E0 - конец кадра/прохода: снимок стат-аккумулятора в поля, поп всего стека света
+    void EndRenderPass();
+
+private:
+    struct FrustumPlane {
+        Vector3 mNormal;
+        float mDist {};
+        int32 mBit {};
+    };
+
+    void BuildFrustumPlanes(const Matrix& full, double farRange, double nearVal);
+    void UpdateFrustumPlanes();
+
+    // Плоскости IsPointVisible и входные данные, из которых они построены
+    FrustumPlane mFrustumPlanes[kFrustumPlaneCount] {};
+    Matrix mFrustumMatrix;
+    double mFrustumFar {};
+    double mFrustumNear {};
+    bool mFrustumValid {};
+
+    // Последний ответ GetInverseOrigin и его матрица
+    Matrix mInverseOriginMatrix;
+    Vector3 mInverseOrigin;
+    bool mInverseOriginValid {};
+
+    // Возврат - номер установленного набора ламп
+    uint32 UpdateLightSet();
+
+    // Запись стека света (BlockLamp: ApplyLight -> дети -> PopLight; скрытые лампы держат
+    // запись до конца прохода). Глубина не ограничена: менеджер света и список вида
+    // отложенного освещения сами отказывают сверх своих пределов, и запись помнит, принят ли свет
+    struct LightStackEntry {
+        // Номер лампы поддерева в списке вида отложенного освещения, -1 - не лампа поддерева
+        int32 mDeferredId {-1};
+        // Узел в менеджере света: снимается вместе с записью
+        bool mSubmitted {};
+    };
+    std::vector<LightStackEntry> mLightStack;
+
+    // Число неудачных SetupWorldTransform, ещё не снятых парным ResetWorldTransform
+    int32 mWorldOverflowDepth {};
+
+    const BlockBase* mForcedRefSource {};
+    int32 mForcedRefList {};
+
+    float mOrthoHalfWidth {};
+    float mOrthoHalfHeight {};
+
+    // Вершины и индексы билборда RenderGlowElement
+    std::vector<scene3d::ColorVertex> mGlowVertices;
+    std::vector<uint16> mGlowIndices;
+
+    // Описание материала последнего PrepareStaticMaterial, его материал (после
+    // пропуска родителей), освещение и отладочная раскраска
+    scene3d::MaterialDesc mAppliedMaterial {};
+    bool mAppliedMaterialValid {};
+    const BoundSphere* mDrawBounds {};
+    Material* mAppliedSource {};
+    bool mAppliedLit {};
+    bool mAppliedShowFace {};
+    // С чем собрано mAppliedMaterial: проход кэша материалов, прозрачность объекта
+    // и материала, флаги тумана и глубины области
+    uint32 mAppliedPass {};
+    uint8 mAppliedFade {};
+    float mAppliedTransparency {};
+    int32 mAppliedRegion {};
+
+    // Описание материала mat (уже после пропуска родителей) в mAppliedMaterial
+    void BuildAppliedMaterial(Material* mat, int32 lightmapFlag, int32 showFaceMode);
+};

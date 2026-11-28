@@ -1,0 +1,569 @@
+{
+"Capture2D|fragment": {
+"discard": true,
+"fp16": 4,
+"kind": "fragment",
+"late_zs": true,
+"long": [
+2.03,
+2.0,
+0.0,
+0.5
+],
+"occupancy": 100,
+"reg": 25,
+"short": [
+0.38,
+0.0,
+0.0,
+0.0
+],
+"spill": false
+},
+"Capture2D|vertex": {
+"discard": false,
+"fp16": null,
+"kind": "vertex",
+"late_zs": false,
+"long": [
+0.08,
+10.0,
+0.0,
+0.0
+],
+"occupancy": 100,
+"reg": 32,
+"short": [
+0.08,
+10.0,
+0.0,
+0.0
+],
+"spill": false
+},
+"Color2D|fragment": {
+"discard": false,
+"fp16": null,
+"kind": "fragment",
+"late_zs": false,
+"long": [
+0.08,
+0.0,
+0.5,
+0.0
+],
+"occupancy": 100,
+"reg": 18,
+"short": [
+0.08,
+0.0,
+0.5,
+0.0
+],
+"spill": false
+},
+"Color2D|vertex": {
+"discard": false,
+"fp16": null,
+"kind": "vertex",
+"late_zs": false,
+"long": [
+0.08,
+10.0,
+0.0,
+0.0
+],
+"occupancy": 100,
+"reg": 32,
+"short": [
+0.08,
+10.0,
+0.0,
+0.0
+],
+"spill": false
+},
+"Frame|fragment": {
+"discard": false,
+"fp16": null,
+"kind": "fragment",
+"late_zs": false,
+"long": [
+0.12,
+0.0,
+0.25,
+0.5
+],
+"occupancy": 100,
+"reg": 18,
+"short": [
+0.12,
+0.0,
+0.25,
+0.5
+],
+"spill": false
+},
+"Frame|vertex": {
+"discard": false,
+"fp16": null,
+"kind": "vertex",
+"late_zs": false,
+"long": [
+0.37,
+2.0,
+0.0,
+0.0
+],
+"occupancy": 100,
+"reg": 32,
+"short": [
+0.37,
+2.0,
+0.0,
+0.0
+],
+"spill": false
+},
+"Scene3D|STAGES=0": {
+"discard": false,
+"fp16": 100,
+"kind": "fragment",
+"late_zs": false,
+"long": [
+0.21,
+0.0,
+0.25,
+0.0
+],
+"occupancy": 100,
+"reg": 18,
+"short": [
+0.21,
+0.0,
+0.25,
+0.0
+],
+"spill": false
+},
+"Scene3D|STAGES=0 FOG=1 SPECULAR=1": {
+"discard": false,
+"fp16": 100,
+"kind": "fragment",
+"late_zs": false,
+"long": [
+0.29,
+0.0,
+0.62,
+0.0
+],
+"occupancy": 100,
+"reg": 18,
+"short": [
+0.29,
+0.0,
+0.62,
+0.0
+],
+"spill": false
+},
+"Scene3D|STAGES=0 SPECULAR=1": {
+"discard": false,
+"fp16": 100,
+"kind": "fragment",
+"late_zs": false,
+"long": [
+0.21,
+0.0,
+0.5,
+0.0
+],
+"occupancy": 100,
+"reg": 18,
+"short": [
+0.21,
+0.0,
+0.5,
+0.0
+],
+"spill": false
+},
+"Scene3D|STAGES=1 ALPHA_TEST=1 FOG=1 S0_COLOR_OP=4 S0_COLOR_ARG1=2 S0_COLOR_ARG2=1 S0_ALPHA_OP=4 S0_ALPHA_ARG1=2 S0_ALPHA_ARG2=1 S0_TEX=1": {
+"discard": true,
+"fp16": 77,
+"kind": "fragment",
+"late_zs": true,
+"long": [
+0.46,
+0.0,
+0.62,
+0.5
+],
+"occupancy": 100,
+"reg": 19,
+"short": [
+0.08,
+0.0,
+0.5,
+0.5
+],
+"spill": false
+},
+"Scene3D|STAGES=1 FOG=1 S0_COLOR_OP=4 S0_COLOR_ARG1=2 S0_COLOR_ARG2=1 S0_ALPHA_OP=2 S0_ALPHA_ARG1=2 S0_TEX=1": {
+"discard": false,
+"fp16": 100,
+"kind": "fragment",
+"late_zs": false,
+"long": [
+0.29,
+0.0,
+0.62,
+0.5
+],
+"occupancy": 100,
+"reg": 18,
+"short": [
+0.29,
+0.0,
+0.62,
+0.5
+],
+"spill": false
+},
+"Scene3D|STAGES=1 FOG=1 S0_COLOR_OP=4 S0_COLOR_ARG1=2 S0_COLOR_ARG2=1 S0_ALPHA_OP=2 S0_ALPHA_ARG1=2 S0_TEX=2": {
+"discard": true,
+"fp16": 87,
+"kind": "fragment",
+"late_zs": true,
+"long": [
+0.42,
+0.0,
+0.62,
+0.5
+],
+"occupancy": 100,
+"reg": 19,
+"short": [
+0.04,
+0.0,
+0.38,
+0.5
+],
+"spill": false
+},
+"Scene3D|STAGES=1 FOG=1 SPECULAR=1 S0_COLOR_OP=4 S0_COLOR_ARG1=2 S0_ALPHA_OP=2 S0_ALPHA_ARG1=2 S0_TEX=1": {
+"discard": false,
+"fp16": 100,
+"kind": "fragment",
+"late_zs": false,
+"long": [
+0.29,
+0.0,
+0.88,
+0.5
+],
+"occupancy": 100,
+"reg": 18,
+"short": [
+0.29,
+0.0,
+0.88,
+0.5
+],
+"spill": false
+},
+"Scene3D|STAGES=1 FOG=1 SPECULAR=1 S0_COLOR_OP=4 S0_COLOR_ARG1=2 S0_ALPHA_OP=2 S0_ALPHA_ARG1=2 S0_TEX=2": {
+"discard": true,
+"fp16": 87,
+"kind": "fragment",
+"late_zs": true,
+"long": [
+0.42,
+0.0,
+0.88,
+0.5
+],
+"occupancy": 100,
+"reg": 19,
+"short": [
+0.04,
+0.0,
+0.5,
+0.5
+],
+"spill": false
+},
+"Scene3D|STAGES=1 FOG=1 SPECULAR=1 S0_COLOR_OP=4 S0_COLOR_ARG1=2 S0_ALPHA_OP=4 S0_ALPHA_ARG1=2 S0_ALPHA_ARG2=1 S0_TEX=1": {
+"discard": false,
+"fp16": 100,
+"kind": "fragment",
+"late_zs": false,
+"long": [
+0.29,
+0.0,
+0.88,
+0.5
+],
+"occupancy": 100,
+"reg": 18,
+"short": [
+0.29,
+0.0,
+0.88,
+0.5
+],
+"spill": false
+},
+"Scene3D|STAGES=1 FOG=1 SPECULAR=1 S0_COLOR_OP=4 S0_COLOR_ARG1=2 S0_ALPHA_OP=4 S0_ALPHA_ARG1=2 S0_ALPHA_ARG2=1 S0_TEX=2": {
+"discard": true,
+"fp16": 88,
+"kind": "fragment",
+"late_zs": true,
+"long": [
+0.42,
+0.0,
+0.88,
+0.5
+],
+"occupancy": 100,
+"reg": 19,
+"short": [
+0.04,
+0.0,
+0.5,
+0.5
+],
+"spill": false
+},
+"Scene3D|STAGES=1 FOG=1 SPECULAR=1 S0_COLOR_OP=4 S0_COLOR_ARG1=2 S0_COLOR_ARG2=1 S0_ALPHA_OP=4 S0_ALPHA_ARG1=2 S0_ALPHA_ARG2=1 S0_TEX=1": {
+"discard": false,
+"fp16": 100,
+"kind": "fragment",
+"late_zs": false,
+"long": [
+0.29,
+0.0,
+0.88,
+0.5
+],
+"occupancy": 100,
+"reg": 18,
+"short": [
+0.29,
+0.0,
+0.88,
+0.5
+],
+"spill": false
+},
+"Scene3D|STAGES=1 S0_COLOR_OP=4 S0_COLOR_ARG1=2 S0_COLOR_ARG2=1 S0_ALPHA_OP=2 S0_ALPHA_ARG1=2 S0_TEX=1": {
+"discard": false,
+"fp16": 100,
+"kind": "fragment",
+"late_zs": false,
+"long": [
+0.21,
+0.0,
+0.5,
+0.5
+],
+"occupancy": 100,
+"reg": 18,
+"short": [
+0.21,
+0.0,
+0.5,
+0.5
+],
+"spill": false
+},
+"Scene3D|STAGES=1 S0_COLOR_OP=4 S0_COLOR_ARG1=2 S0_COLOR_ARG2=1 S0_ALPHA_OP=4 S0_ALPHA_ARG1=2 S0_ALPHA_ARG2=1 S0_TEX=1": {
+"discard": false,
+"fp16": 100,
+"kind": "fragment",
+"late_zs": false,
+"long": [
+0.25,
+0.0,
+0.5,
+0.5
+],
+"occupancy": 100,
+"reg": 18,
+"short": [
+0.25,
+0.0,
+0.5,
+0.5
+],
+"spill": false
+},
+"Scene3D|STAGES=1 SPECULAR=1 S0_COLOR_OP=4 S0_COLOR_ARG1=2 S0_ALPHA_OP=4 S0_ALPHA_ARG1=2 S0_ALPHA_ARG2=1 S0_TEX=1": {
+"discard": false,
+"fp16": 100,
+"kind": "fragment",
+"late_zs": false,
+"long": [
+0.17,
+0.0,
+0.75,
+0.5
+],
+"occupancy": 100,
+"reg": 18,
+"short": [
+0.17,
+0.0,
+0.75,
+0.5
+],
+"spill": false
+},
+"Scene3D|STAGES=2 FOG=1 S0_COLOR_OP=4 S0_COLOR_ARG1=2 S0_COLOR_ARG2=1 S0_ALPHA_OP=2 S0_ALPHA_ARG1=2 S0_TEX=1 S1_COLOR_OP=4 S1_COLOR_ARG1=2 S1_COLOR_ARG2=1 S1_UV=1 S1_TEX=1": {
+"discard": false,
+"fp16": 100,
+"kind": "fragment",
+"late_zs": false,
+"long": [
+0.33,
+0.0,
+0.88,
+1.0
+],
+"occupancy": 100,
+"reg": 18,
+"short": [
+0.33,
+0.0,
+0.88,
+1.0
+],
+"spill": false
+},
+"Scene3D|STAGES=2 FOG=1 SPECULAR=1 S0_COLOR_OP=4 S0_COLOR_ARG1=2 S0_ALPHA_OP=4 S0_ALPHA_ARG1=2 S0_ALPHA_ARG2=1 S0_TEX=1 S1_COLOR_OP=14 S1_COLOR_ARG1=2 S1_COLOR_ARG2=1 S1_ALPHA_OP=3 S1_ALPHA_ARG2=1 S1_UV=1 S1_TEX=1": {
+"discard": false,
+"fp16": 58,
+"kind": "fragment",
+"late_zs": false,
+"long": [
+0.46,
+0.0,
+1.12,
+1.0
+],
+"occupancy": 100,
+"reg": 18,
+"short": [
+0.46,
+0.0,
+1.12,
+1.0
+],
+"spill": false
+},
+"Scene3D|STAGES=2 FOG=1 SPECULAR=1 S0_COLOR_OP=4 S0_COLOR_ARG1=2 S0_ALPHA_OP=4 S0_ALPHA_ARG1=2 S0_ALPHA_ARG2=1 S0_TEX=1 S1_COLOR_OP=2 S1_COLOR_ARG1=2 S1_ALPHA_OP=3 S1_ALPHA_ARG2=1 S1_UV=1 S1_TEX=1": {
+"discard": false,
+"fp16": 100,
+"kind": "fragment",
+"late_zs": false,
+"long": [
+0.25,
+0.0,
+1.12,
+1.0
+],
+"occupancy": 100,
+"reg": 19,
+"short": [
+0.25,
+0.0,
+1.12,
+1.0
+],
+"spill": false
+},
+"Scene3D|STAGES=2 FOG=1 SPECULAR=1 S0_COLOR_OP=4 S0_COLOR_ARG1=2 S0_ALPHA_OP=4 S0_ALPHA_ARG1=2 S0_ALPHA_ARG2=1 S0_TEX=1 S1_COLOR_OP=4 S1_COLOR_ARG1=2 S1_COLOR_ARG2=1 S1_ALPHA_OP=4 S1_ALPHA_ARG1=2 S1_ALPHA_ARG2=1 S1_UV=1 S1_TEX=1": {
+"discard": false,
+"fp16": 100,
+"kind": "fragment",
+"late_zs": false,
+"long": [
+0.38,
+0.0,
+1.12,
+1.0
+],
+"occupancy": 100,
+"reg": 18,
+"short": [
+0.38,
+0.0,
+1.12,
+1.0
+],
+"spill": false
+},
+"Scene3D|STAGES=3 FOG=1 SPECULAR=1 S0_COLOR_OP=4 S0_COLOR_ARG1=2 S0_ALPHA_OP=4 S0_ALPHA_ARG1=2 S0_ALPHA_ARG2=1 S0_TEX=1 S1_COLOR_OP=22 S1_ALPHA_OP=2 S1_ALPHA_ARG1=1 S1_UV=1 S1_TEX=1 S2_COLOR_OP=13 S2_COLOR_ARG1=2 S2_COLOR_ARG2=1 S2_ALPHA_OP=3 S2_ALPHA_ARG2=1 S2_UV=2 S2_TEX=1": {
+"discard": false,
+"fp16": 66,
+"kind": "fragment",
+"late_zs": false,
+"long": [
+0.62,
+0.0,
+1.38,
+1.5
+],
+"occupancy": 100,
+"reg": 19,
+"short": [
+0.62,
+0.0,
+1.38,
+1.5
+],
+"spill": false
+},
+"Sprite2D|fragment": {
+"discard": false,
+"fp16": 0,
+"kind": "fragment",
+"late_zs": false,
+"long": [
+1.21,
+0.0,
+1.25,
+0.5
+],
+"occupancy": 100,
+"reg": 23,
+"short": [
+1.21,
+0.0,
+1.25,
+0.5
+],
+"spill": false
+},
+"Sprite2D|vertex": {
+"discard": false,
+"fp16": null,
+"kind": "vertex",
+"late_zs": false,
+"long": [
+0.08,
+10.0,
+0.0,
+0.0
+],
+"occupancy": 100,
+"reg": 32,
+"short": [
+0.08,
+10.0,
+0.0,
+0.0
+],
+"spill": false
+}
+}

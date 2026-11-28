@@ -1,0 +1,40 @@
+# Море у трассы (комната room_bf09): вода, горизонт, пена у берега. Грузится
+# сохранение more2 профиля игрока (двенадцатая строка списка: выбор fin1,
+# прокрутка вниз), день; медленная поездка вдоль берега, взгляд влево на море с
+# боковым зеркалом (вода в двух видах кадра), вид снаружи, затем ночь с фарами
+20 key Escape
+40 key Escape
+60 key Escape
+80 key Escape
+100 key Escape
+120 key Escape
+140 key Escape
+160 key Escape
+200 key Return
+260 click 380 462
+300 click 326 453
+340 key Down
+350 key Down
+360 key Down
+370 key Down
+380 key Down
+390 key Down
+400 key Down
+440 shot menu_save
+460 click 380 462
+500 click 400 375
+g5 tod 12
+g30 shot s030
+g60 keydown Up
+g150 shot s150
+g200 keyup Up
+g220 keydown Delete
+g260 shot s260_left
+g300 keyup Delete
+g320 key V
+g360 shot s360_view
+g400 tod 23
+g410 key L
+g450 shot s450_night
+g500 quit
+20000 quit

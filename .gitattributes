@@ -1,0 +1,4 @@
+# Сгенерированные шейдеры: LF на всех ОС, чтобы вшитые в exe байты не зависели от checkout
+src/graphics/rhi/shaders/generated/** text eol=lf
+# Байткод DXBC - двоичный, без правки концов строк
+src/graphics/rhi/shaders/generated/*.dxbc binary -eol

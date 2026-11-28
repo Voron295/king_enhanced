@@ -1,0 +1,37 @@
+# Терраин гор (комната room_aa_000): поверхность и растительность ROAM. Грузится
+# сохранение gory профиля игрока (шестая строка списка: выбор fin1, прокрутка вниз),
+# день; поездка с поворотом от озера, взгляд влево с боковым зеркалом (терраин в
+# двух видах кадра), вид снаружи, затем ночь с фарами
+20 key Escape
+40 key Escape
+60 key Escape
+80 key Escape
+100 key Escape
+120 key Escape
+140 key Escape
+160 key Escape
+200 key Return
+260 click 380 462
+300 click 326 453
+340 key Down
+380 click 380 462
+400 shot menu_save
+420 click 400 375
+g5 tod 12
+g30 shot t030
+g60 keydown Up
+g60 keydown Right
+g150 shot t150
+g200 keyup Right
+g300 shot t300
+g400 keyup Up
+g420 keydown Delete
+g450 shot t450_left
+g500 keyup Delete
+g520 key V
+g560 shot t560_view
+g600 tod 23
+g610 key L
+g650 shot t650_night
+g700 quit
+20000 quit

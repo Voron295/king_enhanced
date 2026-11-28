@@ -1,0 +1,93 @@
+#include "BlockRef.h"
+
+#include "game/world/NamedResourceStorage.h"
+#include "graphics/Renderer.h"
+#include "io/GameFile.h"
+
+#include <algorithm>
+#include <cstring>
+
+BlockRef::BlockRef(const char* name)
+    : BlockContainer(name, BlockType::Ref, 0) {
+    mActiveList = 0;
+    mRefTarget  = nullptr;
+}
+
+int BlockRef::GetEffectiveList() {
+    int id = mActiveList;
+    if (mRefTarget) {
+        id = mRefTarget->mActiveList;
+    }
+
+    int count = BlockContainer::GetSubBlocksCount();
+    if (id > count) {
+        id = count;
+    }
+    return id;
+}
+
+int BlockRef::GetRenderList(const Renderer* renderer) {
+    BlockRef* const source = mRefTarget ? mRefTarget : this;
+    const int32 forced     = renderer->GetForcedRefList();
+    if (source == renderer->GetForcedRefSource() && forced >= 0 && forced < source->GetSubBlocksCount()) {
+        return std::min<int>(forced, BlockContainer::GetSubBlocksCount());
+    }
+    return GetEffectiveList();
+}
+
+// 0x5F9510
+// Формат: bounding-сфера, realCount (число списков), номер активного списка,
+// бюджет детей, дети. Имя из файла не читается - "refer <цель>" берется
+// из собственного имени блока
+int BlockRef::ReadFromFile(FILE* f, void* data1, void* data2) {
+    ReadVector4FromFile(mPos, f);
+
+    int32 realCount = ReadIntFromFile(f);
+    mActiveList     = ReadIntFromFile(f);
+
+    char name[64];
+    strcpy(name, mName);
+    if (!strncmp(name, "refer", 5)) {
+        gNamedResourceStorage.SetLink(&name[6], &mRefTarget);
+    }
+
+    int32 count = ReadIntFromFile(f);
+    return LoadChildren(f, count, realCount, data1, data2);
+}
+
+// 0x5F95C0
+int BlockRef::Render(int renderFlags, Renderer* renderer) {
+    if (!BlockBase::Render(renderFlags, renderer)) {
+        return 0;
+    }
+    RenderChildList(GetRenderList(renderer), renderFlags, renderer);
+    return 1;
+}
+
+// 0x5F9670
+int BlockRef::ProcessColPoint(int colFlags, ColPoint& point) {
+    if (IsFlagSet(BlockFlag::Hidden)) {
+        return 0;
+    }
+    return ProcessColPointChildList(GetEffectiveList(), colFlags, point);
+}
+
+// 0x5F9610
+int BlockRef::PreRender(int renderFlags, Matrix* nodeMatrix, Matrix* viewMatrix, Renderer* renderer) {
+    if (!BlockBase::PreRender(renderFlags, nodeMatrix, viewMatrix, renderer)) {
+        return 0;
+    }
+    PreRenderChildList(GetEffectiveList(), renderFlags, nodeMatrix, viewMatrix, renderer);
+    return 1;
+}
+
+// 0x5E1980
+void BlockRef::SetActiveList(BlockBase* block, int32 list) {
+    if (!block || block->mType != BlockType::Ref) {
+        return;
+    }
+    if (list < 0 || list >= block->GetSubBlocksCount()) {
+        return;
+    }
+    static_cast<BlockRef*>(block)->mActiveList = list;
+}

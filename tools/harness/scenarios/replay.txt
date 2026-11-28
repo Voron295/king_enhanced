@@ -1,0 +1,18 @@
+20 key Escape
+40 key Escape
+60 key Escape
+80 key Escape
+100 key Escape
+120 key Escape
+140 key Escape
+160 key Escape
+200 key Return
+255 replaystate
+260 click 400 140
+g1 shot g001_first
+g30 shot g030
+g300 shot g300
+g1000 shot g1000
+g2000 shot g2000
+g3000 quit
+20000 quit

@@ -1,0 +1,15 @@
+# bench с боковым зеркалом: взгляд влево всю поездку
+20 key Escape
+40 key Escape
+60 key Escape
+80 key Escape
+100 key Escape
+120 key Escape
+140 key Escape
+160 key Escape
+200 key Return
+260 click 400 140
+g60 keydown Up
+g70 keydown Delete
+g2400 quit
+20000 quit

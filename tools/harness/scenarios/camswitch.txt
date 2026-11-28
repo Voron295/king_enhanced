@@ -1,0 +1,28 @@
+20 key Escape
+40 key Escape
+60 key Escape
+80 key Escape
+100 key Escape
+120 key Escape
+140 key Escape
+160 key Escape
+200 key Return
+260 click 400 140
+g200 key V
+g350 key V
+g500 key V
+g650 key V
+g800 key V
+g950 key V
+g1100 key V
+g1250 key V
+g1400 key V
+g1550 key V
+g1700 key V
+g1850 key V
+g2000 key M
+g2200 key M
+g2400 key M
+g2600 key M
+g2800 quit
+20000 quit

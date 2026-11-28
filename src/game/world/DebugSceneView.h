@@ -1,0 +1,29 @@
+#pragma once
+#include "graphics/rhi/Device.h"
+
+class Renderer;
+
+// Ключ [RENDER] debugview=1: вид из фар машины игрока проходом без побочных
+// эффектов (RenderSceneView) в свою цель, показ в левом верхнем углу кадра.
+// Проверка фундамента теней: с ним состояние игры то же, что без него
+class DebugSceneView {
+public:
+    // После видов кадра игры, до конца сцены
+    void Render();
+    // Поверх кадра, после 2D
+    void Present();
+    // До закрытия устройства
+    void Shutdown();
+
+private:
+    bool Prepare();
+
+    Renderer* mRenderer {};
+    rhi::Texture mColor;
+    rhi::Texture mDepth;
+    rhi::RenderTarget mTarget;
+    bool mDrawn {};
+};
+
+inline bool gDebugSceneViewEnabled = false;
+extern DebugSceneView gDebugSceneView;

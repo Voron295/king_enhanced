@@ -1,0 +1,36 @@
+# Ночь, сильный дождь, фары, вид сзади: блики фар на мокрой дороге, свечения
+# огней, искры от касания стены (g200-g330). Вид снаружи (V): задние огни своей
+# машины смотрят в камеру
+20 key Escape
+40 key Escape
+60 key Escape
+80 key Escape
+100 key Escape
+120 key Escape
+140 key Escape
+160 key Escape
+200 key Return
+260 click 400 140
+g5 tod 23
+g5 wtarget 0
+g10 key L
+g20 key V
+g30 shot g030_start
+g60 keydown Up
+g150 shot g150
+g200 keydown Left
+g230 keyup Left
+g240 shot g240_wall
+g260 shot g260_wall
+g300 shot g300
+g340 keydown Right
+g370 keyup Right
+g500 shot g500
+g700 shot g700
+g900 shot g900
+g1200 shot g1200
+g1500 shot g1500
+g1800 shot g1800
+g2100 shot g2100
+g2400 quit
+20000 quit

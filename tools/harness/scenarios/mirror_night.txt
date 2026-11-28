@@ -1,0 +1,24 @@
+# Боковое зеркало ночью с фарами: взгляд влево всю поездку, снимки зеркала
+20 key Escape
+40 key Escape
+60 key Escape
+80 key Escape
+100 key Escape
+120 key Escape
+140 key Escape
+160 key Escape
+200 key Return
+260 click 400 140
+g5 tod 23
+g10 key L
+g60 keydown Up
+g70 keydown Delete
+g100 shot m100
+g200 shot m200
+g400 shot m400
+g700 shot m700
+g1000 shot m1000
+g1500 shot m1500
+g2000 shot m2000
+g2100 quit
+20000 quit

@@ -1,0 +1,28 @@
+# Ночь у СТО без дождя, фары, вид сзади: своя машина под лампами СТО трогается и
+# тормозит перед камерой. Ореолы стоп-сигналов и фар на освещённом кузове
+20 key Escape
+40 key Escape
+60 key Escape
+80 key Escape
+100 key Escape
+120 key Escape
+140 key Escape
+160 key Escape
+200 key Return
+260 click 400 140
+g5 tod 23
+g10 key L
+g20 key V
+g30 shot g030_start
+g40 keydown Up
+g90 keyup Up
+g91 keydown Down
+g100 shot g100_brake
+g110 shot g110_brake
+g130 shot g130_brake
+g140 keyup Down
+g160 shot g160_stop
+g170 key V
+g180 shot g180_view
+g200 quit
+20000 quit

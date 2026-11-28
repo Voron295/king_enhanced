@@ -1,0 +1,91 @@
+# Игра -> главное меню -> игра -> главное меню. Выход - пауза, "главное меню",
+# "не сохранять". Снимки r1_* совпадают с одноимёнными снимками menus.txt без
+# префикса (первый вход). r2_* - повторный заход в подменю: кнопка, которой подменю
+# закрывали, и строки таблицы управления помнят прежнее состояние, как и без игры
+20 key Escape
+40 key Escape
+60 key Escape
+80 key Escape
+100 key Escape
+120 key Escape
+140 key Escape
+160 key Escape
+190 shot m00_main
+200 key Return
+250 shot m10_single
+260 click 400 140
+1000 shot loading_1000
+g30 shot g030
+g60 key Escape
+g75 shot g075_pause
+g80 click 100 603
+g95 shot g095_exit
+g100 click 105 472
+g240 move 0 0
+g250 shot r1_m00_main
+g260 move 140 130
+g275 shot r1_m01_main_hover
+g290 click 646 132
+g330 shot r1_m10_single
+g340 move 400 377
+g355 shot r1_m11_single_hover
+g360 click 393 497
+g400 click 129 502
+g440 shot r1_m20_record
+g450 click 402 477
+g490 click 698 252
+g530 shot r1_m30_multi
+g540 click 393 500
+g580 click 646 502
+g620 shot r1_m40_exit
+g630 click 451 316
+g670 click 77 252
+g710 shot r1_m50_controls
+g720 click 393 502
+g760 click 698 382
+g800 shot r1_m60_driver
+g810 click 393 493
+g850 click 129 132
+g890 shot r1_m70_graphics
+g900 click 418 464
+g940 shot r1_m80_back
+# вторая игра: первый кадр сцены - g5258
+g1000 click 646 132
+g1040 click 400 140
+g1780 shot r1_loading_1000
+g5288 shot b_g030
+g5318 key Escape
+g5333 shot b_g075_pause
+g5338 click 100 603
+g5353 shot b_g095_exit
+g5358 click 105 472
+g5498 move 0 0
+g5508 shot r2_m00_main
+g5518 move 140 130
+g5533 shot r2_m01_main_hover
+g5548 click 646 132
+g5588 shot r2_m10_single
+g5598 move 400 377
+g5613 shot r2_m11_single_hover
+g5618 click 393 497
+g5658 click 129 502
+g5698 shot r2_m20_record
+g5708 click 402 477
+g5748 click 698 252
+g5788 shot r2_m30_multi
+g5798 click 393 500
+g5838 click 646 502
+g5878 shot r2_m40_exit
+g5888 click 451 316
+g5928 click 77 252
+g5968 shot r2_m50_controls
+g5978 click 393 502
+g6018 click 698 382
+g6058 shot r2_m60_driver
+g6068 click 393 493
+g6108 click 129 132
+g6148 shot r2_m70_graphics
+g6158 click 418 464
+g6198 shot r2_m80_back
+g6200 quit
+20000 quit

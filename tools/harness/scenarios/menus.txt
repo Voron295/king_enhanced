@@ -1,0 +1,46 @@
+# Все экраны главного меню: снимки для сравнения "было / стало". Выход из
+# подменю - кнопкой отмены; кнопку демо-ролика не нажимать
+20 key Escape
+40 key Escape
+60 key Escape
+80 key Escape
+100 key Escape
+120 key Escape
+140 key Escape
+160 key Escape
+190 shot m00_main
+200 move 140 130
+215 shot m01_main_hover
+# одиночная игра
+230 click 646 132
+270 shot m10_single
+280 move 400 377
+295 shot m11_single_hover
+300 click 393 497
+# записи
+340 click 129 502
+380 shot m20_record
+390 click 402 477
+# сеть
+430 click 698 252
+470 shot m30_multi
+480 click 393 500
+# выход
+520 click 646 502
+560 shot m40_exit
+570 click 451 316
+# управление
+610 click 77 252
+650 shot m50_controls
+660 click 393 502
+# водитель
+700 click 698 382
+740 shot m60_driver
+750 click 393 493
+# графика
+790 click 129 132
+830 shot m70_graphics
+840 click 418 464
+880 shot m80_back
+900 quit
+20000 quit
