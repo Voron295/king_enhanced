@@ -6,6 +6,7 @@
 #include "game/blocks/BlockEnv.h"
 #include "game/blocks/BlockGenerator.h"
 #include "game/blocks/BlockGlow.h"
+#include "game/blocks/BlockGlowingDots.h"
 #include "game/blocks/BlockLamp.h"
 #include "game/blocks/BlockLod.h"
 #include "game/blocks/BlockLodFade.h"
@@ -19,7 +20,6 @@
 #include "game/blocks/BlockSpriteLod.h"
 #include "game/blocks/BlockStaticContainer.h"
 #include "game/blocks/collision/BlockBspNode.h"
-#include "game/blocks/collision/BlockCollision.h"
 #include "game/blocks/collision/BlockCollisionShape.h"
 #include "game/blocks/model/BlockModel6.h"
 #include "game/blocks/model/BlockModel7.h"
@@ -183,8 +183,8 @@ BlockBase* LoadBlock(FILE* f, GameModule* module, int32* outFileType, void* data
             block           = lamp;
             break;
         }
-        case FileBlockType::Collision:
-            block = new BlockCollision(name);
+        case FileBlockType::GlowingDots:
+            block = new BlockGlowingDots(name);
             break;
         case FileBlockType::ContainerEnv:
             block = new BlockEnv(name);

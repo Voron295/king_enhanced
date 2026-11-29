@@ -51,7 +51,7 @@ enum class FileBlockType : int {
     SpriteLod31,
     Block32,
     ContainerLamp,
-    Collision,
+    GlowingDots,
     ModelElement35,
     Container36,
     Container37,
