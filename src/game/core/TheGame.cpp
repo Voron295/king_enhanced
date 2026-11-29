@@ -1357,6 +1357,7 @@ void TheGame::OnSessionEnd() {
     gViewerSounds.mStopFadeFrames = 1;
     gHelicopterCount              = 0;
     BlockSound::ClearOwnedVoices();
+    Car_V::ResetHornClaims();
     gListenerSpace.Reset();
     // Сброс девяти глобалов кэша "последнего найденного дерева/блока"
     ResetCollisionTreeCaches();

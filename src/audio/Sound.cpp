@@ -212,13 +212,14 @@ static bool ComputePositionalVolumes(const Vector3& dir, double range, double& v
 }
 
 // 0x5FD5B0
-void Sound::PlayPositionalHorn(Vector3 dir, double range, double vol, int mix) {
+bool Sound::PlayPositionalHorn(Vector3 dir, double range, double vol, int mix) {
     double volL;
     double volR;
     if (!ComputePositionalVolumes(dir, range, volL, volR)) {
-        return;
+        return false;
     }
     UpdateSoundVoice((float)(volL * vol), (float)(volR * vol), mix);
+    return true;
 }
 
 // 0x5FD830

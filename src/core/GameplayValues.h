@@ -21,6 +21,7 @@ struct GameplayValues {
     bool sirenPerCar        = true;
     double sirenFade        = 1.0;
     bool reverb             = true;
+    double hornTail         = 1.2;
 
     // Копия текущих настроек игры
     static GameplayValues Current();
