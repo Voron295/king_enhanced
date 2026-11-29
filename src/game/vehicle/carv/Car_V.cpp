@@ -1,6 +1,7 @@
 #include "game/vehicle/carv/Car_V.h"
 
 #include "audio/AudioSettings.h"
+#include "audio/Doppler.h"
 #include "audio/Sound.h"
 #include "core/GameClock.h"
 #include "core/KingRand.h"
@@ -563,11 +564,18 @@ void Car_V::UpdateHorn(bool held) {
         level = std::min(1.0, (tail - (now - mHornHeldAt)) / std::min(kHornFadeTime, tail));
     }
     // Наша позиция в пространстве машины камеры
-    const Matrix camPose = gViewerInstance->mAttachedVehicle->GetTaskPosMatrix();
-    const Vector3 local  = camPose.GetInverse().TransformPoint(mMatrix.pos);
+    Vehicle* const player = gViewerInstance->mAttachedVehicle;
+    const Matrix camInv   = player->GetTaskPosMatrix().GetInverse();
+    const Vector3 local   = camInv.TransformPoint(mMatrix.pos);
     // Заявку держит только слышимая машина: далёкая, молчащая, не глушит хвост близкой
-    if (horn->PlayPositionalHorn(local, kHornRange, level, kHornMix)) {
-        claim = {this, now};
+    if (!horn->PlayPositionalHorn(local, kHornRange, level, kHornMix)) {
+        return;
+    }
+    claim = {this, now};
+    // Высота гудка по скорости удаления от машины камеры; новый голос стартует на частоте файла
+    if (gAudioSettings.doppler) {
+        const Vector3 velocity = camInv.TransformDir(mOwnerVehicle->mVelocity - player->mVelocity);
+        horn->SetFrequencyScale(static_cast<float>(DopplerPitch(DopplerAway(local, velocity))));
     }
 }
 

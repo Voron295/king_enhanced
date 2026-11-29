@@ -1,6 +1,7 @@
 #include "game/tasks/viewer/Viewer.h"
 
 #include "audio/AudioSettings.h"
+#include "audio/Doppler.h"
 #include "audio/Sound.h"
 #include "core/GameClock.h"
 #include "core/KingRand.h"
@@ -229,11 +230,6 @@ void Viewer::PlayNeighbourSounds(Vehicle* veh) {
     mExtCarVoiceOwners[1] = owners[1];
 }
 
-// Эффект Доплера: множитель частоты c / (c + v), v - скорость удаления машины от слушателя
-// вдоль направления на неё, м/с; пределы - сдвиг до 4 полутонов вниз и вверх
-static const double kSpeedOfSound    = 343.3;
-static const double kMinDopplerPitch = 0.8;
-static const double kMaxDopplerPitch = 1.25;
 // Постоянная сглаживания множителя, с: скорость машины от кадра к кадру скачет на ударах
 static const double kDopplerSmoothing = 0.1;
 
@@ -250,14 +246,9 @@ void Viewer::UpdateExtCarPitch(int32 k, Vehicle* veh, const Vehicle* car, const 
         }
         return;
     }
-    const double dist = pos.Length();
-    double target     = 1.0;
-    if (dist > 0.0) {
-        const Vector3 velocity = mCameraWorldMatrixInv.TransformDir(car->mVelocity - veh->mVelocity);
-        const double away      = (velocity.x * pos.x + velocity.y * pos.y + velocity.z * pos.z) / dist;
-        target                 = std::clamp(kSpeedOfSound / (kSpeedOfSound + away), kMinDopplerPitch, kMaxDopplerPitch);
-    }
-    double pitch = target;
+    const Vector3 velocity = mCameraWorldMatrixInv.TransformDir(car->mVelocity - veh->mVelocity);
+    const double target    = DopplerPitch(DopplerAway(pos, velocity));
+    double pitch           = target;
     if (!fresh) {
         const double blend = std::min(1.0, mGameInstance->mGlobalRate / kDopplerSmoothing);
         pitch              = mExtCarVoicePitch[k] + (target - mExtCarVoicePitch[k]) * blend;
