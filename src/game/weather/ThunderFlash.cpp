@@ -1,6 +1,7 @@
 #include "game/weather/ThunderFlash.h"
 
 #include "audio/Sound.h"
+#include "audio/SoundCopy.h"
 #include "game/core/TheGame.h"
 #include "game/world/GameModule.h"
 #include "game/world/NamedResourceStorage.h"
@@ -58,7 +59,17 @@ void ThunderFlash::Process() {
             mSoundPlayed = 1;
             if (snd) {
                 const float volume = (float)mSoundVolume;
-                snd->Play(volume, volume);
+                if (snd->mIsPlaying) {
+                    // Образец грома длиннее промежутка между ударами: прежний раскат
+                    // доигрывает своим голосом, новый идёт копией. Копией владеет слот gResSounds
+                    SoundCopy* const copy = new SoundCopy(snd);
+                    copy->Play(volume, volume);
+                    if (!copy->mIsPlaying) {
+                        delete copy;
+                    }
+                } else {
+                    snd->Play(volume, volume);
+                }
             }
         }
     }
