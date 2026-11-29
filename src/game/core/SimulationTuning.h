@@ -12,6 +12,7 @@ struct SimulationTuning : config::Section<SimulationTuning, config::Scope::Dev> 
     CONFIG_FIELD(float, cutDistance, 25.0f, {.min = 1.0, .max = 1000.0, .label = "Скачок: сдвиг, м", .tooltip = "Сдвиг пространства или камеры за шаг больше этого - телепорт, а не движение: его не сглаживают", .format = "%.1f"})
     CONFIG_FIELD(float, cutAngle, 120.0f, {.min = 10.0, .max = 180.0, .label = "Скачок: поворот, градусы", .tooltip = "Поворот жёсткого пространства за шаг больше этого не сглаживается", .format = "%.0f"})
     CONFIG_FIELD(float, rigidTolerance, 0.001f, {.min = 0.00001, .max = 0.1, .label = "Допуск жёсткости", .tooltip = "Отклонение длины оси матрицы от 1, при котором поворот ещё считается жёстким и сглаживается как поворот", .format = "%.5f"})
+    CONFIG_FIELD(int32, glowGraceTicks, 3, {.min = 1, .max = 30, .label = "Жизнь ореола, тиков", .tooltip = "Ореол огня, который перестали ставить, гаснет через столько тиков задач"})
 
     double StepSeconds() const { return 1.0 / static_cast<double>(rate); }
     double CutAngleRadians() const { return static_cast<double>(cutAngle) * kDegToRad; }

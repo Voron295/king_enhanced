@@ -19,6 +19,7 @@
 #include "game/core/SimulationTuning.h"
 #include "game/core/TheGame.h"
 #include "game/effects/glow/TaskTwinsCollector.h"
+#include "game/effects/particles/LightGlowParticle.h"
 #include "game/items/TaskTouch.h"
 #include "game/ovl/OvlRoom.h"
 #include "game/tasks/EngineTask.h"
@@ -261,6 +262,7 @@ void GameBase::ProcessRender() {
         mTailPending     = false;
         mSimStep.Reset();
         gPoseInterpolation.Stop();
+        LightGlowParticle::ClearLatest();
     }
 
     if (RunsFixedStepFrame()) {
@@ -1516,6 +1518,7 @@ void GameBase::FinishDeferredPass() {
     }
     mFixedStepActive = false;
     gPoseInterpolation.Stop();
+    LightGlowParticle::ClearLatest();
 }
 
 void GameBase::DrawDeferredFrame() {

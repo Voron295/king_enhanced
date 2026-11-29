@@ -721,7 +721,7 @@ void Vehicle::DrawShadowAndLightFlares() {
                 WetReflectionEffect::Queue(&curPos, (float)mLampReflectionPhase[lamp], lightSize[j], &dir, lightKind[j], probeRoot, &col, bodyAnchor);
             }
             if (!(camDistF >= kGlowMaxDist)) {
-                LightGlowEffect::Queue(&curPos, &dir, lightSize[j], &col, lightKind[j], bodyAnchor);
+                LightGlowEffect::Queue(&curPos, &dir, lightSize[j], &col, lightKind[j], bodyAnchor, j + 10 * lamp);
             }
             if (!(camDistF >= kNoiseMaxDist)) {
                 LightNoiseEffect::Queue(this, &curPos, &dir, j + 10 * lamp, lightKind[j], bodyAnchor);

@@ -7,6 +7,8 @@ class DelayedEffect {
 public:
     virtual ~DelayedEffect() = default;
     virtual void Execute()   = 0;
+    // Тик задач, в котором запись поставлена в очередь
+    uint32 GetTick() const { return mTick; }
 
 protected:
     // Положить запись в очередь задачи (не больше 255 записей)
@@ -18,4 +20,5 @@ protected:
         kDelayedGlow       = 3, // ореол
     };
     int32 mKind {};
+    uint32 mTick {};
 };
