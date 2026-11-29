@@ -1,6 +1,7 @@
 #include "core/GameplayValues.h"
 
 #include "game/ai/CareerSettings.h"
+#include "game/core/SimulationSettings.h"
 #include "game/effects/EffectsUserSettings.h"
 #include "game/tasks/viewer/CameraSettings.h"
 #include "game/vehicle/TrafficSettings.h"
@@ -29,6 +30,7 @@ constexpr auto kRows = std::to_array<GameplayRow>({
     NumberRow(&GameplayValues::trafficDensity, [] { return &gTrafficSettings.density; }, TrafficSettings::kMinDensity, TrafficSettings::kMaxDensity, "Плотность трафика", "Во сколько раз больше попутных машин может ездить вокруг игрока и во сколько раз чаще они появляются. 1 - как в оригинале. Частота появления меняется со следующей загрузки игры", "Traffic density", "How many times more traffic vehicles may drive around the player and how many times more often they appear. 1 - as in the original. The spawn rate changes from the next game load"),
     FlagRow(&GameplayValues::licenceMovieOnce, [] { return &gCareerSettings.licenceMovieOnce; }, "Ролик о лицензиях один раз", "Ролик, который идёт, когда за победу в соревновании выдают лицензии, показывается только в первый раз за прохождение. Выключено - как в оригинале: при каждой выдаче, с паузой на перезагрузку сцены после него", "Licence movie only once", "The movie played when a competition win grants licences is shown only the first time in a playthrough. Off - as in the original: at every grant, with a pause to reload the scene after it"),
     FlagRow(&GameplayValues::tyreSmoke, [] { return &gEffectsUserSettings.tyreSmoke; }, "Дым из-под шин при заносе и буксовании", "Шины дымят, когда колесо скользит по асфальту: в заносе, при развороте на месте, при пробуксовке и блокировке. Выключено - как в оригинале: дым только у передних колёс при нажатом на ходу тормозе, скользят они или нет", "Tyre smoke in slides and wheelspin", "Tyres smoke when a wheel slides on asphalt: in a slide, a donut, wheelspin or a locked wheel. Off - as in the original: smoke only at the front wheels while braking on the move, sliding or not"),
+    FlagRow(&GameplayValues::fixedStep, [] { return &gSimulationSettings.fixedStep; }, "Расчёт мира с постоянным шагом", "Машины, физика и события считаются с постоянной частотой при любой частоте кадров, картинка между шагами сглаживается. Выключено - как в оригинале: шаг расчёта равен кадру, и на 30 и на 144 кадрах в секунду грузовик едет по-разному. В сетевой игре, при записи и воспроизведении и при отладочной заморозке шага флажок не действует", "Fixed simulation step", "Vehicles, physics and events are computed at a constant rate at any frame rate, the picture is smoothed between steps. Off - as in the original: the simulation step equals the frame, and the truck drives differently at 30 and at 144 frames per second. Has no effect in network games, while recording or replaying, and while the debug step freeze is on"),
 });
 
 // Кнопки сброса камеры стоят под первыми двумя ползунками и сбрасывают именно их
