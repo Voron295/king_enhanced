@@ -19,6 +19,11 @@ struct OwnedVoice {
     const void* mOwner;
     std::unique_ptr<Sound> mSound;
     bool mLevelled;
+    float mVolL;
+    float mVolR;
+    int mMix;
+    // Доля громкости при затухании: 1 - машина обновила голос в этом кадре
+    float mFade;
 };
 
 std::vector<OwnedVoice> gOwnedVoices;
@@ -33,11 +38,15 @@ void LevelOwnedVoice(const BlockSound* block, Sound* source, float volL, float v
         }
     }
     if (!voice) {
-        gOwnedVoices.push_back({block, gSoundOwner, std::make_unique<Sound>(source->mName, source->m_dFileId, source->mFlags), false});
+        gOwnedVoices.push_back({block, gSoundOwner, std::make_unique<Sound>(source->mName, source->m_dFileId, source->mFlags), false, 0.0f, 0.0f, 0, 1.0f});
         voice = &gOwnedVoices.back();
     }
     voice->mSound->UpdateSoundVoice(volL, volR, mix);
     voice->mLevelled = true;
+    voice->mVolL     = volL;
+    voice->mVolR     = volR;
+    voice->mMix      = mix;
+    voice->mFade     = 1.0f;
 }
 
 } // namespace
@@ -48,11 +57,20 @@ const void* BlockSound::SetSoundOwner(const void* owner) {
     return previous;
 }
 
-void BlockSound::FlushOwnedVoices() {
+void BlockSound::FlushOwnedVoices(double frameDt) {
+    const double fadeTime = gAudioSettings.sirenFade;
+    const float fadeStep  = fadeTime > 0.0 ? static_cast<float>(frameDt / fadeTime) : 1.0f;
     for (size_t i = 0; i < gOwnedVoices.size();) {
         OwnedVoice& voice = gOwnedVoices[i];
         if (voice.mLevelled) {
             voice.mLevelled = false;
+            ++i;
+            continue;
+        }
+        // Линейное затухание на месте, где машина звучала последний раз
+        voice.mFade -= fadeStep;
+        if (voice.mFade > 0.0f) {
+            voice.mSound->UpdateSoundVoice(voice.mVolL * voice.mFade, voice.mVolR * voice.mFade, voice.mMix);
             ++i;
             continue;
         }

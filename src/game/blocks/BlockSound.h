@@ -40,8 +40,8 @@ public:
     // общие для всех машин модели: у каждой машины - свой голос блока
     static const void* SetSoundOwner(const void* owner);
     // Раз в кадр перед уборкой устаревших голосов: голоса машин, не обновлённые в этом кадре,
-    // снимаются
-    static void FlushOwnedVoices();
+    // затихают на прежних уровнях за audio.sirenFade с и снимаются; frameDt - шаг кадра, с
+    static void FlushOwnedVoices(double frameDt);
     // Конец сессии: все голоса машин снимаются
     static void ClearOwnedVoices();
 };

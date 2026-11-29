@@ -1397,7 +1397,7 @@ void GameBase::EndFrame() {
     BlockLamp::DeleteRetired();
 
     if (gGameApp.mSoundEnabled) {
-        BlockSound::FlushOwnedVoices();
+        BlockSound::FlushOwnedVoices(mGlobalRate);
         gGameApp.ReapStaleVoices();
     }
 
