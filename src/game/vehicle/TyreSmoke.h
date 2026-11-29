@@ -8,8 +8,9 @@ class CarVBase;
 class TyreSmoke {
 public:
     static bool IsOn();
-    // Клубы за кадр частиц машины car
-    void Emit(const CarVBase& car);
+    // Клубы за кадр частиц машины car; у не нарисованной машины (drawn = false) дым не идёт и
+    // выдержка скольжения сбрасывается
+    void Emit(const CarVBase& car, bool drawn);
 
 private:
     struct WheelState {

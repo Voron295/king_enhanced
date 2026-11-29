@@ -1,5 +1,6 @@
 #include "game/vehicle/Vehicle.h"
 
+#include "core/GameClock.h"
 #include "core/KingRand.h"
 #include "game/blocks/BlockContainer.h"
 #include "game/core/GameBase.h"
@@ -18,6 +19,10 @@
 #include <cmath>
 
 namespace {
+
+// Дым шин идёт, пока машина отрисована или была отрисована не раньше этого, с: вдали, за кадром
+// и за дальностью прорисовки клубы остались бы на дороге без машины
+constexpr double kDrawnGrace = 0.5;
 
 double RandomCentered() {
     return VisualRand() * static_cast<double>(kKingRandScale) - 0.5;
@@ -174,7 +179,7 @@ void Vehicle::EmitParticles() {
     }
     const int32 flags = mNetVehIn.mFlags;
     if (mCarData && TyreSmoke::IsOn()) {
-        mTyreSmoke.Emit(*mCarData);
+        mTyreSmoke.Emit(*mCarData, GetGameTickCount() - mDrawnTime <= kDrawnGrace);
     } else if (flags & (NetVehIn::kFlagWheelVapor | NetVehIn::kFlagWheelVaporStrong)) {
         const float scale       = (flags & NetVehIn::kFlagWheelVaporStrong) ? 2.0f : 0.5f;
         const Vector3 wheelDrop = gWorldUp * td.mWheelRadius;
