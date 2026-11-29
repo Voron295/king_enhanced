@@ -15,11 +15,13 @@ class BlockSpace : public BlockContainer {
 private:
     BlockSpaceMode mMode {BlockSpaceMode::Absolute};
     Matrix mMatrix {};
+    uint32 mPoseStamp {}; // проход PoseInterpolation, в котором записана прежняя матрица
 
 public:
     BlockSpace();
     // Файловый тип 24; mMatrix по умолчанию identity
     BlockSpace(const char* name);
+    ~BlockSpace() override;
 
     int ReadFromFile(FILE* f, void* data1, void* data2) override;
 

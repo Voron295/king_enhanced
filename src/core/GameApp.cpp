@@ -16,6 +16,7 @@
 #include "game/ai/Player.h" // MappedFile / StateDumpFile - отладочный дамп кадра
 #include "game/blocks/BlockSpace.h"
 #include "game/core/CabChan.h"
+#include "game/core/PoseInterpolation.h"
 #include "game/core/ScreenElement.h"
 #include "game/core/TheGame.h"
 #include "game/items/VrItems.h"
@@ -512,6 +513,8 @@ void GameApp::DrawFrame() {
 
         mRootScreen->SetupViewport(); // второй раз
         Draw2D();
+        // Мир между проходами расчёта нарисован, расчёт продолжает с последнего прохода
+        gPoseInterpolation.Restore();
         gDebugSceneView.Present();
         // Пауза учтена: её длительность уже вычел GameBase
         mPauseDurationMs = 0.0;

@@ -5,6 +5,7 @@
 #include "game/ai/Player.h"
 #include "game/blocks/BlockBase.h"
 #include "game/core/BackgroundModuleLoad.h"
+#include "game/core/PoseInterpolation.h"
 #include "game/core/SimulationSettings.h"
 #include "game/core/SimulationTuning.h"
 #include "game/core/TheGame.h"
@@ -383,7 +384,13 @@ void TestHarness::LogScene() {
         Vehicle* const vehicle = gViewerInstance->mAttachedVehicle;
         const Matrix pose      = vehicle->GetTaskPosMatrix();
         BlockBase* const block = vehicle->GetTaskBlock();
-        fprintf(mLog, "veh g%u block %s pos %.3f %.3f %.3f cam %.3f %.3f %.3f viewroom %s rtime %.1f\n", game, block ? block->mName : "-", pose.pos.x, pose.pos.y, pose.pos.z, gCameraMatrix.pos.x, gCameraMatrix.pos.y, gCameraMatrix.pos.z, gCurrentRoomName, gTheGame ? gTheGame->mReplayTimeMs : 0.0);
+        fprintf(mLog, "veh g%u block %s pos %.3f %.3f %.3f cam %.3f %.3f %.3f viewroom %s rtime %.1f", game, block ? block->mName : "-", pose.pos.x, pose.pos.y, pose.pos.z, gCameraMatrix.pos.x, gCameraMatrix.pos.y, gCameraMatrix.pos.z, gCurrentRoomName, gTheGame ? gTheGame->mReplayTimeMs : 0.0);
+        // С фиксированным шагом - камера нарисованного кадра, между двумя проходами
+        if (gTheGame && gTheGame->IsFixedStepActive()) {
+            const Vector3& drawn = gPoseInterpolation.GetDrawnCameraPos();
+            fprintf(mLog, " drawncam %.3f %.3f %.3f", drawn.x, drawn.y, drawn.z);
+        }
+        fputc('\n', mLog);
     }
 }
 

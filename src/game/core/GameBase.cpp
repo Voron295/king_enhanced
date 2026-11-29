@@ -14,6 +14,7 @@
 #include "game/blocks/collision/ColPoint.h"
 #include "game/blocks/model/ModelElement.h"
 #include "game/blocks/model/StaticMeshBuilder.h"
+#include "game/core/PoseInterpolation.h"
 #include "game/core/SimulationSettings.h"
 #include "game/core/SimulationTuning.h"
 #include "game/core/TheGame.h"
@@ -259,6 +260,7 @@ void GameBase::ProcessRender() {
         mFixedStepActive = false;
         mTailPending     = false;
         mSimStep.Reset();
+        gPoseInterpolation.Stop();
     }
 
     if (RunsFixedStepFrame()) {
@@ -1458,6 +1460,9 @@ void GameBase::RunFixedStepFrame() {
 #ifdef KING_TEST_HARNESS
     harness::OnFixedStepFrame();
 #endif
+    if (!gPoseInterpolation.IsRecording()) {
+        gPoseInterpolation.Start();
+    }
     for (mFramePasses = 0; mFramePasses < passes; ++mFramePasses) {
 #ifdef KING_TEST_HARNESS
         if (!harness::OnSimPass(static_cast<uint32>(mTaskManager.mTickCount + (mTailPending ? 1 : 0)), true)) {
@@ -1466,6 +1471,7 @@ void GameBase::RunFixedStepFrame() {
         }
 #endif
         RunSimPass();
+        gPoseInterpolation.Capture(this);
         // Одноразовое нажатие видит один проход; без прохода в кадре оно ждёт следующего
         if (mFramePasses == 0) {
             ReleaseUnboundKeys(gKeyEntries);
@@ -1478,6 +1484,9 @@ void GameBase::RunFixedStepFrame() {
     const double simRate = mGlobalRate;
     mDrawRate            = std::clamp(elapsed, 0.0, gSimulationTuning.stallLimit);
     mGlobalRate          = mDrawRate;
+    // Кадр рисует мир между двумя последними проходами; позы возвращаются
+    // после всех видов кадра (кабина, зеркала)
+    gPoseInterpolation.Apply(this, mSimStep.GetAlpha());
     DrawDeferredFrame();
     mGlobalRate = simRate;
 }
@@ -1497,6 +1506,7 @@ void GameBase::FinishDeferredPass() {
         mTailPending = false;
     }
     mFixedStepActive = false;
+    gPoseInterpolation.Stop();
 }
 
 void GameBase::DrawDeferredFrame() {
