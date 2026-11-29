@@ -34,6 +34,7 @@ constexpr auto kRows = std::to_array<GameplayRow>({
 
 constexpr auto kAudioRows = std::to_array<GameplayRow>({
     FlagRow(&GameplayValues::softPan, [] { return &gAudioSettings.softPan; }, "Мягкая панорама", "Звук сбоку слышен обоими ушами, дальним - тише (на 10 дБ, когда звук ровно сбоку), и плавно переходит из стороны в сторону. Выключено - как в оригинале: всё, что дальше 45 градусов от направления взгляда, звучит только в одном ухе", "Soft panning", "A sound from the side is heard by both ears, the far one quieter (10 dB when the sound is straight to the side), and moves smoothly from side to side. Off - as in the original: anything more than 45 degrees off the view direction plays in one ear only"),
+    FlagRow(&GameplayValues::doppler, [] { return &gAudioSettings.doppler; }, "Эффект Доплера", "Двигатели проезжающих машин звучат выше, пока машина приближается, и ниже, когда она удаляется. Выключено - как в оригинале: высота звука двигателя не меняется", "Doppler effect", "Engines of passing vehicles sound higher while the vehicle approaches and lower as it moves away. Off - as in the original: the engine pitch does not change"),
 });
 
 // Кнопки сброса камеры стоят под первыми двумя ползунками и сбрасывают именно их

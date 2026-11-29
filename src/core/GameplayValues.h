@@ -16,6 +16,7 @@ struct GameplayValues {
     bool licenceMovieOnce   = true;
     bool tyreSmoke          = true;
     bool softPan            = true;
+    bool doppler            = false;
 
     // Копия текущих настроек игры
     static GameplayValues Current();

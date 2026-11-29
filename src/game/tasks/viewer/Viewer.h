@@ -126,6 +126,8 @@ public:
     float mHighCabinDrop {};
     // Машины, за которыми закреплены два голоса чужого двигателя; только сравниваются
     const Vehicle* mExtCarVoiceOwners[2] {};
+    // Сглаженный множитель частоты этих голосов от эффекта Доплера
+    float mExtCarVoicePitch[2] {1.0f, 1.0f};
     Vehicle* mAttachedVehicle {}; // 0x268 - привязанная машина игрока
     Vehicle* mDebugCopter {};     // 0x270 - чей вертолёт (+0x5464) слушает отладочные 7/8/9
     // 0x274..0x28C - плоские панели SW-HUD вида из кабины (DrawSoftwareHud):
@@ -312,6 +314,9 @@ private:
     void UpdateAntiRadar(Vehicle* veh);
     void PlayEngineEvents(Vehicle* veh, const Vector3& enginePos);
     void PlayNeighbourSounds(Vehicle* veh);
+    // Высота голоса k чужого двигателя по скорости сближения машины car с машиной игрока veh;
+    // pos - точка car в системе слушателя, fresh - голос только что перешёл к car
+    void UpdateExtCarPitch(int32 k, Vehicle* veh, const Vehicle* car, const Vector3& pos, bool fresh);
     void UpdateEngineSounds(Vehicle* veh, const Vector3& enginePos, float frameDt);
     void UpdateBrakeSound(Vehicle* veh, const Vector3& vehPos);
     // Пауза/продолжение FFB при отрыве передних колёс; возврат - гейт FFB руля
