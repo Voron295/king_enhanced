@@ -193,7 +193,6 @@
 | `game/effects/drops/DropEmitter.cpp` | DropEmitter::UpdateColorFromPalette | Каналы ARGB упаковываются без маскирования | при выходе HslToRgb за [0,1] биты одного канала портят соседний |
 | `game/effects/drops/DropEmitterSnow.cpp` | DropEmitterSnow::Publish | Каналы цвета упаковываются без маскирования | при выходе тинта за диапазон биты лезут в соседний канал |
 | `game/effects/drops/DropEmitterSurface.h` | DropEmitterSurface::Spawn / PrepareFrame | Зона mZoneStatic никогда не наполняется (пустой Refill), а Spawn обращается к ней примерно в 5% случаев | отказ Spawn гасит весь остаток спавна брызг за кадр - брызг меньше, чем задумано |
-| `game/effects/drops/DropZoneSea.cpp` | DropZoneSea::Sample | Y точки запроса волны берётся от p.x вместо p.y | высота капли берётся из другой точки волны - капли висят над водой или тонут |
 | `game/effects/drops/DropZoneTraceList.cpp` | DropZoneTraceList::Sample | Для формы неизвестного типа функция возвращает 1, не заполнив выходные векторы | эмиттер берёт неинициализированные позицию и нормаль |
 | `game/effects/drops/DropZoneTraceList.cpp` | DropZoneTraceList::Sample | Индекс треугольника веера граней берётся из 1..count-3 | на последнем треугольнике веера капли не появляются |
 | `game/effects/glow/GlowNode.cpp` | DynamicGlowResourceCallback | Аккумулятор результата эмиссии OR'ится с единицей | варнинг "Problem with glow in module %s" недостижим, переполнение пула не диагностируется |
