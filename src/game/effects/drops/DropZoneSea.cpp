@@ -25,8 +25,7 @@ DropZoneSea::DropZoneSea(MarineNode* marine) {
     mMarine = marine;
 }
 
-// 0x4C23E0 - высота волны сэмплируется с Y от p.x вместо p.y,
-// то есть не в той точке, куда ставится капля
+// 0x4C23E0
 int DropZoneSea::Sample(int32 idx, Vector3* outPos, Vector3* outNormal) {
     *outNormal = gWorldUp;
 
@@ -38,7 +37,7 @@ int DropZoneSea::Sample(int32 idx, Vector3* outPos, Vector3* outNormal) {
     // Точка запроса волны, Z нулевой
     Vector3 sample;
     sample.x = rx + p.x;
-    sample.y = ry + p.x; // p.x вместо p.y
+    sample.y = ry + p.y;
     sample.z = 0.0f;
 
     const double waveZ = mMarine->SampleWaveHeight(&sample);
