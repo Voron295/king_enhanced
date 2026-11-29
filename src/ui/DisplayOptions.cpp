@@ -57,6 +57,7 @@ const DisplayLabels kDisplayLabelsRussian = {
     "Толщина дорог и рамки на карте. 100% - автоматически: на экранах выше 1200 точек линии растут вместе с экраном",
     "Иконки и подписи",
     "Размер иконок и подписей на карте. 100% - автоматически: на экранах выше 1200 точек они растут вместе с экраном",
+    "Звук",
 };
 
 const DisplayLabels kDisplayLabelsEnglish = {
@@ -108,6 +109,7 @@ const DisplayLabels kDisplayLabelsEnglish = {
     "Width of the roads and the frame on the map. 100% - automatic: on screens taller than 1200 pixels the lines grow with the screen",
     "Icons and labels",
     "Size of the icons and labels on the map. 100% - automatic: on screens taller than 1200 pixels they grow with the screen",
+    "Sound",
 };
 
 std::vector<std::string> MakeMonitorItems(const std::vector<platform::MonitorInfo>& monitors, const DisplayLabels& labels) {
@@ -208,9 +210,9 @@ const char* RowTip(const GameplayRow& row, const DisplayLabels& labels) {
     return labels.mEnglish ? row.tipEn : row.tip;
 }
 
-float GameplayLabelsWidth(const DisplayLabels& labels) {
+float RowsLabelsWidth(std::span<const GameplayRow> rows, const DisplayLabels& labels) {
     float width = 0.0f;
-    for (const GameplayRow& row : GameplayRows()) {
+    for (const GameplayRow& row : rows) {
         if (row.number) {
             width = std::max(width, ImGui::CalcTextSize(RowLabel(row, labels)).x);
         }
@@ -254,11 +256,9 @@ bool DrawGameplayRow(const GameplayRow& row, const DisplayLabels& labels, Gamepl
     return changed;
 }
 
-} // namespace
-
-float GameplayOptionsWidth(const DisplayLabels& labels, float sliderWidth) {
-    float width = GameplayLabelsWidth(labels) + sliderWidth;
-    for (const GameplayRow& row : GameplayRows()) {
+float RowsWidth(std::span<const GameplayRow> rows, const DisplayLabels& labels, float sliderWidth) {
+    float width = RowsLabelsWidth(rows, labels) + sliderWidth;
+    for (const GameplayRow& row : rows) {
         if (row.flag) {
             width = std::max(width, CheckboxWidth(RowLabel(row, labels)));
         }
@@ -266,9 +266,27 @@ float GameplayOptionsWidth(const DisplayLabels& labels, float sliderWidth) {
     return width;
 }
 
+// Колонка шириной width: подписи ползунков слева, флажки в столбик; true - значение изменено
+bool DrawRows(std::span<const GameplayRow> rows, const DisplayLabels& labels, GameplayValues& values, float width, void (*text)(const char*)) {
+    const float startX     = ImGui::GetCursorPosX();
+    const float fieldX     = startX + RowsLabelsWidth(rows, labels);
+    const float fieldWidth = std::max(startX + width - fieldX, ImGui::GetFontSize() * 4.0f);
+    bool changed           = false;
+    for (const GameplayRow& row : rows) {
+        changed |= DrawGameplayRow(row, labels, values, startX, fieldX, fieldWidth, text);
+    }
+    return changed;
+}
+
+} // namespace
+
+float GameplayOptionsWidth(const DisplayLabels& labels, float sliderWidth) {
+    return RowsWidth(GameplayRows(), labels, sliderWidth);
+}
+
 bool DrawGameplayOptions(const DisplayLabels& labels, GameplayValues& values, float width, void (*text)(const char*)) {
     const float startX     = ImGui::GetCursorPosX();
-    const float fieldX     = startX + GameplayLabelsWidth(labels);
+    const float fieldX     = startX + RowsLabelsWidth(GameplayRows(), labels);
     const float fieldWidth = std::max(startX + width - fieldX, ImGui::GetFontSize() * 4.0f);
     bool changed           = false;
     bool resetDrawn        = false;
@@ -294,6 +312,14 @@ bool DrawGameplayOptions(const DisplayLabels& labels, GameplayValues& values, fl
         changed |= DrawGameplayRow(row, labels, values, startX, fieldX, fieldWidth, text);
     }
     return changed;
+}
+
+float AudioOptionsWidth(const DisplayLabels& labels, float sliderWidth) {
+    return RowsWidth(AudioRows(), labels, sliderWidth);
+}
+
+bool DrawAudioOptions(const DisplayLabels& labels, GameplayValues& values, float width, void (*text)(const char*)) {
+    return DrawRows(AudioRows(), labels, values, width, text);
 }
 
 namespace {

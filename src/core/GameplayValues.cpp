@@ -1,5 +1,6 @@
 #include "core/GameplayValues.h"
 
+#include "audio/AudioSettings.h"
 #include "game/ai/CareerSettings.h"
 #include "game/effects/EffectsUserSettings.h"
 #include "game/tasks/viewer/CameraSettings.h"
@@ -31,6 +32,10 @@ constexpr auto kRows = std::to_array<GameplayRow>({
     FlagRow(&GameplayValues::tyreSmoke, [] { return &gEffectsUserSettings.tyreSmoke; }, "Дым из-под шин при заносе и буксовании", "Шины дымят, когда колесо скользит по асфальту: в заносе, при развороте на месте, при пробуксовке и блокировке. Выключено - как в оригинале: дым только у передних колёс при нажатом на ходу тормозе, скользят они или нет", "Tyre smoke in slides and wheelspin", "Tyres smoke when a wheel slides on asphalt: in a slide, a donut, wheelspin or a locked wheel. Off - as in the original: smoke only at the front wheels while braking on the move, sliding or not"),
 });
 
+constexpr auto kAudioRows = std::to_array<GameplayRow>({
+    FlagRow(&GameplayValues::softPan, [] { return &gAudioSettings.softPan; }, "Мягкая панорама", "Звук сбоку слышен обоими ушами, дальним - тише (на 10 дБ, когда звук ровно сбоку), и плавно переходит из стороны в сторону. Выключено - как в оригинале: всё, что дальше 45 градусов от направления взгляда, звучит только в одном ухе", "Soft panning", "A sound from the side is heard by both ears, the far one quieter (10 dB when the sound is straight to the side), and moves smoothly from side to side. Off - as in the original: anything more than 45 degrees off the view direction plays in one ear only"),
+});
+
 // Кнопки сброса камеры стоят под первыми двумя ползунками и сбрасывают именно их
 static_assert(kRows[0].number == &GameplayValues::chaseSmoothing && kRows[1].number == &GameplayValues::chaseRotateSpeed && kRows[2].flag);
 
@@ -40,24 +45,32 @@ std::span<const GameplayRow> GameplayRows() {
     return kRows;
 }
 
+std::span<const GameplayRow> AudioRows() {
+    return kAudioRows;
+}
+
 GameplayValues GameplayValues::Current() {
     GameplayValues values;
-    for (const GameplayRow& row : kRows) {
-        if (row.number) {
-            values.*row.number = *row.liveNumber();
-        } else {
-            values.*row.flag = *row.liveFlag();
+    for (const auto rows : {GameplayRows(), AudioRows()}) {
+        for (const GameplayRow& row : rows) {
+            if (row.number) {
+                values.*row.number = *row.liveNumber();
+            } else {
+                values.*row.flag = *row.liveFlag();
+            }
         }
     }
     return values;
 }
 
 void GameplayValues::Apply() const {
-    for (const GameplayRow& row : kRows) {
-        if (row.number) {
-            *row.liveNumber() = this->*row.number;
-        } else {
-            *row.liveFlag() = this->*row.flag;
+    for (const auto rows : {GameplayRows(), AudioRows()}) {
+        for (const GameplayRow& row : rows) {
+            if (row.number) {
+                *row.liveNumber() = this->*row.number;
+            } else {
+                *row.liveFlag() = this->*row.flag;
+            }
         }
     }
 }

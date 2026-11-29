@@ -2,8 +2,9 @@
 
 #include <span>
 
-// Вкладка "Геймплей" окна при запуске и окна настроек: значения полей вкладки - копия, которую окно
-// правит, пока игрок не принял выбор. Новое поле вкладки - член здесь и строка в GameplayRows()
+// Вкладки "Геймплей" и "Звук" окна при запуске и окна настроек: значения полей вкладок - копия,
+// которую окно правит, пока игрок не принял выбор. Новое поле вкладки - член здесь и строка в
+// GameplayRows() или AudioRows()
 struct GameplayValues {
     double chaseSmoothing   = 0.0;
     double chaseRotateSpeed = 0.0;
@@ -14,6 +15,7 @@ struct GameplayValues {
     double trafficDensity   = 1.0;
     bool licenceMovieOnce   = true;
     bool tyreSmoke          = true;
+    bool softPan            = true;
 
     // Копия текущих настроек игры
     static GameplayValues Current();
@@ -39,3 +41,5 @@ struct GameplayRow {
 
 // Строки вкладки в порядке показа
 std::span<const GameplayRow> GameplayRows();
+// Строки вкладки "Звук"
+std::span<const GameplayRow> AudioRows();
