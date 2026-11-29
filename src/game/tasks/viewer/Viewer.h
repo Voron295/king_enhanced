@@ -127,6 +127,8 @@ public:
     Matrix mEyeBaseMatrix;     // 0x238
     // Насколько опущена базовая матрица высокой кабины, м
     float mHighCabinDrop {};
+    // Машины, за которыми закреплены два голоса чужого двигателя; только сравниваются
+    const Vehicle* mExtCarVoiceOwners[2] {};
     Vehicle* mAttachedVehicle {}; // 0x268 - привязанная машина игрока
     Vehicle* mDebugCopter {};     // 0x270 - чей вертолёт (+0x5464) слушает отладочные 7/8/9
     // 0x274..0x28C - плоские панели SW-HUD вида из кабины (DrawSoftwareHud):

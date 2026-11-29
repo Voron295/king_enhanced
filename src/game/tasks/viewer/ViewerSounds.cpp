@@ -19,6 +19,10 @@ void ViewerSounds::Init() {
     mHorn    = NamedResourceStorage::GetByName<Sound>("hornSound");
     mBigHorn = NamedResourceStorage::GetByName<Sound>("bighornSound");
     mExtCar  = NamedResourceStorage::GetByName<Sound>("extcarSound");
+    if (mExtCarSecond) {
+        mExtCarSecond->StopVoice();
+    }
+    mExtCarSecond.reset(mExtCar ? new Sound(mExtCar->mName, mExtCar->m_dFileId, mExtCar->mFlags) : nullptr);
 
     mHelicopter = NamedResourceStorage::GetByName<Sound>("helicopterSound");
     if (!mHelicopter) {

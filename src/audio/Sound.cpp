@@ -96,12 +96,7 @@ void Sound::Play(float volL, float volR) {
         // Множитель 0.99 считается в double и роняется во float один раз
         SoundVoice_Start(m_dFileId, slot, (float)(vl * 0.99), (float)(vr * 0.99), 1000, 0);
     } else {
-        SoundVoice_Stop(mVoiceSlot);
-        if (mVoiceSlot >= 0) {
-            gResSounds[mVoiceSlot] = nullptr;
-        }
-        mVoiceSlot     = -1;
-        mIsPlaying     = 0;
+        StopVoice();
         const int slot = AllocVoiceSlot(this);
         if (slot == -1) {
             return;
@@ -111,6 +106,18 @@ void Sound::Play(float volL, float volR) {
         mIsPlaying = 1;
         SoundVoice_Start(m_dFileId, slot, (float)(vl * 0.99), (float)(vr * 0.99), 1000, 0);
     }
+}
+
+void Sound::StopVoice() {
+    if (!gAudioInitialized || mVoiceSlot == -1) {
+        return;
+    }
+    SoundVoice_Stop(mVoiceSlot);
+    if (gResSounds[mVoiceSlot] == this) {
+        gResSounds[mVoiceSlot] = nullptr;
+    }
+    mVoiceSlot = -1;
+    mIsPlaying = 0;
 }
 
 // 0x5FD3F0
