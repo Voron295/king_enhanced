@@ -1,5 +1,6 @@
 #pragma once
 #include "game/core/SceneElement.h"
+#include "game/core/SimStep.h"
 #include "game/tasks/TaskManager.h"
 #include "game/vrstate/ModuleRegistry.h"
 #include "game/world/RoomRenderParams.h"
@@ -8,6 +9,8 @@
 #include "math/Vector3.h"
 #include "math/dVector3.h"
 #include "ui/Font.h"
+
+#include <utility>
 
 class SpriteContainer;
 class MenuInGamePause;
@@ -86,6 +89,16 @@ public:
     TaskManager mTaskManager;
     // Кадр рисует текущее состояние без задач: время и мир не шагают (новый снимок под паузой)
     bool mRedrawOnly {};
+    // Фиксированный шаг расчёта: проходы планировщика без отрисовки, отрисовка раз за кадр
+    SimStep mSimStep;
+    bool mFixedStepActive {};  // включён фиксированный шаг: весь кадр, включая Draw2D
+    bool mTailPending {};      // хвост последнего прохода ещё не выполнен
+    bool mStereoStages {};     // созданы стадии второго глаза
+    bool mFgOverlay[2] {};     // итог UpdateForegroundStage последнего прохода по глазам
+    int32 mFramePasses {};     // проходов расчёта в этом кадре
+    double mDrawRate {};       // длина кадра: шаг отрисовки деревьев, моря и экранных анимаций
+    bool mKeysAwaitPass {};    // кадр без прохода: нажатия не сбрасываются
+
     uint32 mRenderFlags {};    // биты kRender*, публикуется в gRenderStateFlags
     int mSessionEndPending {}; // GameBase::Process при простое фоновой загрузки -> слот 35 OnSessionEnd
     // Гейт коллизии вида со сценой; TheGame::PreLoadGame сбрасывает в 0. При нуле слот 43 делает один проход
@@ -135,6 +148,21 @@ public:
     // 0x5E16C0 (слот 12) - тело одного кадра: сброс таймингов -> Clear/BeginScene -> первокадровая настройка ->
     // драйвер задач (mTaskManager.Tick) -> EndScene -> запись таймингов -> конец сессии
     void ProcessRender() override;
+    // Стадии в проходе делают только логику, отрисовка - DrawDeferredFrame раз за кадр
+    bool IsFixedStepActive() const { return mFixedStepActive; }
+    // Кадр без проходов расчёта (пауза): накладка гасит заявки HUD сама
+    void EndFixedStepFrame() { mFixedStepActive = false; }
+    // Шаг времени для того, что считается в отрисовке и интерфейсе раз за кадр: длина кадра с
+    // фиксированным шагом, mGlobalRate без него
+    double GetDrawRate() const { return mFixedStepActive ? mDrawRate : mGlobalRate; }
+    // Сколько раз за кадр отрисовка пускает то, что мир порождает за тик (искры сварки): с фиксированным
+    // шагом по разу на проход кадра, без него один
+    int32 GetDrawSpawnCount() const { return mFixedStepActive ? mFramePasses : 1; }
+    // Кадр, который идёт проходами фиксированного шага: ProcessRender вызовут для видимой игры, первый
+    // кадр сессии идёт целиком
+    bool RunsFixedStepFrame() const { return (bFlags & kScreenVisible) != 0 && mTaskManager.mTickCount > 0 && UsesFixedStep(); }
+    // Кадр прошёл без прохода расчёта: одноразовые нажатия клавиш ждут прохода. Ответ - раз за кадр
+    bool TakeKeysAwaitPass() { return std::exchange(mKeysAwaitPass, false); }
 
     // 0x5DF660 (слот 25) - рендер текущей комнаты под матрицей вида. Живой путь - прямой вызов из
     // TheGame::RenderRoom
@@ -205,8 +233,11 @@ public:
     virtual int UpdateView();            // слот 43
     virtual int UpdateFreeCamera();      // слот 44
     // Слоты 45/46: тайминг кадра и палитра. TheGame::BeginFrame/EndFrame зовут эти базовые тела обычным вызовом
+    // С фиксированным шагом проход берёт из них только логику, отрисовочную половину
+    // (BeginFrameRender / EndFrameRender) зовёт DrawDeferredFrame
     virtual int BeginFrame(); // слот 45
     virtual void EndFrame();  // слот 46
+
     // слот 47
     virtual int LoadGameModuleFromFolder(char* subFolder, char* b3dName, char* resName);
     // слот 48
@@ -235,4 +266,12 @@ private:
     void EndFrameRender();
     // Флаги PreRender: без звука устройства и при перерисовке звуки блоков не обновляются
     int PreRenderFlags() const;
+    bool UsesFixedStep() const;
+    // Кадр с фиксированным шагом: долг часов проходами, затем одна отрисовка
+    void RunFixedStepFrame();
+    // Хвост прошлого прохода, ввод игрока, голова нового
+    void RunSimPass();
+    // Довести начатый проход до конца перед возвратом к шагу по кадру
+    void FinishDeferredPass();
+    void DrawDeferredFrame();
 };

@@ -1,0 +1,15 @@
+#pragma once
+#include "core/config/Section.h"
+
+// Параметры фиксированного шага расчёта: файл config/dev/simulation.json
+struct SimulationTuning : config::Section<SimulationTuning, config::Scope::Dev> {
+
+    CONFIG_FIELD(int32, rate, 60, {.min = 30, .max = 240, .label = "Шагов расчёта в секунду", .tooltip = "Частота расчёта мира при включённом постоянном шаге. Игрок её не меняет: ключ simulation.fixedStep только включает постоянный шаг"})
+    CONFIG_FIELD(double, maxCatchUp, 0.1, {.min = 0.02, .max = 1.0, .label = "Догон за кадр, с", .tooltip = "Сколько времени расчёта кадр догоняет, если кадры долгие: сверх этого игра замедляется, а не догоняет лавиной проходов", .format = "%.2f"})
+    CONFIG_FIELD(double, stallLimit, 0.25, {.min = 0.05, .max = 5.0, .label = "Предел долгого кадра, с", .tooltip = "Кадр дольше (загрузка, перетаскивание окна, отладчик) даёт один проход без долга", .format = "%.2f"})
+    CONFIG_FIELD(double, passTolerance, 0.0001, {.min = 0.0, .max = 0.002, .label = "Допуск прохода, с", .tooltip = "Проход, до которого не хватает меньше этого, идёт в этом кадре: при частоте кадров, кратной частоте шага, остатки часов не переносят проход в соседний кадр", .format = "%.5f"})
+
+    double StepSeconds() const { return 1.0 / static_cast<double>(rate); }
+};
+
+inline SimulationTuning gSimulationTuning;

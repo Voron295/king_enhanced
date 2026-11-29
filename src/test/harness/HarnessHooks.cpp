@@ -35,6 +35,14 @@ void OnPresent() {
     TestHarness::Get().OnPresent();
 }
 
+bool OnSimPass(uint32 tick, bool fixed) {
+    return !TestHarness::Get().IsActive() || TestHarness::Get().OnSimPass(tick, fixed);
+}
+
+void OnFixedStepFrame() {
+    TestHarness::Get().OnFixedStepFrame();
+}
+
 bool DrawsUiInFrame() {
     return TestHarness::Get().IsActive() && TestHarness::Get().DrawsUiInFrame();
 }

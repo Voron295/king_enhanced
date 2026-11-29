@@ -24,54 +24,97 @@ void EngineTask::DrawRoomStage(GameBase* game) {
     gEnvProbeViews.Render(game);
 }
 
+bool EngineTask::IsRightEye(int stage) {
+    return stage == kStageRoomRight || stage == kStageBackgroundRight || stage == kStageForegroundRight;
+}
+
+namespace {
+
+bool IsDrawStage(int stage) {
+    switch (stage) {
+        case EngineTask::kStageRoom:
+        case EngineTask::kStageRoomRight:
+        case EngineTask::kStageBackground:
+        case EngineTask::kStageBackgroundRight:
+        case EngineTask::kStageForeground:
+        case EngineTask::kStageForegroundRight:
+            return true;
+        default:
+            return false;
+    }
+}
+
+} // namespace
+
+void EngineTask::Draw(GameBase* game, int stage) {
+    const ClockTrackScope clock(platform::ClockTrack::Render);
+    game->mStereoEye = IsRightEye(stage) ? 1 : 0;
+    switch (stage) {
+        case kStageRoom:
+            game->PrepareFrame();
+            DrawRoomStage(game);
+            break;
+        case kStageRoomRight:
+            game->RenderRoom();
+            break;
+        case kStageBackground:
+        case kStageBackgroundRight:
+            game->RenderBackground();
+            break;
+        case kStageForeground:
+        case kStageForegroundRight:
+            game->RenderForeground();
+            if (game->mFgOverlay[IsRightEye(stage) ? 1 : 0]) {
+                game->DrawForegroundOverlay();
+            }
+            break;
+        default:
+            break;
+    }
+}
+
 // 0x5DE3A0 - стадия кадрового конвейера по id, затем перепланирование на следующий кадр.
 // mStereoEye - индекс глаза/прохода (0/1) для стерео-пар.
 void EngineTask::Process() {
     // Стадии отрисовки читают часы по дорожке рендера; логика внутри них
     // (UpdateBackgroundStage, UpdateForegroundStage) ставит дорожку логики сама
-    const bool drawStage = mEngineTaskId == 20 || mEngineTaskId == 21 || mEngineTaskId == 30 || mEngineTaskId == 31 || mEngineTaskId == 10 || mEngineTaskId == 11;
+    const bool drawStage = IsDrawStage(mEngineTaskId);
     const ClockTrackScope clock(drawStage ? platform::ClockTrack::Render : platform::CurrentClockTrack());
+    const bool deferred = mTheGame->IsFixedStepActive();
     switch (mEngineTaskId) {
-        case 400:
+        case kStageBeginFrame:
             mTheGame->BeginFrame();
             break;
-        case 20:
-            mTheGame->mStereoEye = 0;
-            mTheGame->PrepareFrame();
-            DrawRoomStage(mTheGame);
+        case kStageRoom:
+        case kStageRoomRight:
+            if (!deferred) {
+                Draw(mTheGame, mEngineTaskId);
+            }
             break;
-        case 21:
-            mTheGame->mStereoEye = 1;
-            mTheGame->RenderRoom();
-            break;
-        case 30:
-            mTheGame->mStereoEye = 0;
+        case kStageBackground:
+        case kStageBackgroundRight:
+            mTheGame->mStereoEye = IsRightEye(mEngineTaskId) ? 1 : 0;
             mTheGame->UpdateBackgroundStage();
-            mTheGame->RenderBackground();
+            if (!deferred) {
+                mTheGame->RenderBackground();
+            }
             break;
-        case 31:
-            mTheGame->mStereoEye = 1;
-            mTheGame->UpdateBackgroundStage();
-            mTheGame->RenderBackground();
-            break;
-        case 10:
-            mTheGame->mStereoEye = 0;
+        case kStageForeground:
+        case kStageForegroundRight:
+            mTheGame->mStereoEye = IsRightEye(mEngineTaskId) ? 1 : 0;
+            if (deferred) {
+                mTheGame->mFgOverlay[mTheGame->mStereoEye] = mTheGame->UpdateForegroundStage();
+                break;
+            }
             mTheGame->RenderForeground();
             if (mTheGame->UpdateForegroundStage()) {
                 mTheGame->DrawForegroundOverlay();
             }
             break;
-        case 11:
-            mTheGame->mStereoEye = 1;
-            mTheGame->RenderForeground();
-            if (mTheGame->UpdateForegroundStage()) {
-                mTheGame->DrawForegroundOverlay();
-            }
-            break;
-        case 0:
+        case kStageEndFrame:
             mTheGame->EndFrame();
             break;
-        case 40:
+        case kStageView:
             mTheGame->UpdateView();
             break;
         default:

@@ -5,7 +5,6 @@
 namespace {
 
 constexpr uint64 kStartNs    = 1000000000ull;
-constexpr uint64 kFrameNs    = 33333333ull;
 constexpr uint64 kMainCallNs = 1000ull;
 
 } // namespace
@@ -14,6 +13,10 @@ void VirtualClock::SetFrame(uint32 frame) {
     mFrame.store(frame);
     mCallsThisFrame       = 0;
     mRenderCallsThisFrame = 0;
+}
+
+void VirtualClock::SetFrameRate(uint32 fps) {
+    mFrameNs = fps ? kFrequency / fps : kDefaultFrameNs;
 }
 
 platform::ClockTrack VirtualClock::SetTrack(platform::ClockTrack track) {
@@ -39,7 +42,7 @@ uint64 VirtualClock::Read() {
         const uint64 freq    = SDL_GetPerformanceFrequency();
         return mRealBase + elapsed / freq * kFrequency + elapsed % freq * kFrequency / freq;
     }
-    const uint64 base = kStartNs + static_cast<uint64>(mFrame.load()) * kFrameNs;
+    const uint64 base = kStartNs + static_cast<uint64>(mFrame.load()) * mFrameNs;
     const uint64 self = SDL_GetCurrentThreadID();
     uint64 expected   = 0;
     mMainThread.compare_exchange_strong(expected, self);

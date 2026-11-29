@@ -8,11 +8,14 @@
 // потока добавляет 1 мкс, чтобы циклы ожидания по часам заканчивались; другие
 // потоки видят время начала кадра. Вызовы дорожки рендера считаются отдельно:
 // логика их не видит, рендер видит время логики плюс свои вызовы
+// SetFrameRate меняет шаг кадра на 1/fps
 class VirtualClock {
 public:
-    static constexpr uint64 kFrequency = 1000000000ull;
+    static constexpr uint64 kFrequency      = 1000000000ull;
+    static constexpr uint64 kDefaultFrameNs = 33333333ull;
 
     void SetFrame(uint32 frame);
+    void SetFrameRate(uint32 fps);
     uint64 Read();
     platform::ClockTrack SetTrack(platform::ClockTrack track);
     platform::ClockTrack GetTrack() const;
@@ -23,6 +26,7 @@ public:
 
 private:
     std::atomic<uint32> mFrame {};
+    uint64 mFrameNs {kDefaultFrameNs};
     std::atomic<uint64> mMainThread {};
     std::atomic<uint32> mOtherCalls {};
     uint64 mCallsThisFrame {};

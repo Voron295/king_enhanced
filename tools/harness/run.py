@@ -144,6 +144,10 @@ def run(args):
         env['KING_HARNESS_SAVEFRAMES'] = args.save_frames
     if args.step is not None:
         env['KING_HARNESS_STEP'] = str(args.step)
+    if args.fps is not None:
+        env['KING_HARNESS_FPS'] = str(args.fps)
+    if args.simlog:
+        env['KING_HARNESS_SIMLOG'] = '1'
     if args.heap_fill is not None:
         env['KING_HARNESS_HEAPFILL'] = str(args.heap_fill)
     if args.realtime:
@@ -195,6 +199,8 @@ def make_parser():
     p.add_argument('--magenta', action='store_true', help='пурпурная заливка начала кадра и журнал очисток')
     p.add_argument('--save-frames', help='кадры от начала игры в PNG: "a-b,c"')
     p.add_argument('--step', type=int, help='шаг кадра игры в мс (по умолчанию 33)')
+    p.add_argument('--fps', type=int, help='частота кадров часов прогона (по умолчанию 30); кадры сценария - в 1/30 с')
+    p.add_argument('--simlog', action='store_true', help='sim.log: строка на каждый проход расчёта (время игры, машина игрока, хеш состояния)')
     p.add_argument('--heap-fill', type=int, help='байт заливки памяти из operator new (0..255): неинициализированное читается одинаково')
     p.add_argument('--stats', default=0, type=int, help='stats в dev/render.json')
     p.add_argument('--cmdlog', default=0, type=int, help='commandLogFrames в dev/render.json')

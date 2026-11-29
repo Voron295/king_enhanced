@@ -14,6 +14,8 @@
 #include "game/blocks/collision/ColPoint.h"
 #include "game/blocks/model/ModelElement.h"
 #include "game/blocks/model/StaticMeshBuilder.h"
+#include "game/core/SimulationSettings.h"
+#include "game/core/SimulationTuning.h"
 #include "game/core/TheGame.h"
 #include "game/effects/glow/TaskTwinsCollector.h"
 #include "game/items/TaskTouch.h"
@@ -32,6 +34,8 @@
 #include "graphics/Texture.h"
 #include "graphics/TreeRender.h"
 #include "graphics/frame/FrameRenderer.h"
+#include "input/InputManager.h"
+#include "input/InputPoll.h"
 #include "io/ConfigHelpers.h"
 #include "io/FilePath.h"
 #include "io/GameFile.h"
@@ -40,9 +44,15 @@
 #include "platform/Platform.h"
 #include "ui/ControllerData.h"
 #include "ui/Locale.h"
+#include "ui/menu/MenuControls.h"
 #include "ui/menu/ingame/MenuInGamePause.h" // SetActive меню паузы
 #include "ui/sprite/Sprite.h"
 
+#ifdef KING_TEST_HARNESS
+#include "test/harness/HarnessHooks.h"
+#endif
+
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -245,9 +255,25 @@ void GameBase::ProcessRender() {
     if (mTaskManager.mTickCount == 0) {
         pGraphicsData->SetPalette(mGameModules->mPaletteTextures[mGameModules->mMainPaletteId]);
         ClearDevice(0);
+        // Первый проход сессии идёт целиком: стадии отрисовки создают в нём своё состояние
+        mFixedStepActive = false;
+        mTailPending     = false;
+        mSimStep.Reset();
     }
 
-    mTaskManager.Tick();
+    if (RunsFixedStepFrame()) {
+        RunFixedStepFrame();
+    } else {
+        // Без фиксированного шага часов шага и проходов кадра нет
+        mSimStep.Reset();
+        mFramePasses   = 0;
+        mKeysAwaitPass = false;
+        FinishDeferredPass();
+#ifdef KING_TEST_HARNESS
+        harness::OnSimPass(static_cast<uint32>(mTaskManager.mTickCount), false);
+#endif
+        mTaskManager.Tick();
+    }
     gFrameRenderer.EndView();
 
     // Запись таймингов профайлера
@@ -594,18 +620,19 @@ void GameBase::InitInternalTasks() {
         reinterpret_cast<void*>(&TreeRender::TreeGeneratorCallback1));
     gNamedResourceStorage.ProcessLink();
 
-    SpawnInternalTask(this, 400);
-    SpawnInternalTask(this, 0);
-    SpawnInternalTask(this, 20); // TASKINTERNAL_RENDER
-    SpawnInternalTask(this, 30);
-    SpawnInternalTask(this, 10);
-    if (gRenderStateFlags & kRenderStereo) {
-        SpawnInternalTask(this, 21);
-        SpawnInternalTask(this, 31);
-        SpawnInternalTask(this, 11);
+    SpawnInternalTask(this, EngineTask::kStageBeginFrame);
+    SpawnInternalTask(this, EngineTask::kStageEndFrame);
+    SpawnInternalTask(this, EngineTask::kStageRoom); // TASKINTERNAL_RENDER
+    SpawnInternalTask(this, EngineTask::kStageBackground);
+    SpawnInternalTask(this, EngineTask::kStageForeground);
+    mStereoStages = (gRenderStateFlags & kRenderStereo) != 0;
+    if (mStereoStages) {
+        SpawnInternalTask(this, EngineTask::kStageRoomRight);
+        SpawnInternalTask(this, EngineTask::kStageBackgroundRight);
+        SpawnInternalTask(this, EngineTask::kStageForegroundRight);
     }
     if (mIsViewUpdateTaskEnabled) {
-        SpawnInternalTask(this, 40);
+        SpawnInternalTask(this, EngineTask::kStageView);
     }
 }
 
@@ -1317,6 +1344,12 @@ void GameBase::RedrawFrame() {
 // тайминга рендера, публикация стерео-параметров и маркера кадра в Renderer, копия текущей палитры модуля
 // в mPalette, публикация mRenderFlags в gRenderStateFlags. Возврат не используется
 int GameBase::BeginFrame() {
+    if (mFixedStepActive) {
+        // Шаг прохода - шаг расчёта; ENV/debugtime главнее, как и без фиксированного шага
+        mGlobalRate = mDebugTime > 0 ? static_cast<double>(mDebugTime) * 0.001 : mSimStep.GetStep();
+        mTimePassed += mGlobalRate;
+        return 0;
+    }
     // Игровой высокоточный таймер: грубый таймер квантует rawDelta в 0 -> dt = 0 -> NaN в физике
     double now    = GameTimeMs() * 0.001;
     int debugTime = mDebugTime;
@@ -1326,6 +1359,9 @@ int GameBase::BeginFrame() {
 
     if (debugTime > 0) {
         mGlobalRate = (double)debugTime * 0.001;
+    } else if (UsesFixedStep()) {
+        // Первый проход сессии с фиксированным шагом - тоже шаг, а не время загрузки
+        mGlobalRate = gSimulationTuning.StepSeconds();
     } else {
         double step = rawDelta - mRenderTime - gGameApp.mPauseDurationMs * 0.001;
         mGlobalRate = step;
@@ -1392,7 +1428,9 @@ void GameBase::EndFrameRender() {
 // 0x5DE740 (слот 46) - конец кадра: применение сменённой палитры, сброс текстур и света рендера,
 // удаление устаревших звуковых голосов
 void GameBase::EndFrame() {
-    EndFrameRender();
+    if (!mFixedStepActive) {
+        EndFrameRender();
+    }
     BlockLamp::DeleteRetired();
 
     if (gGameApp.mSoundEnabled) {
@@ -1400,6 +1438,75 @@ void GameBase::EndFrame() {
     }
 
     // Дамп матрицы камеры в view.key (gViewKeyDumpEnabled) не делается
+}
+
+bool GameBase::UsesFixedStep() const {
+    // Отладочная заморозка шага (gFixedStepMs) сама задаёт шаг кадра. В записи и воспроизведении
+    // поездки и в сетевой игре шаг равен кадру: темп их сообщений и записей задан им
+    return gSimulationSettings.fixedStep && gFixedStepMs == 0 && gMenuControls->GetRecordPlayState() == kRecordOff && gMenuControls->GetMultiplayerMode() == 0;
+}
+
+void GameBase::RunFixedStepFrame() {
+    const double now     = GameTimeMs() * 0.001;
+    mFrameLen            = now - mPrevFrameTick;
+    const double elapsed = mFrameLen - mRenderTime - gGameApp.mPauseDurationMs * 0.001;
+    mPrevFrameTick       = now;
+    mRenderTime          = 0.0;
+
+    const int32 passes = mSimStep.BeginFrame(elapsed, gSimulationTuning.StepSeconds());
+    mFixedStepActive   = true;
+#ifdef KING_TEST_HARNESS
+    harness::OnFixedStepFrame();
+#endif
+    for (mFramePasses = 0; mFramePasses < passes; ++mFramePasses) {
+#ifdef KING_TEST_HARNESS
+        if (!harness::OnSimPass(static_cast<uint32>(mTaskManager.mTickCount + (mTailPending ? 1 : 0)), true)) {
+            mSimStep.Defer(passes - mFramePasses);
+            break;
+        }
+#endif
+        RunSimPass();
+        // Одноразовое нажатие видит один проход; без прохода в кадре оно ждёт следующего
+        if (mFramePasses == 0) {
+            ReleaseUnboundKeys(gKeyEntries);
+        }
+    }
+
+    mKeysAwaitPass = mFramePasses == 0;
+
+    // Отрисовка шагает свои анимации (деревья, море) по времени кадра
+    const double simRate = mGlobalRate;
+    mDrawRate            = std::clamp(elapsed, 0.0, gSimulationTuning.stallLimit);
+    mGlobalRate          = mDrawRate;
+    DrawDeferredFrame();
+    mGlobalRate = simRate;
+}
+
+void GameBase::RunSimPass() {
+    if (mTailPending) {
+        mTaskManager.RunTail();
+    }
+    gGameApp.ProcessGamepad();
+    mTaskManager.RunHead();
+    mTailPending = true;
+}
+
+void GameBase::FinishDeferredPass() {
+    if (mTailPending) {
+        mTaskManager.RunTail();
+        mTailPending = false;
+    }
+    mFixedStepActive = false;
+}
+
+void GameBase::DrawDeferredFrame() {
+    BeginFrameRender();
+    for (const int stage : EngineTask::kDrawOrder) {
+        if (!EngineTask::IsRightEye(stage) || mStereoStages) {
+            EngineTask::Draw(this, stage);
+        }
+    }
+    EndFrameRender();
 }
 
 // 0x5DC360 (слот 47) - GetFullPath + LoadGameModule + ProcessLink + LinkRoadsInAllRooms
