@@ -215,7 +215,6 @@
 | `game/effects/particles/NodePool.cpp` | PoolFree | node не проверяется на NULL до разыменования node->mPool | падение на NULL |
 | `game/effects/particles/ParticleCloud.cpp` | ParticleCloud::ApplyPalette | Канал цвета, умноженный на яркость, не клампится | при brightness > 1 канал переливается в соседний, цвет комьев искажается |
 | `game/effects/particles/ParticlePools.cpp` | ParticlePool::Preallocate | При неудачном выделении буфера ошибка только логируется, затем цепочки строятся по NULL | падение (с бросающим new практически недостижимо) |
-| `game/effects/particles/TaskParticles.cpp` | TaskParticles::Emit | Третий знаковый кламп первого бурста применён ко второй проекции вместо третьей | вертикальная составляющая скорости искр не приводится к +-1, разлёт по оси up шире задуманного |
 | `game/effects/particles/TaskParticles.cpp` | TaskParticles::Process | После удаления умершего узла следующий узел становится prev и пропускается в этом кадре | узел, идущий за умершим, не обновляется один кадр (дёрганье искр) |
 | `game/effects/particles/WheelSprayParticle.cpp` | EmitWheelSpray | Индекс кадра gMvaporMaterialsCount - 1 не проверяется на пустую таблицу | при отсутствии материалов mvapor читается память перед таблицей (чужой глобал как материал) |
 | `game/effects/particles/WindLeafParticle.cpp` | EmitWindDebris | Индекс кадра пыли count - 2 не проверяется | при менее чем двух материалах dust читается память перед таблицей |

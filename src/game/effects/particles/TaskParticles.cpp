@@ -187,11 +187,10 @@ void TaskParticles::Emit(const Vector3* pos, const Vector3* velocity, uint32 cou
                 (float)((VisualRand() * (double)kKingRandScale - (double)r2) * (double)kBurstSpread);
 
             const double dirRight = SignClamp(s1);
-            double dirFront       = SignClamp(s2);
-            // Кламп повторно идёт по dirFront, а не по третьей проекции: s3 уходит в ось up без клампа
-            dirFront = SignClamp(dirFront);
+            const double dirFront = SignClamp(s2);
+            const double dirUp    = SignClamp(s3);
 
-            node->mV0       = gWorldRight * (float)dirRight + gWorldFront * (float)dirFront + gWorldUp * s3;
+            node->mV0       = gWorldRight * (float)dirRight + gWorldFront * (float)dirFront + gWorldUp * (float)dirUp;
             node->mVelocity = node->mV0;
 
             // Носитель дрейфа не имеет
