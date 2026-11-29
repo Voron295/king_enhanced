@@ -17,6 +17,7 @@ struct GameplayValues {
     bool tyreSmoke          = true;
     bool softPan            = true;
     bool doppler            = false;
+    double ambience         = 0.5;
 
     // Копия текущих настроек игры
     static GameplayValues Current();

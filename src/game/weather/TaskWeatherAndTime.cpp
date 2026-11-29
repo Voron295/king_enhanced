@@ -2,6 +2,7 @@
 
 #include "WeatherProfiles.h"
 #include "WeatherSettings.h"
+#include "audio/AudioSettings.h"
 #include "audio/Sound.h"
 #include "game/blocks/BlockContainer.h"
 #include "game/blocks/BlockEnv.h"
@@ -349,7 +350,7 @@ void TaskWeatherAndTime::Process() {
         windVolume = gWeatherCycleWeight;
     }
     if (mWindSound) {
-        const float volume = static_cast<float>(windVolume);
+        const float volume = static_cast<float>(windVolume * gAudioSettings.ambience);
         mWindSound->UpdateSoundVoice(volume, volume, 0);
     }
 
@@ -361,7 +362,7 @@ void TaskWeatherAndTime::Process() {
             if (gWeatherNoThunder != 0 && rainVolume > gWeatherCycleWeight) {
                 rainVolume = gWeatherCycleWeight;
             }
-            const float volume = static_cast<float>(rainVolume);
+            const float volume = static_cast<float>(rainVolume * gAudioSettings.ambience);
             mRainSound->UpdateSoundVoice(volume, volume, 0);
         }
     } else if (mRainKey) {

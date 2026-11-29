@@ -1,5 +1,6 @@
 #include "game/tasks/TaskTvCameraMonitor.h"
 
+#include "audio/AudioSettings.h"
 #include "audio/Sound.h"
 #include "core/GameApp.h"
 #include "core/GameClock.h"
@@ -531,7 +532,7 @@ static void SendWeatherSync() {
 static void UpdateSeaSoundAndRain() {
     const double volume = (gTaskWeather->GetCloudiness(0.0) * 0.5 + 0.4) * gSeaSoundLevel;
     if (gSeaSoundLevel > 0.01 && gSeaSound) {
-        const float v = static_cast<float>(volume);
+        const float v = static_cast<float>(volume * gAudioSettings.ambience);
         gSeaSound->UpdateSoundVoice(v, v, 10);
     }
     gSeaSoundLevel = gSeaSoundLevel * 0.97;
