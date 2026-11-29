@@ -41,6 +41,8 @@ constexpr uint32 kBatchMaxIndices  = 3 * kBatchMaxVertices;
 // Номер варианта смещения глубины - старшие 6 бит состояния в ключе конвейера
 constexpr uint32 kRasterVariantShift = 26;
 constexpr uint32 kMaxRasterVariants  = 63;
+// Порог альфа-теста смешиваемых текстур с записью глубины: отсекается только альфа 0 (полшага 8 бит)
+constexpr float kTransparentAlpha = 0.5f / 255.0f;
 
 struct BlockRef {
     void* mCurrent;
@@ -528,10 +530,10 @@ rhi::Sampler Scene3D::GetSampler(const scene3d::SamplerKey& key) {
     rhi::Sampler& sampler = mSamplers[index];
     if (!sampler.IsValid()) {
         rhi::SamplerDesc desc;
-        desc.mMin     = key.mMinLinear ? rhi::Filter::Linear : rhi::Filter::Point;
-        desc.mMag     = key.mMagLinear ? rhi::Filter::Linear : rhi::Filter::Point;
-        desc.mMip     = key.mMipLinear ? rhi::Filter::Linear : rhi::Filter::Point;
-        desc.mMipmaps = !key.mMipNone;
+        desc.mMin      = key.mMinLinear ? rhi::Filter::Linear : rhi::Filter::Point;
+        desc.mMag      = key.mMagLinear ? rhi::Filter::Linear : rhi::Filter::Point;
+        desc.mMip      = key.mMipLinear ? rhi::Filter::Linear : rhi::Filter::Point;
+        desc.mMipmaps  = !key.mMipNone;
         desc.mAddressU = key.mClampU ? rhi::Address::Clamp : rhi::Address::Wrap;
         desc.mAddressV = key.mClampV ? rhi::Address::Clamp : rhi::Address::Wrap;
         if (key.mMagLinear && key.mMinLinear && !key.mMipNone) {
@@ -740,6 +742,17 @@ void Scene3D::FillMaterial(const MaterialDesc& desc, const uint8* present, bool 
     c.sources[2] = desc.mLit ? MATSRC_MATERIAL : MATSRC_COLOR1;
     c.sources[3] = MATSRC_MATERIAL;
     c.flags[0]   = 1;
+    // Смешиваемая текстура с записью глубины: полностью прозрачные точки (дым, края вывесок)
+    // не пишут глубину и не закрывают то, что рисуется за ними позже. Цвет не меняется: при
+    // смешивании по альфе такая точка ничего не добавляет
+    bool textured = false;
+    for (uint32 stage = 0; stage < rhi::kSceneStages; ++stage) {
+        textured = textured || present[stage] != 0;
+    }
+    if (textured && desc.mBlend && !desc.mBlendLayerOnly && desc.mDepth == scene3d::DepthMode::TestWrite) {
+        c.flags[2]    = 1;
+        c.alphaRef[0] = kTransparentAlpha;
+    }
 }
 
 // G-проход берёт текстуры видом sRGB; если вида нет хотя бы у одной стадии
