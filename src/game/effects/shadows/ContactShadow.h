@@ -1,5 +1,6 @@
 #pragma once
 #include "core/common.h"
+#include "game/core/PoseInterpolation.h"
 
 class ColPoint;
 class Vector3;
@@ -10,7 +11,7 @@ class Vector3;
 
 // 0x4BB3D0 - качество сетки по gShadowDetail (0..3, грубее при меньшей настройке)
 // и дальности от cameraPos, BlockShadowObj::RenderShadow и запись опор в статическую зону брызг
-void RenderContactShadow(ColPoint* contacts, int32 count, Vector3* corners, float extentZ, int32 treeMaterial, const Vector3& cameraPos);
+void RenderContactShadow(ColPoint* contacts, int32 count, Vector3* corners, float extentZ, int32 treeMaterial, const Vector3& cameraPos, const PoseInterpolation::Anchor& anchor = {});
 
 // 0x4BB4B0 - BlockShadowObj::RenderMeshShadow: сетка без выбора качества
 // (машина, чьё состояние приходит по сети)

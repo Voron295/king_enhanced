@@ -49,6 +49,10 @@ public:
     // Точка и направление, снятые при матрице привязки, на нарисованной позе пространства
     Vector3 FollowPoint(const Anchor& anchor, const Vector3& point) const;
     Vector3 FollowDir(const Anchor& anchor, const Vector3& dir) const;
+    // Обратное: точка на нарисованной позе пространства - её место при матрице привязки
+    Vector3 UnfollowPoint(const Anchor& anchor, const Vector3& point) const;
+    // Пространство привязки на этом кадре рисуется в промежуточной позе
+    bool IsFollowing(const Anchor& anchor) const;
 
     // Конец прохода: изменения с прошлого прохода становятся парой прошлое - текущее
     void Capture(GameBase* game);

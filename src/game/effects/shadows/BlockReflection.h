@@ -1,5 +1,6 @@
 #pragma once
 #include "game/blocks/BlockGenerator.h"
+#include "game/core/PoseInterpolation.h"
 #include "game/effects/shadows/ReflectionItem.h"
 #include "graphics/ReflectionVertex.h"
 
@@ -40,7 +41,7 @@ public:
 
     // 0x4C8B30 - выбирает уровень тесселяции по дистанции от камеры, строит элемент
     // и кладёт его в mReflections; сверх kMaxReflections и при неудаче построения - 0
-    int AddReflection(ColPoint* records, uint32 recordCount, ReflectionVertex* tri);
+    int AddReflection(ColPoint* records, uint32 recordCount, ReflectionVertex* tri, const PoseInterpolation::Anchor& anchor);
 };
 
 // 0x4C8C50 - по позиции и направлению фары строит на мокрой дороге трапецию блика
@@ -48,4 +49,4 @@ public:
 // vBase - база V вдоль луча (умножается на 0.2), width - полная ширина блика,
 // texColumn - колонка атласа 0..2, root - корень сцены для проб. hint - готовая привязка
 // к дороге: нулевая или NaN mHitPoint считается отсутствующей. hint не проверяется на null
-void DrawWetRoadLightReflection(const Vector3* lampPos, float vBase, float width, const Vector3* lampDir, int32 texColumn, BlockContainer* root, const ColPoint* hint);
+void DrawWetRoadLightReflection(const Vector3* lampPos, float vBase, float width, const Vector3* lampDir, int32 texColumn, BlockContainer* root, const ColPoint* hint, const PoseInterpolation::Anchor& anchor);

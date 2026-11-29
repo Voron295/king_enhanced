@@ -73,7 +73,7 @@ int32 TaskVehGlowManager::GetHitCount(const Vehicle* owner, int32 lightId) const
     return 0;
 }
 
-void TaskVehGlowManager::Register(Vehicle* owner, const Vector3* pos, const Vector3* dir, int32 lightId, int32 kind) {
+void TaskVehGlowManager::Register(Vehicle* owner, const Vector3* pos, const Vector3* dir, int32 lightId, int32 kind, const PoseInterpolation::Anchor& anchor) {
     if (mCount == kMaxVolumes) {
         return;
     }
@@ -82,6 +82,7 @@ void TaskVehGlowManager::Register(Vehicle* owner, const Vector3* pos, const Vect
         volume = &mVolumes[mCount++];
     }
     volume->Build(owner, pos, *dir, lightId, kind);
+    volume->mAnchor   = anchor;
     volume->mHitCount = 0;
     volume->mTouched  = 1;
 }

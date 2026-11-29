@@ -1,5 +1,6 @@
 #pragma once
 #include "core/common.h"
+#include "game/core/PoseInterpolation.h"
 #include "graphics/ReflectionVertex.h"
 
 class ColPoint;
@@ -16,6 +17,8 @@ public:
     uint16 mIndices[64] {};
     uint32 mIndexCount {};
     uint32 mVertexCount {};
+    // Пространство кузова, по чьей позе построен блик: на отрисовке блик едет с ним
+    PoseInterpolation::Anchor mAnchor;
 
     // 0x4C82C0
     ReflectionItem() = default;

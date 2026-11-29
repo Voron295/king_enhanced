@@ -60,7 +60,7 @@ static void RecordShadowContacts(TaskDrops* drops, const ColPoint* contacts, uin
     }
 }
 
-void RenderContactShadow(ColPoint* contacts, int32 count, Vector3* corners, float extentZ, int32 treeMaterial, const Vector3& cameraPos) {
+void RenderContactShadow(ColPoint* contacts, int32 count, Vector3* corners, float extentZ, int32 treeMaterial, const Vector3& cameraPos, const PoseInterpolation::Anchor& anchor) {
     // Тени кадра снимает AEffectsBeginFrame, при перерисовке в стеке тени прошлого кадра
     if (gTheGamePtr->mRedrawOnly) {
         return;
@@ -78,7 +78,7 @@ void RenderContactShadow(ColPoint* contacts, int32 count, Vector3* corners, floa
     }
     Material* const material = treeMaterial ? gShadTree0 : gEffectShadowMaterial;
     GameModule* const module = treeMaterial ? gModuleCommon : gModuleTrucks;
-    gBlockShadowObj->RenderShadow(contacts, static_cast<uint32>(count), corners, quality, extentZ, material, module, cameraPos);
+    gBlockShadowObj->RenderShadow(contacts, static_cast<uint32>(count), corners, quality, extentZ, material, module, cameraPos, anchor);
     if (gTaskDrops) {
         RecordShadowContacts(static_cast<TaskDrops*>(gTaskDrops), contacts, static_cast<uint32>(count));
     }

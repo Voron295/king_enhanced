@@ -1,5 +1,6 @@
 #pragma once
 #include "game/blocks/model/EffectVertex.h"
+#include "game/core/PoseInterpolation.h"
 
 class ColPoint;
 class GameModule;
@@ -24,6 +25,8 @@ public:
     GameModule* mModule {};
     // 1 после BuildShadowMesh, 0 после BuildHeightGrid; читателей нет
     uint32 mFlatMesh {};
+    // Пространство кузова, по чьей позе построена тень: на отрисовке тень едет с ним
+    PoseInterpolation::Anchor mAnchor;
 
     ~ShadowStackItem() {}
 

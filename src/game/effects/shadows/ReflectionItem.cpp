@@ -23,9 +23,11 @@
 #include "math/Matrix.h"
 #include "math/Plane.h"
 
+#include <algorithm>
 #include <cfloat>
 #include <cmath>
 #include <cstring>
+#include <iterator>
 #include <new>
 
 namespace {
@@ -195,9 +197,18 @@ void ReflectionItem::Draw(const scene3d::MaterialDesc& material) {
     if (mVertexCount == 0 || mIndexCount == 0) {
         return;
     }
+    ReflectionVertex moved[std::size(mVerts)];
+    const ReflectionVertex* verts = mVerts;
+    if (gPoseInterpolation.IsFollowing(mAnchor)) {
+        std::copy(mVerts, mVerts + mVertexCount, moved);
+        for (uint32 i = 0; i < mVertexCount; ++i) {
+            moved[i].pos = gPoseInterpolation.FollowPoint(mAnchor, mVerts[i].pos);
+        }
+        verts = moved;
+    }
     scene3d::DynamicDraw draw;
     draw.mFormat      = scene3d::VertexFormat::Color2;
-    draw.mVertices    = mVerts;
+    draw.mVertices    = verts;
     draw.mVertexCount = mVertexCount;
     draw.mIndices     = mIndices;
     draw.mIndexCount  = mIndexCount;

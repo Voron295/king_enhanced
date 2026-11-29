@@ -68,7 +68,7 @@ void LightNoiseParticle::Update() {
     if (mDead) {
         return;
     }
-    if (!ClipToVolume()) {
+    if (!ClipToVolume(true)) {
         Kill();
     }
 }
@@ -78,6 +78,9 @@ bool LightNoiseParticle::ClipQuad(const VehLightVolume& volume, const Vector3& f
     const Vector3 side = front.Cross(gWorldUp);
     const Vector3 up   = side.Cross(front);
 
+    // Объём стоит на позе, при которой построен; квад, лежащий в мире, переносится на неё
+    const PoseInterpolation::Anchor& anchor = volume.GetAnchor();
+    const Vector3 center                    = gPoseInterpolation.UnfollowPoint(anchor, mPosition);
     Vector3 corners[4];
     corners[0] = (mPosition - side) - up;
     corners[1] = (mPosition + side) - up;
@@ -86,7 +89,8 @@ bool LightNoiseParticle::ClipQuad(const VehLightVolume& volume, const Vector3& f
     corners[3] = (mPosition + side) + up;
     float t[4];
     for (int32 i = 0; i < 4; ++i) {
-        if (!volume.ClipSegment(&mPosition, &corners[i], &t[i])) {
+        corners[i] = gPoseInterpolation.UnfollowPoint(anchor, corners[i]);
+        if (!volume.ClipSegment(&center, &corners[i], &t[i])) {
             return false;
         }
     }
@@ -101,7 +105,7 @@ bool LightNoiseParticle::ClipQuad(const VehLightVolume& volume, const Vector3& f
     return true;
 }
 
-bool LightNoiseParticle::ClipToVolume() {
+bool LightNoiseParticle::ClipToVolume(bool countHit) {
     VehLightVolume* const volume = gTaskVehGlowManager->FindLive(mOwner, mLightId);
     if (!volume) {
         return false;
@@ -114,9 +118,12 @@ bool LightNoiseParticle::ClipToVolume() {
     if (!ClipQuad(*volume, front, quad.mPointsX, quad.mPointsY)) {
         return false;
     }
-    volume->AddHit();
+    if (countHit) {
+        volume->AddHit();
+    }
 
-    mDepthFade = static_cast<float>(volume->DepthFactor(&mPosition));
+    const Vector3 volumePos = gPoseInterpolation.UnfollowPoint(volume->GetAnchor(), mPosition);
+    mDepthFade              = static_cast<float>(volume->DepthFactor(&volumePos));
     // Только упорядоченное > 1
     if (mDepthFade > 1.0f) {
         mDepthFade = 1.0f;
@@ -129,12 +136,18 @@ bool LightNoiseParticle::ClipToVolume() {
 int LightNoiseParticle::Render(int renderFlags, Renderer* renderer) {
     EffectMaterialOverride effect;
     effect.mSetFlags = MATERIAL_IS_TRANSPARENT;
-    effect.SetTransparency(mDepthFade);
     effect.mEmissive = true;
     if (renderer == mGame->mRenderer) {
+        // Объём едет с нарисованным кузовом: квад обрезается им заново
+        const VehLightVolume* const volume = gTaskVehGlowManager->FindLive(mOwner, mLightId);
+        if (volume && gPoseInterpolation.IsFollowing(volume->GetAnchor()) && !ClipToVolume(false)) {
+            return 0;
+        }
+        effect.SetTransparency(mDepthFade);
         return RenderParticle(renderFlags, renderer, &effect);
     }
 
+    effect.SetTransparency(mDepthFade);
     // Другой вид (зеркало): квад обрезается объёмом по оси взгляда этого вида
     VehLightVolume* const volume = gTaskVehGlowManager->FindLive(mOwner, mLightId);
     const Vector3 front          = renderer->mProjMatrixStack[0].TransformDir(gWorldFront).Normalized();
@@ -164,13 +177,13 @@ int LightNoiseParticle::Render(int renderFlags, Renderer* renderer) {
     return 1;
 }
 
-void EmitLightNoise(Vehicle* owner, const Vector3* pos, const Vector3* dir, int32 lightId, int32 kind) {
+void EmitLightNoise(Vehicle* owner, const Vector3* pos, const Vector3* dir, int32 lightId, int32 kind, const PoseInterpolation::Anchor& anchor) {
     if (owner == gViewerInstance->mAttachedVehicle && gViewerInstance->mCameraMode == Viewer::kCameraCab) {
         return;
     }
 
     const int32 prevHits = gTaskVehGlowManager->GetHitCount(owner, lightId);
-    gTaskVehGlowManager->Register(owner, pos, dir, lightId, kind);
+    gTaskVehGlowManager->Register(owner, pos, dir, lightId, kind, anchor);
 
     const double noiseA = AbsNoise(std::sin(std::sin(static_cast<double>(pos->y) * 0.05f) + static_cast<double>(pos->x) * 0.1f));
     const double noiseB = AbsNoise(std::sin(std::sin(static_cast<double>(pos->x) * 0.05f) + static_cast<double>(pos->y) * 0.1f));

@@ -573,7 +573,7 @@ void Vehicle::DrawShadowAndLightFlares() {
                 ++count;
             }
         }
-        RenderContactShadow(contacts, count, corners, extentZ, 0, gViewerInstance->mCameraWorldMatrix.pos);
+        RenderContactShadow(contacts, count, corners, extentZ, 0, gViewerInstance->mCameraWorldMatrix.pos, GetBodyAnchor());
     }
 
     const double dayTime = gTaskWeather->mDayTime;
@@ -718,13 +718,13 @@ void Vehicle::DrawShadowAndLightFlares() {
             }
             // У всех трёх порогов NaN дистанции проходит.
             if (wet && !(camDistF >= kReflectionMaxDist)) {
-                WetReflectionEffect::Queue(&curPos, (float)mLampReflectionPhase[lamp], lightSize[j], &dir, lightKind[j], probeRoot, &col);
+                WetReflectionEffect::Queue(&curPos, (float)mLampReflectionPhase[lamp], lightSize[j], &dir, lightKind[j], probeRoot, &col, bodyAnchor);
             }
             if (!(camDistF >= kGlowMaxDist)) {
                 LightGlowEffect::Queue(&curPos, &dir, lightSize[j], &col, lightKind[j], bodyAnchor);
             }
             if (!(camDistF >= kNoiseMaxDist)) {
-                LightNoiseEffect::Queue(this, &curPos, &dir, j + 10 * lamp, lightKind[j]);
+                LightNoiseEffect::Queue(this, &curPos, &dir, j + 10 * lamp, lightKind[j], bodyAnchor);
             }
         }
     }

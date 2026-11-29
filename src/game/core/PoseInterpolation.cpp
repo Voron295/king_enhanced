@@ -188,7 +188,7 @@ const PoseInterpolation::Moved* PoseInterpolation::FindDrawn(const BlockSpace* s
     }
     const std::lock_guard<std::mutex> lock(mLock);
     for (const Moved& moved : mPairs) {
-        if (moved.mSpace == space) {
+        if (moved.mSpace == space && moved.mSerial == space->GetPoseSerial()) {
             return &moved;
         }
     }
@@ -246,6 +246,18 @@ Vector3 PoseInterpolation::FollowDir(const Anchor& anchor, const Vector3& dir) c
         return dir;
     }
     return moved->mDrawn.TransformDir(anchor.mInverse.TransformDir(dir));
+}
+
+Vector3 PoseInterpolation::UnfollowPoint(const Anchor& anchor, const Vector3& point) const {
+    const Moved* const moved = FindDrawn(anchor);
+    if (!moved) {
+        return point;
+    }
+    return anchor.mMatrix.TransformPoint(DrawnInverse(*moved).TransformPoint(point));
+}
+
+bool PoseInterpolation::IsFollowing(const Anchor& anchor) const {
+    return FindDrawn(anchor) != nullptr;
 }
 
 void PoseInterpolation::OnSpaceChange(BlockSpace* space, const Matrix& old, uint32& stamp) {
