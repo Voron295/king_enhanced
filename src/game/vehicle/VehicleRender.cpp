@@ -1,5 +1,6 @@
 #include "game/vehicle/Vehicle.h"
 
+#include "core/GameClock.h"
 #include "core/Log.h"
 #include "debug/LightCapture.h"
 #include "game/ai/Player.h"
@@ -345,6 +346,7 @@ int Vehicle::Render(int renderFlags, Renderer* renderer) {
         // Тени, блики и свечения машины включают главный вид и зеркала
         if (renderer->IsPointVisible(&sphere) && !renderer->IsSideEffectFree()) {
             mVisibleInFrame = 1;
+            mDrawnTime      = GetGameTickCount();
         }
         renderer->ResetWorldTransform();
     }

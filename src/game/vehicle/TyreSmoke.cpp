@@ -48,7 +48,13 @@ bool TyreSmoke::IsOn() {
     return gEffectsUserSettings.tyreSmoke;
 }
 
-void TyreSmoke::Emit(const CarVBase& car) {
+void TyreSmoke::Emit(const CarVBase& car, bool drawn) {
+    if (!drawn) {
+        for (WheelState& st : mWheels) {
+            st = WheelState {};
+        }
+        return;
+    }
     const TyreSmokeSettings& s = gTyreSmokeSettings;
     const double now           = GetGameTickCount();
     const float spin           = car.mRedlineRpm > 0.0f ? car.mEngineRpm * kSpinPerRedline / car.mRedlineRpm : 0.0f;

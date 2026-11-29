@@ -61,6 +61,7 @@ public:
     int mNumWheels {};               // 0x28BC - число "настоящих" колёс; слоты [mNumWheels, mNumWheelSlots) - доборные
     VehicleWearWeights mWearWeights; // 0x28C0
     int32 mVisibleInFrame {};        // 0x2954 - 1 = сфера блока прошла frustum в Render; Process по нему рисует тень и блики и гасит в 0
+    double mDrawnTime {-1.0};        // время игры последней отрисовки машины в кадре; по нему дымят шины (TyreSmoke)
     float mSuspTravelMax[8] {};      // 0x2958 - ход подвески колеса; доборные слоты копируют значение последнего настоящего колеса
     // Колёсные точки: сырые копии techData.mAuxWheelRs[i] и они же, переведённые матрицей
     // VehicleNodes::mCenterMassMatrixInv. Порядок слагаемых трансформа асимметричен по компонентам.
