@@ -524,7 +524,7 @@ void Scene3D::WriteObject(const RenderMatrix& world, bool normal, int32 uvCount,
 }
 
 rhi::Sampler Scene3D::GetSampler(const scene3d::SamplerKey& key) {
-    const uint32 index    = (key.mClamp ? 1u : 0u) | (key.mMagLinear ? 2u : 0u) | (key.mMinLinear ? 4u : 0u) | (key.mMipLinear ? 8u : 0u) | (key.mMipNone ? 16u : 0u);
+    const uint32 index    = (key.mClampU ? 1u : 0u) | (key.mMagLinear ? 2u : 0u) | (key.mMinLinear ? 4u : 0u) | (key.mMipLinear ? 8u : 0u) | (key.mMipNone ? 16u : 0u) | (key.mClampV ? 32u : 0u);
     rhi::Sampler& sampler = mSamplers[index];
     if (!sampler.IsValid()) {
         rhi::SamplerDesc desc;
@@ -532,7 +532,8 @@ rhi::Sampler Scene3D::GetSampler(const scene3d::SamplerKey& key) {
         desc.mMag     = key.mMagLinear ? rhi::Filter::Linear : rhi::Filter::Point;
         desc.mMip     = key.mMipLinear ? rhi::Filter::Linear : rhi::Filter::Point;
         desc.mMipmaps = !key.mMipNone;
-        desc.mAddress = key.mClamp ? rhi::Address::Clamp : rhi::Address::Wrap;
+        desc.mAddressU = key.mClampU ? rhi::Address::Clamp : rhi::Address::Wrap;
+        desc.mAddressV = key.mClampV ? rhi::Address::Clamp : rhi::Address::Wrap;
         if (key.mMagLinear && key.mMinLinear && !key.mMipNone) {
             desc.mMaxAnisotropy = 16;
         }
@@ -760,7 +761,8 @@ bool Scene3D::PrepareStages(const MaterialDesc& material, rhi::Texture* textures
                     return false;
                 }
             }
-            sampler.mClamp     = st.mClamp;
+            sampler.mClampU    = st.mClampU;
+            sampler.mClampV    = st.mClampV;
             sampler.mMagLinear = st.mLinear;
             sampler.mMinLinear = st.mLinear;
             sampler.mMipLinear = st.mMipLinear;

@@ -416,8 +416,8 @@ Sampler DeviceD3D11::CreateSampler(const SamplerDesc& desc) {
         sampler.Filter        = D3D11_FILTER_ANISOTROPIC;
         sampler.MaxAnisotropy = desc.mMaxAnisotropy;
     }
-    sampler.AddressU       = desc.mAddress == Address::Clamp ? D3D11_TEXTURE_ADDRESS_CLAMP : D3D11_TEXTURE_ADDRESS_WRAP;
-    sampler.AddressV       = sampler.AddressU;
+    sampler.AddressU       = desc.mAddressU == Address::Clamp ? D3D11_TEXTURE_ADDRESS_CLAMP : D3D11_TEXTURE_ADDRESS_WRAP;
+    sampler.AddressV       = desc.mAddressV == Address::Clamp ? D3D11_TEXTURE_ADDRESS_CLAMP : D3D11_TEXTURE_ADDRESS_WRAP;
     sampler.AddressW       = sampler.AddressU;
     sampler.ComparisonFunc = D3D11_COMPARISON_NEVER;
     if (desc.mCompare) {

@@ -239,7 +239,9 @@ struct SamplerDesc {
     Filter mMip {Filter::Linear};
     // false - выборка только из уровня 0
     bool mMipmaps {true};
-    Address mAddress {Address::Clamp};
+    // Адрес по u и v
+    Address mAddressU {Address::Clamp};
+    Address mAddressV {Address::Clamp};
     // 1 - без анизотропии
     uint8 mMaxAnisotropy {1};
     // Сэмплер сравнения для текстур глубины: выборка - доля прошедших сравнение
