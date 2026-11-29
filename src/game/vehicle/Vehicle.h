@@ -68,6 +68,7 @@ public:
     int mScrapeSparkPending {};     // 0x2A38 - боковой удар о статику (ApplyImpulse), кадр гасит искрами
     Vector3 mScrapeSparkPoint;      // 0x2A3C - мировая точка этого удара (ctor: нули)
     float mClodStartTime[8] {};     // 0x2A48 - метка GetGameTickCount начала комьев из-под колеса
+    double mClodLastTime[8] {};     // метка GetGameTickCount последнего комка из-под колеса
     int mClodSurface[8] {};         // 0x2A68 - тип поверхности под колесом для комьев, -1 = нет
     BlockBase* mHitFlagsRoot {};    // 0x2AA8 - блок "hit_flags_object"
     // Значения mVehinMode (имена VEH_IN_MODE_* из отладочного дампа)

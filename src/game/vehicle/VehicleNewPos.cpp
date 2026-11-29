@@ -8,6 +8,7 @@
 #include "game/core/TheGame.h"
 #include "game/effects/particles/TaskParticleSystem.h"
 #include "game/effects/particles/WheelSprayParticle.h"
+#include "game/vehicle/ClodSettings.h"
 #include "game/vehicle/VehicleGlobals.h"
 #include "game/vehicle/VehicleNodes.h"
 #include "game/vehicle/carv/Car_V.h"
@@ -485,6 +486,12 @@ void Vehicle::EmitWheelClods() {
         if (mInWheelSlip[i] != -1) {
             frame = Matrix::RotationZ(3.1415927f) * frame;
         }
+        // Каждая струя занимает узел пула задач; частота ограничена на колесо
+        const double now = GetGameTickCount();
+        if (now - mClodLastTime[i] < 1.0 / gClodSettings.maxPerSecond && now >= mClodLastTime[i]) {
+            continue;
+        }
+        mClodLastTime[i]  = now;
         const Vector3 dir = frame.TransformDir(gWorldFront) + gWorldUp * 0.3f;
         TaskParticleSystem::Create(frame.pos, dir, speed, mClodSurface[i] != 2 ? 1 : 0);
     }
