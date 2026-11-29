@@ -2,6 +2,7 @@
 
 #include "core/GameClock.h"
 #include "core/KingRand.h"
+#include "game/ai/Player.h"
 #include "game/blocks/BlockContainer.h"
 #include "game/core/GameBase.h"
 #include "game/core/TheGame.h"
@@ -23,6 +24,12 @@ namespace {
 // Дым шин идёт, пока машина отрисована или была отрисована не раньше этого, с: вдали, за кадром
 // и за дальностью прорисовки клубы остались бы на дороге без машины
 constexpr double kDrawnGrace = 0.5;
+
+// Машина без флага "ближний режим" едет по позе без расчёта колёс: контакты и флаги скольжения
+// остались от последнего кадра расчёта и дымили бы на месте, пока машина уезжает
+bool WheelsAreSimulated(const Vehicle& veh) {
+    return veh.mPlayerId == gPlayersPool.end() || (GetPlayerFlags(veh.mPlayerId) & AI_Player::kFlagVrDriven) != 0;
+}
 
 double RandomCentered() {
     return VisualRand() * static_cast<double>(kKingRandScale) - 0.5;
@@ -179,7 +186,7 @@ void Vehicle::EmitParticles() {
     }
     const int32 flags = mNetVehIn.mFlags;
     if (mCarData && TyreSmoke::IsOn()) {
-        mTyreSmoke.Emit(*mCarData, GetGameTickCount() - mDrawnTime <= kDrawnGrace);
+        mTyreSmoke.Emit(*mCarData, WheelsAreSimulated(*this) && GetGameTickCount() - mDrawnTime <= kDrawnGrace);
     } else if (flags & (NetVehIn::kFlagWheelVapor | NetVehIn::kFlagWheelVaporStrong)) {
         const float scale       = (flags & NetVehIn::kFlagWheelVaporStrong) ? 2.0f : 0.5f;
         const Vector3 wheelDrop = gWorldUp * td.mWheelRadius;
