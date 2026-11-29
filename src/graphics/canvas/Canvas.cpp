@@ -1,6 +1,7 @@
 #include "graphics/canvas/Canvas.h"
 
 #include "graphics/CpuSurface.h"
+#include "graphics/DrawTransformScope.h"
 #include "graphics/rhi/FrameCounters.h"
 
 #include <cstring>
@@ -26,6 +27,21 @@ rhi::BlendState AlphaBlend(rhi::BlendFactor src) {
     blend.mSrcAlpha = rhi::BlendFactor::One;
     blend.mDstAlpha = rhi::BlendFactor::One;
     return blend;
+}
+
+// Прямоугольник dst без части выше границы вывода; srcTop - верх источника, сдвинутый так же.
+// false - выше границы весь прямоугольник
+bool ClipToDrawTop(RectF& dst, float& srcTop, float srcBottom) {
+    const float clip = static_cast<float>(DrawClipTop());
+    if (clip <= 0.0f || dst.top >= clip) {
+        return true;
+    }
+    if (dst.bottom <= clip) {
+        return false;
+    }
+    srcTop += (srcBottom - srcTop) * (clip - dst.top) / (dst.bottom - dst.top);
+    dst.top = clip;
+    return true;
 }
 
 } // namespace
@@ -106,8 +122,13 @@ void Canvas::Shutdown() {
     mVertexOffset   = 0;
 }
 
-void Canvas::FillRect(const RectF& rect, uint32 argb, bool blend) {
+void Canvas::FillRect(const RectF& area, uint32 argb, bool blend) {
     rhi::DeviceTimeScope timeScope;
+    RectF rect   = area;
+    float unused = 0.0f;
+    if (!ClipToDrawTop(rect, unused, 0.0f)) {
+        return;
+    }
     CanvasVertex* const out = Append(Kind::Colored, blend ? Blend::Alpha : Blend::Opaque, false, {}, 4);
     if (!out) {
         return;
@@ -118,9 +139,14 @@ void Canvas::FillRect(const RectF& rect, uint32 argb, bool blend) {
     out[3] = MakeVertex(rect.right, rect.bottom, 0.0f, 0.0f, argb);
 }
 
-void Canvas::DrawImage(RenderSurface* image, const RectF& dst, const Rect& src, bool keyed, uint32 argb) {
+void Canvas::DrawImage(RenderSurface* image, const RectF& area, const Rect& src, bool keyed, uint32 argb) {
     rhi::DeviceTimeScope timeScope;
     if (!image || !mHost || !mImages) {
+        return;
+    }
+    RectF dst    = area;
+    float srcTop = static_cast<float>(src.top);
+    if (!ClipToDrawTop(dst, srcTop, static_cast<float>(src.bottom))) {
         return;
     }
     CpuSurface& surface = *static_cast<CpuSurface*>(image);
@@ -135,13 +161,13 @@ void Canvas::DrawImage(RenderSurface* image, const RectF& dst, const Rect& src, 
     } else if (keyed && surface.mHasColorKey) {
         blend = HasStraightAlpha(surface.mFormat) ? Blend::Alpha : Blend::Premultiplied;
     }
-    const bool scaled       = mHost->IsCanvasScaled() || dst.right - dst.left != static_cast<float>(src.right - src.left) || dst.bottom - dst.top != static_cast<float>(src.bottom - src.top);
+    const bool scaled       = mHost->IsCanvasScaled() || area.right - area.left != static_cast<float>(src.right - src.left) || area.bottom - area.top != static_cast<float>(src.bottom - src.top);
     CanvasVertex* const out = Append(Kind::Textured, blend, scaled, surface.mImage.GetTexture(), 4);
     if (!out) {
         return;
     }
     surface.mImage.SetCanvasEpoch(mEpoch);
-    PutTexturedQuad(out, dst, src, static_cast<float>(surface.mWidth), static_cast<float>(surface.mHeight), argb, scaled);
+    PutTexturedQuad(out, dst, src, srcTop, static_cast<float>(surface.mWidth), static_cast<float>(surface.mHeight), argb, scaled);
 }
 
 void Canvas::DrawTexture(rhi::Texture texture, uint32 width, uint32 height, const RectF& dst, const Rect& src) {
@@ -154,12 +180,12 @@ void Canvas::DrawTexture(rhi::Texture texture, uint32 width, uint32 height, cons
     if (!out) {
         return;
     }
-    PutTexturedQuad(out, dst, src, static_cast<float>(width), static_cast<float>(height), 0xFFFFFFFFu, scaled);
+    PutTexturedQuad(out, dst, src, static_cast<float>(src.top), static_cast<float>(width), static_cast<float>(height), 0xFFFFFFFFu, scaled);
 }
 
-void Canvas::PutTexturedQuad(CanvasVertex* out, const RectF& dst, const Rect& src, float width, float height, uint32 argb, bool scaled) const {
+void Canvas::PutTexturedQuad(CanvasVertex* out, const RectF& dst, const Rect& src, float srcTop, float width, float height, uint32 argb, bool scaled) const {
     const float u0 = src.left / width;
-    const float v0 = src.top / height;
+    const float v0 = srcTop / height;
     const float u1 = src.right / width;
     const float v1 = src.bottom / height;
     out[0]         = MakeVertex(dst.left, dst.top, u0, v0, argb);
@@ -179,14 +205,26 @@ void Canvas::PutTexturedQuad(CanvasVertex* out, const RectF& dst, const Rect& sr
 void Canvas::DrawLines(std::span<const CanvasPoint> ends, uint32 argb, bool blend) {
     rhi::DeviceTimeScope timeScope;
     const Blend mode = blend ? Blend::Alpha : Blend::Opaque;
+    const float clip = static_cast<float>(DrawClipTop());
     for (size_t first = 0; first + 1 < ends.size(); first += 2) {
+        CanvasPoint from = ends[first];
+        CanvasPoint to   = ends[first + 1];
+        if (clip > 0.0f && (from.mY < clip || to.mY < clip)) {
+            if (from.mY < clip && to.mY < clip) {
+                continue;
+            }
+            CanvasPoint& above       = from.mY < clip ? from : to;
+            const CanvasPoint& below = from.mY < clip ? to : from;
+            above.mX += (below.mX - above.mX) * (clip - above.mY) / (below.mY - above.mY);
+            above.mY = clip;
+        }
         CanvasVertex* const out = Append(Kind::Lines, mode, false, {}, 2);
         if (!out) {
             return;
         }
         // Концы - центры пикселей
-        out[0] = MakeVertex(ends[first].mX + 0.5f, ends[first].mY + 0.5f, 0.0f, 0.0f, argb);
-        out[1] = MakeVertex(ends[first + 1].mX + 0.5f, ends[first + 1].mY + 0.5f, 0.0f, 0.0f, argb);
+        out[0] = MakeVertex(from.mX + 0.5f, from.mY + 0.5f, 0.0f, 0.0f, argb);
+        out[1] = MakeVertex(to.mX + 0.5f, to.mY + 0.5f, 0.0f, 0.0f, argb);
     }
 }
 

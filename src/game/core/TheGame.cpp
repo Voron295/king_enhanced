@@ -79,7 +79,6 @@
 #include "game/world/NamedResourceStorage.h"
 #include "game/world/Room.h"
 #include "game/world/RoomRenderParams.h"
-#include "graphics/DisplayState.h"
 #include "graphics/GfxSurface.h" // GraphicsPalette, ConvertRGB
 #include "graphics/Material.h"   // MATERIAL_HAS_REFLECTION - mat_refl_road
 #include "graphics/MirrorObj.h"
@@ -99,6 +98,7 @@
 #include "platform/Events.h"
 #include "ui/ControllerData.h"
 #include "ui/hud/HudDraw.h"
+#include "ui/hud/HudLayout.h"
 #include "ui/hud/HudMasks.h"
 #include "ui/hud/Map.h"
 #include "ui/menu/MenuControls.h"
@@ -319,7 +319,7 @@ void UpdateRoomViewScale(TheGame* game) {
     // иначе штатный, как в оригинале
     if (gViewerInstance->mCameraMode == Viewer::kCameraCab && gRootRoom && gRootRoom != room) {
         const bool follow = gCameraSettings.cabZoom;
-        gRootRoom->SetViewScaleX(follow ? room->GetViewScaleX() : kCabViewScaleX * GetWideScreenFactor());
+        gRootRoom->SetViewScaleX(follow ? room->GetViewScaleX() : kCabViewScaleX * GetRaceViewWideScreenFactor());
         gRootRoom->SetViewScaleY(follow ? scaleY : kCabViewScaleY);
     }
 }

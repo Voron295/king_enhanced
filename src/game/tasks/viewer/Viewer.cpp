@@ -40,6 +40,7 @@
 #include "math/EngineAxes.h"
 #include "net/InetMessage.h"
 #include "ui/Font.h"
+#include "ui/hud/HudLayout.h"
 #include "ui/menu/MenuControls.h"
 #include "ui/menu/MenuGraphics.h"
 #include "ui/menu/ingame/MenuInGameCtrl.h"
@@ -229,7 +230,7 @@ void Viewer::SetupHudViewport() {
     const int32* const kLeftBias   = gMaskXView0 + 2;
     const int32* const kTopBias    = gMaskYView0 + 2;
     const int32* const kHeightBias = gMaskYView1 + 2;
-    const int kMinTop              = gHudViewportMinTop;
+    const int kMinTop              = GetTopBarBottom();
 
     int idx  = mSideView;
     int h    = mGameApp->mHeight;
@@ -519,12 +520,13 @@ Matrix* Viewer::GetCabCameraLocal(Matrix* out) {
     const Matrix result = mCabViewBasis; // копируется до подгонки viewport'а
 
     // Подгон HUD-viewport'а под окно: InitGraphicsRect зовётся, только если текущий
-    // прямоугольник элемента разошёлся с {0, gHudViewportMinTop, w, h}.
+    // прямоугольник элемента разошёлся с видом под полосой приборов {0, top, w, h}.
     const int32 winW   = mGameApp->mWidth;
     const int32 winH   = mGameApp->mHeight;
+    const int32 top    = GetTopBarBottom();
     const Rect current = mGameInstance->GetWinRect();
-    if (current.left != 0 || current.top != gHudViewportMinTop || current.right != winW || current.bottom != winH) {
-        Rect full {0, gHudViewportMinTop, winW, winH};
+    if (current.left != 0 || current.top != top || current.right != winW || current.bottom != winH) {
+        Rect full {0, top, winW, winH};
         mGameInstance->InitGraphicsRect(full);
     }
 
@@ -911,7 +913,7 @@ void Viewer::Process() {
 
             const int32 winW = mGameApp->mWidth;
             const int32 winH = mGameApp->mHeight;
-            Rect full {0, gHudViewportMinTop, winW, winH};
+            Rect full {0, GetTopBarBottom(), winW, winH};
             mGameInstance->InitGraphicsRect(full);
 
             mCamRollFilter.AddVal(0.0f, "_Viewer::run tilt #1");

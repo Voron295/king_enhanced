@@ -12,6 +12,18 @@
 EngineTask::EngineTask(GameBase* game, int engineTaskId)
     : Task(engineTaskId, "taskinternal"), mTheGame(game), mEngineTaskId(engineTaskId) {}
 
+void EngineTask::DrawRoomStage(GameBase* game) {
+    gEnvProbeViews.BeginFrame();
+    gFrameRenderer.BeginLitScene();
+    gShadowViews.BeginFrame();
+    Vehicle::SubmitDeferredLights();
+    game->RenderRoom();
+    gOffscreenLamps.Submit(game->mGameModules, game->mRenderer);
+    gShadowViews.Render(game);
+    gCascadeShadows.Render(game);
+    gEnvProbeViews.Render(game);
+}
+
 // 0x5DE3A0 - стадия кадрового конвейера по id, затем перепланирование на следующий кадр.
 // mStereoEye - индекс глаза/прохода (0/1) для стерео-пар.
 void EngineTask::Process() {
@@ -26,15 +38,7 @@ void EngineTask::Process() {
         case 20:
             mTheGame->mStereoEye = 0;
             mTheGame->PrepareFrame();
-            gEnvProbeViews.BeginFrame();
-            gFrameRenderer.BeginLitScene();
-            gShadowViews.BeginFrame();
-            Vehicle::SubmitDeferredLights();
-            mTheGame->RenderRoom();
-            gOffscreenLamps.Submit(mTheGame->mGameModules, mTheGame->mRenderer);
-            gShadowViews.Render(mTheGame);
-            gCascadeShadows.Render(mTheGame);
-            gEnvProbeViews.Render(mTheGame);
+            DrawRoomStage(mTheGame);
             break;
         case 21:
             mTheGame->mStereoEye = 1;

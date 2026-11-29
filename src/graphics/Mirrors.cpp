@@ -18,6 +18,7 @@
 #include "graphics/frame/FrameRenderer.h"
 #include "math/EngineAxes.h"
 #include "math/Matrix.h"
+#include "ui/hud/HudLayout.h"
 #include "ui/menu/MenuControls.h"
 
 #include <cmath>
@@ -146,9 +147,13 @@ bool Mirrors::PrepareView(MirrorFrame* frame) {
         const double centerY = cabArea.top + halfH;
         const double tanX    = gRootRoom->GetViewScaleX() * 0.5;
         const double tanY    = gRootRoom->GetViewScaleY() * 0.5;
-        // Якорь зеркала - по штатному обзору кабины: при зуме он не сдвигается по кабине
+        // Якорь зеркала - по штатному обзору кабины в области под полосой приборов высотой
+        // kTopBarHeight: ни зум, ни высота полосы не сдвигают его по кабине
         const double baseTanX     = kCabViewScaleX * GetWideScreenFactor() * 0.5;
         const double baseTanY     = kCabViewScaleY * 0.5;
+        const int32 baseTop       = gCabChan ? cabArea.top - (GetTopBarBottom() - kTopBarHeight) : cabArea.top;
+        const double baseHalfH    = (cabArea.bottom - baseTop) * 0.5;
+        const double baseCenterY  = baseTop + baseHalfH;
         const Vector3 eyeToMirror = camPos - viewer->mEyeBaseMatrix.pos;
         const auto toCamera       = [](Vector3 point, const Matrix& view) {
             view.GetInverse().OffsetPoint(point);
@@ -172,7 +177,7 @@ bool Mirrors::PrepareView(MirrorFrame* frame) {
             const double fullHalfH = height / 2;
             const double ox        = fullHalfW * look.x / (look.y * GetWideScreenFactor());
             const double oy        = fullHalfH - fullHalfH * look.z / look.y;
-            anchor                 = {static_cast<float>((fullHalfW + ox - centerX) * look.y * baseTanX / halfW), look.y, static_cast<float>((centerY - oy) * look.y * baseTanY / halfH)};
+            anchor                 = {static_cast<float>((fullHalfW + ox - centerX) * look.y * baseTanX / halfW), look.y, static_cast<float>((baseCenterY - oy) * look.y * baseTanY / baseHalfH)};
             (leftCloser ? lookLeftView : lookRightView).OffsetPoint(anchor);
         }
         // Тряска сдвигает камеру относительно цилиндра кабины: зеркало держится
@@ -186,9 +191,9 @@ bool Mirrors::PrepareView(MirrorFrame* frame) {
         if (!(camPos.y > 0.1)) {
             return false;
         }
-        // Множители обзора кабины при зуме считаются во float: у штатного обзора
-        // зеркало остаётся ровно штатного размера
-        const double zoom = baseTanY / tanY;
+        // Зеркало растёт и сжимается вместе с кабиной на экране. Множители обзора кабины при
+        // зуме считаются во float: у штатного обзора зеркало остаётся ровно штатного размера
+        const double zoom = baseTanY / tanY * (halfH / baseHalfH);
         if (std::fabs(zoom - 1.0) > 1e-4) {
             scale = static_cast<float>(zoom);
         }

@@ -7,18 +7,25 @@
 static float sDrawScale   = 1.0f;
 static int32 sDrawOriginX = 0;
 static int32 sDrawOriginY = 0;
+static int32 sDrawClipTop = 0;
 
-DrawTransformScope::DrawTransformScope(float scale, int32 originX, int32 originY)
-    : mSavedScale(sDrawScale), mSavedOriginX(sDrawOriginX), mSavedOriginY(sDrawOriginY) {
+DrawTransformScope::DrawTransformScope(float scale, int32 originX, int32 originY, int32 clipTop)
+    : mSavedScale(sDrawScale), mSavedOriginX(sDrawOriginX), mSavedOriginY(sDrawOriginY), mSavedClipTop(sDrawClipTop) {
     sDrawScale   = scale;
     sDrawOriginX = originX;
     sDrawOriginY = originY;
+    sDrawClipTop = clipTop;
 }
 
 DrawTransformScope::~DrawTransformScope() {
     sDrawScale   = mSavedScale;
     sDrawOriginX = mSavedOriginX;
     sDrawOriginY = mSavedOriginY;
+    sDrawClipTop = mSavedClipTop;
+}
+
+int32 DrawClipTop() {
+    return sDrawClipTop;
 }
 
 bool IsDrawTransformActive() {

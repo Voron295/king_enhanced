@@ -25,13 +25,13 @@
 #include "game/world/NamedResourceStorage.h"
 #include "game/world/Room.h"
 #include "game/world/RoomRenderParams.h"
-#include "graphics/DisplayState.h"
 #include "graphics/GfxSurface.h"
 #include "graphics/Renderer.h"
 #include "graphics/frame/FrameRenderer.h"
 #include "graphics/scene3d/Scene3D.h"
 #include "input/InputManager.h"
 #include "math/EngineAxes.h"
+#include "ui/hud/HudLayout.h"
 
 #include <algorithm>
 #include <cmath>
@@ -62,7 +62,7 @@ CabChan::CabChan(Rect rect)
     mSeatSideFilter.Init(FilterKernelRamp, 0.5f, FilterKernelRamp, 0.0f);
     mHeadTurnFilter.Init(FilterKernelRamp, 0.6f, nullptr, 0.0f);
     m_pTheGame = gTheGame;
-    gRootRoom->SetViewScaleX(2.0f * GetWideScreenFactor());
+    gRootRoom->SetViewScaleX(2.0f * GetRaceViewWideScreenFactor());
     gRootRoom->SetViewScaleY(1.5f);
 }
 
@@ -88,15 +88,17 @@ bool CabChan::UpdateCabState() {
         const int32 width           = screen->GetWidth();
         const int32 height          = screen->GetHeight();
 
+        const int32 top = GetTopBarBottom();
+
         const Rect rectGame = m_pTheGame->GetWinRect();
         const Rect rectSelf = GetWinRect();
 
-        if (rectSelf.left != 0 || rectSelf.top != gHudViewportMinTop || rectSelf.right != width || rectSelf.bottom != height) {
-            const Rect r = {0, gHudViewportMinTop, width, height};
+        if (rectSelf.left != 0 || rectSelf.top != top || rectSelf.right != width || rectSelf.bottom != height) {
+            const Rect r = {0, top, width, height};
             InitGraphicsRect(r);
         }
-        if (rectGame.left != 0 || rectGame.top != gHudViewportMinTop || rectGame.right != width || rectGame.bottom != height) {
-            const Rect r = {0, gHudViewportMinTop, width, height};
+        if (rectGame.left != 0 || rectGame.top != top || rectGame.right != width || rectGame.bottom != height) {
+            const Rect r = {0, top, width, height};
             m_pTheGame->InitGraphicsRect(r);
         }
 
@@ -179,7 +181,7 @@ void CabChan::Init(TheGame* game) {
     IniGetVector("CAR", "Driver_Seat", &gZeroVector, &DriverSeatIni, ".\\truck.ini");
     DriverSeatIni = -DriverSeatIni;
 
-    gRootRoom->SetViewScaleX(kCabViewScaleX * GetWideScreenFactor());
+    gRootRoom->SetViewScaleX(kCabViewScaleX * GetRaceViewWideScreenFactor());
     gRootRoom->SetViewScaleY(kCabViewScaleY);
 
     cabRWindowAngle_ = 0.0f;
@@ -224,7 +226,7 @@ void CabChan::InitNeckAngles() {
         mDriversNeckAngles[i] = gTechData[m_dwTechId].mDriversNeckAngles[i];
     }
     // Край широкого обзора при крайнем повороте головы - там же, где в 4:3: дальше кабина кончается
-    const float narrowing = static_cast<float>((std::atan(0.8 * GetWideScreenFactor()) - std::atan(0.8)) * 180.0 / 3.14159265358979);
+    const float narrowing = static_cast<float>((std::atan(0.8 * GetRaceViewWideScreenFactor()) - std::atan(0.8)) * 180.0 / 3.14159265358979);
     for (const int32 i : {0, 6}) {
         const float offset    = mDriversNeckAngles[i] - mDriversNeckAngles[3];
         mDriversNeckAngles[i] = mDriversNeckAngles[3] + std::copysign(std::max(std::fabs(offset) - narrowing, 0.0f), offset);
@@ -233,7 +235,7 @@ void CabChan::InitNeckAngles() {
 
 void CabChan::UpdateWideScreen(float previousFactor) {
     if (previousFactor > 0.0f) {
-        gRootRoom->SetViewScaleX(gRootRoom->GetViewScaleX() * GetWideScreenFactor() / previousFactor);
+        gRootRoom->SetViewScaleX(gRootRoom->GetViewScaleX() * GetRaceViewWideScreenFactor() / previousFactor);
     }
     InitNeckAngles();
 }
@@ -325,7 +327,7 @@ void CabChan::InitCabSpaces(Vehicle* veh) {
     ScreenElement* const screen = gGameApp.mRootScreen;
     const int32 width           = screen->GetWidth();
     const int32 height          = screen->GetHeight();
-    const Rect r                = {0, gHudViewportMinTop, width, height};
+    const Rect r                = {0, GetTopBarBottom(), width, height};
     InitGraphicsRect(r); // пересобрать render-данные под новый размер
 
     mHeadTurnFilter.SetDefaultValues(0.0f, 0.0f);

@@ -174,7 +174,7 @@ static Sprite* CreateSpriteTextWithTexture(const char* texture, int id, int x, i
     return btn;
 }
 
-// Панель у нижнего края, правым краем на ширине 400. Меню рисуется в пространстве
+// Панель у нижнего края кадра, правым краем на ширине 400. Меню рисуется в пространстве
 // боковых панелей, поэтому край берётся у него: до загрузки заезда оно ещё равно кадру.
 static void PlacePanel(Sprite* panel) {
     const HudSpace space = GetSideHudSpace();
@@ -182,7 +182,7 @@ static void PlacePanel(Sprite* panel) {
     if (x < 0) {
         x = 0;
     }
-    const int32 y = space.mHeight - 70;
+    const int32 y = GetSideHudVisibleBottom() - 70;
     panel->mRect.right += x - panel->mRect.left;
     panel->mRect.left = x;
     panel->mRect.bottom += y - panel->mRect.top;
@@ -247,7 +247,7 @@ void MenuRecordHud::ProcessRender() {
     ScreenSprite::ProcessRender();
 
     const HudSpace space = GetSideHudSpace();
-    const DrawTransformScope transform(space.mScale, space.mOriginX, space.mOriginY);
+    const DrawTransformScope transform(space.mScale, space.mOriginX, space.mOriginY, space.mClipTop);
     const Rect panel = mParent->GetChildren()->mRect;
     if (gViewerInstance->mCameraMode == Viewer::kCameraCab) {
         mLedFrame = 1;

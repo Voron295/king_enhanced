@@ -66,6 +66,10 @@ int WeldingSparklesResourceCallback(int renderFlags, Renderer* renderer, BlockGe
     if (renderer != gMenuControls->GetTheGame()->mRenderer) {
         return 0;
     }
+    // Искра - новая частица мира, перерисовка его не двигает
+    if (gMenuControls->GetTheGame()->mRedrawOnly) {
+        return 1;
+    }
 
     ShapeParams* params = &block->mParams;
     if (!params || params->mValueCount != kWeldingValueCount) {

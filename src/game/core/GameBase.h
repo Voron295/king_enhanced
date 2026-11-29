@@ -84,6 +84,8 @@ public:
     };
     int mViewInputFlags {};
     TaskManager mTaskManager;
+    // Кадр рисует текущее состояние без задач: время и мир не шагают (новый снимок под паузой)
+    bool mRedrawOnly {};
     uint32 mRenderFlags {};    // биты kRender*, публикуется в gRenderStateFlags
     int mSessionEndPending {}; // GameBase::Process при простое фоновой загрузки -> слот 35 OnSessionEnd
     // Гейт коллизии вида со сценой; TheGame::PreLoadGame сбрасывает в 0. При нуле слот 43 делает один проход
@@ -224,4 +226,13 @@ public:
     // Слот 55; живая реализация - SyncGame: разбирает блок принятого сообщения по типу, у типа 0x78 фолбэк
     // в слот 53. applyInterp - гейт интерполяции позы, t - её коэффициент
     virtual int ApplyNetMessageBlock(InetMessage* msg, int32 applyInterp, float t) { return 0; }
+
+private:
+    // Кадр при mRedrawOnly
+    void RedrawFrame();
+    // Отрисовочные половины BeginFrame и EndFrame
+    int BeginFrameRender();
+    void EndFrameRender();
+    // Флаги PreRender: без звука устройства и при перерисовке звуки блоков не обновляются
+    int PreRenderFlags() const;
 };

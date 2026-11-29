@@ -268,7 +268,7 @@ static void DrawControlsHelpRow(GfxSurface* surface, int32 x, int32 y, int32 loc
     DrawMenuText(surface, colX + 0x6F, rowY, gMatrix1Font, keyText, 6, 0);
 }
 
-// 0x575680 - панели F1/F2/F3, карта, правая инфопанель, верхнее зеркало.
+// 0x575680 - панели F1/F2/F3, карта, верхнее зеркало.
 void DrawMapAndEtc() {
     GfxSurface* const surface = gTheGame->pGraphicsData;
     DrawRoadDebugOverlay(surface);
@@ -281,13 +281,13 @@ void DrawMapAndEtc() {
         gMap.Draw(surface, mapState - 1);
     }
 
-    const HudSpace space = GetSideHudSpace();
-    const DrawTransformScope transform(space.mScale, space.mOriginX, space.mOriginY);
+    const HudSpace space = GetSideHudSpaceForSurface(surface->GetWindowRect().top);
+    const DrawTransformScope transform(space.mScale, space.mOriginX, space.mOriginY, space.mClipTop);
 
-    // --- правая инфопанель ---
-    // Рисуется до панелей F1-F3: в кадр их открытия заявка последнего тика ещё
-    // жива, и снимок паузы под панелью должен её закрыть
-    if (gTaskInfo != nullptr) {
+    // --- правая инфопанель под открытой панелью F1-F3 ---
+    // В кадр открытия панели заявка последнего тика ещё жива, и снимок под панелью
+    // должен её закрыть. Без панелей инфопанель рисует DrawHudAfterInput
+    if (gTaskInfo != nullptr && gMenuControls->IsAnyHudPanelOpen()) {
         gTaskInfo->DrawRightSideHud();
     }
 
@@ -553,13 +553,23 @@ void DrawMapAndEtc() {
     }
 }
 
+// Решения DrawTheHud для DrawHudAfterInput
+static bool sRightPanelDue = false;
+static bool sMessagesDue   = false;
+
+// Панели и карта рисуются, только когда активный экранный элемент - сама игра и пауза снята
+static bool IsGameHudScreen() {
+    return gGameApp.mInputScreen == gTheGame && gGameApp.mGamePause == 0;
+}
+
 // 0x56CDD0 - верхний композитор 2D-слоя HUD.
 void DrawTheHud() {
 
     TheGame* game = gTheGame;
 
-    // Панели и карта рисуются, только когда активный экранный элемент - сама игра и пауза снята
-    if (gGameApp.mInputScreen == game && gGameApp.mGamePause == 0) {
+    const bool gameScreen = IsGameHudScreen();
+    sRightPanelDue        = gameScreen && !gMenuControls->IsAnyHudPanelOpen();
+    if (gameScreen) {
         DrawMapAndEtc();
         game = gTheGame;
     }
@@ -571,12 +581,7 @@ void DrawTheHud() {
         game = gTheGame;
     }
 
-    // Строка сообщений
-    TaskMess* mess = gTaskMess;
-    if (mess != nullptr && (game->bFlags & ScreenElement::kScreenVisible) != 0) {
-        mess->DrawHudLine();
-        game = gTheGame;
-    }
+    sMessagesDue = gTaskMess != nullptr && (game->bFlags & ScreenElement::kScreenVisible) != 0;
 
     // На третьем тике сессии в режиме записи сбросить превью реплея.
     if (gMenuControls->GetRecordPlayState() == kRecordOn && game->mTaskManager.mTickCount == 3) {
@@ -679,4 +684,30 @@ void DrawTheHud() {
     DrawMenuText(screen->pGraphicsData, boxX + textPad, textY, textFont, text, 0, 0);
 
     gTooltipVisible = 1;
+}
+
+void DrawHudAfterInput() {
+    // При клавишной паузе панель остаётся: фон паузы следующий кадр снимает с этого
+    const bool rightPanel = sRightPanelDue && gGameApp.mInputScreen == gTheGame;
+    const bool messages   = sMessagesDue && (gTheGame->bFlags & ScreenElement::kScreenVisible) != 0;
+    sRightPanelDue        = false;
+    sMessagesDue          = false;
+    if (rightPanel || messages) {
+        gGameApp.mRootScreen->SetupViewport();
+    }
+
+    // Подсказку инфопанели строка сообщений показывает в том же кадре
+    if (gTaskInfo != nullptr) {
+        if (rightPanel) {
+            GfxSurface* const surface = gTheGame->pGraphicsData;
+            const HudSpace space      = GetSideHudSpaceForSurface(surface->GetWindowRect().top);
+            const DrawTransformScope transform(space.mScale, space.mOriginX, space.mOriginY, space.mClipTop);
+            gTaskInfo->DrawRightSideHud();
+        } else {
+            gTaskInfo->mPanelEvent = TaskInfo::kPanelNone;
+        }
+    }
+    if (messages && gTaskMess != nullptr) {
+        gTaskMess->DrawHudLine();
+    }
 }

@@ -9,6 +9,7 @@
 #include "graphics/frame/ShadowUserSettings.h"
 #include "input/ControlsSettings.h"
 #include "net/NetSettings.h"
+#include "ui/hud/HudSettings.h"
 
 // Качество картинки: группа graphics.quality
 struct GraphicsQualitySettings : config::Section<GraphicsQualitySettings, config::Scope::User> {
@@ -31,6 +32,7 @@ struct UserSettings : config::Section<UserSettings, config::Scope::User> {
     CONFIG_FIELD(TrafficSettings, traffic, {}, {.label = "Трафик"})
     CONFIG_FIELD(CareerSettings, career, {}, {.label = "Карьера"})
     CONFIG_FIELD(EffectsUserSettings, effects, {}, {.label = "Эффекты"})
+    CONFIG_FIELD(HudSettings, hud, {}, {.label = "Интерфейс"})
     CONFIG_FIELD(ControlsSettings, controls, {}, {.label = "Управление"})
     CONFIG_FIELD(NetSettings, net, {}, {.label = "Сеть"})
 

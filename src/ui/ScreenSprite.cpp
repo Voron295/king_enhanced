@@ -4,9 +4,13 @@
 #include "platform/Events.h"
 #include "ui/ControllerData.h"
 #include "ui/hud/HudLayout.h"
+#include "ui/sprite/Sprite.h"
 #include "ui/sprite/SpriteContainerMenu.h"
 
 #include <cmath>
+
+// Строка курсора выше любого спрайта меню
+static const int16 kCursorOutsideY = -30000;
 
 // 0x5D8A70
 ScreenSprite::ScreenSprite(ScreenElement* src, Rect rect)
@@ -82,7 +86,7 @@ void ScreenSprite::InitGraphicsData(int width, int height, int depth, int flags)
 void ScreenSprite::ProcessRender() {
     if (mParent) {
         const HudSpace space = GetSideHudSpace();
-        const DrawTransformScope transform(space.mScale, space.mOriginX, space.mOriginY);
+        const DrawTransformScope transform(space.mScale, space.mOriginX, space.mOriginY, space.mClipTop);
         mParent->RenderMenu(pGraphicsData);
     }
 }
@@ -94,13 +98,16 @@ int ScreenSprite::ProcessEvents(void* controllerData) {
     // Спрайты разложены в пространстве боковых панелей: курсор переводится в него
     const HudSpace space = GetSideHudSpace();
     ControllerData event = *static_cast<ControllerData*>(controllerData);
-    if (space.mScale != 1.0f && event.id >= platform::kEvMouseFirst && event.id <= platform::kEvMButtonDblClk) {
+    if ((space.mScale != 1.0f || space.mOriginX != 0 || space.mOriginY != 0) && event.id >= platform::kEvMouseFirst && event.id <= platform::kEvMButtonDblClk) {
         // Курсор приходит в координатах поверхности меню, а пространство задано в кадре
         int16 offsetX = 0;
         int16 offsetY = 0;
         pGraphicsData->ClientToParent(&offsetX, &offsetY);
-        event.x = static_cast<int16>(static_cast<float>(event.x - offsetX - space.mOriginX) / space.mScale + offsetX);
-        event.y = static_cast<int16>(static_cast<float>(event.y - offsetY - space.mOriginY) / space.mScale + offsetY);
+        // Выше границы вывода меню не видно: курсор там мимо всех спрайтов. Захваченный
+        // спрайт тянется за курсором и там
+        const bool hidden = space.mClipTop > 0 && event.y - offsetY < space.mClipTop && !gCapturedSprite;
+        event.x           = static_cast<int16>(static_cast<float>(event.x - offsetX - space.mOriginX) / space.mScale + offsetX);
+        event.y           = hidden ? kCursorOutsideY : static_cast<int16>(static_cast<float>(event.y - offsetY - space.mOriginY) / space.mScale + offsetY);
     }
     int r = menu->ProcessInput(&event);
     if ((r & Sprite::kEventHandled) == 0) {

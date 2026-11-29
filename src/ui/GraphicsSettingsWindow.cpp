@@ -13,6 +13,8 @@
 #include "platform/Window.h"
 #include "third_party/imgui/imgui.h"
 #include "ui/DisplayOptions.h"
+#include "ui/hud/HudLayout.h"
+#include "ui/hud/HudSettings.h"
 #include "ui/menu/Menu.h"
 #include "ui/menu/MenuGraphics.h"
 #include "ui/menu/ingame/MenuInGamePause.h"
@@ -73,21 +75,25 @@ struct WindowState {
     int32 mDetail  = 55;
     int32 mQuality = 55;
     GameplayValues mGameplay;
+    InterfaceValues mInterface;
     // Ползунок двигают: значение уже действует, файл пишется по отпусканию
-    bool mGameplayUnsaved = false;
+    bool mGameplayUnsaved  = false;
+    bool mInterfaceUnsaved = false;
 };
 
 // Выбор игрока ждёт ApplyGraphicsSettingsChanges: окно рисуется посреди вывода кадра
 struct PendingChanges {
-    bool mDisplay      = false;
-    bool mSaveDisplay  = false;
-    bool mShadows      = false;
-    bool mReflections  = false;
-    bool mGameplay     = false;
-    bool mSaveGameplay = false;
-    bool mBack         = false;
+    bool mDisplay       = false;
+    bool mSaveDisplay   = false;
+    bool mShadows       = false;
+    bool mReflections   = false;
+    bool mGameplay      = false;
+    bool mSaveGameplay  = false;
+    bool mInterface     = false;
+    bool mSaveInterface = false;
+    bool mBack          = false;
 
-    bool Any() const { return mDisplay || mSaveDisplay || mShadows || mReflections || mGameplay || mSaveGameplay || mBack; }
+    bool Any() const { return mDisplay || mSaveDisplay || mShadows || mReflections || mGameplay || mSaveGameplay || mInterface || mSaveInterface || mBack; }
 };
 
 WindowState sState;
@@ -164,6 +170,7 @@ void InitState(WindowState& state, Place place, const DisplayLabels& labels) {
     state.mSsr             = gReflectionUserSettings.ssr;
     state.mPaint           = gReflectionUserSettings.paint;
     state.mGameplay        = {gCameraSettings.chaseSmoothing, gCameraSettings.chaseRotateSpeed, gCameraSettings.highCabinEye, gCameraSettings.cabZoom, gTrafficSettings.earlyDetail, gCameraSettings.trailerFraming, gTrafficSettings.density, gCareerSettings.licenceMovieOnce, gEffectsUserSettings.tyreSmoke};
+    state.mInterface       = {gHudSettings.topBarScale, gHudSettings.sideScale, gHudSettings.bottomScale};
     if (gMenuGraphics) {
         state.mDetail  = OriginalToPercent(gMenuGraphics->GetDetailLevel());
         state.mQuality = OriginalToPercent(gMenuGraphics->GetGraphicsQuality());
@@ -338,6 +345,34 @@ void DrawContents(float width) {
             }
             ImGui::EndTabItem();
         }
+        if (ImGui::BeginTabItem(labels.mInterfaceTab)) {
+            // Предел по кадру известен только в заезде
+            const bool inPause          = state.mPlace == Place::Pause;
+            const double sideScaleMax   = inPause ? GetSideScaleLimit() : HudSettings::kSideScaleMax;
+            const double bottomScaleMax = inPause ? GetBottomScaleLimit() : HudSettings::kBottomScaleMax;
+            // Ползунок показывает действующее значение, а сохранённое больше предела кадра
+            // остаётся, пока игрок не тронет именно его
+            InterfaceValues shown      = state.mInterface;
+            shown.sideScale            = std::min(shown.sideScale, sideScaleMax);
+            shown.bottomScale          = std::min(shown.bottomScale, bottomScaleMax);
+            const InterfaceValues prev = shown;
+            if (DrawInterfaceOptions(labels, shown, sideScaleMax, bottomScaleMax, width, DrawShadowText)) {
+                state.mInterface.topBarScale = shown.topBarScale;
+                if (shown.sideScale != prev.sideScale) {
+                    state.mInterface.sideScale = shown.sideScale;
+                }
+                if (shown.bottomScale != prev.bottomScale) {
+                    state.mInterface.bottomScale = shown.bottomScale;
+                }
+                sPending.mInterface     = true;
+                state.mInterfaceUnsaved = true;
+            }
+            if (state.mInterfaceUnsaved && !ImGui::IsAnyItemActive()) {
+                sPending.mSaveInterface = true;
+                state.mInterfaceUnsaved = false;
+            }
+            ImGui::EndTabItem();
+        }
         ImGui::EndTabBar();
     }
     if (state.mPlace == Place::MainMenu) {
@@ -383,6 +418,19 @@ void ApplyDisplay() {
         ResizeRaceFrame(before, width, height);
     }
     gGraphicsDevice.ApplyWindowSettings(state.mWindowed);
+}
+
+// Раскладка заезда и снимок под паузой зависят от масштабов, поэтому пересобираются
+void ApplyInterface() {
+    const WindowState& state = sState;
+    const bool inRace        = state.mPlace == Place::Pause && gTheGame && gTheGame->mMenuInGamePause;
+    const RaceLayout before  = inRace ? CaptureRaceLayout() : RaceLayout {};
+    gHudSettings.topBarScale = state.mInterface.topBarScale;
+    gHudSettings.sideScale   = state.mInterface.sideScale;
+    gHudSettings.bottomScale = state.mInterface.bottomScale;
+    if (inRace) {
+        ResizeRaceFrame(before, gGameApp.mWidth, gGameApp.mHeight);
+    }
 }
 
 } // namespace
@@ -474,7 +522,10 @@ void ApplyGraphicsSettingsChanges() {
         gCareerSettings.licenceMovieOnce = state.mGameplay.licenceMovieOnce;
         gEffectsUserSettings.tyreSmoke   = state.mGameplay.tyreSmoke;
     }
-    if (pending.mDisplay || pending.mSaveDisplay || pending.mShadows || pending.mReflections || pending.mSaveGameplay) {
+    if (pending.mInterface) {
+        ApplyInterface();
+    }
+    if (pending.mDisplay || pending.mSaveDisplay || pending.mShadows || pending.mReflections || pending.mSaveGameplay || pending.mSaveInterface) {
         SaveSettings();
     }
     // Выход тем же путём, что и переход к другому пункту главного меню: он же пишет grf и dtl в ini

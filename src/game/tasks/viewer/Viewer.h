@@ -44,9 +44,6 @@ inline float gGearDownTime  = 0.0f;
 
 inline Matrix gCameraMatrixPrev {0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}; // 0x696BB8
 
-// 0x672D7C - минимальная верхняя граница вьюпорта HUD.
-inline const int gHudViewportMinTop = 50;
-
 // 0x6CF3C8 - точки телепорта JumpToEvent из последнего события 11: группа
 // (mParam / 10), их число (mParam % 10), позиции и направления, ближайшая к
 // машине пара и имя комнаты за ними.

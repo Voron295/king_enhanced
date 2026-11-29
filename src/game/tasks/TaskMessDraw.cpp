@@ -108,7 +108,7 @@ void TaskMess::DrawHudLine() {
 
             ScreenElement* const screen = gGameApp.mRootScreen;
             const HudSpace space        = GetSideHudSpace();
-            const DrawTransformScope transform(space.mScale, space.mOriginX, space.mOriginY);
+            const DrawTransformScope transform(space.mScale, space.mOriginX, space.mOriginY, space.mClipTop);
             const int32 baseY = (space.mHeight - static_cast<int32>(mask->mHeight)) / 2;
             const int32 baseX = space.mWidth - static_cast<int32>(mask->mWidth);
             DrawMask2(screen->pGraphicsData, baseX, baseY + 20, mask, -1);
@@ -184,41 +184,42 @@ void TaskMess::DrawHudLine() {
 
             ScreenElement* const screen = gGameApp.mRootScreen;
             const HudSpace space        = GetSideHudSpace();
-            const DrawTransformScope transform(space.mScale, space.mOriginX, space.mOriginY);
+            const DrawTransformScope transform(space.mScale, space.mOriginX, space.mOriginY, space.mClipTop);
             const int32 baseX = space.mWidth - static_cast<int32>(mask->mWidth);
-            DrawMask2(screen->pGraphicsData, baseX, 50, mask, -1);
+            const int32 top   = GetSideHudVisibleTop();
+            DrawMask2(screen->pGraphicsData, baseX, top, mask, -1);
 
             sprintf(text, "$%d", mMessageValue);
             const int32 sumLen = gMatrix1Font->GetProportionalTextLen(text);
             const int32 sumX   = baseX + (static_cast<int32>(mask->mWidth) - sumLen) / 2;
             const int32 kind   = mMessageArg;
             if (kind < kBannerIllegalCargoFine || kind == kBannerMafiaDebtPaid) {
-                DrawMenuText(screen->pGraphicsData, sumX, 148, gMatrix1Font, text, 6, 0);
+                DrawMenuText(screen->pGraphicsData, sumX, top + 98, gMatrix1Font, text, 6, 0);
             } else if (kind >= kBannerRedLightFine) {
                 if (kind == kBannerRadarFine) {
-                    DrawMenuText(screen->pGraphicsData, sumX, 261, gMatrix1Font, text, 6, 0);
+                    DrawMenuText(screen->pGraphicsData, sumX, top + 211, gMatrix1Font, text, 6, 0);
                 } else if (kind < kBannerMafiaDebtPaid) {
-                    DrawMenuText(screen->pGraphicsData, sumX, 431, gMatrix1Font, text, 6, 0);
+                    DrawMenuText(screen->pGraphicsData, sumX, top + 381, gMatrix1Font, text, 6, 0);
                 }
                 // kind > kBannerMafiaDebtPaid - строка не рисуется
             } else {
-                DrawMenuText(screen->pGraphicsData, sumX, 157, gMatrix1Font, text, 6, 0);
+                DrawMenuText(screen->pGraphicsData, sumX, top + 107, gMatrix1Font, text, 6, 0);
             }
 
             switch (mMessageArg) {
                 case kBannerSpeedingFine: {
                     const int32 col = baseX + 82;
                     sprintf(text, "%d", static_cast<int32>(gTicketSpeedLimit * BonusScale()));
-                    DrawMenuText(screen->pGraphicsData, col, 272, gMatrix1Font, text, 6, 0);
+                    DrawMenuText(screen->pGraphicsData, col, top + 222, gMatrix1Font, text, 6, 0);
                     sprintf(text, "%d", static_cast<int32>(gTicketSpeed * BonusScale()));
-                    DrawMenuText(screen->pGraphicsData, col, 318, gMatrix1Font, text, 6, 0);
+                    DrawMenuText(screen->pGraphicsData, col, top + 268, gMatrix1Font, text, 6, 0);
                     break;
                 }
                 case kBannerAccidentFine: {
                     const int32 len = gMatrix1Font->GetProportionalTextLen(mMessageText);
                     DrawMenuText(screen->pGraphicsData,
                         baseX + (static_cast<int32>(mask->mWidth) - len) / 2,
-                        160,
+                        top + 110,
                         gMatrix1Font,
                         mMessageText,
                         6,
@@ -227,14 +228,14 @@ void TaskMess::DrawHudLine() {
                 }
                 case kBannerFineList:
                     // Ширина клипа - константа 190.
-                    DrawMenuTextClipped(screen->pGraphicsData, baseX + 45, 227, 0xBE, gMatrix1Font, mMessageText, 6, 0);
+                    DrawMenuTextClipped(screen->pGraphicsData, baseX + 45, top + 177, 0xBE, gMatrix1Font, mMessageText, 6, 0);
                     break;
                 case kBannerRadarFine: {
                     const int32 col = baseX + 137;
                     sprintf(text, "%d", static_cast<int32>(gTicketSpeedLimit * BonusScale()));
-                    DrawMenuText(screen->pGraphicsData, col, 142, gMatrix1Font, text, 6, 0);
+                    DrawMenuText(screen->pGraphicsData, col, top + 92, gMatrix1Font, text, 6, 0);
                     sprintf(text, "%d", static_cast<int32>(gTicketSpeed * BonusScale()));
-                    DrawMenuText(screen->pGraphicsData, col, 158, gMatrix1Font, text, 6, 0);
+                    DrawMenuText(screen->pGraphicsData, col, top + 108, gMatrix1Font, text, 6, 0);
                     break;
                 }
                 default:

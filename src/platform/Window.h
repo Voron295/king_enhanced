@@ -199,6 +199,10 @@ struct DisplayChoice {
     double trafficDensity   = 1.0;
     bool licenceMovieOnce   = true;
     bool tyreSmoke          = true;
+    // Вкладка "Интерфейс"
+    double topBarScale = 1.0;
+    double sideScale   = 1.0;
+    double bottomScale = 1.0;
 };
 
 enum class DisplayDialogResult : uint8 {

@@ -3,8 +3,10 @@
 #include "game/tasks/viewer/CameraSettings.h"
 #include "game/vehicle/TrafficSettings.h"
 #include "third_party/imgui/imgui.h"
+#include "ui/hud/HudSettings.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 
 const DisplayLabels kDisplayLabelsRussian = {
@@ -56,6 +58,13 @@ const DisplayLabels kDisplayLabelsRussian = {
     "Ролик, который идёт, когда за победу в соревновании выдают лицензии, показывается только в первый раз за прохождение. Выключено - как в оригинале: при каждой выдаче, с паузой на перезагрузку сцены после него",
     "Дым из-под шин при заносе и буксовании",
     "Шины дымят, когда колесо скользит по асфальту: в заносе, при развороте на месте, при пробуксовке и блокировке. Выключено - как в оригинале: дым только у передних колёс при нажатом на ходу тормозе, скользят они или нет",
+    "Интерфейс",
+    "Верхняя строка приборов",
+    "Размер верхней строки приборов в заезде. 100% - автоматически: на экранах выше 1200 точек строка растёт вместе с экраном, на остальных - как в оригинале. Изображение начинается под строкой. Строка, которой не хватает ширины экрана, складывается, как в оригинале на 1024x768 и меньше",
+    "Боковые панели и меню",
+    "Размер боковых панелей, панелей F1-F3 и меню заезда (пауза, сохранение, заправка, сервис, радио). 100% - автоматически: панели растянуты на высоту экрана под верхней строкой. Больше - панели и меню крупнее: левые у левого края, правые у правого, по высоте - по середине экрана под строкой, верх и низ их фона уходят за край. Предел зависит от экрана: панели не крупнее, чем в оригинале на 640x480 (на 1920x1080 - 165%, на 1920x1200 и больше - 265%)",
+    "Строка сообщений внизу",
+    "Размер строки сообщений внизу экрана (подсказки, круги, ожидание игроков в сети). 100% - автоматически: на экранах шире 1600 точек строка во всю ширину, на остальных - как в оригинале. Больше - строка крупнее, у нижнего края по центру, края её фона уходят за край. Предел зависит от экрана: строка не крупнее, чем в оригинале на 640x480 (на 1920x1080 - 250%)",
 };
 
 const DisplayLabels kDisplayLabelsEnglish = {
@@ -107,6 +116,13 @@ const DisplayLabels kDisplayLabelsEnglish = {
     "The movie played when a competition win grants licences is shown only the first time in a playthrough. Off - as in the original: at every grant, with a pause to reload the scene after it",
     "Tyre smoke in slides and wheelspin",
     "Tyres smoke when a wheel slides on asphalt: in a slide, a donut, wheelspin or a locked wheel. Off - as in the original: smoke only at the front wheels while braking on the move, sliding or not",
+    "Interface",
+    "Top instrument bar",
+    "Size of the top instrument bar in a race. 100% - automatic: on screens taller than 1200 pixels the bar grows with the screen, otherwise as in the original. The 3D view starts below the bar. A bar too wide for the screen folds up the way the original does at 1024x768 and below",
+    "Side panels and menus",
+    "Size of the side panels, F1-F3 panels and race menus (pause, save, refuelling, service, radio). 100% - automatic: the panels fill the screen height below the top bar. Larger - the panels and menus grow: left ones stay at the left edge, right ones at the right, vertically centred below the bar, the top and bottom of their backgrounds go off screen. The limit depends on the screen: the panels are never larger than in the original at 640x480 (165% at 1920x1080, 265% at 1920x1200 and above)",
+    "Bottom message line",
+    "Size of the message line at the bottom of the screen (hints, laps, waiting for network players). 100% - automatic: on screens wider than 1600 pixels the line spans the full width, otherwise as in the original. Larger - the line grows, centred at the bottom edge, the ends of its background go off screen. The limit depends on the screen: the line is never larger than in the original at 640x480 (250% at 1920x1080)",
 };
 
 std::vector<std::string> MakeMonitorItems(const std::vector<platform::MonitorInfo>& monitors, const DisplayLabels& labels) {
@@ -321,5 +337,64 @@ bool DrawGameplayOptions(const DisplayLabels& labels, GameplayValues& values, fl
     ImGui::AlignTextToFramePadding();
     text(labels.mTyreSmoke);
     ItemTooltip(labels.mTyreSmokeTip);
+    return changed;
+}
+
+namespace {
+
+// Шаг ползунков масштаба в процентах: каждое изменение в заезде пересобирает раскладку HUD
+constexpr int32 kScaleStep = 5;
+
+int32 ScaleToPercent(double scale) {
+    return static_cast<int32>(std::lround(scale * 100.0));
+}
+
+float InterfaceLabelsWidth(const DisplayLabels& labels) {
+    const float widest = std::max({ImGui::CalcTextSize(labels.mTopBarScale).x, ImGui::CalcTextSize(labels.mSideScale).x, ImGui::CalcTextSize(labels.mBottomScale).x});
+    return widest + ImGui::GetStyle().ItemSpacing.x * 2.0f;
+}
+
+bool DrawScaleSlider(const char* id, const char* label, const char* tip, double& value, double min, double max, float fieldX, float fieldWidth, void (*text)(const char*)) {
+    int32 percent = ScaleToPercent(value);
+    ImGui::AlignTextToFramePadding();
+    text(label);
+    ItemTooltip(tip);
+    ImGui::SameLine(fieldX);
+    ImGui::SetNextItemWidth(fieldWidth);
+    bool changed = false;
+    // Верхний предел может быть не на шаге: ползунок доходит до последнего шага под ним
+    const int32 maxPercent = static_cast<int32>(std::floor(max * 100.0 + 1e-6)) / kScaleStep * kScaleStep;
+    if (ImGui::SliderInt(id, &percent, ScaleToPercent(min), maxPercent, "%d%%", ImGuiSliderFlags_AlwaysClamp)) {
+        percent = (percent + kScaleStep / 2) / kScaleStep * kScaleStep;
+        if (percent != ScaleToPercent(value)) {
+            value   = percent / 100.0;
+            changed = true;
+        }
+    }
+    ItemTooltip(tip);
+    return changed;
+}
+
+} // namespace
+
+float InterfaceOptionsWidth(const DisplayLabels& labels, float sliderWidth) {
+    return InterfaceLabelsWidth(labels) + sliderWidth;
+}
+
+bool DrawInterfaceOptions(const DisplayLabels& labels, InterfaceValues& values, double sideScaleMax, double bottomScaleMax, float width, void (*text)(const char*)) {
+    const float startX     = ImGui::GetCursorPosX();
+    const float fieldX     = startX + InterfaceLabelsWidth(labels);
+    const float fieldWidth = std::max(startX + width - fieldX, ImGui::GetFontSize() * 4.0f);
+    bool changed           = DrawScaleSlider("##topBarScale", labels.mTopBarScale, labels.mTopBarScaleTip, values.topBarScale, HudSettings::kTopBarScaleMin, HudSettings::kTopBarScaleMax, fieldX, fieldWidth, text);
+    changed                = DrawScaleSlider("##sideScale", labels.mSideScale, labels.mSideScaleTip, values.sideScale, HudSettings::kSideScaleMin, sideScaleMax, fieldX, fieldWidth, text) || changed;
+    changed                = DrawScaleSlider("##bottomScale", labels.mBottomScale, labels.mBottomScaleTip, values.bottomScale, HudSettings::kBottomScaleMin, bottomScaleMax, fieldX, fieldWidth, text) || changed;
+    ImGui::SetCursorPosX(fieldX);
+    if (ImGui::Button(labels.mDefaultValues)) {
+        const HudSettings defaults {};
+        changed            = changed || values.topBarScale != defaults.topBarScale || values.sideScale != defaults.sideScale || values.bottomScale != defaults.bottomScale;
+        values.topBarScale = defaults.topBarScale;
+        values.sideScale   = defaults.sideScale;
+        values.bottomScale = defaults.bottomScale;
+    }
     return changed;
 }

@@ -176,6 +176,9 @@ bool RunDisplayDialog(const char* commandLine) {
     choice.trafficDensity   = gTrafficSettings.density;
     choice.licenceMovieOnce = gCareerSettings.licenceMovieOnce;
     choice.tyreSmoke        = gEffectsUserSettings.tyreSmoke;
+    choice.topBarScale      = gHudSettings.topBarScale;
+    choice.sideScale        = gHudSettings.sideScale;
+    choice.bottomScale      = gHudSettings.bottomScale;
     switch (platform::RunDisplayDialog(monitors, choice)) {
         case platform::DisplayDialogResult::Accepted:
             if (choice.monitor != s.activeMonitor) {
@@ -211,6 +214,9 @@ bool RunDisplayDialog(const char* commandLine) {
             gTrafficSettings.density         = choice.trafficDensity;
             gCareerSettings.licenceMovieOnce = choice.licenceMovieOnce;
             gEffectsUserSettings.tyreSmoke   = choice.tyreSmoke;
+            gHudSettings.topBarScale         = choice.topBarScale;
+            gHudSettings.sideScale           = choice.sideScale;
+            gHudSettings.bottomScale         = choice.bottomScale;
             SaveSettings();
             return true;
         case platform::DisplayDialogResult::Cancelled:

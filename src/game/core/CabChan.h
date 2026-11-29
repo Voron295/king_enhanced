@@ -137,7 +137,8 @@ public:
     // CabSpace/RuleSpace, пер-tech снимок матрицы RuleSpace, углы поворота головы, ключ повреждений
     // и пересборка render-данных элемента
     void InitCabSpaces(Vehicle* veh);
-    // Обзор кабины под форму кадра после смены его размера; previousFactor - GetWideScreenFactor до смены
+    // Обзор кабины под форму вида после смены размера кадра или полосы приборов;
+    // previousFactor - GetRaceViewWideScreenFactor до смены
     void UpdateWideScreen(float previousFactor);
 
     // 0x4DE2B0 - перезагрузить CPU-данные кластера кабины при смене класса кабины. Зовут InitCabSpaces

@@ -66,11 +66,11 @@ MenuInGameRadioSearch::MenuInGameRadioSearch(ScreenElement* screen)
     outer->AddChild(inner);
     outer->RecalcBoundsFromContent();
 
-    // Центровка обёртки по экрану от размеров маски-подложки
+    // Центр видимой части под полосой; поверхность меню и так начинается под ней
     Mask* backMask       = gDefaultStateDataTmp.mMask;
     const HudSpace space = GetSideHudSpace();
     int32 left           = (space.mWidth - backMask->mWidth) / 2;
-    int32 top            = (space.mHeight - backMask->mHeight) / 2;
+    int32 top            = (space.mHeight - kTopBarHeight - backMask->mHeight) / 2;
     PlaceSprite(outer, left, top);
 
     mParent->AddChild(outer);

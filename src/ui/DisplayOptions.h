@@ -58,6 +58,13 @@ struct DisplayLabels {
     const char* mLicenceMovieOnceTip;
     const char* mTyreSmoke;
     const char* mTyreSmokeTip;
+    const char* mInterfaceTab;
+    const char* mTopBarScale;
+    const char* mTopBarScaleTip;
+    const char* mSideScale;
+    const char* mSideScaleTip;
+    const char* mBottomScale;
+    const char* mBottomScaleTip;
 };
 
 extern const DisplayLabels kDisplayLabelsRussian;
@@ -105,3 +112,14 @@ struct GameplayValues {
 bool DrawGameplayOptions(const DisplayLabels& labels, GameplayValues& values, float width, void (*text)(const char*));
 // Ширина, которой хватает вкладке "Геймплей" при ширине ползунков sliderWidth
 float GameplayOptionsWidth(const DisplayLabels& labels, float sliderWidth);
+
+// Вкладка "Интерфейс" окна при запуске и окна настроек (HudSettings)
+struct InterfaceValues {
+    double topBarScale = 1.0;
+    double sideScale   = 1.0;
+    double bottomScale = 1.0;
+};
+// Колонка шириной width, как у DrawGameplayOptions; sideScaleMax и bottomScaleMax - пределы
+// поправок боковых панелей и строки сообщений на кадре заезда. true - значение изменено
+bool DrawInterfaceOptions(const DisplayLabels& labels, InterfaceValues& values, double sideScaleMax, double bottomScaleMax, float width, void (*text)(const char*));
+float InterfaceOptionsWidth(const DisplayLabels& labels, float sliderWidth);

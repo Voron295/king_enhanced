@@ -36,7 +36,8 @@ struct CanvasPoint {
 // Очередь 2D-рисования. Подряд идущие элементы с одним состоянием уходят одной
 // отрисовкой; порядок элементов не меняется, поэтому перекрытия и смешивание те
 // же, что при рисовании по одному. Владелец кадра сбрасывает очередь перед любой
-// своей работой с видеокартой
+// своей работой с видеокартой. Граница вывода
+// DrawClipTop действует на FillRect, DrawImage и DrawLines
 class Canvas {
 public:
     bool Init(rhi::Device* device, CanvasHost* host, CanvasImageSource* images);
@@ -94,8 +95,9 @@ private:
     };
 
     CanvasVertex MakeVertex(float x, float y, float u, float v, uint32 argb) const;
-    // Квад текстуры width x height; при scaled выборка не выходит за полтекселя внутрь края куска
-    void PutTexturedQuad(CanvasVertex* out, const RectF& dst, const Rect& src, float width, float height, uint32 argb, bool scaled) const;
+    // Квад текстуры width x height; srcTop - верх куска с учётом обрезки по границе вывода. При
+    // scaled выборка не выходит за полтекселя внутрь края куска
+    void PutTexturedQuad(CanvasVertex* out, const RectF& dst, const Rect& src, float srcTop, float width, float height, uint32 argb, bool scaled) const;
     // Место под count вершин в пакете с этим состоянием
     CanvasVertex* Append(Kind kind, Blend blend, bool smooth, rhi::Texture texture, uint32 count);
     rhi::Pipeline GetPipeline(Kind kind, Blend blend);

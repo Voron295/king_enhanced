@@ -21,6 +21,8 @@ public:
 
     // 0x4C4D40
     void Process() override;
+    // Освободить узлы двойников вида
+    void Clear();
 
     // 0x4C4AB0 - создать задачу, игра приходит аргументом (старт сессии)
     static void Create(TheGame* game);

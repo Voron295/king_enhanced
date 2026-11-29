@@ -220,13 +220,14 @@ MenuInGameRadio::MenuInGameRadio(ScreenElement* screen, int mode)
 
     root->RecalcBoundsFromContent();
 
-    // Центровка корня по экрану от последней загруженной маски (у mode 1/3 - грузовик)
+    // Центр видимой части под полосой, размер - по последней загруженной маске (у mode 1/3 -
+    // грузовик); поверхность меню - весь кадр
     Mask* backMask       = gDefaultStateDataTmp4.mMask;
     int mw               = static_cast<uint16>(backMask->mWidth);
     int mh               = static_cast<uint16>(backMask->mHeight);
     const HudSpace space = GetSideHudSpace();
     int32 cx             = (space.mWidth - mw) / 2;
-    int32 cy             = (space.mHeight - mh) / 2;
+    int32 cy             = (space.mHeight + kTopBarHeight - mh) / 2;
     PlaceSprite(root, cx, cy);
     mParent->AddChild(root);
 
