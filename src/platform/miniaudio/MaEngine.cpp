@@ -110,6 +110,10 @@ void MaEngine::ApplyVolumeLocked() {
 #ifdef KING_TEST_HARNESS
     // Прогон харнесса беззвучен: звук играет как обычно, глушится только вывод
     muted = muted || harness::IsActive();
+    // Движок без устройства пишет запись прогона: её не глушит ни харнесс, ни фокус окна
+    if (harness::IsActive() && !ma_engine_get_device(&mEngine)) {
+        muted = false;
+    }
 #endif
     ma_engine_set_volume(&mEngine, muted ? 0.0f : CentibelsToGain(mMasterCb));
 }

@@ -148,6 +148,12 @@ python tools/harness/run.py --name ui_menus --script tools/harness/scenarios/men
 играет (сколько прозвучало и длина образца); `note` - строки из кода игры. Голоса играют в
 настоящем времени, поэтому конец образца в игровом времени зависит от скорости прогона.
 
+С `--wav` устройство вывода не открывается: смесь звуков эффектов и роликов (без музыки)
+забирается по часам прогона и пишется в `sound.wav` (float, стерео, 48000 Гц) с первого
+кадра, в котором идёт игровое время; строка `note <t> wav start` в `sound.log` - игровое
+время его начала. Звук тогда идёт по часам прогона, а не в настоящем времени, и два прогона одного сценария
+дают одну и ту же запись.
+
 Снимки: `shot`, `photo`, `thumb` из сценария, `f<g>.png` для `--save-frames "a-b,c"`,
 `no3d_g<g>.png` - кадры игры без трёхмерной сцены (мигание комнаты), `mag_<кадр>.png`
 с `--magenta`.
@@ -157,7 +163,7 @@ python tools/harness/run.py --name ui_menus --script tools/harness/scenarios/men
 `truck.ini`), необязательные `KING_HARNESS_CONFIG` (каталог настроек вместо `config`; без неё -
 `<KING_HARNESS_OUT>/config`), `KING_HARNESS_REPLAY`, `KING_HARNESS_MAGENTA`,
 `KING_HARNESS_SAVEFRAMES`, `KING_HARNESS_STEP` (шаг кадра в мс, 33),
-`KING_HARNESS_HEAPFILL`, `KING_HARNESS_HEAPFILL_RANGE`.
+`KING_HARNESS_HEAPFILL`, `KING_HARNESS_HEAPFILL_RANGE`, `KING_HARNESS_WAV`.
 
 ## Что сравнивать
 

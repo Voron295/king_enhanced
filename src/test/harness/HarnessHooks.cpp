@@ -3,12 +3,18 @@
 #include "test/harness/TestHarness.h"
 
 #include <SDL3/SDL.h>
+#include <cstdlib>
 #include <cstring>
 
 namespace harness {
 
 bool IsActive() {
     return TestHarness::Get().IsActive();
+}
+
+bool CapturesSound() {
+    static const bool capture = getenv("KING_HARNESS_WAV") != nullptr;
+    return capture && IsActive();
 }
 
 uint64 PerfCounter() {

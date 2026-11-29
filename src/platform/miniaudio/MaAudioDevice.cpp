@@ -3,6 +3,12 @@
 #include "platform/miniaudio/MaAudioVoice.h"
 #include "platform/miniaudio/MaEngine.h"
 
+#include <algorithm>
+
+#ifdef KING_TEST_HARNESS
+#include "test/harness/HarnessHooks.h"
+#endif
+
 namespace platform {
 
 namespace {
@@ -10,9 +16,19 @@ namespace {
 std::shared_ptr<MaEngine> gEngine;
 bool gProbed = false;
 
+#ifdef KING_TEST_HARNESS
+const uint32 kCaptureSampleRate = 48000;
+#endif
+
 } // namespace
 
 bool AudioDevice::Probe() {
+#ifdef KING_TEST_HARNESS
+    if (harness::CapturesSound()) {
+        gProbed = true;
+        return true;
+    }
+#endif
     ma_context context;
     const ma_context_config config = MaEngine::ContextConfig();
     if (ma_context_init(nullptr, 0, &config, &context) != MA_SUCCESS) {
@@ -31,7 +47,11 @@ bool AudioDevice::Open() {
         return false;
     }
     if (!gEngine) {
+#ifdef KING_TEST_HARNESS
+        gEngine = MaEngine::Create(harness::CapturesSound() ? kCaptureSampleRate : 0);
+#else
         gEngine = MaEngine::Create();
+#endif
     }
     return gEngine != nullptr;
 }
@@ -91,5 +111,19 @@ std::unique_ptr<AudioStream> AudioDevice::CreateStream(const PcmFormat& format, 
     }
     return MaAudioStream::Create(std::move(engine), format, queueBytes);
 }
+
+#ifdef KING_TEST_HARNESS
+uint32 AudioDevice::CaptureSampleRate() {
+    return (gEngine && harness::CapturesSound()) ? kCaptureSampleRate : 0;
+}
+
+void AudioDevice::ReadCapture(float* frames, uint32 count) {
+    ma_uint64 read = 0;
+    if (gEngine) {
+        ma_engine_read_pcm_frames(gEngine->Get(), frames, count, &read);
+    }
+    std::fill(frames + static_cast<size_t>(read) * 2, frames + static_cast<size_t>(count) * 2, 0.0f);
+}
+#endif
 
 } // namespace platform

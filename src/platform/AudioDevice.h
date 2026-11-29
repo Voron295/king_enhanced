@@ -43,6 +43,12 @@ public:
 
     // nullptr - без открытого устройства или при отказе бэкенда.
     static std::unique_ptr<AudioVoice> CreateVoice(const PcmFormat& format, const void* pcm, uint32 bytes);
+#ifdef KING_TEST_HARNESS
+    // Запись харнесса: частота стерео-смеси эффектов; 0 - записи нет
+    static uint32 CaptureSampleRate();
+    // Следующие count кадров смеси, float стерео
+    static void ReadCapture(float* frames, uint32 count);
+#endif
 
     // Работает и без Open: тогда бэкенд поднимает своё устройство на время
     // жизни потока. queueBytes - ёмкость очереди Push.
