@@ -57,6 +57,8 @@ public:
 
     // 0x4E0BF0 (слот 46) - стадия кадра 0: GameBase::EndFrame, своей работы у уровня нет
     void EndFrame() override;
+    // Правая панель HUD и подсказка в строке сообщений
+    void BeginSimPass() override;
 
     // 0x4E0830 (слот 30) - база L1 (внутренние render-задачи), затем Viewer текущей сессии (флаги 0x80/0x40/0x1,
     // Init) и - вне клиента мультиплеера - TaskTrafficLight. Хвост - InitHudAndSpawnTasks

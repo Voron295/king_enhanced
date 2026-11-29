@@ -98,6 +98,8 @@ public:
     int32 mFramePasses {};     // проходов расчёта в этом кадре
     double mDrawRate {};       // длина кадра: шаг отрисовки деревьев, моря и экранных анимаций
     bool mKeysAwaitPass {};    // кадр без прохода: нажатия не сбрасываются
+    double mDrawnTime {};      // время кадров с фиксированным шагом: сумма для средней длины кадра
+    int32 mDrawnFrames {};     // и число этих кадров
 
     uint32 mRenderFlags {};    // биты kRender*, публикуется в gRenderStateFlags
     int mSessionEndPending {}; // GameBase::Process при простое фоновой загрузки -> слот 35 OnSessionEnd
@@ -158,6 +160,8 @@ public:
     // Сколько раз за кадр отрисовка пускает то, что мир порождает за тик (искры сварки): с фиксированным
     // шагом по разу на проход кадра, без него один
     int32 GetDrawSpawnCount() const { return mFixedStepActive ? mFramePasses : 1; }
+    // Средняя длина кадра при фиксированном шаге: тики идут проходами, а не кадрами
+    double GetAverageFrameLength() const { return mDrawnFrames > 0 ? mDrawnTime / mDrawnFrames : 0.0; }
     // Кадр, который идёт проходами фиксированного шага: ProcessRender вызовут для видимой игры, первый
     // кадр сессии идёт целиком
     bool RunsFixedStepFrame() const { return (bFlags & kScreenVisible) != 0 && mTaskManager.mTickCount > 0 && UsesFixedStep(); }
@@ -257,6 +261,9 @@ public:
     // Слот 55; живая реализация - SyncGame: разбирает блок принятого сообщения по типу, у типа 0x78 фолбэк
     // в слот 53. applyInterp - гейт интерполяции позы, t - её коэффициент
     virtual int ApplyNetMessageBlock(InetMessage* msg, int32 applyInterp, float t) { return 0; }
+    // Начало прохода фиксированного шага: заявки на один кадр, которые гасит отрисовка, гаснут
+    // в первом проходе кадра - кадр без прохода рисует их снова, а не теряет
+    virtual void BeginSimPass() {}
 
 private:
     // Кадр при mRedrawOnly

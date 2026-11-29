@@ -247,5 +247,8 @@ void TaskInfo::DrawRightSideHud() {
             break;
     }
 
-    mPanelEvent = kPanelNone;
+    // С фиксированным шагом заявку гасит начало первого прохода кадра, а не отрисовка
+    if (!game->IsFixedStepActive()) {
+        mPanelEvent = kPanelNone;
+    }
 }

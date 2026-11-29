@@ -268,6 +268,8 @@ void GameBase::ProcessRender() {
     } else {
         // Без фиксированного шага часов шага и проходов кадра нет
         mSimStep.Reset();
+        mDrawnTime     = 0.0;
+        mDrawnFrames   = 0;
         mFramePasses   = 0;
         mKeysAwaitPass = false;
         FinishDeferredPass();
@@ -700,7 +702,9 @@ void GameBase::OnSessionEnd() {
         mBackgroundLoader->mRequestKey = 0;
     }
 
-    mTimePassed = 0.0;
+    mTimePassed  = 0.0;
+    mDrawnTime   = 0.0;
+    mDrawnFrames = 0;
     // Таймбейс - игровой QPC-таймер: метку читает BeginFrame как момент прошлого кадра
     const double frameTick = GameTimeMs() * 0.001;
     mGlobalRate            = 0.1;
@@ -1435,7 +1439,9 @@ void GameBase::EndFrame() {
     }
     BlockLamp::DeleteRetired();
 
-    if (gGameApp.mSoundEnabled) {
+    // Голос живёт, пока его обновляют между утилизациями. Звуки мира обновляет обход комнат
+    // раз за кадр, поэтому с фиксированным шагом утилизирует только первый проход кадра
+    if (gGameApp.mSoundEnabled && (!mFixedStepActive || mFramePasses == 0)) {
         gGameApp.ReapStaleVoices();
     }
 
@@ -1484,6 +1490,8 @@ void GameBase::RunFixedStepFrame() {
     const double simRate = mGlobalRate;
     mDrawRate            = std::clamp(elapsed, 0.0, gSimulationTuning.stallLimit);
     mGlobalRate          = mDrawRate;
+    mDrawnTime += mGlobalRate;
+    ++mDrawnFrames;
     // Кадр рисует мир между двумя последними проходами; позы возвращаются
     // после всех видов кадра (кабина, зеркала)
     gPoseInterpolation.Apply(this, mSimStep.GetAlpha());
@@ -1492,6 +1500,7 @@ void GameBase::RunFixedStepFrame() {
 }
 
 void GameBase::RunSimPass() {
+    BeginSimPass();
     if (mTailPending) {
         mTaskManager.RunTail();
     }

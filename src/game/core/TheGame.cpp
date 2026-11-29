@@ -1781,6 +1781,19 @@ void TheGame::EndFrame() {
     GameBase::EndFrame();
 }
 
+void TheGame::BeginSimPass() {
+    // Кадр рисует один раз: заявка любого прохода кадра доживает до его отрисовки
+    if (mFramePasses != 0) {
+        return;
+    }
+    if (gTaskInfo) {
+        gTaskInfo->mPanelEvent = TaskInfo::kPanelNone;
+    }
+    if (gTaskMess && gTaskMess->mMessageState == TaskMess::kMessHint) {
+        gTaskMess->mMessageState = TaskMess::kMessNone;
+    }
+}
+
 // Слот 30 (InitInternalTasks)
 
 // 0x4E0830 (слот 30) - база L1 (внутренние render-задачи) -> Viewer сессии -> светофоры -> HUD и задачи заезда
