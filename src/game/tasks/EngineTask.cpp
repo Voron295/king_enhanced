@@ -6,6 +6,7 @@
 #include "game/world/CascadeShadows.h"
 #include "game/world/EnvProbeViews.h"
 #include "game/world/OffscreenLamps.h"
+#include "game/world/PaintedLamps.h"
 #include "game/world/ShadowViews.h"
 #include "graphics/frame/FrameRenderer.h"
 
@@ -19,6 +20,7 @@ void EngineTask::DrawRoomStage(GameBase* game) {
     Vehicle::SubmitDeferredLights();
     game->RenderRoom();
     gOffscreenLamps.Submit(game->mGameModules, game->mRenderer);
+    gPaintedLamps.Submit();
     gShadowViews.Render(game);
     gCascadeShadows.Render(game);
     gEnvProbeViews.Render(game);

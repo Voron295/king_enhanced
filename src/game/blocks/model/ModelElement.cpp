@@ -166,6 +166,9 @@ int ModelElement::Render(int renderFlags, Renderer* renderer) {
     if (!renderer->IsPointVisible(&mPos)) {
         return 0;
     }
+    if (!mPaintedLamps.empty()) {
+        gPaintedLamps.NoteDrawn(*this, *renderer);
+    }
 
     Material* mat = &renderer->mMaterials[mMaterialId];
     int statIdx   = mat->mFlags & MATERIAL_HAS_TEXTURE;

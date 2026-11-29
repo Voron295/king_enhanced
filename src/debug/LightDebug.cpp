@@ -1,11 +1,14 @@
+#include "core/UserSettings.h"
 #include "debug/DebugPanel.h"
 #include "debug/DebugUi.h"
 #include "debug/LightCapture.h"
 #include "game/world/OffscreenLamps.h"
+#include "game/world/PaintedLamps.h"
 #include "graphics/LightData.h"
 #include "graphics/Renderer.h"
 #include "graphics/frame/DeferredRenderer.h"
 #include "graphics/frame/FrameRenderer.h"
+#include "graphics/frame/TunnelLampSettings.h"
 #include "math/Matrix.h"
 #include "third_party/imgui/imgui.h"
 
@@ -574,6 +577,14 @@ void DrawLightSection() {
         ImGui::SetItemTooltip("Действует только при глобальных лампах");
         ImGui::SameLine();
         ImGui::TextDisabled("в списке неподвижных ламп комнат: %u", static_cast<uint32>(gOffscreenLamps.GetLampCount()));
+        ImGui::Checkbox("Лампы тоннелей", &gGraphicsQuality.tunnelLamps);
+        ImGui::SetItemTooltip("graphics.quality.tunnelLamps: лампы, нарисованные на текстурах тоннелей");
+        ImGui::SameLine();
+        ImGui::TextDisabled("известно %u, светят %u", static_cast<uint32>(gPaintedLamps.GetLampCount()), gPaintedLamps.GetLitCount());
+        if (ImGui::TreeNode("Параметры ламп тоннелей")) {
+            gTunnelLampSettings.DrawUi();
+            ImGui::TreePop();
+        }
     }
     if (gFrameRenderer.IsDeferredLighting()) {
         const LightClusterStats& clusters = gDeferredRenderer.GetClusterStats();
