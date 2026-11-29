@@ -1,0 +1,35 @@
+name: Format
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  clang-format:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Версия должна совпадать с той, что в AGENTS.md: разные версии форматируют по-разному
+      - name: Install clang-format
+        run: pip install clang-format==18.1.8
+
+      - name: Check formatting
+        run: |
+          git ls-files -z -- '*.c' '*.cpp' '*.h' '*.hpp' '*.mm' ':!:src/third_party/**' ':!:**/generated/**' \
+            | xargs -0 clang-format --dry-run --Werror
+
+      - name: Patch for failed check
+        if: failure()
+        run: |
+          git ls-files -z -- '*.c' '*.cpp' '*.h' '*.hpp' '*.mm' ':!:src/third_party/**' ':!:**/generated/**' \
+            | xargs -0 clang-format -i
+          git diff > clang-format.patch
+
+      - name: Upload patch
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: clang-format-patch
+          path: clang-format.patch
