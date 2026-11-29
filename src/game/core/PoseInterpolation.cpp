@@ -128,7 +128,8 @@ void PoseInterpolation::Apply(GameBase* game, double alpha) {
         if (!moved.mSpace) {
             continue;
         }
-        moved.mDrawn = cameraMoves || moved.mSpace != game->mRoomRootBlock ? Blend(moved.mPrev, moved.mCur, t, moved.mRigid) : moved.mCur;
+        moved.mDrawn           = cameraMoves || moved.mSpace != game->mRoomRootBlock ? Blend(moved.mPrev, moved.mCur, t, moved.mRigid) : moved.mCur;
+        moved.mHasDrawnInverse = false;
         moved.mSpace->MultiplyMatrix(&moved.mDrawn, BlockSpace::kMatrixSet);
     }
     if (cameraMoves) {
@@ -149,6 +150,7 @@ void PoseInterpolation::Apply(GameBase* game, double alpha) {
     mAppliedTime      = game->mTimePassed - (1.0 - alpha) * game->mSimStep.GetStep();
     game->mTimePassed = mAppliedTime;
     mAppliedGame      = game;
+    ++mDrawEpoch;
 }
 
 void PoseInterpolation::Restore() {
@@ -177,6 +179,75 @@ void PoseInterpolation::Restore() {
     mApplied     = false;
 }
 
+PoseInterpolation::Anchor::Anchor(const BlockSpace* space, const Matrix& matrix)
+    : mSpace(space), mSerial(space->GetPoseSerial()), mMatrix(matrix), mInverse(matrix.GetInverse()) {}
+
+const PoseInterpolation::Moved* PoseInterpolation::FindDrawn(const BlockSpace* space) const {
+    if (!mApplied || !space) {
+        return nullptr;
+    }
+    const std::lock_guard<std::mutex> lock(mLock);
+    for (const Moved& moved : mPairs) {
+        if (moved.mSpace == space) {
+            return &moved;
+        }
+    }
+    return nullptr;
+}
+
+const PoseInterpolation::Moved* PoseInterpolation::FindDrawn(const Anchor& anchor) const {
+    if (!mApplied || !anchor.mSpace) {
+        return nullptr;
+    }
+    if (anchor.mDrawEpoch != mDrawEpoch) {
+        // Список пар на время отрисовки не меняет размер: индекс годится до конца кадра
+        const std::lock_guard<std::mutex> lock(mLock);
+        anchor.mDrawEpoch = mDrawEpoch;
+        anchor.mDrawIndex = -1;
+        for (size_t i = 0; i < mPairs.size(); ++i) {
+            if (mPairs[i].mSpace == anchor.mSpace && mPairs[i].mSerial == anchor.mSerial) {
+                anchor.mDrawIndex = static_cast<int32>(i);
+                break;
+            }
+        }
+    }
+    return anchor.mDrawIndex >= 0 ? &mPairs[anchor.mDrawIndex] : nullptr;
+}
+
+const Matrix& PoseInterpolation::DrawnInverse(const Moved& moved) {
+    // Кэш в записи пары: обратную матрицу кадра просят для каждой пылинки луча
+    if (!moved.mHasDrawnInverse) {
+        moved.mDrawnInverse    = moved.mDrawn.GetInverse();
+        moved.mHasDrawnInverse = true;
+    }
+    return moved.mDrawnInverse;
+}
+
+bool PoseInterpolation::GetDrawnMatrix(const BlockSpace* space, Matrix* drawn) const {
+    const Moved* const moved = FindDrawn(space);
+    if (!moved) {
+        return false;
+    }
+    *drawn = moved->mDrawn;
+    return true;
+}
+
+Vector3 PoseInterpolation::FollowPoint(const Anchor& anchor, const Vector3& point) const {
+    const Moved* const moved = FindDrawn(anchor);
+    if (!moved) {
+        return point;
+    }
+    return moved->mDrawn.TransformPoint(anchor.mInverse.TransformPoint(point));
+}
+
+Vector3 PoseInterpolation::FollowDir(const Anchor& anchor, const Vector3& dir) const {
+    const Moved* const moved = FindDrawn(anchor);
+    if (!moved) {
+        return dir;
+    }
+    return moved->mDrawn.TransformDir(anchor.mInverse.TransformDir(dir));
+}
+
 void PoseInterpolation::OnSpaceChange(BlockSpace* space, const Matrix& old, uint32& stamp) {
     // Пространства, которые собирает загрузчик модулей, в мир ещё не вошли: их матрицы не сглаживаются
     if (!mRecording || std::this_thread::get_id() != mMainThread.load()) {
@@ -187,7 +258,7 @@ void PoseInterpolation::OnSpaceChange(BlockSpace* space, const Matrix& old, uint
         return;
     }
     stamp = mStamp;
-    mMoving.push_back({space, old, old, old});
+    mMoving.push_back({space, space->GetPoseSerial(), old, old, old});
 }
 
 void PoseInterpolation::OnSpaceDestroy(BlockSpace* space, uint32 stamp) {

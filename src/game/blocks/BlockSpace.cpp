@@ -4,6 +4,8 @@
 #include "game/vehicle/VehicleNodes.h" // PrintBlockNameType
 #include "io/GameFile.h"
 
+#include <atomic>
+
 BlockSpace* gRootBlockSpace = nullptr; // 0x696CC8
 
 BlockSpace::BlockSpace()
@@ -11,7 +13,13 @@ BlockSpace::BlockSpace()
 }
 
 BlockSpace::BlockSpace(const char* name)
-    : BlockContainer(name, BlockType::Space, 1) {
+    : BlockContainer(name, BlockType::Space, 1), mPoseSerial(NextPoseSerial()) {
+}
+
+// Пространства создаёт и загрузчик модулей
+uint32 BlockSpace::NextPoseSerial() {
+    static std::atomic<uint32> counter {1};
+    return counter++;
 }
 
 BlockSpace::~BlockSpace() {

@@ -11,6 +11,7 @@
 #include "game/blocks/BlockRoom.h"
 #include "game/blocks/BlockSpace.h"
 #include "game/blocks/collision/ColPoint.h"
+#include "game/core/PoseInterpolation.h"
 #include "game/core/TheGame.h"
 #include "game/effects/AEffects.h"
 #include "game/effects/EffectSettings.h"
@@ -606,9 +607,10 @@ void Vehicle::DrawShadowAndLightFlares() {
     col.mHitNormal           = gZeroVector;
     const ColPoint noContact = col;
 
-    const TechData& tech                = gTechData[mTechId];
-    const VehicleWearRecord* const wear = task->mWearRecords;
-    Vector3 dir                         = pose.TransformDir(gWorldFront);
+    const TechData& tech                       = gTechData[mTechId];
+    const VehicleWearRecord* const wear        = task->mWearRecords;
+    Vector3 dir                                = pose.TransformDir(gWorldFront);
+    const PoseInterpolation::Anchor bodyAnchor = GetBodyAnchor();
     for (int32 lamp = 0; lamp < 4; ++lamp) {
         // Контакт и корень пробы фары берутся у колеса той же точки подвески.
         BlockContainer* probeRoot;
@@ -719,7 +721,7 @@ void Vehicle::DrawShadowAndLightFlares() {
                 WetReflectionEffect::Queue(&curPos, (float)mLampReflectionPhase[lamp], lightSize[j], &dir, lightKind[j], probeRoot, &col);
             }
             if (!(camDistF >= kGlowMaxDist)) {
-                LightGlowEffect::Queue(&curPos, &dir, lightSize[j], &col, lightKind[j]);
+                LightGlowEffect::Queue(&curPos, &dir, lightSize[j], &col, lightKind[j], bodyAnchor);
             }
             if (!(camDistF >= kNoiseMaxDist)) {
                 LightNoiseEffect::Queue(this, &curPos, &dir, j + 10 * lamp, lightKind[j]);
@@ -779,6 +781,29 @@ bool Vehicle::HasDeferredBeams() const {
     return IsViewerVehicle() || gRemoteHeadlightsEnabled >= 0.5f;
 }
 
+Matrix Vehicle::GetDrawnPose() {
+    MovingBox* const task = GetTask();
+    Matrix space;
+    // Сброшенная машина (TaskTouch обнуляет mAttachBlock) рисуется на позе последнего прохода
+    const BlockAnmObj* const block = static_cast<BlockAnmObj*>(task->mAttachBlock);
+    if (block && gPoseInterpolation.GetDrawnMatrix(block->mSpace, &space)) {
+        // Пространство кузова - mBodyMatrixInv * поза
+        return task->mBodyMatrix * space;
+    }
+    return task->mPosMatrixA;
+}
+
+PoseInterpolation::Anchor Vehicle::GetBodyAnchor() {
+    const BlockAnmObj* const block = static_cast<BlockAnmObj*>(GetTask()->mAttachBlock);
+    BlockSpace* const space        = block ? block->mSpace : nullptr;
+    if (!space) {
+        return PoseInterpolation::Anchor();
+    }
+    Matrix matrix;
+    space->CopyMatrix(&matrix);
+    return PoseInterpolation::Anchor(space, matrix);
+}
+
 // Лучи фар требуют ещё и целой середины переда (kWearZoneFrontCenter), у ореолов фар
 // этой проверки нет. При одних габаритах лучей нет: габариты дорогу не освещают
 int32 Vehicle::GatherLights(int32 beamMode, VehicleLight* out) {
@@ -787,7 +812,7 @@ int32 Vehicle::GatherLights(int32 beamMode, VehicleLight* out) {
     if (mCarClass == kTechClassHelicopters || !wear) {
         return 0;
     }
-    const Matrix& pose   = task->mPosMatrixA;
+    const Matrix pose    = GetDrawnPose();
     const Matrix& body   = task->mBodyMatrixInv;
     const TechData& tech = gTechData[mTechId];
     const Vector3 up     = pose.TransformDir(gWorldUp);

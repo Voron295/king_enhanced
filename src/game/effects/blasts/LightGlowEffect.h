@@ -1,6 +1,7 @@
 #pragma once
 #include "core/common.h"
 #include "game/blocks/collision/ColPoint.h"
+#include "game/core/PoseInterpolation.h"
 #include "game/effects/blasts/DelayedEffect.h"
 #include "math/Vector3.h"
 
@@ -8,13 +9,13 @@
 class LightGlowEffect : public DelayedEffect {
 public:
     // 0x4B85D0
-    static void Queue(const Vector3* pos, const Vector3* dir, float size, const ColPoint* contact, int32 kind);
+    static void Queue(const Vector3* pos, const Vector3* dir, float size, const ColPoint* contact, int32 kind, const PoseInterpolation::Anchor& anchor);
 
     // 0x4B86A0 - EmitLightGlow по сохранённым аргументам
     void Execute() override;
 
 private:
-    LightGlowEffect(const Vector3* pos, const Vector3* dir, float size, const ColPoint* contact, int32 kind);
+    LightGlowEffect(const Vector3* pos, const Vector3* dir, float size, const ColPoint* contact, int32 kind, const PoseInterpolation::Anchor& anchor);
 
     Vector3 mPos;
     Vector3 mDir;
@@ -22,5 +23,6 @@ private:
     const ColPoint* mContact;
     int32 mHasContact;
     int32 mLampKind;
+    PoseInterpolation::Anchor mAnchor;
     ColPoint mContactCopy;
 };

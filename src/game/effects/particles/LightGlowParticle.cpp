@@ -39,13 +39,15 @@ bool IsZeroOrNaN(float v) {
 
 } // namespace
 
-LightGlowParticle::LightGlowParticle(const Vector3* pos, float size, int32 variant, Material** frames, int32 shiftLevel)
+LightGlowParticle::LightGlowParticle(const Vector3* pos, float size, int32 variant, Material** frames, int32 shiftLevel, const PoseInterpolation::Anchor& anchor)
     : ScaledParticle(gTheGamePtr, pos, 1.0f, 1.0f, frames, 1, 6.0f, 6.0f, 100) {
 
-    mVariant    = variant;
-    mEmitPos    = *pos;
-    mSize       = size;
-    mShiftLevel = shiftLevel;
+    mVariant      = variant;
+    mEmitPos      = *pos;
+    mAnchor       = anchor;
+    mBasePosition = *pos;
+    mSize         = size;
+    mShiftLevel   = shiftLevel;
     if (variant == 0) {
         mYawPhase = 0.0f;
         mYawSpin  = 1.0f;
@@ -72,6 +74,7 @@ LightGlowParticle::LightGlowParticle(const Vector3* pos, float size, int32 varia
     }
     const Vector3 toCam = (gTheGamePtr->mViewPos - dVector3(mEmitPos)).ToVector3();
     mPosition           = mEmitPos + toCam.Normalized() * shift;
+    mBasePosition       = mPosition;
 }
 
 void LightGlowParticle::Update() {
@@ -83,6 +86,7 @@ void LightGlowParticle::Update() {
 }
 
 int LightGlowParticle::Render(int renderFlags, Renderer* renderer) {
+    mPosition                   = gPoseInterpolation.FollowPoint(mAnchor, mBasePosition);
     const EffectViewCamera view = GetEffectViewCamera(renderer);
     const Vector3 cam           = view.mPos;
 
@@ -139,7 +143,7 @@ int LightGlowParticle::Render(int renderFlags, Renderer* renderer) {
     return RenderParticle(renderFlags, renderer, &effect);
 }
 
-void EmitLightGlow(const Vector3* pos, const Vector3* dir, float size, const ColPoint* contact, int32 kind) {
+void EmitLightGlow(const Vector3* pos, const Vector3* dir, float size, const ColPoint* contact, int32 kind, const PoseInterpolation::Anchor& anchor) {
     const Vector3 toCam = (gTheGamePtr->mViewPos - dVector3(*pos)).ToVector3();
     const double dist   = toCam.Length();
 
@@ -165,9 +169,9 @@ void EmitLightGlow(const Vector3* pos, const Vector3* dir, float size, const Col
     const double facing = !(cosA >= 0.17f) ? cosA * 5.8823528f : 1.0;
     const float scale   = static_cast<float>(facing * sz * 0.85f);
 
-    auto emit = [pos](float spriteSize, int32 variant, Material** frames, int32 shiftLevel) {
+    auto emit = [pos, &anchor](float spriteSize, int32 variant, Material** frames, int32 shiftLevel) {
         if (PoolNode* const node = PoolAlloc(0xBC, gLightGlowPool)) {
-            new (node) LightGlowParticle(pos, spriteSize, variant, frames, shiftLevel);
+            new (node) LightGlowParticle(pos, spriteSize, variant, frames, shiftLevel, anchor);
         }
     };
 

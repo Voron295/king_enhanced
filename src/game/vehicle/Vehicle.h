@@ -1,6 +1,7 @@
 #pragma once
 #include "core/SelfListItem.h"
 #include "core/common.h"
+#include "game/core/PoseInterpolation.h"
 #include "game/items/MovingBox.h"
 #include "game/vehicle/NetVehIn.h"
 #include "game/vehicle/TyreSmoke.h"
@@ -665,6 +666,11 @@ public:
     // (kHeadlightsOff - без лучей), стоп-сигналы и задний ход, если горят; огни
     // разбитых зон износа пропускаются. out - на kMaxLights, возврат - число огней
     int32 GatherLights(int32 beamMode, VehicleLight* out);
+    // Поза кузова, в которой кадр его рисует: при фиксированном шаге между двумя
+    // проходами, иначе поза последнего прохода
+    Matrix GetDrawnPose();
+    // Привязка к пространству кузова при позе последнего прохода
+    PoseInterpolation::Anchor GetBodyAnchor();
     // Машина, за которой следит камера (в повторе - просматриваемая)
     bool IsViewerVehicle() const;
     // Огни машины подаются в кадр отложенного освещения: не вертолёт и не дальше

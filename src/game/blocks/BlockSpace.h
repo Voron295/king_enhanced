@@ -16,12 +16,15 @@ private:
     BlockSpaceMode mMode {BlockSpaceMode::Absolute};
     Matrix mMatrix {};
     uint32 mPoseStamp {}; // проход PoseInterpolation, в котором записана прежняя матрица
+    uint32 mPoseSerial;   // номер пространства за время работы игры: адрес удалённого может занять другое
+    static uint32 NextPoseSerial();
 
 public:
     BlockSpace();
     // Файловый тип 24; mMatrix по умолчанию identity
     BlockSpace(const char* name);
     ~BlockSpace() override;
+    uint32 GetPoseSerial() const { return mPoseSerial; }
 
     int ReadFromFile(FILE* f, void* data1, void* data2) override;
 
