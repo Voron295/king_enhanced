@@ -3,8 +3,8 @@
 
 #include <cstdlib>
 
-// Пул шагает по mElementSize, который задаётся при инициализации и может не совпадать с sizeof(T)
-// (gResourcePool: элемент 24 байта при 60000 элементах): индексация по sizeof(T) выходит за буфер
+// Пул шагает по mElementSize, который задаётся при инициализации и может не совпадать с sizeof(T):
+// индексация по sizeof(T) выходит за буфер
 template <typename T>
 class Pool {
 private:
