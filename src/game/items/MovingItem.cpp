@@ -18,10 +18,11 @@
 #include "game/items/MovingBox.h"                      // ResolveRoomForBoxSegment
 #include "game/items/VrItems.h"
 #include "game/tasks/viewer/Viewer.h"                  // gViewerInstance - гейт диагностики set_V
+#include "game/vehicle/PhysicsSettings.h"
 #include "game/vehicle/Vehicle.h"
-#include "game/vehicle/VehicleGlobals.h"               // gViewProvider - адресат рассылок
+#include "game/vehicle/VehicleGlobals.h" // gViewProvider - адресат рассылок
 #include "game/vehicle/VehicleList.h"
-#include "game/vehicle/carv/Car_V.h"                   // Check_V / Check_V_len (валидаторы длины)
+#include "game/vehicle/carv/Car_V.h"     // Check_V / Check_V_len (валидаторы длины)
 #include "game/vrstate/ModuleRegistry.h"
 #include "game/vrstate/VrStateObj.h"
 #include "game/world/CollisionQuery.h" // FindRoomForSegment
@@ -58,6 +59,9 @@ namespace {
 
 // 0x67D110 - стартовый бюджет под-шагов физики.
 const int32 gPhysSubStepBudget = 4;
+
+// Наименьшая длина касательной части нормали, при которой нижнее тело стопки уходит вбок
+constexpr float kPairPushMinSide = 0.1f;
 
 // 0x6F6560 - второе слагаемое порога под-шагов; писателей нет.
 const int32 gPhysSubStepBonus = 0;
@@ -1665,8 +1669,14 @@ void MovingItem::MoveItem23(int32 flags, float dt) {
         // Часть нормали контакта, касательная к опоре: (g x n) x g
         const Vector3 nxy = ground.Cross(pushDir).Cross(ground);
 
-        if (!(cosA >= -0.7)) {       // и при NaN
+        if (!(cosA >= -0.7)) { // и при NaN
             pushDist = 0.0f;
+            // Нижнее тело стопки уходит вбок по опоре на ту же глубину: иначе верхняя машина остаётся на нём
+            const double sideLen = nxy.Length();
+            if (neighbour != nullptr && sideLen > kPairPushMinSide && pushRaw > 0.0f) {
+                pushDir  = nxy / static_cast<float>(sideLen);
+                pushDist = static_cast<float>(pushRaw / sideLen);
+            }
         } else if (!(cosA >= 0.0)) { // и при NaN
             // Длина считается в double.
             const double inv = 1.0 / nxy.Length();
@@ -1680,6 +1690,9 @@ void MovingItem::MoveItem23(int32 flags, float dt) {
             }
         }
 
+        if (neighbour != nullptr) {
+            pushDist = std::min(pushDist, gPhysicsSettings.pairPushMax);
+        }
         mPosMatrixAlt.pos += pushDir * pushDist;
 
         if (Check_V(&mPosMatrixAlt.pos, 10000.0f)) {
