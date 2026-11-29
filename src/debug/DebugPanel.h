@@ -16,6 +16,7 @@ void DrawHeadlightSection();
 void DrawShadowSection();
 void DrawReflectionSection();
 void DrawEffectsSection();
+void DrawCameraSection();
 void DrawUserSettingsSection();
 void DrawPlayerVehicleSection();
 // Действие раздела "Машина", запрошенное кнопкой: выполняется вне обхода задач и вне рисования кадра

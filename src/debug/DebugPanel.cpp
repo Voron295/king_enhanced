@@ -17,6 +17,7 @@ const DebugPanelSection kSections[] = {
     {"Тени", DrawShadowSection},
     {"Отражения", DrawReflectionSection},
     {"Эффекты", DrawEffectsSection},
+    {"Камера", DrawCameraSection},
     {"Игрок", DrawUserSettingsSection},
     {"Машина", DrawPlayerVehicleSection},
     {"Инструменты", DrawToolsSection},

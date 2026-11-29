@@ -19,6 +19,8 @@
 #include "game/tasks/TaskInfo.h"
 #include "game/tasks/TaskMess.h"
 #include "game/tasks/TaskPager.h"
+#include "game/tasks/viewer/CabViewSettings.h"
+#include "game/tasks/viewer/CameraSettings.h"
 #include "game/tasks/viewer/Viewer.h"
 #include "game/vehicle/Tractor.h"
 #include "game/vehicle/Vehicle.h"
@@ -54,6 +56,7 @@
 #include "ui/menu/ingame/MenuInGameService.h"
 #include "ui/menu/movie/ScreenElementMovie.h" // PlayMovie
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 
@@ -120,20 +123,32 @@ static void ClampReplaySpeed() {
     }
 }
 
-// kActionCamNear/kActionCamFar в кабине: дальность обзора xpyramid с записью в ini. Клампы
+// Пределы обзора кабины в оригинале
+static constexpr double kOriginalXpyramidMin = 1.2;
+static constexpr double kOriginalXpyramidMax = 2.0;
+
+// kActionCamNear/kActionCamFar в кабине: обзор xpyramid с записью в ini. Клампы
 // несимметричны: нижний ловит и NaN, верхний - нет.
 static void ProcessXpyramidKeys() {
+    const CabViewSettings& s = gCabViewSettings;
+    const bool cabZoom       = gCameraSettings.cabZoom;
+    const double zoomMin     = cabZoom ? s.zoomMin : kOriginalXpyramidMin;
+    const double zoomMax     = cabZoom ? s.zoomMax : kOriginalXpyramidMax;
+    // Смена настройки или пределов возвращает обзор в пределы без записи в ini
+    if (gXpyramid >= 0.0 && (gXpyramid < zoomMin || gXpyramid > zoomMax)) {
+        gXpyramid = std::clamp(gXpyramid, zoomMin, zoomMax);
+    }
     if (GetActionKeyState(kActionCamNear) && gViewerInstance->mCameraMode == Viewer::kCameraCab) {
-        gXpyramid = gXpyramid - gTheGame->mGlobalRate * 0.2;
-        if (!(gXpyramid >= 1.2)) {
-            gXpyramid = 1.2;
+        gXpyramid = gXpyramid - gTheGame->mGlobalRate * s.zoomSpeed;
+        if (!(gXpyramid >= zoomMin)) {
+            gXpyramid = zoomMin;
         }
         WritePrivateProfileDouble("EFFECTS", "xpyramid", gXpyramid, gGameApp.mConfigFileName);
     }
     if (GetActionKeyState(kActionCamFar) && gViewerInstance->mCameraMode == Viewer::kCameraCab) {
-        gXpyramid = gTheGame->mGlobalRate * 0.2 + gXpyramid;
-        if (gXpyramid > 2.0) {
-            gXpyramid = 2.0;
+        gXpyramid = gTheGame->mGlobalRate * s.zoomSpeed + gXpyramid;
+        if (gXpyramid > zoomMax) {
+            gXpyramid = zoomMax;
         }
         WritePrivateProfileDouble("EFFECTS", "xpyramid", gXpyramid, gGameApp.mConfigFileName);
     }

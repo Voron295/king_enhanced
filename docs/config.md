@@ -39,6 +39,7 @@
 | `dev/headlights.json` | `HeadlightSettings` (`graphics/frame/HeadlightSettings.h`) | [deferred.md](deferred.md#файл-headlightsjson-и-debug-ui) |
 | `dev/weather.json` | `WeatherSettings` (`game/weather/WeatherSettings.h`) | ниже |
 | `dev/dust.json` | `DustSettings` (`game/effects/DustSettings.h`) | ниже |
+| `dev/cabview.json` | `CabViewSettings` (`game/tasks/viewer/CabViewSettings.h`) | [game-core.md](game-core.md#камера-и-ввод-игрока) |
 
 В файлах лежат только значения, отличные от умолчаний, поэтому у свежей установки `settings.json` почти пуст, а файлов `dev` нет. Пример:
 

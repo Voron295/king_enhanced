@@ -170,6 +170,7 @@ bool RunDisplayDialog(const char* commandLine) {
     choice.chaseSmoothing   = gCameraSettings.chaseSmoothing;
     choice.chaseRotateSpeed = gCameraSettings.chaseRotateSpeed;
     choice.highCabinEye     = gCameraSettings.highCabinEye;
+    choice.cabZoom          = gCameraSettings.cabZoom;
     choice.earlyTraffic     = gTrafficSettings.earlyDetail;
     switch (platform::RunDisplayDialog(monitors, choice)) {
         case platform::DisplayDialogResult::Accepted:
@@ -200,6 +201,7 @@ bool RunDisplayDialog(const char* commandLine) {
             gCameraSettings.chaseSmoothing   = choice.chaseSmoothing;
             gCameraSettings.chaseRotateSpeed = choice.chaseRotateSpeed;
             gCameraSettings.highCabinEye     = choice.highCabinEye;
+            gCameraSettings.cabZoom          = choice.cabZoom;
             gTrafficSettings.earlyDetail     = choice.earlyTraffic;
             SaveSettings();
             return true;

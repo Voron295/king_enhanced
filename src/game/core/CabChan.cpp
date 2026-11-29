@@ -179,8 +179,8 @@ void CabChan::Init(TheGame* game) {
     IniGetVector("CAR", "Driver_Seat", &gZeroVector, &DriverSeatIni, ".\\truck.ini");
     DriverSeatIni = -DriverSeatIni;
 
-    gRootRoom->SetViewScaleX(1.6f * GetWideScreenFactor());
-    gRootRoom->SetViewScaleY(1.2f);
+    gRootRoom->SetViewScaleX(kCabViewScaleX * GetWideScreenFactor());
+    gRootRoom->SetViewScaleY(kCabViewScaleY);
 
     cabRWindowAngle_ = 0.0f;
 

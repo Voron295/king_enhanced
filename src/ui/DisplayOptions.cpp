@@ -41,6 +41,8 @@ const DisplayLabels kDisplayLabelsRussian = {
     "Скорость поворота внешней камеры клавишами, радиан в секунду. В оригинале 1.05 (60 градусов в секунду)",
     "Глаз в высокой кабине на месте водителя",
     "У высоких кабин вид из кабины - с высоты водителя из техданных машины. Выключено - как в оригинале: глаз опущен до 1 м ниже, вид слишком низкий",
+    "Зум в кабине приближает и саму кабину",
+    "Клавиши зума в кабине (Home и End) приближают и отдаляют кабину вместе с миром за стеклом, пределы шире. Выключено - как в оригинале: зум меняет только мир за стеклом",
     "Как в оригинале",
     "По умолчанию",
     "Трафик переходит на полную физику с 150 м",
@@ -82,6 +84,8 @@ const DisplayLabels kDisplayLabelsEnglish = {
     "Chase camera turn speed with keys, radians per second. Original: 1.05 (60 degrees per second)",
     "Driver eye height in tall cabs",
     "In tall cabs the cab view is at the driver eye height from vehicle data. Off - as in the original: the eye is lowered by up to 1 m",
+    "Cab zoom also zooms the cab",
+    "Zoom keys in the cab (Home and End) zoom the cab together with the world outside, with wider limits. Off - as in the original: zoom changes only the world outside",
     "As in original",
     "Defaults",
     "Traffic switches to full physics at 150 m",
@@ -189,7 +193,7 @@ float CheckboxWidth(const char* label) {
 } // namespace
 
 float GameplayOptionsWidth(const DisplayLabels& labels, float sliderWidth) {
-    return std::max({GameplayLabelsWidth(labels) + sliderWidth, CheckboxWidth(labels.mHighCabinEye), CheckboxWidth(labels.mEarlyTraffic)});
+    return std::max({GameplayLabelsWidth(labels) + sliderWidth, CheckboxWidth(labels.mHighCabinEye), CheckboxWidth(labels.mCabZoom), CheckboxWidth(labels.mEarlyTraffic)});
 }
 
 bool DrawGameplayOptions(const DisplayLabels& labels, GameplayValues& values, float width, void (*text)(const char*)) {
@@ -243,6 +247,15 @@ bool DrawGameplayOptions(const DisplayLabels& labels, GameplayValues& values, fl
     ImGui::AlignTextToFramePadding();
     text(labels.mHighCabinEye);
     ItemTooltip(labels.mHighCabinEyeTip);
+    ImGui::SetCursorPosX(startX);
+    if (ImGui::Checkbox("##cabZoom", &values.cabZoom)) {
+        changed = true;
+    }
+    ItemTooltip(labels.mCabZoomTip);
+    ImGui::SameLine(0.0f, ImGui::GetStyle().ItemInnerSpacing.x);
+    ImGui::AlignTextToFramePadding();
+    text(labels.mCabZoom);
+    ItemTooltip(labels.mCabZoomTip);
     ImGui::SetCursorPosX(startX);
     if (ImGui::Checkbox("##earlyTraffic", &values.earlyTraffic)) {
         changed = true;

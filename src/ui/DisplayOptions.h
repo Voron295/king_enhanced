@@ -44,6 +44,8 @@ struct DisplayLabels {
     const char* mChaseRotateTip;
     const char* mHighCabinEye;
     const char* mHighCabinEyeTip;
+    const char* mCabZoom;
+    const char* mCabZoomTip;
     const char* mOriginalValues;
     const char* mDefaultValues;
     const char* mEarlyTraffic;
@@ -83,6 +85,7 @@ struct GameplayValues {
     double chaseSmoothing   = 0.0;
     double chaseRotateSpeed = 0.0;
     bool highCabinEye       = true;
+    bool cabZoom            = true;
     bool earlyTraffic       = true;
 };
 // Колонка шириной width от текущей позиции курсора; text рисует подпись (в главном меню - с

@@ -50,6 +50,7 @@
 #include "game/tasks/TaskTrafficLight.h"
 #include "game/tasks/TaskTrfLights.h"
 #include "game/tasks/TaskTvCameraMonitor.h" // gLastSeaModule 0x6F34D0
+#include "game/tasks/viewer/CameraSettings.h"
 #include "game/tasks/viewer/Viewer.h"
 #include "game/tasks/viewer/ViewerSounds.h" // gViewerSounds 0x6D1CF0 (слот 34/35)
 #include "game/tasks/wipers/TaskWipers.h"   // gTaskWipers
@@ -297,7 +298,7 @@ static void InitPaletteKeyColors(GraphicsPalette* palette) {
 
 // 0x597260 - FOV-множители текущей комнаты: X = 2.0 при Viewer::mCameraMode != 0, иначе ini EFFECTS/xpyramid
 // (1.6, читается один раз); Y = 3/4 от X; затем X расширяется под форму кадра. Второй вызыватель -
-// TaskTvCameraMonitor::Process
+// TaskTvCameraMonitor::Process. В кабине те же множители получает комната кабины
 void UpdateRoomViewScale(TheGame* game) {
     if (gViewerInstance->mCameraMode != Viewer::kCameraCab) {
         game->mCurrentRoom->SetViewScaleX(2.0f);
@@ -313,6 +314,13 @@ void UpdateRoomViewScale(TheGame* game) {
     const float scaleY             = room->GetViewScaleX() * 0.75f;
     room->SetViewScaleX(scaleY * static_cast<float>(screen->mWidth) / static_cast<float>(screen->mHeight));
     room->SetViewScaleY(scaleY);
+    // Кабина рисуется своей комнатой: при cabZoom её обзор следует за обзором мира,
+    // иначе штатный, как в оригинале
+    if (gViewerInstance->mCameraMode == Viewer::kCameraCab && gRootRoom && gRootRoom != room) {
+        const bool follow = gCameraSettings.cabZoom;
+        gRootRoom->SetViewScaleX(follow ? room->GetViewScaleX() : kCabViewScaleX * GetWideScreenFactor());
+        gRootRoom->SetViewScaleY(follow ? scaleY : kCabViewScaleY);
+    }
 }
 
 // Имя модуля текущей комнаты. При mCurrentRoom == nullptr блок берётся нулевым и разыменовывается

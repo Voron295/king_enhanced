@@ -193,6 +193,7 @@ struct DisplayChoice {
     double chaseSmoothing   = 0.0;
     double chaseRotateSpeed = 0.0;
     bool highCabinEye       = true;
+    bool cabZoom            = true;
     bool earlyTraffic       = true;
 };
 

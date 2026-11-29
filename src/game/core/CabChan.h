@@ -16,6 +16,11 @@ struct GlassCapture;
 class TheGame;
 class Vehicle;
 
+// Штатный обзор кабины в заезде у кадра 4:3: ширина и высота пирамиды вида на единице
+// расстояния. По нему размечены места зеркал на кабине
+inline constexpr float kCabViewScaleX = 1.6f;
+inline constexpr float kCabViewScaleY = 1.2f;
+
 class CabChan : public SceneElement {
 private:
     BlockBase* Cab {};
