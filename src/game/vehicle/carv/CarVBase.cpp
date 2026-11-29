@@ -13,8 +13,10 @@
 #include "game/blocks/collision/ColPoint.h"
 #include "game/core/GameBase.h"
 #include "game/core/TheGame.h"
+#include "game/items/ItemWallCollision.h"
 #include "game/road/Road.h"
 #include "game/tasks/viewer/Viewer.h"
+#include "game/vehicle/PhysicsSettings.h"
 #include "game/vehicle/Vehicle.h"
 #include "game/vehicle/VehicleFrame.h"
 #include "game/vehicle/VehicleGlobals.h"
@@ -6456,7 +6458,8 @@ int CarVBase::SolverIterationStep(int /*placementMode - телом не испо
                     s.mWorkingInvPose     = s.mWorkingPose.GetInverse();
                     mSubStepIndex         = s.mIterCounter;
                     Vector3 savedLin      = s.mLinVelocity;
-                    PerformSmoothCollision(&s.mWheelContactPoint[i], &colNorm[i], &s.mWorkingPose, &s.mWorkingInvPose, m_fMass, 0.5f, 0.0f, &s.mLinVelocity, &s.mLocalAngVel, &mAngScale, &s.mLinVelocity, &s.mLocalAngVel);
+                    // Удар колеса об упор: импульс твёрдого тела делится между линейной и угловой скоростью
+                    ApplyRigidContactImpulse(s.mWorkingPose, m_fMass, mAngScale, s.mWheelContactPoint[i], colNorm[i], gPhysicsSettings.wheelStopRestitution, &s.mLinVelocity, &s.mLocalAngVel);
                     s.mWorldAngVel = s.mLocalAngVel * mAngScale;
                     // mRotVelocity = pose*(мировая угл.скорость).
                     s.mRotVelocity      = s.mWorkingPose.TransformDir(s.mWorldAngVel);

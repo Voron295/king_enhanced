@@ -40,6 +40,7 @@
 | `dev/weather.json` | `WeatherSettings` (`game/weather/WeatherSettings.h`) | ниже |
 | `dev/dust.json` | `DustSettings` (`game/effects/DustSettings.h`) | ниже |
 | `dev/cabview.json` | `CabViewSettings` (`game/tasks/viewer/CabViewSettings.h`) | [game-core.md](game-core.md#камера-и-ввод-игрока) |
+| `dev/physics.json` | `PhysicsSettings` (`game/vehicle/PhysicsSettings.h`) | ниже |
 
 В файлах лежат только значения, отличные от умолчаний, поэтому у свежей установки `settings.json` почти пуст, а файлов `dev` нет. Пример:
 
@@ -62,6 +63,8 @@
 `weather.json`: профили погоды отложенного освещения. Поле `profiles` - массив из 8 объектов (профили `[WEATHER1]`..`[WEATHER8]` файла `weather.ini`), у каждого `rain`, `sun`, `thunder`, цветовые группы `fog`, `sunEnv`, `sunSky`, `sunCloud`, `skyAmbient`, `envAmbient`, `moon` (слоты `badNight`, `badSunrise`, `badDay`, `badSunset`, `goodNight`, `goodSunrise`, `goodDay`, `goodSunset` - `[R, G, B]`, 0..255) и скаляры `farPlane`, `fogNear`, `fogFar` (слоты `badNight`, `badDay`, `goodNight`, `goodDay`). Отсчёт - `weather.ini` оригинала: в файле только отличия от него, пустой объект `{}` - профиль как в `weather.ini`. При создании задачи погоды в режиме deferred профили ставятся в таблицы погоды (`WeatherSettings::ApplyToTables`); в forward профили - сам `weather.ini`.
 
 `dust.json`: пыль из-под колёс на грунте - тряска полной пыли, клубов в секунду, время жизни, высота клуба при рождении и в конце, разброс размера, снос и вращение. Смысл и пределы полей - в подсказках раздела "Эффекты" отладочной панели.
+
+`physics.json`: упругость и трение ударов тел машин. Смысл и пределы полей - в подсказках раздела "Физика" отладочной панели.
 
 ## Модуль `core/config`
 
