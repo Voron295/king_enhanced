@@ -17,6 +17,7 @@
 #include "game/items/MovingItem.h"
 #include "game/items/TreeBox.h"          // ApplyTreeBend
 #include "game/vehicle/VehicleGlobals.h" // gViewProvider
+#include "game/vehicle/VehicleList.h"    // VehicleFromContactItem
 #include "game/vehicle/VehicleNodes.h"   // GetBlockSpaceMatrix
 #include "game/vehicle/carv/Car_V.h"     // Check_V_len, PerformSmoothCollision
 #include "game/vrstate/ModuleRegistry.h" // GetById для якоря типа 5
@@ -413,9 +414,17 @@ int32 PerformItemWallSmoothCollision(MovingItem* item, const Vector3* colPoint, 
     Vector3 outLinVel {};
     Vector3 outAngVel {};
 
-    PerformSmoothCollision(colPoint, colNormal, &bodyM, &invBodyM, mass, bounce, 1.0f, &linVel, &angVel, &invInertia, &outLinVel, &outAngVel);
+    bool separating = false;
+    PerformSmoothCollision(colPoint, colNormal, &bodyM, &invBodyM, mass, bounce, 1.0f, &linVel, &angVel, &invInertia, &outLinVel, &outAngVel, &separating);
 
     const Vector3& n = *colNormal;
+
+    // Точка контакта машины расходится (решатель скоростей не тронул), а центр идёт в поверхность:
+    // тело каждый под-шаг заново упирается в неё и висит. Нормальная скорость центра гасится.
+    const float inward = outLinVel.Dot(n);
+    if (separating && inward < 0.0f && VehicleFromContactItem(item) != nullptr) {
+        outLinVel -= n * inward;
+    }
 
     // |(n . (outLinVel - linVel))| * m * 2 / m
     const double a      = std::fabs((dVector3(outLinVel) - dVector3(linVel)).Dot(dVector3(n)));

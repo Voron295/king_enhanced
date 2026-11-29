@@ -6163,8 +6163,9 @@ void ClampCollisionVelocity(Vector3* v) {
 // и скорости linVel + угл.скорости angVel считает новую линейную outLinVel и угловую
 // outAngVel скорость. Разделяющееся (normalVel > 0) - выход без изменений; сближение
 // с малой касательной -> нормальный удар (bounce), с большой -> касательный импульс
-// (дискриминант квадратичного солвера всегда 0 -> оба корня = quadB/quadA).
-void PerformSmoothCollision(const Vector3* colPoint, const Vector3* colNormal, const Matrix* bodyM, const Matrix* invBodyM, float mass, float bounce, float friction, const Vector3* linVel, const Vector3* angVel, const Vector3* invInertia, Vector3* outLinVel, Vector3* outAngVel) {
+// (дискриминант квадратичного солвера всегда 0 -> оба корня = quadB/quadA). Если задан
+// separating, он взводится, когда точка контакта расходится и выходы равны входам.
+void PerformSmoothCollision(const Vector3* colPoint, const Vector3* colNormal, const Matrix* bodyM, const Matrix* invBodyM, float mass, float bounce, float friction, const Vector3* linVel, const Vector3* angVel, const Vector3* invInertia, Vector3* outLinVel, Vector3* outAngVel, bool* separating) {
     // --- подготовка (плечо контакта, локальные оси, реактивная составляющая угл.момента) ---
     Vector3 arm          = *colPoint - bodyM->pos;
     float armLen         = (float)std::sqrt(arm.DotD(arm));
@@ -6246,8 +6247,10 @@ void PerformSmoothCollision(const Vector3* colPoint, const Vector3* colNormal, c
             }
             // normalImpulse<=0: outAngVel остаётся = вход
         }
+    } else if (separating) {
+        // normalVel>0: разделяющееся столкновение - выходы остаются = вход
+        *separating = true;
     }
-    // normalVel>0: разделяющееся столкновение - выходы остаются = вход
 }
 
 // ============================================================================
