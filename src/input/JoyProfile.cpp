@@ -176,8 +176,7 @@ void JoyProfile::ReadAll() {
         }
 
         IniReadString(section, nullptr, kUnset, keys, sizeof(keys), kJoyIni);
-        // С kUnset сверяется список секций, а не только что прочитанный список ключей: проверка всегда проходит
-        if (strcmp(kUnset, sections) != 0) {
+        if (strcmp(kUnset, keys) != 0) {
             int32 keyOffset = 0;
             for (int32 k = 0; k < 47; ++k) {
                 if (keys[keyOffset] == '\0') {
