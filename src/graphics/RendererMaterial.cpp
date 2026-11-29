@@ -33,9 +33,12 @@ void SetTextureStage(StageDesc& stage, const Material* mat) {
     stage.mSource            = mat;
     stage.mTexture           = tex->mSurface;
     stage.mTexCoord          = static_cast<uint8>(mat->mInternalTexCoordsId);
-    stage.mClamp             = (tex->mFlags & TEXTURE_NOTILE) || (mat->mFlags & MATERIAL_NOTILE);
-    stage.mLinear            = !((tex->mFlags & TEXTURE_COLOR_KEY) && !(gRenderStateFlags & kRenderNewKeying));
-    stage.mMipLinear         = true;
+    // notileu и notilev материала - clamp только по своей оси, notile - по обеим
+    const bool noTile = (tex->mFlags & TEXTURE_NOTILE) || (mat->mFlags & MATERIAL_NOTILE);
+    stage.mClampU     = noTile || (mat->mFlags & MATERIAL_NOTILEU);
+    stage.mClampV     = noTile || (mat->mFlags & MATERIAL_NOTILEV);
+    stage.mLinear     = !((tex->mFlags & TEXTURE_COLOR_KEY) && !(gRenderStateFlags & kRenderNewKeying));
+    stage.mMipLinear  = true;
 }
 
 } // namespace

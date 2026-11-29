@@ -75,7 +75,9 @@ struct StageDesc {
     uint8 mAlphaOp {TEXOP_DISABLE};
     uint8 mAlphaArg1 {TEXARG_TEXTURE};
     uint8 mAlphaArg2 {TEXARG_CURRENT};
-    bool mClamp {};
+    // Адрес clamp по u и v, иначе повтор
+    bool mClampU {};
+    bool mClampV {};
     bool mLinear {};
     bool mMipLinear {};
     // Матрица смещения координат следующей стадии (BUMPENVMAP): 00, 01, 10, 11

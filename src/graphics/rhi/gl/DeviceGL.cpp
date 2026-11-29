@@ -709,12 +709,13 @@ Sampler DeviceGL::CreateSampler(const SamplerDesc& desc) {
             minFilter = desc.mMip == Filter::Linear ? GL_NEAREST_MIPMAP_LINEAR : GL_NEAREST_MIPMAP_NEAREST;
         }
     }
-    const GLint wrap = desc.mAddress == Address::Clamp ? GL_CLAMP_TO_EDGE : GL_REPEAT;
+    const GLint wrapS = desc.mAddressU == Address::Clamp ? GL_CLAMP_TO_EDGE : GL_REPEAT;
+    const GLint wrapT = desc.mAddressV == Address::Clamp ? GL_CLAMP_TO_EDGE : GL_REPEAT;
     mGl.SamplerParameteri(sampler, GL_TEXTURE_MIN_FILTER, minFilter);
     mGl.SamplerParameteri(sampler, GL_TEXTURE_MAG_FILTER, desc.mMag == Filter::Linear ? GL_LINEAR : GL_NEAREST);
-    mGl.SamplerParameteri(sampler, GL_TEXTURE_WRAP_S, wrap);
-    mGl.SamplerParameteri(sampler, GL_TEXTURE_WRAP_T, wrap);
-    mGl.SamplerParameteri(sampler, GL_TEXTURE_WRAP_R, wrap);
+    mGl.SamplerParameteri(sampler, GL_TEXTURE_WRAP_S, wrapS);
+    mGl.SamplerParameteri(sampler, GL_TEXTURE_WRAP_T, wrapT);
+    mGl.SamplerParameteri(sampler, GL_TEXTURE_WRAP_R, wrapS);
     if (desc.mMaxAnisotropy > 1 && mHasAnisotropy) {
         const float anisotropy = static_cast<float>(desc.mMaxAnisotropy) < mMaxAnisotropy ? static_cast<float>(desc.mMaxAnisotropy) : mMaxAnisotropy;
         mGl.SamplerParameterf(sampler, GL_TEXTURE_MAX_ANISOTROPY_EXT, anisotropy);
@@ -1675,7 +1676,8 @@ void DeviceGL::ApplySamplersToTextures() {
                 minFilter = desc.mMip == Filter::Linear ? GL_NEAREST_MIPMAP_LINEAR : GL_NEAREST_MIPMAP_NEAREST;
             }
         }
-        const GLint wrap      = desc.mAddress == Address::Clamp ? GL_CLAMP_TO_EDGE : GL_REPEAT;
+        const GLint wrapU     = desc.mAddressU == Address::Clamp ? GL_CLAMP_TO_EDGE : GL_REPEAT;
+        const GLint wrapV     = desc.mAddressV == Address::Clamp ? GL_CLAMP_TO_EDGE : GL_REPEAT;
         const GLenum target   = entry->mTarget;
         const float requested = desc.mMaxAnisotropy > 1 ? static_cast<float>(desc.mMaxAnisotropy) : 1.0f;
         if (mBoundActiveUnit.Change(slot)) {
@@ -1683,9 +1685,9 @@ void DeviceGL::ApplySamplersToTextures() {
         }
         mGl.TexParameteri(target, GL_TEXTURE_MIN_FILTER, minFilter);
         mGl.TexParameteri(target, GL_TEXTURE_MAG_FILTER, desc.mMag == Filter::Linear ? GL_LINEAR : GL_NEAREST);
-        mGl.TexParameteri(target, GL_TEXTURE_WRAP_S, wrap);
-        mGl.TexParameteri(target, GL_TEXTURE_WRAP_T, wrap);
-        mGl.TexParameteri(target, GL_TEXTURE_WRAP_R, wrap);
+        mGl.TexParameteri(target, GL_TEXTURE_WRAP_S, wrapU);
+        mGl.TexParameteri(target, GL_TEXTURE_WRAP_T, wrapV);
+        mGl.TexParameteri(target, GL_TEXTURE_WRAP_R, wrapU);
         mGl.TexParameterf(target, GL_TEXTURE_MAX_ANISOTROPY_EXT, requested < mMaxAnisotropy ? requested : mMaxAnisotropy);
         mGl.TexParameteri(target, GL_TEXTURE_COMPARE_MODE, desc.mCompare ? GL_COMPARE_REF_TO_TEXTURE : GL_NONE);
         if (desc.mCompare) {

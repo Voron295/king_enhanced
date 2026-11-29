@@ -46,12 +46,13 @@ bool Canvas::Init(rhi::Device* device, CanvasHost* host, CanvasImageSource* imag
     mColorProgram  = mDevice->CreateProgram(rhi::ProgramId::Color2D);
 
     rhi::SamplerDesc sampler;
-    sampler.mAddress = rhi::Address::Clamp;
-    mSamplerLinear   = mDevice->CreateSampler(sampler);
-    sampler.mMin     = rhi::Filter::Point;
-    sampler.mMag     = rhi::Filter::Point;
-    sampler.mMip     = rhi::Filter::Point;
-    mSamplerPoint    = mDevice->CreateSampler(sampler);
+    sampler.mAddressU = rhi::Address::Clamp;
+    sampler.mAddressV = rhi::Address::Clamp;
+    mSamplerLinear    = mDevice->CreateSampler(sampler);
+    sampler.mMin      = rhi::Filter::Point;
+    sampler.mMag      = rhi::Filter::Point;
+    sampler.mMip      = rhi::Filter::Point;
+    mSamplerPoint     = mDevice->CreateSampler(sampler);
 
     mVertexCapacity = kMaxVertices * (mDevice->HasPersistentBuffers() ? kPersistentRingFrames : 1);
     mVertexOffset   = 0;
