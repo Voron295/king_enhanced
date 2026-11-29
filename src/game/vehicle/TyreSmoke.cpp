@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <numbers>
 
 namespace {
 
@@ -23,8 +24,6 @@ constexpr float kMinPuffShare = 0.2f;
 // Размеры клуба пара оригинала: обычный и при изношенных шинах
 constexpr float kPuffSize       = 0.5f;
 constexpr float kPuffSizeStrong = 2.0f;
-// Обороты колеса из оборотов двигателя, как у видимого вращения колёс: rpm * 6 / redline
-constexpr float kSpinPerRedline = 6.0f;
 
 // Дымит только твёрдое покрытие, где оригинал не поднимает пыль (пыль - на видах 6/10/11, вид 10 -
 // это и земля ландшафта, CollisionOfTerrainCB); у грани без описания или с другим видом описания - как раньше
@@ -42,6 +41,17 @@ bool IsPaved(const ShapeParams* params) {
     }
 }
 
+// Окружная скорость обода ведущего колеса, м/с: обороты двигателя (с клампом по красной зоне, как на
+// тахометре: сырые обороты при буксовке всех ведущих колёс уходят до 3 redline) через передачу и радиус колеса
+float RimSpeed(const CarVBase& car, int32 w) {
+    const int32 gear = car.mGearIndex;
+    if (gear < 0 || gear >= 14 || gear == CarVBase::kGearNeutral) {
+        return 0.0f;
+    }
+    const float ratio = std::fabs(car.m_aGearsData[gear]);
+    return ratio > 0.0f ? car.mCurrentEngineRpm * 2.0f * std::numbers::pi_v<float> * car.mSuspRefHeight[w] / ratio : 0.0f;
+}
+
 } // namespace
 
 bool TyreSmoke::IsOn() {
@@ -57,7 +67,6 @@ void TyreSmoke::Emit(const CarVBase& car, bool drawn) {
     }
     const TyreSmokeSettings& s = gTyreSmokeSettings;
     const double now           = GetGameTickCount();
-    const float spin           = car.mRedlineRpm > 0.0f ? car.mEngineRpm * kSpinPerRedline / car.mRedlineRpm : 0.0f;
     const float size           = car.mWheelSpinCurve.Interp() > 0.0 ? kPuffSize : kPuffSizeStrong;
     const int32 count          = std::min(car.mWheelsCount, 8);
     for (int32 w = 0; w < count; ++w) {
@@ -68,12 +77,12 @@ void TyreSmoke::Emit(const CarVBase& car, bool drawn) {
         WheelState& st    = mWheels[w];
         const bool skid   = car.IsWheelSkidding(w);
         const float speed = car.mWheelContactSpeed[w];
-        // Поперёк - скорость контакта на синус увода; вдоль - вращение буксующего колеса или вся
-        // скорость заблокированного
+        // Поперёк - скорость контакта на синус увода; вдоль - у буксующего колеса превышение окружной
+        // скорости над скоростью земли (колесо медленнее земли не буксует), у заблокированного вся скорость
         const float lateral = std::fabs(speed * car.mWheelLateralSlip[w]);
         float along         = 0.0f;
         if (car.mWheelForceArm[w] == CarVBase::kWheelSpinning && car.mWheelSlipFlag[w] != 0) {
-            along = std::fabs(spin);
+            along = std::max(0.0f, RimSpeed(car, w) - speed);
         } else if (car.mWheelForceArm[w] == CarVBase::kWheelLocked) {
             along = std::fabs(speed * car.mWheelLongSlip[w]);
         }
