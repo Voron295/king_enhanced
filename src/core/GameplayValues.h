@@ -18,6 +18,7 @@ struct GameplayValues {
     bool softPan            = true;
     bool doppler            = false;
     double ambience         = 0.5;
+    bool sirenPerCar        = true;
 
     // Копия текущих настроек игры
     static GameplayValues Current();

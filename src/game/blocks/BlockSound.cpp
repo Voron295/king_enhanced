@@ -1,5 +1,6 @@
 #include "BlockSound.h"
 
+#include "audio/AudioSettings.h"
 #include "audio/Sound.h"
 #include "game/world/NamedResourceStorage.h"
 #include "io/GameFile.h"
@@ -7,6 +8,65 @@
 #include "math/Matrix.h"
 
 #include <cmath>
+#include <memory>
+#include <vector>
+
+namespace {
+
+// Голос блока у одной машины: копия звука блока (тот же файл и петля) и уровни последнего кадра
+struct OwnedVoice {
+    const BlockSound* mBlock;
+    const void* mOwner;
+    std::unique_ptr<Sound> mSound;
+    bool mLevelled;
+};
+
+std::vector<OwnedVoice> gOwnedVoices;
+const void* gSoundOwner = nullptr;
+
+void LevelOwnedVoice(const BlockSound* block, Sound* source, float volL, float volR, int mix) {
+    OwnedVoice* voice = nullptr;
+    for (OwnedVoice& v : gOwnedVoices) {
+        if (v.mBlock == block && v.mOwner == gSoundOwner) {
+            voice = &v;
+            break;
+        }
+    }
+    if (!voice) {
+        gOwnedVoices.push_back({block, gSoundOwner, std::make_unique<Sound>(source->mName, source->m_dFileId, source->mFlags), false});
+        voice = &gOwnedVoices.back();
+    }
+    voice->mSound->UpdateSoundVoice(volL, volR, mix);
+    voice->mLevelled = true;
+}
+
+} // namespace
+
+const void* BlockSound::SetSoundOwner(const void* owner) {
+    const void* const previous = gSoundOwner;
+    gSoundOwner                = owner;
+    return previous;
+}
+
+void BlockSound::FlushOwnedVoices() {
+    for (size_t i = 0; i < gOwnedVoices.size();) {
+        OwnedVoice& voice = gOwnedVoices[i];
+        if (voice.mLevelled) {
+            voice.mLevelled = false;
+            ++i;
+            continue;
+        }
+        voice.mSound->StopVoice();
+        gOwnedVoices.erase(gOwnedVoices.begin() + static_cast<std::ptrdiff_t>(i));
+    }
+}
+
+void BlockSound::ClearOwnedVoices() {
+    for (OwnedVoice& voice : gOwnedVoices) {
+        voice.mSound->StopVoice();
+    }
+    gOwnedVoices.clear();
+}
 
 BlockSound::BlockSound(const char* name)
     : BlockBase(name, BlockType::Sound) {
@@ -167,7 +227,11 @@ int BlockSound::PreRender(int renderFlags, Matrix* nodeMatrix, Matrix* viewMatri
 
     if (mSound) {
         int mix = (int)((double)(volL + volR) * mFrequency * 0.5);
-        UpdateSoundVoice(mSound, volL, volR, mix);
+        if (gSoundOwner && gAudioSettings.sirenPerCar) {
+            LevelOwnedVoice(this, static_cast<Sound*>(mSound), volL, volR, mix);
+        } else {
+            UpdateSoundVoice(mSound, volL, volR, mix);
+        }
     }
     return 1;
 }

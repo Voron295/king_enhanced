@@ -9,6 +9,7 @@
 #include "game/blocks/BlockLamp.h"
 #include "game/blocks/BlockRef.h"
 #include "game/blocks/BlockRoom.h"
+#include "game/blocks/BlockSound.h"
 #include "game/blocks/BlockSpace.h"
 #include "game/blocks/collision/BlockCollisionShape.h"
 #include "game/blocks/collision/ColPoint.h"
@@ -1396,6 +1397,7 @@ void GameBase::EndFrame() {
     BlockLamp::DeleteRetired();
 
     if (gGameApp.mSoundEnabled) {
+        BlockSound::FlushOwnedVoices();
         gGameApp.ReapStaleVoices();
     }
 

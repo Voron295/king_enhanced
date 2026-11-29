@@ -35,4 +35,13 @@ public:
 
     int ReadFromFile(FILE* f, void* data1, void* data2) override;                                        // 0x5FAD50
     int PreRender(int renderFlags, Matrix* nodeMatrix, Matrix* viewMatrix, Renderer* renderer) override; // 0x5FADF0
+
+    // Машина, чьи блоки сейчас рисуются (nullptr - вне машины); возврат - прежняя. Блоки модели
+    // общие для всех машин модели: у каждой машины - свой голос блока
+    static const void* SetSoundOwner(const void* owner);
+    // Раз в кадр перед уборкой устаревших голосов: голоса машин, не обновлённые в этом кадре,
+    // снимаются
+    static void FlushOwnedVoices();
+    // Конец сессии: все голоса машин снимаются
+    static void ClearOwnedVoices();
 };
