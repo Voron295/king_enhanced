@@ -212,16 +212,17 @@ Outcome DrawDialog(DialogState& state, Size& contentSize) {
     const float hideWidth     = ImGui::GetFrameHeight() + style.ItemInnerSpacing.x + ImGui::CalcTextSize(labels.mHide).x;
     const float deferredWidth = state.mInitial.lightingChoice ? fieldX + ImGui::GetFrameHeight() + style.ItemInnerSpacing.x + ImGui::CalcTextSize(labels.mDeferred).x : 0.0f;
     const float noLodWidth    = fieldX + ImGui::GetFrameHeight() + style.ItemInnerSpacing.x + ImGui::CalcTextSize(labels.mNoLod).x;
-    const float gameplayWidth = style.WindowPadding.x + std::fmax(GameplayOptionsWidth(labels, ImGui::GetFontSize() * 10.0f), InterfaceOptionsWidth(labels, ImGui::GetFontSize() * 10.0f));
+    const float gameplayWidth = style.WindowPadding.x + std::fmax(std::fmax(GameplayOptionsWidth(labels, ImGui::GetFontSize() * 10.0f), AudioOptionsWidth(labels, ImGui::GetFontSize() * 10.0f)), InterfaceOptionsWidth(labels, ImGui::GetFontSize() * 10.0f));
     const float right         = std::fmax(std::fmax(std::fmax(fieldX + comboWidth, style.WindowPadding.x + hideWidth), std::fmax(deferredWidth, noLodWidth)), gameplayWidth);
 
     const auto drawText      = [](const char* text) { ImGui::TextUnformatted(text); };
     const float tabWidth     = right - style.WindowPadding.x;
     const auto drawGraphics  = [&] { DrawGraphicsTab(state, fieldX, comboWidth); };
     const auto drawGameplay  = [&] { DrawGameplayOptions(labels, state.mGameplay, tabWidth, drawText); };
+    const auto drawAudio     = [&] { DrawAudioOptions(labels, state.mGameplay, tabWidth, drawText); };
     const auto drawInterface = [&] { DrawInterfaceOptions(labels, state.mInterface, HudSettings::kSideScaleMax, HudSettings::kBottomScaleMax, tabWidth, drawText); };
     // Высота окна - по высшей из вкладок: окно не прыгает при их смене
-    const float tabHeight = std::fmax(MeasureTab(drawGraphics), std::fmax(MeasureTab(drawGameplay), MeasureTab(drawInterface)));
+    const float tabHeight = std::fmax(MeasureTab(drawGraphics), std::fmax(MeasureTab(drawGameplay), std::fmax(MeasureTab(drawAudio), MeasureTab(drawInterface))));
     float tabsBottom      = 0.0f;
     if (ImGui::BeginTabBar("##tabs")) {
         tabsBottom = ImGui::GetCursorPosY() + tabHeight;
@@ -231,6 +232,10 @@ Outcome DrawDialog(DialogState& state, Size& contentSize) {
         }
         if (ImGui::BeginTabItem(labels.mGameplayTab)) {
             drawGameplay();
+            ImGui::EndTabItem();
+        }
+        if (ImGui::BeginTabItem(labels.mAudioTab)) {
+            drawAudio();
             ImGui::EndTabItem();
         }
         if (ImGui::BeginTabItem(labels.mInterfaceTab)) {
