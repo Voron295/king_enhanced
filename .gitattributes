@@ -2,3 +2,5 @@
 src/graphics/rhi/shaders/generated/** text eol=lf
 # Байткод DXBC - двоичный, без правки концов строк
 src/graphics/rhi/shaders/generated/*.dxbc binary -eol
+# Скрипт сборки FFmpeg запускается в MSYS2 и на macOS: CRLF ломает "set -euo pipefail"
+tools/ffmpeg/build.sh text eol=lf

@@ -1,12 +1,12 @@
 #ifndef _WIN32
 
-#include "platform/VideoDecoder.h"
+#include "platform/VideoDecoderBackends.h"
 
 namespace platform {
 
-// Кодеки роликов (Indeo) есть только в Video for Windows: ролики пропускаются
-std::unique_ptr<VideoDecoder> VideoDecoder::Open(const VideoStreamFormat&, OpenResult* result) {
-    *result = OpenResult::kNoCodec;
+// Системного распаковщика нет: ролики идут только через libavcodec, без неё пропускаются
+std::unique_ptr<VideoDecoder> OpenSystemVideoDecoder(const VideoStreamFormat&, VideoDecoder::OpenResult* result) {
+    *result = VideoDecoder::OpenResult::kNoCodec;
     return nullptr;
 }
 

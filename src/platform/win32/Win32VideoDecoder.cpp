@@ -1,4 +1,4 @@
-#include "platform/VideoDecoder.h"
+#include "platform/VideoDecoderBackends.h"
 
 #include <Windows.h>
 #include <cstring>
@@ -63,10 +63,10 @@ private:
 
 } // namespace
 
-std::unique_ptr<VideoDecoder> VideoDecoder::Open(const VideoStreamFormat& format, OpenResult* result) {
+std::unique_ptr<VideoDecoder> OpenSystemVideoDecoder(const VideoStreamFormat& format, VideoDecoder::OpenResult* result) {
     std::unique_ptr<Win32VideoDecoder> decoder(new Win32VideoDecoder());
     *result = decoder->Init(format);
-    if (*result != OpenResult::kOk) {
+    if (*result != VideoDecoder::OpenResult::kOk) {
         return nullptr;
     }
     return decoder;
