@@ -13,8 +13,10 @@
 #include "game/blocks/collision/ColPoint.h"
 #include "game/core/GameBase.h"
 #include "game/core/TheGame.h"
+#include "game/items/ItemWallCollision.h"
 #include "game/road/Road.h"
 #include "game/tasks/viewer/Viewer.h"
+#include "game/vehicle/PhysicsSettings.h"
 #include "game/vehicle/Vehicle.h"
 #include "game/vehicle/VehicleFrame.h"
 #include "game/vehicle/VehicleGlobals.h"
@@ -6161,8 +6163,9 @@ void ClampCollisionVelocity(Vector3* v) {
 // и скорости linVel + угл.скорости angVel считает новую линейную outLinVel и угловую
 // outAngVel скорость. Разделяющееся (normalVel > 0) - выход без изменений; сближение
 // с малой касательной -> нормальный удар (bounce), с большой -> касательный импульс
-// (дискриминант квадратичного солвера всегда 0 -> оба корня = quadB/quadA).
-void PerformSmoothCollision(const Vector3* colPoint, const Vector3* colNormal, const Matrix* bodyM, const Matrix* invBodyM, float mass, float bounce, float friction, const Vector3* linVel, const Vector3* angVel, const Vector3* invInertia, Vector3* outLinVel, Vector3* outAngVel) {
+// (дискриминант квадратичного солвера всегда 0 -> оба корня = quadB/quadA). Если задан
+// separating, он взводится, когда точка контакта расходится и выходы равны входам.
+void PerformSmoothCollision(const Vector3* colPoint, const Vector3* colNormal, const Matrix* bodyM, const Matrix* invBodyM, float mass, float bounce, float friction, const Vector3* linVel, const Vector3* angVel, const Vector3* invInertia, Vector3* outLinVel, Vector3* outAngVel, bool* separating) {
     // --- подготовка (плечо контакта, локальные оси, реактивная составляющая угл.момента) ---
     Vector3 arm          = *colPoint - bodyM->pos;
     float armLen         = (float)std::sqrt(arm.DotD(arm));
@@ -6244,8 +6247,10 @@ void PerformSmoothCollision(const Vector3* colPoint, const Vector3* colNormal, c
             }
             // normalImpulse<=0: outAngVel остаётся = вход
         }
+    } else if (separating) {
+        // normalVel>0: разделяющееся столкновение - выходы остаются = вход
+        *separating = true;
     }
-    // normalVel>0: разделяющееся столкновение - выходы остаются = вход
 }
 
 // ============================================================================
@@ -6456,7 +6461,8 @@ int CarVBase::SolverIterationStep(int /*placementMode - телом не испо
                     s.mWorkingInvPose     = s.mWorkingPose.GetInverse();
                     mSubStepIndex         = s.mIterCounter;
                     Vector3 savedLin      = s.mLinVelocity;
-                    PerformSmoothCollision(&s.mWheelContactPoint[i], &colNorm[i], &s.mWorkingPose, &s.mWorkingInvPose, m_fMass, 0.5f, 0.0f, &s.mLinVelocity, &s.mLocalAngVel, &mAngScale, &s.mLinVelocity, &s.mLocalAngVel);
+                    // Удар колеса об упор: импульс твёрдого тела делится между линейной и угловой скоростью
+                    ApplyRigidContactImpulse(s.mWorkingPose, m_fMass, mAngScale, s.mWheelContactPoint[i], colNorm[i], gPhysicsSettings.wheelStopRestitution, &s.mLinVelocity, &s.mLocalAngVel);
                     s.mWorldAngVel = s.mLocalAngVel * mAngScale;
                     // mRotVelocity = pose*(мировая угл.скорость).
                     s.mRotVelocity      = s.mWorkingPose.TransformDir(s.mWorldAngVel);

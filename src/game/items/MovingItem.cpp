@@ -15,13 +15,15 @@
 #include "game/effects/blasts/TaskBlowBenzo.h"
 #include "game/items/ContactCollector.h"               // стековый сборщик контактов веток слота 17
 #include "game/items/ItemWallCollision.h"
-#include "game/items/MovingBox.h"                      // ResolveRoomForBoxSegment
+#include "game/items/ItemWallSettings.h"
+#include "game/items/MovingBox.h"     // ResolveRoomForBoxSegment
 #include "game/items/VrItems.h"
-#include "game/tasks/viewer/Viewer.h"                  // gViewerInstance - гейт диагностики set_V
+#include "game/tasks/viewer/Viewer.h" // gViewerInstance - гейт диагностики set_V
+#include "game/vehicle/PhysicsSettings.h"
 #include "game/vehicle/Vehicle.h"
-#include "game/vehicle/VehicleGlobals.h"               // gViewProvider - адресат рассылок
+#include "game/vehicle/VehicleGlobals.h" // gViewProvider - адресат рассылок
 #include "game/vehicle/VehicleList.h"
-#include "game/vehicle/carv/Car_V.h"                   // Check_V / Check_V_len (валидаторы длины)
+#include "game/vehicle/carv/Car_V.h"     // Check_V / Check_V_len (валидаторы длины)
 #include "game/vrstate/ModuleRegistry.h"
 #include "game/vrstate/VrStateObj.h"
 #include "game/world/CollisionQuery.h" // FindRoomForSegment
@@ -58,6 +60,9 @@ namespace {
 
 // 0x67D110 - стартовый бюджет под-шагов физики.
 const int32 gPhysSubStepBudget = 4;
+
+// Наименьшая длина касательной части нормали, при которой нижнее тело стопки уходит вбок
+constexpr float kPairPushMinSide = 0.1f;
 
 // 0x6F6560 - второе слагаемое порога под-шагов; писателей нет.
 const int32 gPhysSubStepBonus = 0;
@@ -1665,8 +1670,14 @@ void MovingItem::MoveItem23(int32 flags, float dt) {
         // Часть нормали контакта, касательная к опоре: (g x n) x g
         const Vector3 nxy = ground.Cross(pushDir).Cross(ground);
 
-        if (!(cosA >= -0.7)) {       // и при NaN
+        if (!(cosA >= -0.7)) { // и при NaN
             pushDist = 0.0f;
+            // Нижнее тело стопки уходит вбок по опоре на ту же глубину: иначе верхняя машина остаётся на нём
+            const double sideLen = nxy.Length();
+            if (neighbour != nullptr && sideLen > kPairPushMinSide && pushRaw > 0.0f) {
+                pushDir  = nxy / static_cast<float>(sideLen);
+                pushDist = static_cast<float>(pushRaw / sideLen);
+            }
         } else if (!(cosA >= 0.0)) { // и при NaN
             // Длина считается в double.
             const double inv = 1.0 / nxy.Length();
@@ -1680,6 +1691,9 @@ void MovingItem::MoveItem23(int32 flags, float dt) {
             }
         }
 
+        if (neighbour != nullptr) {
+            pushDist = std::min(pushDist, gPhysicsSettings.pairPushMax);
+        }
         mPosMatrixAlt.pos += pushDir * pushDist;
 
         if (Check_V(&mPosMatrixAlt.pos, 10000.0f)) {
@@ -1902,6 +1916,27 @@ bool MovingItem::HasLateralItemContact() {
     return std::fabs(mLastContact.mHitNormal.z) <= kSupportNormalZ && HasItemContact();
 }
 
+// Тело, которое каждый под-шаг заново находит тот же контакт (скольжение по грани-углу,
+// прижатие к стене), при откате висело бы на месте со своей скоростью. Поза под-шага уже
+// вытолкнута из контакта; у стены она берётся не дальше keptPoseMaxShift от начала шага, у земли
+// (нормаль вверх) - на любом расстоянии: выталкивание из земли не ограничено.
+bool MovingItem::CanKeepSubStepPose() const {
+    for (const Vector3* row : {&mPosMatrixAlt.right, &mPosMatrixAlt.front, &mPosMatrixAlt.up, &mPosMatrixAlt.pos}) {
+        if (!std::isfinite(row->x) || !std::isfinite(row->y) || !std::isfinite(row->z)) {
+            return false;
+        }
+    }
+    // mLastContact хранит контакт прошлых под-шагов: без бита попадания в этом шаге контакта с землёй нет
+    if ((mContactFlags & kContactHit) == 0) {
+        return false;
+    }
+    if (mLastContact.mHitNormal.z > gItemWallSettings.groundNormalZ) {
+        return true;
+    }
+    const double maxShift = gItemWallSettings.keptPoseMaxShift;
+    return (mPosMatrixAlt.pos - mPrevPosMatrix.pos).LengthSq() < maxShift * maxShift;
+}
+
 // Удар бортом о мир у машины на подвеске прикладывается на высоте центра масс. Точки
 // борта сидят низко, а инерция крена кузова мала: удар кренит машину, кузов ложится
 // на точки у дороги, и гладкий удар о дорогу гасит их ход вниз линейной скоростью -
@@ -1928,10 +1963,10 @@ Vector3 MovingItem::WallResponsePoint() const {
 void MovingItem::FinishStep(int32* out) {
     if (mSubStepIndex > mSubStepBudget + mSubStepBonus) {
         // Бюджет под-шагов исчерпан: поза откатывается на снимок прошлого кадра. Если
-        // последний под-шаг остановил сосед, берётся поза до точки касания с ним -
-        // откат на прошлый кадр замораживал бы машину, прижатую к соседу, целиком.
+        // последний под-шаг остановил сосед, стена или земля, берётся поза последнего
+        // под-шага - откат на прошлый кадр замораживал бы машину целиком.
         *out = 1;
-        if (HasItemContact()) {
+        if (HasItemContact() || CanKeepSubStepPose()) {
             mBlockA     = mBlockAlt;
             mPosMatrixA = mPosMatrixAlt;
         } else {

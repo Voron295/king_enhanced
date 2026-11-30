@@ -16,6 +16,7 @@ void DrawHeadlightSection();
 void DrawShadowSection();
 void DrawReflectionSection();
 void DrawEffectsSection();
+void DrawPhysicsSection();
 void DrawCameraSection();
 void DrawUserSettingsSection();
 void DrawPlayerVehicleSection();

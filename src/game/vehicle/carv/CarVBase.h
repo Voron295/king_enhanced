@@ -1279,4 +1279,4 @@ double ClampedLerp(int techIdUnused, float valueAt1, float valueAt0, float blend
 
 // 0x4E7BED - импульсный солвер "мягкого" столкновения.
 // Общий с item-коллизией PerformItemWallSmoothCollision.
-void PerformSmoothCollision(const Vector3* colPoint, const Vector3* colNormal, const Matrix* bodyM, const Matrix* invBodyM, float mass, float bounce, float friction, const Vector3* linVel, const Vector3* angVel, const Vector3* invInertia, Vector3* outLinVel, Vector3* outAngVel);
+void PerformSmoothCollision(const Vector3* colPoint, const Vector3* colNormal, const Matrix* bodyM, const Matrix* invBodyM, float mass, float bounce, float friction, const Vector3* linVel, const Vector3* angVel, const Vector3* invInertia, Vector3* outLinVel, Vector3* outAngVel, bool* separating = nullptr);
