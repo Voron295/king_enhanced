@@ -854,14 +854,14 @@ static void CheckCheatCodeChar(char key) {
     gCheatInputLength = 0;
 }
 
-// 0x5695E0 - кадр (слот +0xA4), затем отложенные запросы игры: ролик "\trirr.avi", сброс
+// 0x5695E0 - кадр (слот +0xA4), затем отложенные запросы игры: ролик "\trirr.bne", сброс
 // интерфейсов по флагу mExitToMenuPending, конец сессии - в режиме записи/воспроизведения
 // новый файл реплея, в сетевой игре слот 35
 void GameApp::ProcessFrame() {
     DrawFrame();
     DebugUiRunRequests();
     if (gPendingMovieRequest) {
-        PlayMovie("\\trirr.avi", MoviePlayer::kModeGameOver);
+        PlayMovie("\\trirr.bne", MoviePlayer::kModeGameOver);
         gPendingMovieRequest = 0;
     }
     if (gTheGame->mExitToMenuPending) {

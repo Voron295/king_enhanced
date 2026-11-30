@@ -297,7 +297,7 @@ int RacePlayerEventHandler(PlayerIdNode* node, int32 code, void* arg) {
                     // Ролик гасит внутриигровые экраны и после конца перезагружает сцену
                     AI_Player& me = *player;
                     if (!gCareerSettings.licenceMovieOnce || !me.mLicenceMovieShown) {
-                        if (PlayMovie("\\trw.avi", MoviePlayer::kModeInGameClip) != 0) {
+                        if (PlayMovie("\\trw.bne", MoviePlayer::kModeInGameClip) != 0) {
                             me.mLicenceMovieShown = true;
                         }
                     }
@@ -316,12 +316,12 @@ int RacePlayerEventHandler(PlayerIdNode* node, int32 code, void* arg) {
 
         case kVrMsgGameOver:
             if (player == GetCurrentPlayerId() && (GetPlayerFlags(player) & AI_Player::kFlagBankrupt) != 0) {
-                PlayMovie("\\trbn.avi", MoviePlayer::kModeBankrupt);
+                PlayMovie("\\trbn.bne", MoviePlayer::kModeBankrupt);
                 return -1;
             }
             if (player == GetCurrentPlayerId()) {
                 achievements::OnCareerWon();
-                PlayMovie("\\trw1.avi", MoviePlayer::kModeCareerWon);
+                PlayMovie("\\trw1.bne", MoviePlayer::kModeCareerWon);
             } else {
                 gMenuEndGame->Open(MenuEndGame::kResultLostOnTime);
             }

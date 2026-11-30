@@ -430,7 +430,7 @@ static void ProcessWearAndHudTimeout() {
     // Вызов не через слот 21: у тягача там своя сумма с прицепом.
     Vehicle* const veh = gViewerInstance->mAttachedVehicle;
     if (veh && veh->Vehicle::GetTotalWear() > 0.9) {
-        PlayMovie("\\trirr.avi", MoviePlayer::kModeGameOver);
+        PlayMovie("\\trirr.bne", MoviePlayer::kModeGameOver);
     }
 
     if (gMenuControls->IsHudStatusPanelOpen()) {
