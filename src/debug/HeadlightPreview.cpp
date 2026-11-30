@@ -491,7 +491,7 @@ void HeadlightPreview::DrawSpot(Vehicle* vehicle, SpotGrid& grid, const VehicleL
     };
     const float luminance = 0.2126f * shape.mColor[0] + 0.7152f * shape.mColor[1] + 0.0722f * shape.mColor[2];
     const float scale     = shape.mIntensity * luminance * gHeadlightSettings.gain;
-    float labelDistance   = shape.mRange * kBeamAimShare;
+    float labelDistance   = shape.mAim;
     if (peak > 0.0f) {
         DrawContour(mLevels.data(), mPoints.data(), peak * kLevelTenth, kColorTenth);
         DrawContour(mLevels.data(), mPoints.data(), peak * kLevelHalf, kColorHalf);

@@ -100,6 +100,7 @@ bool DrawBeam(Beam& b, float* kelvin) {
     c |= ColorAndTemperature(b, kelvin);
     c |= b.DrawField(b.range);
     c |= b.DrawField(b.falloff);
+    c |= b.DrawField(b.aim);
     c |= b.DrawField(b.width);
     c |= b.DrawField(b.height);
     c |= b.DrawField(b.tilt);

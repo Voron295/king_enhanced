@@ -17,6 +17,7 @@ void SanitizeBeam(BeamSettings& beam) {
     SanitizeColor(beam.color);
     beam.range   = std::clamp(beam.range, 5.0f, 1000.0f);
     beam.falloff = std::clamp(beam.falloff, 0.1f, 1000.0f);
+    beam.aim     = std::clamp(beam.aim, 0.0f, beam.range);
     beam.width   = std::clamp(beam.width, 1.0f, 80.0f);
     beam.height  = std::clamp(beam.height, 1.0f, 60.0f);
     beam.tilt    = std::clamp(beam.tilt, -10.0f, 20.0f);
