@@ -131,17 +131,17 @@ void PursuitEvent(int32 kind) {
         case kPursuitArrest:
             cleanBeforeLaw(player);
             ResetInGameKeyStates();
-            PlayMovie("\\trp.avi", MoviePlayer::kModeInGameClip);
+            PlayMovie("\\trp.bne", MoviePlayer::kModeInGameClip);
             break;
         case kPursuitMafiaAttack: {
             mafiaAttack(player);
             const AI_Player& ai = *player;
             // NaN уходит на проверку байта
             if (ai.mGuilt.mMafiaDebt.mAmount > 0.0 || ai.mGuilt.mHasMafiaCargo != 0) {
-                PlayMovie("\\trml.avi", MoviePlayer::kModeInGameClip);
+                PlayMovie("\\trml.bne", MoviePlayer::kModeInGameClip);
             }
             ResetInGameKeyStates();
-            PlayMovie("\\trmm.avi", MoviePlayer::kModeInGameClip);
+            PlayMovie("\\trmm.bne", MoviePlayer::kModeInGameClip);
             break;
         }
         case kPursuitMafiaTalk:

@@ -4,7 +4,7 @@
 
 // 0x64EB58 - экранный элемент-проигрыватель роликов: интро главного меню
 // "\Kotr.avi", демо-ролик "\KotrDemo.avi" (кнопка 106), заставка новой игры
-// "\KotrNewgame.avi" (режим 6) и внутриигровой "\trirr.avi" (режим 2).
+// "\KotrNewgame.avi" (режим 6) и внутриигровой "\trirr.bne" (режим 2).
 // Синглтон gScreenMovie создаёт MainMenu::ProcessRender на первом кадре меню.
 class ScreenElementMovie : public ScreenElement {
 public:

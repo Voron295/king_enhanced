@@ -40,7 +40,7 @@ inline Texture* gBackF1Txr      = nullptr; // 0x6F33F4
 inline Texture* gBackF2Txr      = nullptr; // 0x6F33F8
 inline Texture* gBackF2TballTxr = nullptr; // 0x6F33FC
 inline Texture* gBackF3Txr      = nullptr; // 0x6F3400
-// 0x6F3448 - запрос ролика: GameApp::ProcessFrame видит единицу, запускает "rirr.avi" и гасит
+// 0x6F3448 - запрос ролика: GameApp::ProcessFrame видит единицу, запускает "trirr.bne" и гасит
 // флаг; DrawTheHud на время запроса подавляет пейджер
 inline int32 gPendingMovieRequest = 0;
 
