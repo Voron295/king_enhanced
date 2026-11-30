@@ -80,8 +80,9 @@ public:
         kVehinCarV = 1,
         // Дальний режим: движение по геометрическому центру
         kVehinGeomCenter = 2,
-        kVehinOther      = 3,
-        // Сцепка с перегрузом седла
+        // Готовая поза (NewPosReplay); этот режим никто не включает
+        kVehinOther = 3,
+        // Сцепка с перегрузом седла: пока он не снят, поза - готовая mInPose (NewPosSaddle)
         kVehinCarVLinkExpl = 4,
         kVehinCopter       = 5,
     };

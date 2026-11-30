@@ -779,7 +779,8 @@ bool Vehicle::HasDeferredBeams() const {
     return IsViewerVehicle() || gRemoteHeadlightsEnabled >= 0.5f;
 }
 
-// Огни и зоны износа - те же, что у ореолов фар
+// Лучи фар требуют ещё и целой середины переда (kWearZoneFrontCenter), у ореолов фар
+// этой проверки нет. При одних габаритах лучей нет: габариты дорогу не освещают
 int32 Vehicle::GatherLights(int32 beamMode, VehicleLight* out) {
     MovingBox* const task               = GetTask();
     const VehicleWearRecord* const wear = task->mWearRecords;

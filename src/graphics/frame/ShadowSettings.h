@@ -50,17 +50,17 @@ struct ShadowLimits {
 struct ShadowPreset : ShadowLimits, config::Section<ShadowPreset> {
     // Тени лучей фар чужих машин и прожекторов
     CONFIG_FIELD(bool, remoteShadows, true, {.label = "Тени чужих фар и прожекторов", .tooltip = "Лучи фар чужих машин и прожекторы ламп - по вкладу в кадр"})
-    // Сторона атласа: 4096 или 2048 (сетка 4 x 4 ячейки)
-    CONFIG_FIELD(uint32, atlasSize, 4096, {.min = 1, .max = 16384, .label = "Атлас"})
+    // Сетка атласа - 4 x 4 ячейки
+    CONFIG_FIELD(uint32, atlasSize, 4096, {.min = 1, .max = 16384, .label = "Атлас", .tooltip = "Сторона атласа фар и прожекторов: 2048 или 4096"})
     // Предел теневых источников кадра
     CONFIG_FIELD(uint32, spotShadows, 6, {.min = 0, .max = 8, .label = "Теневых источников", .tooltip = "Предел теневых источников: фары игрока - первые две, остальные места - по вкладу; источник держит место не меньше 0.5 с и пока его вклад не ниже 0.8 вклада лучшего претендента"})
     // Фильтр края; разнос сетки или радиус диска в текселях
-    CONFIG_FIELD(ShadowFilter, filter, ShadowFilter::Pcf5, {.label = "Фильтр фар", .names = kFilterNames})
+    CONFIG_FIELD(ShadowFilter, filter, ShadowFilter::Pcf5, {.label = "Фильтр фар", .tooltip = "single - одно сравнение, grid - сетка выборок, pcf - треугольное ядро, disk - диск с поворотом по шуму пикселя", .names = kFilterNames})
     CONFIG_FIELD(float, pcfRadius, 1.0f, {.min = kMinPcfRadius, .max = kMaxPcfRadius, .label = "Разнос/радиус фар", .tooltip = "Разнос выборок сетки или радиус диска, текселей; у PCF ширину задаёт размер ядра", .format = "%.2f"})
     // Каскады направленного источника (солнце или луна): число (0 - без теней
     // солнца и луны) и сторона слоя
     CONFIG_FIELD(uint32, cascadeCount, 3, {.min = 0, .max = kMaxCascades, .label = "Каскадов", .tooltip = "Число каскадов, 0 - без теней солнца и луны"})
-    CONFIG_FIELD(uint32, cascadeSize, 2048, {.min = 1, .max = 16384, .label = "Слой каскада"})
+    CONFIG_FIELD(uint32, cascadeSize, 2048, {.min = 1, .max = 16384, .label = "Слой каскада", .tooltip = "Сторона слоя: 1024, 2048 или 4096"})
     // Дальность теней от камеры, м; с cascadeFogLimit - не дальше конца тумана и
     // дальней плоскости главного вида
     CONFIG_FIELD(float, cascadeDistance, 500.0f, {.min = kMinCascadeDistance, .max = kMaxCascadeDistance, .label = "Дальность, м", .tooltip = "Дальняя граница последнего каскада: по глубине вида или радиус сферы вокруг центра", .ui = config::Ui::Log, .format = "%.0f"})
@@ -70,17 +70,17 @@ struct ShadowPreset : ShadowLimits, config::Section<ShadowPreset> {
     // по cascadeLambda
     CONFIG_FIELD(float, cascadeLambda, 0.8f, {.min = 0.0, .max = 1.0, .label = "Доля логарифма", .tooltip = "Границы - смесь логарифмического (1) и равномерного (0) разбиения: больше - ближний каскад короче и чётче", .format = "%.2f"})
     CONFIG_FIELD(bool, cascadeManualSplits, {}, {.label = "Ручные границы", .tooltip = "Первые дальние границы каскадов задаются вручную (cascadeSplits); остальные кроме последней делят дальность за последней ручной по доле логарифма"})
-    CONFIG_FIELD(uint32, cascadeSplitCount, kMaxSplits, {.max = kMaxSplits})
-    CONFIG_FIELD(CascadeSplits, cascadeSplits, (CascadeSplits {25.0f, 80.0f, 200.0f}), {.min = 0.0, .max = kMaxSplit, .label = "Границы каскадов, м"})
+    CONFIG_FIELD(uint32, cascadeSplitCount, kMaxSplits, {.max = kMaxSplits, .label = "Ручных границ", .tooltip = "Сколько первых границ каскадов ручные"})
+    CONFIG_FIELD(CascadeSplits, cascadeSplits, (CascadeSplits {25.0f, 80.0f, 200.0f}), {.min = 0.0, .max = kMaxSplit, .label = "Границы каскадов, м", .tooltip = "Дальние границы первых каскадов, по возрастанию"})
     // Доля каскада у дальней границы, где он смешивается со следующим (последний -
     // гаснет к отсутствию тени)
     CONFIG_FIELD(float, cascadeBlend, 0.1f, {.min = 0.0, .max = 0.5, .label = "Смешивание на стыках", .tooltip = "Доля каскада у дальней границы (по расстоянию до центра или глубине вида), где он плавно переходит в следующий; последний - гаснет", .format = "%.2f"})
     // Отбрасывающие дальше от объёма каскада к источнику не рисуются, м
     CONFIG_FIELD(float, cascadeCasterReach, 300.0f, {.min = 10.0, .max = 5000.0, .label = "Досягаемость отбрасывающих, м", .tooltip = "Отбрасывающие дальше от рамки каскада в сторону источника не рисуются: длинные тени высоких зданий при низком солнце", .ui = config::Ui::Log, .format = "%.0f"})
-    CONFIG_FIELD(ShadowFilter, cascadeFilter, ShadowFilter::Pcf5, {.label = "Фильтр солнца", .names = kFilterNames})
+    CONFIG_FIELD(ShadowFilter, cascadeFilter, ShadowFilter::Pcf5, {.label = "Фильтр солнца", .tooltip = "single - одно сравнение, grid - сетка выборок, pcf - треугольное ядро, disk - диск с поворотом по шуму пикселя", .names = kFilterNames})
     CONFIG_FIELD(float, cascadePcfRadius, 1.0f, {.min = kMinPcfRadius, .max = kMaxPcfRadius, .label = "Разнос/радиус солнца", .tooltip = "Разнос выборок сетки или радиус диска, текселей; у PCF ширину задаёт размер ядра", .format = "%.2f"})
     // Луна - мягче
-    CONFIG_FIELD(ShadowFilter, moonFilter, ShadowFilter::Pcf7, {.label = "Фильтр луны", .names = kFilterNames})
+    CONFIG_FIELD(ShadowFilter, moonFilter, ShadowFilter::Pcf7, {.label = "Фильтр луны", .tooltip = "single - одно сравнение, grid - сетка выборок, pcf - треугольное ядро, disk - диск с поворотом по шуму пикселя", .names = kFilterNames})
     CONFIG_FIELD(float, moonPcfRadius, 2.0f, {.min = kMinPcfRadius, .max = kMaxPcfRadius, .label = "Разнос/радиус луны", .tooltip = "Разнос выборок сетки или радиус диска, текселей; у PCF ширину задаёт размер ядра", .format = "%.2f"})
     // Выборок фильтра Disk
     CONFIG_FIELD(uint32, diskSamples, 16, {.min = kMinDiskSamples, .max = kMaxDiskSamples, .label = "Выборок диска", .tooltip = "Выборок фильтра \"Диск\" у фар, солнца и луны: больше - мельче зерно, цена растёт линейно; 16 - как PCF 7x7"})
@@ -159,7 +159,7 @@ struct ShadowSettings : ShadowLimits, config::Section<ShadowSettings> {
     CONFIG_FIELD(float, cascadeAngleStep, 0.0f, {.min = 0.0, .max = kMaxCascadeAngleStep, .label = "Шаг направления, гр", .tooltip = "Направление каскадов квантуется по азимуту и высоте: тени не ползут и не мерцают при непрерывном ходе солнца; на шаге направления все каскады перерисовываются в одном кадре", .format = "%.2f"})
     // Время смены источника (солнце/луна): старая тень гаснет, новая набирает силу, с
     CONFIG_FIELD(float, cascadeFadeTime, 1.0f, {.min = 0.0, .max = kMaxCascadeFadeTime, .label = "Смена солнце/луна, с", .tooltip = "Тень прежнего источника гаснет, новая набирает силу за это время", .format = "%.2f"})
-    CONFIG_FIELD(CascadeCenter, cascadeCenter, CascadeCenter::Player, {.label = "Центр каскадов", .names = kCascadeCenterNames})
+    CONFIG_FIELD(CascadeCenter, cascadeCenter, CascadeCenter::Player, {.label = "Центр каскадов", .tooltip = "player - сферы вокруг машины игрока, camera - срезы пирамиды главной камеры", .names = kCascadeCenterNames})
     // Камера дальше от машины игрока, м - центр каскадов на камере
     CONFIG_FIELD(float, cascadePlayerRange, 60.0f, {.min = 5.0, .max = 1000.0, .label = "Камера от машины не дальше, м", .tooltip = "Камера дальше от машины игрока (свободная камера, телевизионные виды повтора) - центр каскадов переходит на камеру за 0.3 с", .ui = config::Ui::Log, .format = "%.0f"})
 
@@ -170,7 +170,7 @@ struct ShadowSettings : ShadowLimits, config::Section<ShadowSettings> {
     // пирамиды главной камеры, которое главный вид не нарисовал (отсечено окном
     // портала), тени не даёт
     CONFIG_FIELD(bool, treesMainView, true, {.label = "Деревья в тенях - только из главного вида", .tooltip = "Дерево внутри пирамиды главной камеры, которое главный вид не нарисовал, тени не даёт; деревья сзади и сбоку - дают"})
-    CONFIG_FIELD(BlobShadows, blobShadows, BlobShadows::Auto, {.label = "Пятна-тени оригинала", .names = kBlobShadowsNames})
+    CONFIG_FIELD(BlobShadows, blobShadows, BlobShadows::Auto, {.label = "Пятна-тени оригинала", .tooltip = "auto - при тени солнца пятна деревьев гаснут, пятна машин бледнеют; on - как в оригинале; off - без пятен", .names = kBlobShadowsNames})
     // Прозрачность пятна под машиной при полной тени солнца (Auto)
     CONFIG_FIELD(float, blobVehicleAlpha, 0.4f, {.min = 0.0, .max = 1.0, .label = "Пятно машины при тени солнца", .tooltip = "Прозрачность пятна под машиной и TrashBox при полной тени солнца в режиме \"Авто\": контактное затемнение под днищем, которого карта каскада не даёт", .format = "%.2f"})
     // Доля, на которую тень солнца гасит отражение неба и окружения на воде

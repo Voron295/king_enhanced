@@ -17,7 +17,8 @@ int32 gSceneViewMarker = 0x40000000;
 // игры, выступают за её края, м
 constexpr float kRoomContentMargin = 20.0f;
 
-// Каждая комната загруженных модулей - один раз, без порталов
+// Каждая комната загруженных модулей - один раз, без порталов: портал проходится только
+// с лицевой стороны, и часть комнат, видных из точки вида, выпала бы
 void RenderModuleRooms(const SceneViewDesc& desc, Renderer* renderer, SceneViewCapture* capture) {
     ViewVolume frustum;
     const ViewVolume* volume = desc.mVolume;

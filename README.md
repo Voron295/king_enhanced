@@ -60,7 +60,7 @@ cmake --build build --config Release
 
 `king.exe` собирается прямо в папку игры и заменяет оригинальный `king.exe`, поэтому сохраните копию оригинала заранее. Подробно о сборке под все платформы: [docs/building.md](docs/building.md).
 
-Выбор игрока лежит в `config/settings.json` в папке игры: группа `graphics` (вывод, улучшенная графика, уровни теней и отражений, SSR), `camera` и `traffic` (вкладка "Геймплей"), `controls` (экранное управление) и `net` (сеть). Параметры, которые подбираются при разработке (рендер и его бэкенд, тонкая настройка теней и отражений, огни машин, погода, пыль), - в `config/dev`. В файлах хранятся только отличия от умолчаний. Ключи оригинала остаются в `truck.ini`. Устройство настроек - [docs/config.md](docs/config.md), ключи описаны в [docs/graphics.md](docs/graphics.md), [docs/deferred.md](docs/deferred.md), [docs/shadows.md](docs/shadows.md), [docs/reflections.md](docs/reflections.md), [docs/platform.md](docs/platform.md) и [docs/state-and-network.md](docs/state-and-network.md).
+Выбор игрока лежит в `config/settings.json` в папке игры, параметры, которые подбираются при разработке, - в `config/dev`. В файлах хранятся только отличия от умолчаний. Ключи оригинала остаются в `truck.ini`. Устройство настроек - [docs/config.md](docs/config.md).
 
 ## Документация
 

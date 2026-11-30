@@ -20,7 +20,7 @@ BOOL CALLBACK CollectHandle(HMONITOR monitor, HDC, LPRECT, LPARAM param) {
     return TRUE;
 }
 
-// Номер монитора в ini - в порядке EnumDisplayMonitors; SDL ставит основной
+// Номер монитора в настройках - в порядке EnumDisplayMonitors; SDL ставит основной
 // монитор первым
 void SortInSystemOrder(std::vector<SDL_DisplayID>& displays) {
     std::vector<void*> order;

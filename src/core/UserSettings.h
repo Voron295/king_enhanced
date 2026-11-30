@@ -12,8 +12,7 @@
 
 // Качество картинки: группа graphics.quality
 struct GraphicsQualitySettings : config::Section<GraphicsQualitySettings, config::Scope::User> {
-    // "Улучшенная графика" - отложенное освещение; действует со следующего запуска
-    CONFIG_FIELD(DisplaySettings::Lighting, lighting, DisplaySettings::Lighting::Deferred, {.label = "Освещение", .names = DisplaySettings::kLightingNames})
+    CONFIG_FIELD(DisplaySettings::Lighting, lighting, DisplaySettings::Lighting::Deferred, {.label = "Освещение", .tooltip = "deferred - улучшенная графика, forward - классическая картинка. Действует со следующего запуска; на GLES всегда forward", .names = DisplaySettings::kLightingNames})
 };
 
 // Графика: группа graphics

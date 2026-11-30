@@ -155,7 +155,7 @@ struct MonitorInfo {
     char device[32]  = {};
     uint32 displayId = 0; // номер дисплея SDL
 };
-// Мониторы в порядке перечисления ОС; номер в этом порядке сохраняется в ini
+// Мониторы в порядке перечисления ОС; номер в этом порядке - настройка graphics.display.monitor
 std::vector<MonitorInfo> EnumerateMonitors();
 // Режимы монитора от 640x480 без повторов, от крупных к мелким
 std::vector<Size> EnumerateDisplayModes(const MonitorInfo& monitor);

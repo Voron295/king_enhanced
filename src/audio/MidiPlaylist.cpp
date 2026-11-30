@@ -32,7 +32,7 @@ static void MidiScanMask(const char* mask) {
 }
 
 // 0x5FF850 - посеять ГСЧ плеера, запомнить каталог музыки и построить плейлист.
-// dir - значение ключа [INSTALL] music из king.ini (по умолчанию "."). Возврат всегда 0.
+// dir - значение ключа [INSTALL] music из truck.ini (по умолчанию "."). Возврат всегда 0.
 int MidiInitPlaylist(const char* dir) {
     // Каталог сканируется на каждой сессии; поток плеера читает плейлист без блокировки
     MidiPlaylistClear();

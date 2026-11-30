@@ -56,7 +56,7 @@ STAGES=2 FOG=1 S0_COLOR_OP=4 S0_COLOR_ARG1=2 S0_COLOR_ARG2=1 S0_ALPHA_OP=2 S0_AL
 Пропущенные значения равны нулю; строку журнала можно вставить целиком, всё до `STAGES=`
 отбрасывается. По умолчанию берётся `variants.txt` рядом с инструментом.
 
-Настоящий список собирает игра: при `[RENDER] dumpshaders=1` в `truck.ini` каждый новый
+Настоящий список собирает игра: при `"dumpShaders": true` в `config/dev/render.json` каждый новый
 вариант дописывается в `shader_variants.txt` в папке игры (на Android - в
 `/sdcard/Android/data/com.king.enhanced/files`). Каждый вариант пишется и в журнал строкой
 `OpenGL: scene shader variant N: ...`.

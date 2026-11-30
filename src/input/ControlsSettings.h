@@ -11,7 +11,7 @@ inline constexpr bool kDefaultTouchControls = false;
 
 // Экранное управление: группа controls файла config/settings.json
 struct ControlsSettings : config::Section<ControlsSettings, config::Scope::User> {
-    // Руль - кнопками на экране или наклоном устройства (акселерометр)
+    // Руль - касанием экрана или наклоном устройства (акселерометр)
     enum class Steer : uint8 {
         Touch,
         Tilt,
@@ -20,7 +20,7 @@ struct ControlsSettings : config::Section<ControlsSettings, config::Scope::User>
     static constexpr const char* kSteerNames[] = {"touch", "tilt"};
 
     CONFIG_FIELD(bool, touch, kDefaultTouchControls, {.label = "Сенсорное управление"})
-    CONFIG_FIELD(Steer, steer, Steer::Touch, {.label = "Руль", .names = kSteerNames})
+    CONFIG_FIELD(Steer, steer, Steer::Touch, {.label = "Руль", .tooltip = "touch - касанием экрана, tilt - наклоном устройства; без датчика - касанием", .names = kSteerNames})
 };
 
 extern ControlsSettings& gControlsSettings;

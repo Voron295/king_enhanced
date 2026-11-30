@@ -51,7 +51,7 @@ struct ReflectionPreset : ReflectionLimits, config::Section<ReflectionPreset> {
     // Сторона грани куба, степень двойки
     CONFIG_FIELD(uint32, probeSize, 128, {.min = kMinProbeSize, .max = kMaxProbeSize, .label = "Сторона куба", .tooltip = "Сторона грани куба HDR в пикселях; смена - куб заново"})
     // Граней за кадр: дробное - грань раз в несколько кадров
-    CONFIG_FIELD(float, probeFaces, 1.0f, {.min = 0.0, .max = kMaxProbeFaces, .label = "Граней за кадр", .tooltip = "1 - куб за 6 кадров, 0.5 - грань раз в 2 кадра, 6 - весь куб каждый кадр; на ходу граней больше, чтобы куб не отставал от камеры дальше 15 м", .format = "%.2f"})
+    CONFIG_FIELD(float, probeFaces, 1.0f, {.min = 0.0, .max = kMaxProbeFaces, .label = "Граней за кадр", .tooltip = "1 - куб за 6 кадров, 0.5 - грань раз в 2 кадра, 6 - весь куб каждый кадр; на ходу граней больше, чтобы куб не отставал от точки съёмки дальше 15 м", .format = "%.2f"})
     // Дальняя плоскость граней, м (не дальше дальней плоскости главного вида)
     CONFIG_FIELD(float, probeFar, 300.0f, {.min = kMinProbeFar, .max = kMaxProbeFar, .label = "Дальность, м", .tooltip = "Дальняя плоскость граней (не дальше дальней плоскости главного вида)", .format = "%.0f", .sliderMax = 1000.0})
     // Детализация граней в процентах детализации главного вида
@@ -77,13 +77,13 @@ struct ReflectionPreset : ReflectionLimits, config::Section<ReflectionPreset> {
 
 // Параметры отражений окружения отложенного освещения: файл config/dev/reflections.json;
 // на лету - раздел "Отражения" отладочной панели. Включение, уровень качества и SSR -
-// выбор игрока (ReflectionUserSettings). Одна проба в точке камеры главного вида: куб, грани которого по кругу
+// выбор игрока (ReflectionUserSettings). Одна проба у машины игрока или камеры: куб, грани которого по кругу
 // рисуются видами без побочных эффектов, проход "Отражения" после света и тумана;
 // поверх куба - отражение по экрану (SSR) из копии цели света
 struct ReflectionSettings : ReflectionLimits, config::Section<ReflectionSettings> {
     using Quality = ReflectionUserSettings::Quality;
 
-    // Обход грани: от комнаты камеры по порталам или все комнаты загруженных
+    // Обход грани: от комнаты точки съёмки по порталам или все комнаты загруженных
     // модулей, пересекающие пирамиду грани
     enum class Traverse : uint8 {
         Portals,
@@ -108,10 +108,8 @@ struct ReflectionSettings : ReflectionLimits, config::Section<ReflectionSettings
     CONFIG_FIELD(ReflectionPreset, medium, (ReflectionPreset {.probeFaces = 2.0f, .probeFar = 69.0f, .filterSamples = 16, .ssrSteps = 16, .ssrWater = false, .ssrHalfRes = true, .probeLightMax = 16}), {.label = "Среднее", .tooltip = "Набор уровня medium"})
     CONFIG_FIELD(ReflectionPreset, high, (ReflectionPreset {.probeFaces = 6.0f, .probeFar = 155.0f}), {.label = "Высокое", .tooltip = "Набор уровня high"})
     CONFIG_FIELD(ReflectionPreset, ultra, (ReflectionPreset {.probeSize = 256, .probeFaces = 6.0f, .probeFar = 155.0f, .filterSamples = 64, .ssrSteps = 40, .probeLightMax = 64}), {.label = "Ультра", .tooltip = "Набор уровня ultra"})
-    CONFIG_FIELD(Traverse, traverse, Traverse::Portals, {.label = "Обход граней", .tooltip = "rooms - все комнаты загруженных модулей в пирамиде грани, как у теней; portals - от комнаты камеры по порталам, как главный вид", .names = kTraverseNames})
+    CONFIG_FIELD(Traverse, traverse, Traverse::Portals, {.label = "Обход граней", .tooltip = "rooms - все комнаты загруженных модулей в пирамиде грани, как у теней; portals - от комнаты точки съёмки по порталам, как главный вид", .names = kTraverseNames})
     CONFIG_FIELD(bool, probeSea, true, {.label = "Море", .tooltip = "Море в гранях куба"})
-    // Машина игрока в пробе: без неё отражение не показывает её саму на капоте и
-    // на дороге перед ней
     // Точка съёмки - центр кузова машины игрока, пока камера не дальше probePlayerRange;
     // иначе камера
     CONFIG_FIELD(bool, probeOnPlayer, true, {.label = "Проба у машины игрока", .tooltip = "Куб снимается из центра кузова машины игрока: её краска и дорога вокруг отражают окружение из своей точки. Камера дальше дальности - из камеры. Выключено - всегда из камеры"})
@@ -154,7 +152,7 @@ struct ReflectionSettings : ReflectionLimits, config::Section<ReflectionSettings
     // резкий проход идёт отдельной целью (ssrHalfRes - вдвое меньшей) и размывается
     // целиком, с уверенностью; отклонение размытия не больше ssrBlurMax пикселей
     CONFIG_FIELD(float, ssrThickness, 1.0f, {.min = kMinSsrThickness, .max = kMaxSsrThickness, .label = "Толщина, м", .tooltip = "Насколько луч может уйти за поверхность и считаться попавшим (плюс длина шага); много - тянутся тени за предметами, мало - дыры", .format = "%.2f", .sliderMax = 5.0})
-    CONFIG_FIELD(float, ssrRoughness, 0.35f, {.min = 0.0, .max = 1.0, .label = "Порог шероховатости", .tooltip = "Шероховатость GGX, выше которой только куб (лак машин - paintRoughness, мокрое и вода при степени 256 - 0.09, влажный асфальт при лужах - wetRoughness)", .format = "%.2f"})
+    CONFIG_FIELD(float, ssrRoughness, 0.35f, {.min = 0.0, .max = 1.0, .label = "Порог шероховатости", .tooltip = "Шероховатость GGX, выше которой только куб (лак машин - paintRoughness, мокрое и вода - по степени блика, влажный асфальт при лужах - wetRoughness)", .format = "%.2f"})
     CONFIG_FIELD(float, ssrEdge, 0.1f, {.min = 0.0, .max = kMaxSsrEdge, .label = "Угасание у края", .tooltip = "Доля вьюпорта у края, на которой SSR гаснет в куб", .format = "%.2f"})
     CONFIG_FIELD(float, ssrBlur, 0.13f, {.min = 0.0, .max = kMaxSsrBlur, .label = "Размытие", .tooltip = "Множитель размытия SSR конусом лепестка шероховатости на пути луча; у шероховатого размывается всё отражение вместе с краем силуэта, у почти зеркала (лужа, лак) - только цвет; 0 - резко", .format = "%.2f"})
     // На выпуклом кузове SSR на скользящих углах берёт соседние предметы кадра: тонкие светлые полосы

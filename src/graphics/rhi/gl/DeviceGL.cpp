@@ -17,7 +17,7 @@ namespace rhi {
 
 namespace {
 
-// Список собранных вариантов программы сцены при [RENDER] dumpshaders
+// Список собранных вариантов программы сцены при render.dumpShaders
 const char kShaderVariantsFile[] = "shader_variants.txt";
 
 struct SamplerUnit {

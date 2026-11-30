@@ -218,7 +218,8 @@ public:
     const Vector3& GetLodEye() const { return mLodEye; }
     float GetLodProjScale() const { return mLodProjScale; }
 
-    // Терраин в обходе не рисуется (каскады теней без тени терраина)
+    // Терраин в обходе не рисуется (каскады теней без тени терраина). Его сетка построена
+    // под главную камеру: вне её вида она грубая и тень даёт неточную
     void SetTerrainSkipped(bool skipped) { mTerrainSkipped = skipped; }
     bool IsTerrainSkipped() const { return mTerrainSkipped; }
 

@@ -68,7 +68,8 @@ struct SceneViewDesc {
     // Ближняя и дальняя плоскости; 0 - из mParams
     float mNearPlane {};
     float mFarPlane {};
-    // Глаз LOD в мире и наибольший масштаб проекции его вида; nullptr - камера вида
+    // Глаз LOD в мире и наибольший масштаб проекции его вида; nullptr - камера вида.
+    // У теней - главная камера: тень отбрасывает та же модель, что видна на экране
     const Vector3* mLodEye {};
     float mLodProjScale {};
     double mTimePassed {};

@@ -248,7 +248,7 @@ def format_row(job, result, note):
 def main():
     parser = argparse.ArgumentParser(description='Runs the renderer GLSL ES programs through Mali Offline Compiler.')
     parser.add_argument('--variants', action='append', default=[],
-                        help='list of Scene3D variants (shader_variants.txt from the game, [RENDER] dumpshaders=1); default: variants.txt next to the tool')
+                        help='list of Scene3D variants (shader_variants.txt from the game, dumpShaders in config/dev/render.json); default: variants.txt next to the tool')
     parser.add_argument('--raw', nargs='+', metavar='NAME=VALUE', help='compile one Scene3D fragment variant with exactly these defines')
     parser.add_argument('--core', default='Mali-G52', help='target GPU (malioc --list)')
     parser.add_argument('--all-rows', action='store_true', help='print every shader, not only problems and changes')

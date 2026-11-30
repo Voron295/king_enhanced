@@ -64,7 +64,7 @@ inline constexpr float kBeamStartFadeScale = 0.5f;
 inline constexpr float kBeamAttenuation0 = 1.0f;
 inline constexpr float kBeamAttenuation2 = 1.0f;
 
-// Параметры огней машин отложенного освещения (headlights=cones): файл
+// Параметры огней машин отложенного освещения (render.headlightCones): файл
 // config/dev/headlights.json; пишет отладочная панель
 struct HeadlightSettings : config::Section<HeadlightSettings> {
     CONFIG_FIELD(LowBeamSettings, lowBeam, DefaultLowBeam(), {.label = "Ближний свет"})

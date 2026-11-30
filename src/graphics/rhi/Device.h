@@ -5,20 +5,19 @@
 
 namespace rhi {
 
-// Ключ [RENDER] persistent: бэкенд может держать динамические буферы постоянно
-// отображёнными, где драйвер это умеет
+// Настройка render.persistentBuffers не 0: бэкенд может держать динамические буферы
+// постоянно отображёнными, где драйвер это умеет
 inline bool gAllowPersistentBuffers = true;
-// [RENDER] persistent=2: постоянное отображение и на настольном OpenGL (проверка
+// render.persistentBuffers = 2: постоянное отображение и на настольном OpenGL (проверка
 // колец на ПК)
 inline bool gDesktopPersistentBuffers = false;
-// Ключ [RENDER] dumpshaders: собранные варианты программы сцены дописываются в
+// Настройка render.dumpShaders: собранные варианты программы сцены дописываются в
 // shader_variants.txt (для tools/shader_check)
 inline bool gDumpShaderVariants = false;
-// Ключ [RENDER] thread: 0 - бэкенд вызывается напрямую; 1 - команды исполняет поток
-// рендера; 2 - команды записываются и проигрываются в том же потоке (отладка).
-// По умолчанию 1 на Android, иначе 0
+// Настройка render.thread: 0 - бэкенд вызывается напрямую; 1 - команды исполняет поток
+// рендера; 2 - команды записываются и проигрываются в том же потоке (отладка)
 inline uint32 gRenderThread = 0;
-// Ключ [RENDER] cmdlog: число первых кадров, команды которых пишутся в журнал
+// Настройка render.commandLogFrames: число первых кадров, команды которых пишутся в журнал
 // render_commands.log при thread != 0
 inline uint32 gCommandLogFrames = 0;
 
