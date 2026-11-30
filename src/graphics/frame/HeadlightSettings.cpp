@@ -42,26 +42,34 @@ void SanitizePoint(LightPointOffset& point) {
 
 LowBeamSettings HeadlightSettings::DefaultLowBeam() {
     LowBeamSettings low;
-    low.brightness = 482.0f;
-    low.color      = {1.0f, 0.93f, 0.82f};
-    low.range      = 12.0f;
-    low.width      = 61.2f;
-    low.height     = 60.0f;
-    low.tilt       = 5.69f;
-    low.start      = kBeamDefaultStart;
-    low.cutTop     = true;
-    low.cutHeight  = -0.6f;
-    low.rightStep  = true;
+    low.brightness  = 1.0f;
+    low.color       = {1.0f, 0.93f, 0.82f};
+    low.range       = 120.0f;
+    low.falloff     = 30.0f;
+    low.aim         = 20.0f;
+    low.width       = 60.0f;
+    low.height      = 60.0f;
+    low.tilt        = 1.0f;
+    low.hotWidth    = 4.0f;
+    low.hotStrength = 4.0f;
+    low.start       = kBeamDefaultStart;
+    low.cutTop      = true;
+    low.cutHeight   = 2.0f;
+    low.rightStep   = true;
     return low;
 }
 
 BeamSettings HeadlightSettings::DefaultHighBeam() {
     BeamSettings high = DefaultLowBeam();
-    high.brightness   = 2073.0f;
-    high.range        = 60.0f;
-    high.width        = 59.9f;
-    high.height       = 40.3f;
-    high.tilt         = 10.0f;
+    high.brightness   = 20.0f;
+    high.range        = 250.0f;
+    high.falloff      = 70.0f;
+    high.aim          = 90.0f;
+    high.width        = 25.0f;
+    high.height       = 40.0f;
+    high.tilt         = 0.6f;
+    high.hotWidth     = 2.5f;
+    high.hotStrength  = 8.0f;
     return high;
 }
 
