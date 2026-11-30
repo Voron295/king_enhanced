@@ -85,7 +85,7 @@ enum class BlockType : int {
     CullGroup       = 19, // 26 (группа с предвычисленной bounding-сферой)
     SpriteLod       = 20, // 31 (спрайт с выбором маски по дальности)
     Lamp            = 21, // 33
-    Collision       = 22, // 34
+    GlowingDots     = 22, // 34
     Env             = 23, // 39
     Generator       = 24  // 40
 };

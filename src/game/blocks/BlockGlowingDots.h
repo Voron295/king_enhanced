@@ -3,7 +3,7 @@
 #include "graphics/scene3d/ColorVertex.h"
 #include "graphics/scene3d/MaterialDesc.h"
 
-// Облако светящихся точек (файловый тип 34): массив Vector3+Color
+// Облако светящихся точек (файловый тип 34, внутренний 22): массив Vector3+Color
 class BlockGlowingDots : public BlockBase {
 public:
     int32 mVerticesCount;

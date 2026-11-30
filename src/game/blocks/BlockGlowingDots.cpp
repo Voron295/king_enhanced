@@ -5,12 +5,10 @@
 #include "io/GameFile.h"
 
 BlockGlowingDots::BlockGlowingDots(const char* name)
-    : BlockBase(name, BlockType::Glow) {
-    mVerticesCount = 0;
-    mVertices      = nullptr;
-
-    mMaterial.mEmissive = true;
-    mMaterial.mDepth    = scene3d::DepthMode::TestWrite;
+    : BlockBase(name, BlockType::GlowingDots) {
+    mVerticesCount   = 0;
+    mVertices        = nullptr;
+    mMaterial.mDepth = scene3d::DepthMode::TestWrite;
 }
 
 BlockGlowingDots::~BlockGlowingDots() {
@@ -37,7 +35,9 @@ int BlockGlowingDots::ReadFromFile(FILE* f, void* data1, void* data2) {
 
 // 0x5FA960
 int BlockGlowingDots::Render(int renderFlags, Renderer* renderer) {
-    UpdateBoundingSphere();
+    if (renderFlags & (kDrawDepthOnly | kDrawNoEffects)) {
+        return 0;
+    }
 
     if (!renderer->IsPointVisible(&mPos)) {
         return 0;
