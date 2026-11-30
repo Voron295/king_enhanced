@@ -195,11 +195,16 @@ void EnvProbeLights::CollectVehicles(bool includeViewer) {
         const int32 count = vehicle->GatherLights(vehicle->mHeadlightMode, lights);
         for (int32 i = 0; i < count && mVehicles.size() < kMaxSources; ++i) {
             const VehicleLight& light = lights[i];
-            const float* color        = setup.stop.color.data();
-            float share               = kStopShare;
-            float inner               = kTailInner;
-            float outer               = kTailOuter;
-            float back                = kTailBackShare;
+            // При дальнем свете у фары два луча в одной точке: отражению фары хватает дальнего
+            if (light.mKind == VehicleLight::Kind::LowBeam &&
+                std::any_of(lights, lights + count, [&](const VehicleLight& other) { return other.mKind == VehicleLight::Kind::HighBeam && other.mSlot == light.mSlot; })) {
+                continue;
+            }
+            const float* color = setup.stop.color.data();
+            float share        = kStopShare;
+            float inner        = kTailInner;
+            float outer        = kTailOuter;
+            float back         = kTailBackShare;
             if (light.mKind == VehicleLight::Kind::LowBeam || light.mKind == VehicleLight::Kind::HighBeam) {
                 color = light.mKind == VehicleLight::Kind::HighBeam ? setup.highBeam.color.data() : setup.lowBeam.color.data();
                 share = kHeadlightShare;

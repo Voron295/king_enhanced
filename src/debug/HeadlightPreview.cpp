@@ -358,7 +358,8 @@ void HeadlightPreview::Draw(Vehicle* vehicle, uint32 slot, BeamPreviewMode mode,
             const bool stop = light.mKind == VehicleLight::Kind::Stop;
             DrawPoint(light.mPosition, light.mDirection.Normalized(), light.mRight, light.mUp);
             DebugDrawSphere(light.mPosition, stop ? setup.stop.range : setup.reverse.range, stop ? kColorStop : kColorReverse);
-        } else {
+        } else if ((light.mKind == VehicleLight::Kind::HighBeam) == high) {
+            // Превью показывает луч выбранного режима; ближний под дальним не рисуется
             DrawBeam(light, shape, beamCount == 0);
             beams[beamCount++] = light;
         }
