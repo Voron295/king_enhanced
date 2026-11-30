@@ -10,6 +10,8 @@ struct BeamShape {
     float mIntensity {};
     float mColor[3] {};
     float mRange {};
+    // Второй член знаменателя затухания: 1 / (1 + mAttenuation2 d^2)
+    float mAttenuation2 {};
     // Начало света вдоль оси и участок нарастания за ним
     float mStart {};
     float mStartFade {};

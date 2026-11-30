@@ -40,6 +40,7 @@ BeamShape MakeShape(const BeamSettings& beam, float cutoff, float softness, floa
         s.mColor[i] = beam.color[i];
     }
     s.mRange           = beam.range;
+    s.mAttenuation2    = kBeamAttenuation2 / (beam.falloff * beam.falloff);
     s.mStart           = beam.start;
     s.mStartFade       = sqrtf(s.mStart * kBeamStartFadeScale);
     s.mWrap            = kBeamWrap;
@@ -101,5 +102,5 @@ float BeamShape::Falloff(float dist) const {
     }
     const float ratio  = dist / mRange;
     const float window = std::clamp(1.0f - ratio * ratio * ratio * ratio, 0.0f, 1.0f);
-    return window * window / (kBeamAttenuation0 + kBeamAttenuation2 * dist * dist);
+    return window * window / (kBeamAttenuation0 + mAttenuation2 * dist * dist);
 }
