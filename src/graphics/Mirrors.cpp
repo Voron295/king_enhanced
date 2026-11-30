@@ -36,6 +36,12 @@ int Mirrors::ProcessEvents(void* controllerData) {
 }
 
 void Mirrors::ProcessRender() {
+    //Если камера в салоне смотрит практически прямо, то просто не расчитываем и 
+    //не рисуем зеркала, чтобы они не мерцали при игре в формате 16x9
+    if (abs(gCabViewAngle) < 0.2) {
+        return;
+    }
+	
     MirrorFrame frame;
     if (!PrepareView(&frame)) {
         return;
