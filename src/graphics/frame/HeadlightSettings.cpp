@@ -15,13 +15,15 @@ void SanitizeColor(LightColor& color) {
 void SanitizeBeam(BeamSettings& beam) {
     beam.brightness = std::clamp(beam.brightness, 0.0f, 1000000.0f);
     SanitizeColor(beam.color);
-    beam.range   = std::clamp(beam.range, 5.0f, 1000.0f);
-    beam.falloff = std::clamp(beam.falloff, 0.1f, 1000.0f);
-    beam.aim     = std::clamp(beam.aim, 0.0f, beam.range);
-    beam.width   = std::clamp(beam.width, 1.0f, 80.0f);
-    beam.height  = std::clamp(beam.height, 1.0f, 60.0f);
-    beam.tilt    = std::clamp(beam.tilt, -10.0f, 20.0f);
-    beam.start   = std::clamp(beam.start, 0.0f, beam.range * 0.5f);
+    beam.range       = std::clamp(beam.range, 5.0f, 1000.0f);
+    beam.falloff     = std::clamp(beam.falloff, 0.1f, 1000.0f);
+    beam.aim         = std::clamp(beam.aim, 0.0f, beam.range);
+    beam.hotWidth    = std::clamp(beam.hotWidth, 0.1f, 20.0f);
+    beam.hotStrength = std::clamp(beam.hotStrength, 1.0f, 1000.0f);
+    beam.width       = std::clamp(beam.width, 1.0f, 80.0f);
+    beam.height      = std::clamp(beam.height, 1.0f, 60.0f);
+    beam.tilt        = std::clamp(beam.tilt, -10.0f, 20.0f);
+    beam.start       = std::clamp(beam.start, 0.0f, beam.range * 0.5f);
 }
 
 void SanitizeTail(TailLightSettings& tail) {

@@ -19,10 +19,7 @@ constexpr float kUncutSoftnessShare = 1.0f / 3.0f;
 constexpr float kCutSoftness    = 1.15f;
 constexpr float kRightStepRaise = 1.5f;
 constexpr float kRightStepWidth = 7.4f;
-// Горячая полоса: полуширина в градусах и во сколько раз она ярче остального луча
-constexpr float kHotWidth    = 1.5f;
-constexpr float kHotStrength = 20.0f;
-constexpr float kBeamWrap    = 0.5f;
+constexpr float kBeamWrap       = 0.5f;
 
 float TanDeg(float degrees) {
     return tanf(degrees * kDegToRad);
@@ -58,8 +55,8 @@ BeamShape MakeShape(const BeamSettings& beam, float cutoff, float softness, floa
     s.mAim          = beam.aim > 0.0f ? beam.aim : kBeamAimShare * beam.range;
     const float aim = -atanf(kBeamAimHeight / s.mAim) * kRadToDeg;
     s.mHotPosition  = TanDeg(std::min(aim, cutoff - softness));
-    s.mHotWidth     = TanDeg(kHotWidth);
-    s.mOutsideHot   = 1.0f / kHotStrength;
+    s.mHotWidth     = TanDeg(beam.hotWidth);
+    s.mOutsideHot   = 1.0f / beam.hotStrength;
     return s;
 }
 
