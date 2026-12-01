@@ -27,6 +27,7 @@ public:
 
     void OnPresent();
     bool OnSimPass(uint32 tick, bool fixed);
+    void OnDrawnFrame(double alpha);
     void OnFixedStepFrame() { mGameFrameRan = true; }
     void OnColorClear(const char* kind, int32 left, int32 top, int32 right, int32 bottom, uint32 color);
     bool OnWarpMouse(float x, float y);

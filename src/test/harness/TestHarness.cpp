@@ -150,6 +150,11 @@ void TestHarness::Start() {
     const char* fps  = getenv("KING_HARNESS_FPS");
     mFps             = fps && atoi(fps) > 0 ? static_cast<uint32>(atoi(fps)) : kScenarioFps;
     mClock.SetFrameRate(mFps);
+    if (const char* const replay = getenv("KING_HARNESS_DTFILE")) {
+        if (!mClock.LoadReplay(replay)) {
+            fprintf(mLog, "dtfile %s not found\n", replay);
+        }
+    }
     mStepDone.assign(mScenario.GetSteps().size(), false);
     if (getenv("KING_HARNESS_SIMLOG")) {
         mSimLog = fopen((mOutDir + "/sim.log").c_str(), "w");
@@ -245,6 +250,19 @@ void TestHarness::LogSimPass(uint32 tick) {
     fprintf(mSimLog, "p %u t %.5f pos %.4f %.4f %.4f rand %08x hash %016llx\n", tick, gTheGame->mTimePassed, pos.x, pos.y, pos.z, KingRandState(), static_cast<unsigned long long>(hash));
 }
 
+// Строка sim.log на кадр с фиксированным шагом: время часов, доля шага и позиция, в которой кадр нарисовал
+// машину игрока
+void TestHarness::OnDrawnFrame(double alpha) {
+    if (!mSimLog || !gTheGame || !mGameStart) {
+        return;
+    }
+    Vector3 pos {};
+    if (gViewerInstance && gViewerInstance->mAttachedVehicle) {
+        pos = gViewerInstance->mAttachedVehicle->GetDrawnPose().pos;
+    }
+    fprintf(mSimLog, "f %u clock %.5f alpha %.4f pos %.4f %.4f %.4f cam %.4f %.4f %.4f\n", mFrame - mGameStart, static_cast<double>(mClock.Read()) * 1e-9, alpha, pos.x, pos.y, pos.z, gCameraMatrix.pos.x, gCameraMatrix.pos.y, gCameraMatrix.pos.z);
+}
+
 uint32 TestHarness::GetGameFrame() const {
     return mGameStart ? mFrame - mGameStart : 0;
 }
@@ -280,6 +298,7 @@ void TestHarness::OnPresent() {
     }
     if (mGameStart == 0 && rhi::gFrameCounters.mDraws3D > 0) {
         mGameStart = mFrame;
+        mClock.StartReplay(mFrame);
         if (mLog) {
             fprintf(mLog, "game start at frame %u\n", mFrame);
         }
@@ -518,6 +537,12 @@ void TestHarness::RunStep(const ScenarioStep& step) {
         const bool ok = gGraphicsDevice.ToggleFullscreen();
         if (mLog) {
             fprintf(mLog, "togglefs %d at %u\n", ok ? 1 : 0, mFrame);
+        }
+    } else if (command == "fixedstep") {
+        // Флажок фиксированного шага посреди прогона, как переключение на вкладке "Геймплей"
+        gSimulationSettings.fixedStep = atoi(arg) != 0;
+        if (mLog) {
+            fprintf(mLog, "fixedstep %d at %u\n", gSimulationSettings.fixedStep ? 1 : 0, mFrame);
         }
     } else if (command == "quit") {
         Quit();

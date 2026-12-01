@@ -27,6 +27,8 @@ void OnPresent();
 bool OnSimPass(uint32 tick, bool fixed);
 // Кадр игры с фиксированным шагом (с проходами или без)
 void OnFixedStepFrame();
+// Кадр с фиксированным шагом нарисован: alpha - доля шага, на которую мир отстаёт от последнего прохода
+void OnDrawnFrame(double alpha);
 
 // Слой imgui рисуется в кадр игры до снимка, а не в окно (KING_HARNESS_UI)
 bool DrawsUiInFrame();

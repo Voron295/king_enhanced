@@ -1498,6 +1498,9 @@ void GameBase::RunFixedStepFrame() {
     // после всех видов кадра (кабина, зеркала)
     gPoseInterpolation.Apply(this, mSimStep.GetAlpha());
     DrawDeferredFrame();
+#ifdef KING_TEST_HARNESS
+    harness::OnDrawnFrame(mSimStep.GetAlpha());
+#endif
     mGlobalRate = simRate;
 }
 

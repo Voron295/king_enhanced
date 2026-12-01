@@ -43,6 +43,12 @@ void OnFixedStepFrame() {
     TestHarness::Get().OnFixedStepFrame();
 }
 
+void OnDrawnFrame(double alpha) {
+    if (TestHarness::Get().IsActive()) {
+        TestHarness::Get().OnDrawnFrame(alpha);
+    }
+}
+
 bool DrawsUiInFrame() {
     return TestHarness::Get().IsActive() && TestHarness::Get().DrawsUiInFrame();
 }

@@ -1,6 +1,7 @@
 #include "test/harness/VirtualClock.h"
 
 #include <SDL3/SDL.h>
+#include <cstdio>
 
 namespace {
 
@@ -17,6 +18,29 @@ void VirtualClock::SetFrame(uint32 frame) {
 
 void VirtualClock::SetFrameRate(uint32 fps) {
     mFrameNs = fps ? kFrequency / fps : kDefaultFrameNs;
+}
+
+bool VirtualClock::LoadReplay(const std::string& path) {
+    FILE* const file = fopen(path.c_str(), "r");
+    if (!file) {
+        return false;
+    }
+    mReplayStarts.assign(1, 0);
+    double seconds = 0.0;
+    while (fscanf(file, "%lf", &seconds) == 1) {
+        mReplayStarts.push_back(mReplayStarts.back() + static_cast<uint64>(seconds * static_cast<double>(kFrequency)));
+    }
+    fclose(file);
+    return mReplayStarts.size() > 1;
+}
+
+void VirtualClock::StartReplay(uint32 frame) {
+    if (mReplayStarts.empty()) {
+        return;
+    }
+    mReplaying   = true;
+    mReplayFrame = frame;
+    mReplayBase  = kStartNs + static_cast<uint64>(frame) * mFrameNs;
 }
 
 platform::ClockTrack VirtualClock::SetTrack(platform::ClockTrack track) {
@@ -42,7 +66,12 @@ uint64 VirtualClock::Read() {
         const uint64 freq    = SDL_GetPerformanceFrequency();
         return mRealBase + elapsed / freq * kFrequency + elapsed % freq * kFrequency / freq;
     }
-    const uint64 base = kStartNs + static_cast<uint64>(mFrame.load()) * mFrameNs;
+    uint64 base = kStartNs + static_cast<uint64>(mFrame.load()) * mFrameNs;
+    if (mReplaying && mFrame.load() >= mReplayFrame) {
+        const size_t index = mFrame.load() - mReplayFrame;
+        const size_t last  = mReplayStarts.size() - 1;
+        base               = mReplayBase + (index <= last ? mReplayStarts[index] : mReplayStarts[last] + (index - last) * mFrameNs);
+    }
     const uint64 self = SDL_GetCurrentThreadID();
     uint64 expected   = 0;
     mMainThread.compare_exchange_strong(expected, self);
