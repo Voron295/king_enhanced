@@ -72,7 +72,6 @@ struct WindowState {
     int32 mReflectionLevel = 3;
     bool mSsr              = true;
     bool mPaint            = true;
-    bool mTunnelLamps      = true;
     // Проценты от шкалы оригинала
     int32 mDetail  = 55;
     int32 mQuality = 55;
@@ -164,17 +163,17 @@ void InitState(WindowState& state, Place place, const DisplayLabels& labels) {
     if (!state.mMonitors.empty()) {
         FillModes(state, gDisplaySettings.frameSize, gDisplaySettings.width, gDisplaySettings.height);
     }
-    state.mWindowed        = gGraphicsDevice.IsWindowed();
-    state.mVsync           = gDisplaySettings.vsync;
-    state.mDeferred        = gGraphicsQuality.lighting == DisplaySettings::Lighting::Deferred;
-    state.mNoLod           = gDisplaySettings.noLod;
-    state.mShadowLevel     = GetShadowLevel();
-    state.mReflectionLevel = GetReflectionLevel();
-    state.mSsr             = gReflectionUserSettings.ssr;
-    state.mPaint           = gReflectionUserSettings.paint;
-    state.mGameplay        = GameplayValues::Current();
-    state.mInterface       = ReadInterfaceValues(gHudSettings);
-    state.mTunnelLamps     = gGraphicsQuality.tunnelLamps;
+    state.mWindowed             = gGraphicsDevice.IsWindowed();
+    state.mVsync                = gDisplaySettings.vsync;
+    state.mDeferred             = gGraphicsQuality.lighting == DisplaySettings::Lighting::Deferred;
+    state.mNoLod                = gDisplaySettings.noLod;
+    state.mShadowLevel          = GetShadowLevel();
+    state.mReflectionLevel      = GetReflectionLevel();
+    state.mSsr                  = gReflectionUserSettings.ssr;
+    state.mPaint                = gReflectionUserSettings.paint;
+    state.mGameplay             = GameplayValues::Current();
+    state.mInterface            = ReadInterfaceValues(gHudSettings);
+    state.mLighting.tunnelLamps = gGraphicsQuality.tunnelLamps;
     if (gMenuGraphics) {
         state.mDetail  = OriginalToPercent(gMenuGraphics->GetDetailLevel());
         state.mQuality = OriginalToPercent(gMenuGraphics->GetGraphicsQuality());
@@ -307,9 +306,6 @@ void DrawGraphicsTab(float width) {
         ImGui::SetNextItemWidth(comboWidth);
         if (DisplayCombo("##reflections", state.mLevelItems, state.mReflectionLevel)) {
             sPending.mReflections = true;
-        }
-        if (ShadowCheckbox(labels.mTunnelLamps, "##tunnellamps", &state.mTunnelLamps, labels.mTunnelLampsTip)) {
-            sPending.mSaveDisplay = true;
         }
     }
 
@@ -514,7 +510,7 @@ void ApplyGraphicsSettingsChanges() {
         gDisplaySettings.vsync       = state.mVsync;
         gDisplaySettings.noLod       = state.mNoLod;
         gGraphicsQuality.lighting    = state.mDeferred ? DisplaySettings::Lighting::Deferred : DisplaySettings::Lighting::Forward;
-        gGraphicsQuality.tunnelLamps = state.mTunnelLamps;
+        gGraphicsQuality.tunnelLamps = state.mLighting.tunnelLamps;
     }
     if (pending.mShadows) {
         ApplyShadowLevel(state.mShadowLevel);

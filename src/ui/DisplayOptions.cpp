@@ -380,11 +380,29 @@ float InterfaceOptionsWidth(const DisplayLabels& labels, float sliderWidth) {
 }
 
 float LightingOptionsWidth(const DisplayLabels& labels) {
-    return 0.0f;
+    return CheckboxWidth(labels.mTunnelLamps);
 }
 
 bool DrawLightingOptions(const DisplayLabels& labels, LightingValues& values, bool deferred, float width, void (*text)(const char*)) {
-    return false;
+    const float startX = ImGui::GetCursorPosX();
+    bool changed       = false;
+    // Подпись флажка рисует text: у текста флажка imgui тени нет
+    const auto row = [&](const char* id, bool& value, const char* label, const char* tip) {
+        ImGui::SetCursorPosX(startX);
+        if (ImGui::Checkbox(id, &value)) {
+            changed = true;
+        }
+        ItemTooltip(tip);
+        ImGui::SameLine(0.0f, ImGui::GetStyle().ItemInnerSpacing.x);
+        ImGui::AlignTextToFramePadding();
+        text(label);
+        ItemTooltip(tip);
+    };
+    // Пункт действует только при улучшенной графике
+    if (deferred) {
+        row("##tunnelLamps", values.tunnelLamps, labels.mTunnelLamps, labels.mTunnelLampsTip);
+    }
+    return changed;
 }
 
 bool DrawInterfaceOptions(const DisplayLabels& labels, InterfaceValues& values, double sideScaleMax, double bottomScaleMax, float width, void (*text)(const char*)) {
