@@ -52,12 +52,13 @@ bool FrameRenderer::Init(rhi::Device* device) {
     }
 
     rhi::SamplerDesc sampler;
-    sampler.mAddress = rhi::Address::Clamp;
-    mSamplerLinear   = mDevice->CreateSampler(sampler);
-    sampler.mMin     = rhi::Filter::Point;
-    sampler.mMag     = rhi::Filter::Point;
-    sampler.mMip     = rhi::Filter::Point;
-    mSamplerPoint    = mDevice->CreateSampler(sampler);
+    sampler.mAddressU = rhi::Address::Clamp;
+    sampler.mAddressV = rhi::Address::Clamp;
+    mSamplerLinear    = mDevice->CreateSampler(sampler);
+    sampler.mMin      = rhi::Filter::Point;
+    sampler.mMag      = rhi::Filter::Point;
+    sampler.mMip      = rhi::Filter::Point;
+    mSamplerPoint     = mDevice->CreateSampler(sampler);
 
     rhi::BufferDesc buffer;
     buffer.mUsage     = rhi::BufferUsage::Dynamic;

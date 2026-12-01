@@ -54,6 +54,7 @@
 #include "ui/GraphicsSettingsWindow.h"
 #include "ui/ScreenSprite.h"
 #include "ui/hud/HudDraw.h"
+#include "ui/hud/HudLayout.h"
 #include "ui/hud/Map.h"
 #include "ui/menu/MainMenu.h"
 #include "ui/menu/MenuControls.h"
@@ -310,7 +311,7 @@ static void DrawFpsCounter(GameApp* app) {
     }
     char text[32];
     sprintf(text, "%d fps", shown);
-    DrawMenuText(app->mRootScreen->pGraphicsData, 8, 60, app->mMenuFont, text, 7, 0);
+    DrawMenuText(app->mRootScreen->pGraphicsData, 8, GetTopOverlayTop() + 10, app->mMenuFont, text, 7, 0);
 }
 
 // 0x5E1C90 - отладочный оверлей таймингов (truck.ini [RENDER] statistic) и покадровая съёмка в .\F7DIR
@@ -483,7 +484,10 @@ void GameApp::DrawFrame() {
         mRootScreen->SetupViewport();
         mRootScreen->ClearDevice(mClearMode);
         gClearTime = static_cast<float>(GameTimeMs() - frameStart);
-        ProcessGamepad();
+        // Перерисовка не двигает игру, и ввод игрока в ней не читается
+        if (!gTheGame || !gTheGame->mRedrawOnly) {
+            ProcessGamepad();
+        }
 
         if (gConsoleEnabled) {
             gStateDumpFile.WriteString("BEGIN EXECUTE\n");
@@ -520,6 +524,10 @@ void GameApp::DrawFrame() {
     // Насос ввода и курсор; без игрового экрана пропускается всё, включая курсор
     if (mInputScreen) {
         ProcessInputEvents();
+    }
+    DrawHudAfterInput();
+    WriteRequestedPhoto();
+    if (mInputScreen) {
         DrawCursor();
     }
 
@@ -892,6 +900,14 @@ void GameApp::MakeScreenshot(ControllerData* event) {
     if (sound) {
         sound->Play(1.0f, 1.0f);
     }
+    mPhotoRequested = true;
+}
+
+void GameApp::WriteRequestedPhoto() {
+    if (!mPhotoRequested) {
+        return;
+    }
+    mPhotoRequested = false;
     FilePath::MakeDirectory(kScreenshotDirectory);
     if (gScreenshotCounter < 0) {
         gScreenshotCounter = 0;

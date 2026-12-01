@@ -1,6 +1,8 @@
 #include "game/vehicle/Vehicle.h"
 
+#include "core/GameClock.h"
 #include "core/KingRand.h"
+#include "game/ai/Player.h"
 #include "game/blocks/BlockContainer.h"
 #include "game/core/GameBase.h"
 #include "game/core/TheGame.h"
@@ -18,6 +20,16 @@
 #include <cmath>
 
 namespace {
+
+// Дым шин идёт, пока машина отрисована или была отрисована не раньше этого, с: вдали, за кадром
+// и за дальностью прорисовки клубы остались бы на дороге без машины
+constexpr double kDrawnGrace = 0.5;
+
+// Машина без флага "ближний режим" едет по позе без расчёта колёс: контакты и флаги скольжения
+// остались от последнего кадра расчёта и дымили бы на месте, пока машина уезжает
+bool WheelsAreSimulated(const Vehicle& veh) {
+    return veh.mPlayerId == gPlayersPool.end() || (GetPlayerFlags(veh.mPlayerId) & AI_Player::kFlagVrDriven) != 0;
+}
 
 double RandomCentered() {
     return VisualRand() * static_cast<double>(kKingRandScale) - 0.5;
@@ -124,7 +136,9 @@ void EmitFireSmoke(Vehicle* veh) {
             pos.z = bodyMin.z;
         }
         pos = box->mPosMatrixA.TransformPoint(box->mBodyMatrixInv.TransformPoint(pos));
-        EmitDamageSmoke(&pos, &velocity, density, 1);
+        if (FireEmitChance()) {
+            EmitDamageSmoke(&pos, &velocity, density, 1);
+        }
     } while (--count);
 }
 
@@ -171,7 +185,9 @@ void Vehicle::EmitParticles() {
         EmitFireSmoke(this);
     }
     const int32 flags = mNetVehIn.mFlags;
-    if (flags & (NetVehIn::kFlagWheelVapor | NetVehIn::kFlagWheelVaporStrong)) {
+    if (mCarData && TyreSmoke::IsOn()) {
+        mTyreSmoke.Emit(*mCarData, WheelsAreSimulated(*this) && GetGameTickCount() - mDrawnTime <= kDrawnGrace);
+    } else if (flags & (NetVehIn::kFlagWheelVapor | NetVehIn::kFlagWheelVaporStrong)) {
         const float scale       = (flags & NetVehIn::kFlagWheelVaporStrong) ? 2.0f : 0.5f;
         const Vector3 wheelDrop = gWorldUp * td.mWheelRadius;
         Vector3 left            = body.TransformPoint(td.mRs[0] - wheelDrop);

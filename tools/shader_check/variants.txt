@@ -1,5 +1,5 @@
 # Варианты пиксельной стадии Scene3D для проверки по умолчанию: формат строк
-# shader_variants.txt, который пишет игра при [RENDER] dumpshaders=1
+# shader_variants.txt, который пишет игра при dumpShaders в config/dev/render.json
 # Первые строки сняты с игры на телефоне (Mali-G52) 21.10, остальные - типичные сочетания
 STAGES=0
 STAGES=0 SPECULAR=1

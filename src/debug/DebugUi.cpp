@@ -13,6 +13,7 @@
 #include "third_party/imgui/imgui_impl_sdl3.h"
 #include "ui/EmbeddedFonts.h"
 #include "ui/GraphicsSettingsWindow.h"
+#include "ui/hud/HudLayout.h"
 
 #include <SDL3/SDL_events.h>
 #include <SDL3/SDL_video.h>
@@ -146,7 +147,12 @@ void DrawRenderStats() {
     ImFont* const font           = sStatsFontSmall;
     const ImGuiWindowFlags flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings |
                                    ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav;
-    ImGui::SetNextWindowPos(ImVec2(8.0f, io.DisplaySize.y * 0.09f));
+    float top            = io.DisplaySize.y * 0.09f;
+    const int32 barShift = GetTopOverlayTop() - kTopBarHeight;
+    if (barShift != 0 && gDHeight > 0 && io.DisplayFramebufferScale.y > 0.0f) {
+        top += static_cast<float>(barShift) * static_cast<float>(gFrameViewHeight) / static_cast<float>(gDHeight) / io.DisplayFramebufferScale.y;
+    }
+    ImGui::SetNextWindowPos(ImVec2(8.0f, top));
     ImGui::SetNextWindowBgAlpha(0.45f);
     if (font) {
         ImGui::PushFont(font);

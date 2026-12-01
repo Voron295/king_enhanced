@@ -15,4 +15,6 @@ public:
 
     EngineTask(GameBase* game, int engineTaskId);
     void Process() override; // 0x5DE3A0
+    // Отрисовка стадии 20: главный вид со светом, тенями и отражениями
+    static void DrawRoomStage(GameBase* game);
 };

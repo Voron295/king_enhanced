@@ -4,7 +4,7 @@
 #include "game/core/CabChan.h"
 #include "game/core/ScreenElement.h"
 #include "game/core/TheGame.h"
-#include "graphics/DisplayState.h"
+#include "game/tasks/viewer/Viewer.h"
 #include "graphics/GfxSurface.h"
 #include "graphics/MirrorObj.h"
 #include "net/NetSession.h"
@@ -31,9 +31,8 @@
 
 namespace {
 
-// Снимок под паузой - кадр старого размера со старой раскладкой HUD: один кадр
-// мир и HUD рисуются без паузы, после него пауза открывается заново со снимком
-// нового кадра. Мир за этот кадр делает один шаг
+// Снимок под паузой - кадр со старой раскладкой HUD: один кадр мир и HUD рисуются
+// без паузы и без шага мира, после него пауза возвращается со снимком нового кадра
 bool sRetakePauseShot = false;
 
 // Экраны, доходившие до правого и нижнего края кадра, идут за краем. Корень и
@@ -49,6 +48,21 @@ void FitScreensToFrame(int32 oldWidth, int32 oldHeight) {
         const Rect rect = e->GetWinRect();
         if (rect.right == oldWidth && rect.bottom == oldHeight) {
             e->InitGraphicsRect(Rect {rect.left, rect.top, width, height});
+        }
+    }
+}
+
+// 3D-вид заезда и кабины - под полосой приборов, не дожидаясь задач заезда: по первому
+// кадру после смены снимается снимок паузы
+void FitRaceView() {
+    const Rect view = {0, GetTopBarBottom(), gGameApp.mWidth, gGameApp.mHeight};
+    for (ScreenElement* const e : std::initializer_list<ScreenElement*> {gTheGame, gCabChan}) {
+        if (!e) {
+            continue;
+        }
+        const Rect rect = e->GetWinRect();
+        if (rect.left != view.left || rect.top != view.top || rect.right != view.right || rect.bottom != view.bottom) {
+            e->InitGraphicsRect(view);
         }
     }
 }
@@ -96,7 +110,7 @@ RaceLayout CaptureRaceLayout() {
     layout.mSideY       = gSideBarOffsetY;
     layout.mFrameWidth  = gGameApp.mWidth;
     layout.mFrameHeight = gGameApp.mHeight;
-    layout.mWideScreen  = GetWideScreenFactor();
+    layout.mWideScreen  = GetRaceViewWideScreenFactor();
     return layout;
 }
 
@@ -106,6 +120,7 @@ void ResizeRaceFrame(const RaceLayout& before, int32 width, int32 height) {
         FitScreensToFrame(before.mFrameWidth, before.mFrameHeight);
     }
     LayoutSideBars();
+    FitRaceView();
     const RaceLayout after = CaptureRaceLayout();
 
     // Меню собраны при входе в заезд по раскладке того кадра
@@ -136,11 +151,18 @@ void ResizeRaceFrame(const RaceLayout& before, int32 width, int32 height) {
     if (gCabChan) {
         gCabChan->UpdateWideScreen(before.mWideScreen);
     }
-    if (pause && gPauseScreenshot && !gNetSession.mIsOn && (pause->bFlags & ScreenElement::kScreenVisible)) {
+    if (gTheGame && gTheGame->mCurrentRoom && gViewerInstance) {
+        UpdateRoomViewScale(gTheGame);
+    }
+    // Под клавишной паузой 3D-вида в кадре нет, снимать нечего
+    if (pause && gPauseScreenshot && !gNetSession.mIsOn && gGameApp.mGamePause == 0 && (pause->bFlags & ScreenElement::kScreenVisible)) {
         delete gPauseScreenshot;
         gPauseScreenshot = nullptr;
         pause->SetActive();
         gTheGame->bFlags |= ScreenElement::kScreenShown;
+        gTheGame->mRedrawOnly = true;
+        // Карта и верхнее зеркало рисуются, только пока ввод принадлежит игре
+        gGameApp.SetInputScreen(gTheGame);
         sRetakePauseShot = true;
     }
     if (before.mFrameWidth > 0 && before.mFrameHeight > 0) {
@@ -154,7 +176,15 @@ void CompleteRaceFrameResize() {
         return;
     }
     sRetakePauseShot = false;
-    if (gTheGame && gTheGame->mMenuInGamePause) {
-        gTheGame->mMenuInGamePause->Preload();
+    if (!gTheGame) {
+        return;
+    }
+    gTheGame->mRedrawOnly = false;
+    if (MenuInGamePause* const pause = gTheGame->mMenuInGamePause) {
+        DoScreenshot(&gPauseScreenshot);
+        pause->ScreenElement::Preload();
+        // Экраны этого кадра уже нарисованы без меню: без него кадр мелькнул бы при показе
+        pause->SetupViewport();
+        pause->ProcessRender();
     }
 }

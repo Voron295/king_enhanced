@@ -11,7 +11,8 @@ class GpuImage;
 struct RenderSurface;
 
 // Вершина 2D: позиция в координатах устройства, текстурные координаты, цвет и
-// границы выборки из текстуры
+// границы выборки из текстуры. У толстого отрезка в mU, mV - точка от его середины, в
+// mMinU, mMinV - половина длины и радиус
 struct CanvasVertex {
     float mX {};
     float mY {};
@@ -36,7 +37,8 @@ struct CanvasPoint {
 // Очередь 2D-рисования. Подряд идущие элементы с одним состоянием уходят одной
 // отрисовкой; порядок элементов не меняется, поэтому перекрытия и смешивание те
 // же, что при рисовании по одному. Владелец кадра сбрасывает очередь перед любой
-// своей работой с видеокартой
+// своей работой с видеокартой. Граница вывода
+// DrawClipTop действует на FillRect, DrawImage и DrawLines, но не на DrawThickLines
 class Canvas {
 public:
     bool Init(rhi::Device* device, CanvasHost* host, CanvasImageSource* images);
@@ -54,6 +56,8 @@ public:
     void DrawTexture(rhi::Texture texture, uint32 width, uint32 height, const RectF& dst, const Rect& src);
     // Отрезки по парам концов; концы - центры пикселей, оба включаются
     void DrawLines(std::span<const CanvasPoint> ends, uint32 argb, bool blend);
+    // Отрезки по парам концов толщиной width пикселей, концы круглые, край сглажен
+    void DrawThickLines(std::span<const CanvasPoint> ends, float width, uint32 argb);
 
     void Flush();
     bool HasPending() const { return !mBatches.empty(); }
@@ -67,6 +71,7 @@ private:
         Textured,
         Colored,
         Lines,
+        ThickLines,
     };
 
     enum class Blend : uint8 {
@@ -76,7 +81,7 @@ private:
         Alpha,
     };
 
-    static constexpr uint32 kKindCount  = 3;
+    static constexpr uint32 kKindCount  = 4;
     static constexpr uint32 kBlendCount = 3;
     // Вершин в очереди между сбросами; квадов - вчетверо меньше
     static constexpr uint32 kMaxVertices = 16384;
@@ -94,8 +99,9 @@ private:
     };
 
     CanvasVertex MakeVertex(float x, float y, float u, float v, uint32 argb) const;
-    // Квад текстуры width x height; при scaled выборка не выходит за полтекселя внутрь края куска
-    void PutTexturedQuad(CanvasVertex* out, const RectF& dst, const Rect& src, float width, float height, uint32 argb, bool scaled) const;
+    // Квад текстуры width x height; srcTop - верх куска с учётом обрезки по границе вывода. При
+    // scaled выборка не выходит за полтекселя внутрь края куска
+    void PutTexturedQuad(CanvasVertex* out, const RectF& dst, const Rect& src, float srcTop, float width, float height, uint32 argb, bool scaled) const;
     // Место под count вершин в пакете с этим состоянием
     CanvasVertex* Append(Kind kind, Blend blend, bool smooth, rhi::Texture texture, uint32 count);
     rhi::Pipeline GetPipeline(Kind kind, Blend blend);
@@ -106,6 +112,7 @@ private:
     CanvasImageSource* mImages {};
     rhi::Program mSpriteProgram;
     rhi::Program mColorProgram;
+    rhi::Program mLineProgram;
     rhi::VertexLayout mLayout;
     rhi::Pipeline mPipelines[kKindCount][kBlendCount] {};
     rhi::Sampler mSamplerPoint;

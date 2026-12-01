@@ -130,7 +130,7 @@ void Viewer::PlayEngineEvents(Vehicle* veh, const Vector3& enginePos) {
 }
 
 // Соседние машины из контактных слотов бокса: вертолёт отдельным звуком, две
-// ближайшие чужие машины (не прицепы) - общим звуком extcar в их взвешенном центре.
+// ближайшие чужие машины (не прицепы) - звуком extcar, каждая своим голосом.
 void Viewer::PlayNeighbourSounds(Vehicle* veh) {
     auto asVehicle = [](MovingItem* item) -> Vehicle* {
         if (!item || item->mShapeKind != MovingItem::kShapeBox || static_cast<MovingBox*>(item)->mBoxKind != MovingBox::kBoxKindVehicle) {
@@ -167,28 +167,60 @@ void Viewer::PlayNeighbourSounds(Vehicle* veh) {
         UpdateSoundEffectAt(gViewerSounds.mHelicopter, 5.0f, 2.0f, &pos);
     }
     if (!car1) {
+        mExtCarVoiceOwners[0] = nullptr;
+        mExtCarVoiceOwners[1] = nullptr;
         return;
     }
 
-    auto loudness = [](Vehicle* v, const Vector3& p) {
+    // Вес машины - гейт её голоса; громкость голоса всегда 1.0, спад - по расстоянию до машины
+    const double kMinWeight = 0.001;
+    auto weightAt           = [](Vehicle* v, const Vector3& p) {
         return 16.0 / p.LengthSq() * v->GetTask()->mBoxMass * 0.00025;
     };
-    Vector3 pos   = mCameraWorldMatrixInv.TransformPoint(car1->GetTask()->mBoxPosMatrix.pos);
-    double weight = 0.0;
-    if (car1->mCarClass == kTechClassCars || car1->mCarClass == kTechClassLorries || car1->mCarClass == kTechClassTractors) {
-        weight = loudness(car1, pos);
+    struct Voiced {
+        const Vehicle* car;
+        Vector3 pos;
+    };
+    Voiced voiced[2] {};
+    int32 voicedCount = 0;
+    // Вторая машина без тягачей - условие оригинала
+    const bool car1Class = car1->mCarClass == kTechClassCars || car1->mCarClass == kTechClassLorries || car1->mCarClass == kTechClassTractors;
+    const bool car2Class = car2 && (car2->mCarClass == kTechClassCars || car2->mCarClass == kTechClassLorries);
+    for (Vehicle* const car : {car1Class ? car1 : nullptr, car2Class ? car2 : nullptr}) {
+        if (!car) {
+            continue;
+        }
+        const Vector3 pos = mCameraWorldMatrixInv.TransformPoint(car->GetTask()->mBoxPosMatrix.pos);
+        // Только упорядоченное >
+        if (weightAt(car, pos) > kMinWeight) {
+            voiced[voicedCount++] = {car, pos};
+        }
     }
-    if (car2 && (car2->mCarClass == kTechClassCars || car2->mCarClass == kTechClassLorries)) {
-        const Vector3 pos2  = mCameraWorldMatrixInv.TransformPoint(car2->GetTask()->mBoxPosMatrix.pos);
-        const float weight2 = (float)loudness(car2, pos2);
-        const Vector3 sum   = pos * (float)weight + pos2 * weight2;
-        weight += weight2;
-        pos = sum / (float)weight;
+
+    // Каждая машина звучит своим голосом в своей точке и держит его, пока остаётся среди двух
+    // ближайших; голос без машины снимает уборка устаревших голосов
+    Sound* const voices[2]   = {gViewerSounds.mExtCar, gViewerSounds.mExtCarSecond.get()};
+    const Vehicle* owners[2] = {};
+    bool placed[2]           = {};
+    for (int32 k = 0; k < 2; ++k) {
+        for (int32 i = 0; i < voicedCount; ++i) {
+            if (!placed[i] && voiced[i].car == mExtCarVoiceOwners[k]) {
+                owners[k] = voiced[i].car;
+                placed[i] = true;
+                UpdateSoundEffectAt(voices[k], 5.0f, 1.0f, &voiced[i].pos);
+            }
+        }
     }
-    // Только упорядоченное >; громкость всегда 1.0, вес - лишь гейт
-    if (weight > 0.001) {
-        UpdateSoundEffectAt(gViewerSounds.mExtCar, 5.0f, 1.0f, &pos);
+    for (int32 i = 0; i < voicedCount; ++i) {
+        const int32 k = owners[0] ? 1 : 0;
+        if (!placed[i] && !owners[k]) {
+            owners[k] = voiced[i].car;
+            placed[i] = true;
+            UpdateSoundEffectAt(voices[k], 5.0f, 1.0f, &voiced[i].pos);
+        }
     }
+    mExtCarVoiceOwners[0] = owners[0];
+    mExtCarVoiceOwners[1] = owners[1];
 }
 
 // mDashEngineState - состояние двигателя (запуск, работает, глушится).

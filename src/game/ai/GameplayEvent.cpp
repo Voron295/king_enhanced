@@ -260,7 +260,7 @@ void OfferServiceMenu(MenuT* menu) {
         return;
     }
     if (gTaskMess && !gTaskMess->mMessageState && gGameApp.mInputScreen != menu) {
-        gTaskMess->ShowMessage(TaskMess::kMessHint, GetLocaleString(kStrStopForService));
+        gTaskMess->ShowMessage(TaskMess::kMessHint, BindKeyHints(GetLocaleString(kStrStopForService)).c_str());
     }
 }
 
@@ -450,7 +450,7 @@ int32 OnTownOrder(const ShapeParams* pkt) {
         }
     }
     if (gTaskMess && !gTaskMess->mMessageState) {
-        gTaskMess->ShowMessage(TaskMess::kMessHint, GetLocaleString(kStrLoadUnloadHint));
+        gTaskMess->ShowMessage(TaskMess::kMessHint, BindKeyHints(GetLocaleString(kStrLoadUnloadHint)).c_str());
     }
     gTaskInfo->mPanelEvent = pkt->mFlags;
     gTaskInfo->mPanelParam = pkt->mParam;
@@ -520,7 +520,7 @@ int32 OnPresentCargo(const ShapeParams* pkt) {
         shown = gPresents.end();
     } else {
         if (gTaskMess && !gTaskMess->mMessageState) {
-            gTaskMess->ShowMessage(TaskMess::kMessHint, GetLocaleString(kStrLoadUnloadHint));
+            gTaskMess->ShowMessage(TaskMess::kMessHint, BindKeyHints(GetLocaleString(kStrLoadUnloadHint)).c_str());
         }
         gTaskInfo->mPanelEvent = pkt->mFlags;
     }

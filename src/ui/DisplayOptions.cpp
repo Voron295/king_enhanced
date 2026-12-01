@@ -1,9 +1,12 @@
 #include "ui/DisplayOptions.h"
 
 #include "game/tasks/viewer/CameraSettings.h"
+#include "game/vehicle/TrafficSettings.h"
 #include "third_party/imgui/imgui.h"
+#include "ui/hud/HudSettings.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 
 const DisplayLabels kDisplayLabelsRussian = {
@@ -47,6 +50,31 @@ const DisplayLabels kDisplayLabelsRussian = {
     "По умолчанию",
     "Трафик переходит на полную физику с 150 м",
     "Машины трафика переходят на полную физику в 150 м от игрока, а не в 80 м, как в оригинале: переход не виден, машины меньше дёргаются и реже едут задом",
+    "Камера охватывает автопоезд",
+    "С полуприцепом внешняя камера отходит за его конец и поднимается над крышей: дорогу впереди видно поверх прицепа. Выключено - как в оригинале: камера над серединой прицепа",
+    "Плотность трафика",
+    "Во сколько раз больше попутных машин может ездить вокруг игрока и во сколько раз чаще они появляются. 1 - как в оригинале. Частота появления меняется со следующей загрузки игры",
+    "Ролик о лицензиях один раз",
+    "Ролик, который идёт, когда за победу в соревновании выдают лицензии, показывается только в первый раз за прохождение. Выключено - как в оригинале: при каждой выдаче, с паузой на перезагрузку сцены после него",
+    "Дым из-под шин при заносе и буксовании",
+    "Шины дымят, когда колесо скользит по асфальту: в заносе, при развороте на месте, при пробуксовке и блокировке. Выключено - как в оригинале: дым только у передних колёс при нажатом на ходу тормозе, скользят они или нет",
+    "Интерфейс",
+    "HUD",
+    "Карта",
+    "Верхняя строка приборов",
+    "Размер верхней строки приборов в заезде. 100% - автоматически: на экранах выше 1200 точек строка растёт вместе с экраном, на остальных - как в оригинале. Изображение начинается под строкой. Строка, которой не хватает ширины экрана, складывается, как в оригинале на 1024x768 и меньше",
+    "Боковые панели и меню",
+    "Размер боковых панелей, панелей F1-F3 и меню заезда (пауза, сохранение, заправка, сервис, радио). 100% - автоматически: панели растянуты на высоту экрана под верхней строкой. Больше - панели и меню крупнее: левые у левого края, правые у правого, по высоте - по середине экрана под строкой, верх и низ их фона уходят за край. Предел зависит от экрана: панели не крупнее, чем в оригинале на 640x480 (на 1920x1080 - 165%, на 1920x1200 и больше - 265%)",
+    "Строка сообщений внизу",
+    "Размер строки сообщений внизу экрана (подсказки, круги, ожидание игроков в сети). 100% - автоматически: на экранах шире 1600 точек строка во всю ширину, на остальных - как в оригинале. Больше - строка крупнее, у нижнего края по центру, края её фона уходят за край. Предел зависит от экрана: строка не крупнее, чем в оригинале на 640x480 (на 1920x1080 - 250%)",
+    "Размер карты",
+    "Размер полной карты. 100% - вписана в экран, меньше - карта в левом верхнем углу и закрывает меньше дороги",
+    "Размер мини-карты",
+    "Размер рамки мини-карты. Масштаб дорог в ней не меняется: видно больше или меньше окрестностей",
+    "Толщина линий",
+    "Толщина дорог и рамки на карте. 100% - автоматически: на экранах выше 1200 точек линии растут вместе с экраном",
+    "Иконки и подписи",
+    "Размер иконок и подписей на карте. 100% - автоматически: на экранах выше 1200 точек они растут вместе с экраном",
 };
 
 const DisplayLabels kDisplayLabelsEnglish = {
@@ -90,6 +118,31 @@ const DisplayLabels kDisplayLabelsEnglish = {
     "Defaults",
     "Traffic switches to full physics at 150 m",
     "Traffic vehicles switch to full physics 150 m from the player instead of 80 m as in the original: the switch is out of sight, less jerking and reversing",
+    "Chase camera frames the whole rig",
+    "With a semitrailer the chase camera moves back past its end and rises over its roof: the road ahead shows over the trailer. Off - as in the original: the camera sits over the middle of the trailer",
+    "Traffic density",
+    "How many times more traffic vehicles may drive around the player and how many times more often they appear. 1 - as in the original. The spawn rate changes from the next game load",
+    "Licence movie only once",
+    "The movie played when a competition win grants licences is shown only the first time in a playthrough. Off - as in the original: at every grant, with a pause to reload the scene after it",
+    "Tyre smoke in slides and wheelspin",
+    "Tyres smoke when a wheel slides on asphalt: in a slide, a donut, wheelspin or a locked wheel. Off - as in the original: smoke only at the front wheels while braking on the move, sliding or not",
+    "Interface",
+    "HUD",
+    "Map",
+    "Top instrument bar",
+    "Size of the top instrument bar in a race. 100% - automatic: on screens taller than 1200 pixels the bar grows with the screen, otherwise as in the original. The 3D view starts below the bar. A bar too wide for the screen folds up the way the original does at 1024x768 and below",
+    "Side panels and menus",
+    "Size of the side panels, F1-F3 panels and race menus (pause, save, refuelling, service, radio). 100% - automatic: the panels fill the screen height below the top bar. Larger - the panels and menus grow: left ones stay at the left edge, right ones at the right, vertically centred below the bar, the top and bottom of their backgrounds go off screen. The limit depends on the screen: the panels are never larger than in the original at 640x480 (165% at 1920x1080, 265% at 1920x1200 and above)",
+    "Bottom message line",
+    "Size of the message line at the bottom of the screen (hints, laps, waiting for network players). 100% - automatic: on screens wider than 1600 pixels the line spans the full width, otherwise as in the original. Larger - the line grows, centred at the bottom edge, the ends of its background go off screen. The limit depends on the screen: the line is never larger than in the original at 640x480 (250% at 1920x1080)",
+    "Map size",
+    "Size of the full map. 100% - fits the screen, smaller - the map stays in the top left corner and covers less of the road",
+    "Minimap size",
+    "Size of the minimap frame. The scale of the roads in it does not change: more or less of the surroundings is visible",
+    "Line width",
+    "Width of the roads and the frame on the map. 100% - automatic: on screens taller than 1200 pixels the lines grow with the screen",
+    "Icons and labels",
+    "Size of the icons and labels on the map. 100% - automatic: on screens taller than 1200 pixels they grow with the screen",
 };
 
 std::vector<std::string> MakeMonitorItems(const std::vector<platform::MonitorInfo>& monitors, const DisplayLabels& labels) {
@@ -183,7 +236,7 @@ void ItemTooltip(const char* text) {
 namespace {
 
 float GameplayLabelsWidth(const DisplayLabels& labels) {
-    return std::max(ImGui::CalcTextSize(labels.mChaseSmoothing).x, ImGui::CalcTextSize(labels.mChaseRotate).x) + ImGui::GetStyle().ItemSpacing.x * 2.0f;
+    return std::max({ImGui::CalcTextSize(labels.mChaseSmoothing).x, ImGui::CalcTextSize(labels.mChaseRotate).x, ImGui::CalcTextSize(labels.mTrafficDensity).x}) + ImGui::GetStyle().ItemSpacing.x * 2.0f;
 }
 
 float CheckboxWidth(const char* label) {
@@ -193,7 +246,7 @@ float CheckboxWidth(const char* label) {
 } // namespace
 
 float GameplayOptionsWidth(const DisplayLabels& labels, float sliderWidth) {
-    return std::max({GameplayLabelsWidth(labels) + sliderWidth, CheckboxWidth(labels.mHighCabinEye), CheckboxWidth(labels.mCabZoom), CheckboxWidth(labels.mEarlyTraffic)});
+    return std::max({GameplayLabelsWidth(labels) + sliderWidth, CheckboxWidth(labels.mHighCabinEye), CheckboxWidth(labels.mCabZoom), CheckboxWidth(labels.mEarlyTraffic), CheckboxWidth(labels.mTrailerFraming), CheckboxWidth(labels.mLicenceMovieOnce), CheckboxWidth(labels.mTyreSmoke)});
 }
 
 bool DrawGameplayOptions(const DisplayLabels& labels, GameplayValues& values, float width, void (*text)(const char*)) {
@@ -265,5 +318,145 @@ bool DrawGameplayOptions(const DisplayLabels& labels, GameplayValues& values, fl
     ImGui::AlignTextToFramePadding();
     text(labels.mEarlyTraffic);
     ItemTooltip(labels.mEarlyTrafficTip);
+    ImGui::SetCursorPosX(startX);
+    if (ImGui::Checkbox("##trailerFraming", &values.trailerFraming)) {
+        changed = true;
+    }
+    ItemTooltip(labels.mTrailerFramingTip);
+    ImGui::SameLine(0.0f, ImGui::GetStyle().ItemInnerSpacing.x);
+    ImGui::AlignTextToFramePadding();
+    text(labels.mTrailerFraming);
+    ItemTooltip(labels.mTrailerFramingTip);
+    float trafficDensityValue = static_cast<float>(values.trafficDensity);
+    ImGui::SetCursorPosX(startX);
+    ImGui::AlignTextToFramePadding();
+    text(labels.mTrafficDensity);
+    ItemTooltip(labels.mTrafficDensityTip);
+    ImGui::SameLine(fieldX);
+    ImGui::SetNextItemWidth(fieldWidth);
+    if (ImGui::SliderFloat("##trafficDensity", &trafficDensityValue, static_cast<float>(TrafficSettings::kMinDensity), static_cast<float>(TrafficSettings::kMaxDensity), "%.2f", ImGuiSliderFlags_AlwaysClamp)) {
+        values.trafficDensity = trafficDensityValue;
+        changed               = true;
+    }
+    ItemTooltip(labels.mTrafficDensityTip);
+    ImGui::SetCursorPosX(startX);
+    if (ImGui::Checkbox("##licenceMovieOnce", &values.licenceMovieOnce)) {
+        changed = true;
+    }
+    ItemTooltip(labels.mLicenceMovieOnceTip);
+    ImGui::SameLine(0.0f, ImGui::GetStyle().ItemInnerSpacing.x);
+    ImGui::AlignTextToFramePadding();
+    text(labels.mLicenceMovieOnce);
+    ItemTooltip(labels.mLicenceMovieOnceTip);
+    ImGui::SetCursorPosX(startX);
+    if (ImGui::Checkbox("##tyreSmoke", &values.tyreSmoke)) {
+        changed = true;
+    }
+    ItemTooltip(labels.mTyreSmokeTip);
+    ImGui::SameLine(0.0f, ImGui::GetStyle().ItemInnerSpacing.x);
+    ImGui::AlignTextToFramePadding();
+    text(labels.mTyreSmoke);
+    ItemTooltip(labels.mTyreSmokeTip);
+    return changed;
+}
+
+namespace {
+
+// Шаг ползунков масштаба в процентах: каждое изменение в заезде пересобирает раскладку HUD
+constexpr int32 kScaleStep = 5;
+
+int32 ScaleToPercent(double scale) {
+    return static_cast<int32>(std::lround(scale * 100.0));
+}
+
+float InterfaceLabelsWidth(const DisplayLabels& labels) {
+    const float widest = std::max({ImGui::CalcTextSize(labels.mTopBarScale).x, ImGui::CalcTextSize(labels.mSideScale).x, ImGui::CalcTextSize(labels.mBottomScale).x, ImGui::CalcTextSize(labels.mMapLineScale).x, ImGui::CalcTextSize(labels.mMapIconScale).x, ImGui::CalcTextSize(labels.mMapSize).x, ImGui::CalcTextSize(labels.mMinimapSize).x});
+    return widest + ImGui::GetStyle().ItemSpacing.x * 2.0f;
+}
+
+// Заголовок группы с линией до правого края колонки
+void DrawGroupTitle(const char* title, float startX, float width, void (*text)(const char*)) {
+    ImGui::AlignTextToFramePadding();
+    text(title);
+    const float gap   = ImGui::GetStyle().ItemSpacing.x;
+    const ImVec2 min  = ImGui::GetItemRectMin();
+    const ImVec2 max  = ImGui::GetItemRectMax();
+    const float y     = std::floor((min.y + max.y) * 0.5f);
+    const float right = ImGui::GetWindowPos().x - ImGui::GetScrollX() + startX + width;
+    if (right > max.x + gap) {
+        ImGui::GetWindowDrawList()->AddLine(ImVec2(max.x + gap, y), ImVec2(right, y), ImGui::GetColorU32(ImGuiCol_Separator));
+    }
+}
+
+bool DrawScaleSlider(const char* id, const char* label, const char* tip, double& value, double min, double max, float fieldX, float fieldWidth, void (*text)(const char*)) {
+    int32 percent = ScaleToPercent(value);
+    ImGui::AlignTextToFramePadding();
+    text(label);
+    ItemTooltip(tip);
+    ImGui::SameLine(fieldX);
+    ImGui::SetNextItemWidth(fieldWidth);
+    bool changed = false;
+    // Верхний предел может быть не на шаге: ползунок доходит до последнего шага под ним
+    const int32 maxPercent = static_cast<int32>(std::floor(max * 100.0 + 1e-6)) / kScaleStep * kScaleStep;
+    if (ImGui::SliderInt(id, &percent, ScaleToPercent(min), maxPercent, "%d%%", ImGuiSliderFlags_AlwaysClamp)) {
+        percent = (percent + kScaleStep / 2) / kScaleStep * kScaleStep;
+        if (percent != ScaleToPercent(value)) {
+            value   = percent / 100.0;
+            changed = true;
+        }
+    }
+    ItemTooltip(tip);
+    return changed;
+}
+
+} // namespace
+
+InterfaceValues ReadInterfaceValues(const HudSettings& settings) {
+    return {
+        .topBarScale  = settings.topBarScale,
+        .sideScale    = settings.sideScale,
+        .bottomScale  = settings.bottomScale,
+        .mapLineScale = settings.mapLineScale,
+        .mapIconScale = settings.mapIconScale,
+        .mapSize      = settings.mapSize,
+        .minimapSize  = settings.minimapSize,
+    };
+}
+
+void WriteInterfaceValues(const InterfaceValues& values, HudSettings& settings) {
+    settings.topBarScale  = values.topBarScale;
+    settings.sideScale    = values.sideScale;
+    settings.bottomScale  = values.bottomScale;
+    settings.mapLineScale = values.mapLineScale;
+    settings.mapIconScale = values.mapIconScale;
+    settings.mapSize      = values.mapSize;
+    settings.minimapSize  = values.minimapSize;
+}
+
+float InterfaceOptionsWidth(const DisplayLabels& labels, float sliderWidth) {
+    return InterfaceLabelsWidth(labels) + sliderWidth;
+}
+
+bool DrawInterfaceOptions(const DisplayLabels& labels, InterfaceValues& values, double sideScaleMax, double bottomScaleMax, float width, void (*text)(const char*)) {
+    const float startX     = ImGui::GetCursorPosX();
+    const float fieldX     = startX + InterfaceLabelsWidth(labels);
+    const float fieldWidth = std::max(startX + width - fieldX, ImGui::GetFontSize() * 4.0f);
+    DrawGroupTitle(labels.mHudGroup, startX, width, text);
+    bool changed = DrawScaleSlider("##topBarScale", labels.mTopBarScale, labels.mTopBarScaleTip, values.topBarScale, HudSettings::kTopBarScaleMin, HudSettings::kTopBarScaleMax, fieldX, fieldWidth, text);
+    changed      = DrawScaleSlider("##sideScale", labels.mSideScale, labels.mSideScaleTip, values.sideScale, HudSettings::kSideScaleMin, sideScaleMax, fieldX, fieldWidth, text) || changed;
+    changed      = DrawScaleSlider("##bottomScale", labels.mBottomScale, labels.mBottomScaleTip, values.bottomScale, HudSettings::kBottomScaleMin, bottomScaleMax, fieldX, fieldWidth, text) || changed;
+    ImGui::Spacing();
+    DrawGroupTitle(labels.mMapGroup, startX, width, text);
+    changed = DrawScaleSlider("##mapSize", labels.mMapSize, labels.mMapSizeTip, values.mapSize, HudSettings::kMapSizeMin, HudSettings::kMapSizeMax, fieldX, fieldWidth, text) || changed;
+    changed = DrawScaleSlider("##minimapSize", labels.mMinimapSize, labels.mMinimapSizeTip, values.minimapSize, HudSettings::kMinimapSizeMin, HudSettings::kMinimapSizeMax, fieldX, fieldWidth, text) || changed;
+    changed = DrawScaleSlider("##mapLineScale", labels.mMapLineScale, labels.mMapLineScaleTip, values.mapLineScale, HudSettings::kMapLineScaleMin, HudSettings::kMapLineScaleMax, fieldX, fieldWidth, text) || changed;
+    changed = DrawScaleSlider("##mapIconScale", labels.mMapIconScale, labels.mMapIconScaleTip, values.mapIconScale, HudSettings::kMapIconScaleMin, HudSettings::kMapIconScaleMax, fieldX, fieldWidth, text) || changed;
+    ImGui::Spacing();
+    ImGui::SetCursorPosX(fieldX);
+    if (ImGui::Button(labels.mDefaultValues)) {
+        const InterfaceValues defaults = ReadInterfaceValues(HudSettings {});
+        changed                        = changed || values != defaults;
+        values                         = defaults;
+    }
     return changed;
 }

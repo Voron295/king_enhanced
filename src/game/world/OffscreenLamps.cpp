@@ -87,6 +87,7 @@ void OffscreenLamps::Submit(GameModule* modules, Renderer* renderer) {
     for (Entry& entry : mEntries) {
         const BlockLamp& lamp = *entry.mLamp;
         const int32 type      = lamp.mLight.mType;
+        // Свет скрытых ламп (mHidden) подаёт BlockLamp::PreRender
         if (!lamp.mEmitsLight || lamp.mHidden || lamp.mKeepScoped || !lamp.IsRenderable() || (type != LightData::kTypePoint && type != LightData::kTypeSpot)) {
             continue;
         }

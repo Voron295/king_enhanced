@@ -49,6 +49,7 @@ ENTRIES = [
     Entry('quad2d_vs', 'Quad2D.slang', 'VSMain', 'vertex', ('hlsl', 'gl')),
     Entry('sprite2d_ps', 'Quad2D.slang', 'PSTextured', 'fragment', ('hlsl', 'gl')),
     Entry('color2d_ps', 'Quad2D.slang', 'PSColored', 'fragment', ('hlsl', 'gl')),
+    Entry('line2d_ps', 'Quad2D.slang', 'PSLine', 'fragment', ('hlsl', 'gl')),
     Entry('capture2d_ps', 'Quad2D.slang', 'PSCapture', 'fragment', ('hlsl', 'gl')),
     Entry('frame_vs', 'Frame.slang', 'VSMain', 'vertex', ('hlsl', 'gl')),
     Entry('frame_ps', 'Frame.slang', 'PSMain', 'fragment', ('hlsl', 'gl')),
@@ -103,6 +104,7 @@ ENTRIES = [
 GL_PROGRAMS = [
     ('Sprite2D', 'quad2d_vs', 'sprite2d_ps'),
     ('Color2D', 'quad2d_vs', 'color2d_ps'),
+    ('Line2D', 'quad2d_vs', 'line2d_ps'),
     ('Capture2D', 'quad2d_vs', 'capture2d_ps'),
     ('Frame', 'frame_vs', 'frame_ps'),
     ('FrameSharp', 'frame_vs', 'frame_sharp_ps'),

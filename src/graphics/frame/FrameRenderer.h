@@ -3,7 +3,7 @@
 #include "graphics/rhi/Device.h"
 #include "math/Rect.h"
 
-// Ключ [RENDER] scale (0.5..1): доля размера кадра, в которой рисуется трёхмерная
+// Настройка render.scale: доля размера кадра, в которой рисуется трёхмерная
 // сцена. 2D и чтение кадра остаются в полном размере
 inline float gRenderScale = 1.0f;
 
@@ -74,7 +74,7 @@ enum class FrameView : uint8 {
 // Владелец кадра: цели сцены и кадра, проходы, очистки, растяжение уменьшенной
 // сцены, копии и чтения кадра, вывод в окно.
 // Кадр игры: BeginGameFrame -> виды сцены -> EndScene -> 2D -> вывод. До EndScene
-// всё рисуется в цель сцены (при [RENDER] scale < 1 уменьшенную), EndScene один раз
+// всё рисуется в цель сцены (при render.scale < 1 уменьшенную), EndScene один раз
 // растягивает её в кадр, дальше всё рисуется в кадр. Кадр без BeginGameFrame - только 2D.
 // Прошлый кадр цел до первой записи в текущий: его читают снимки паузы, сделанные до
 // начала рисования
@@ -265,7 +265,7 @@ private:
     rhi::Texture mSceneTexture;
     // Глубина трёхмерной сцены, в её размере
     rhi::Texture mSceneDepth;
-    // Трёхмерная сцена при [RENDER] scale < 1
+    // Трёхмерная сцена при render.scale < 1
     rhi::Texture mScene3D;
     uint32 mScene3DWidth {};
     uint32 mScene3DHeight {};

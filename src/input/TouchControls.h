@@ -22,8 +22,7 @@ struct TouchRect {
 // выбранное устройство ввода.
 class TouchControls {
 public:
-    // truck.ini [CONTROLS]: touch=0|1 (по умолчанию включено только на
-    // Android), steer=touch|tilt. Зовётся до перечисления джойстиков.
+    // Включение и руль - gControlsSettings. Зовётся до перечисления джойстиков
     void Init();
     // Раз в кадр до опроса устройства ввода
     void Update();

@@ -5,12 +5,14 @@
 #include "core/Log.h"
 #include "game/core/TheGame.h"
 #include "game/tasks/viewer/Viewer.h"
+#include "graphics/DisplayState.h"
 #include "input/ControlsSettings.h"
 #include "input/InputDevices.h"
 #include "input/InputManager.h"
 #include "platform/Joystick.h"
 #include "platform/Window.h"
 #include "third_party/imgui/imgui.h"
+#include "ui/hud/HudLayout.h"
 
 #include <SDL3/SDL.h>
 #include <algorithm>
@@ -28,6 +30,24 @@ constexpr float kTiltFullAngle = 35.0f;
 constexpr float kPedalMinTravel = 0.35f;
 // Касание короче кадра держит кнопку нажатой, пока опрос её не увидит
 constexpr uint8 kTapFrames = 2;
+
+// Нижний край полосы приборов в координатах окна: кадр может стоять в окне с полями
+// и в других единицах, чем окно
+float TopBarBottomInWindow(SDL_Window* window) {
+    int32 width       = 0;
+    int32 height      = 0;
+    int32 pixelWidth  = 0;
+    int32 pixelHeight = 0;
+    SDL_GetWindowSize(window, &width, &height);
+    SDL_GetWindowSizeInPixels(window, &pixelWidth, &pixelHeight);
+    if (gDHeight <= 0 || pixelHeight <= 0) {
+        return 0.0f;
+    }
+    const float frameTop    = gFrameViewHeight > 0 ? static_cast<float>(gFrameViewY) : 0.0f;
+    const float frameHeight = gFrameViewHeight > 0 ? static_cast<float>(gFrameViewHeight) : static_cast<float>(pixelHeight);
+    const float barBottom   = frameTop + static_cast<float>(GetTopBarBottom()) * frameHeight / static_cast<float>(gDHeight);
+    return barBottom * static_cast<float>(height) / static_cast<float>(pixelHeight);
+}
 
 constexpr ImU32 kFill        = IM_COL32(255, 255, 255, 38);
 constexpr ImU32 kFillPressed = IM_COL32(255, 255, 255, 110);
@@ -181,9 +201,10 @@ void TouchControls::UpdateLayout() {
     // Ряд кнопок - под верхней полосой приборов
     const int32 topRow[] = {kPause, kCamera, kMap, kPager, kTrailer, kWiper, kLights, kEngine, kSell, kBuy};
     const float button   = 11.0f * u;
+    const float rowTop   = std::max(top + 11.0f * u, TopBarBottomInWindow(window) + 2.0f * u);
     float x              = right - margin - button;
     for (const int32 control : topRow) {
-        mRects[control] = {x, top + 11.0f * u, button, button};
+        mRects[control] = {x, rowTop, button, button};
         x -= button + 2.0f * u;
     }
 

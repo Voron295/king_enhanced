@@ -45,6 +45,9 @@ public:
     // 0x5FD830 - те же громкости каналов, что у PlayPositionalHorn, но разовый запуск через Play.
     void PlayPositional(Vector3 dir, double range, double vol);
 
+    // Снять свой голос и освободить его слот gResSounds
+    void StopVoice();
+
     // 0x5FD580 - частота играющего голоса как доля номинала (1.0 = исходная).
     // Без голоса - ничего.
     void SetFrequencyScale(float scale);

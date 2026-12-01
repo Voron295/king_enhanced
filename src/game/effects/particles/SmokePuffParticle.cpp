@@ -1,5 +1,6 @@
 #include "game/effects/particles/SmokePuffParticle.h"
 
+#include "core/GameClock.h"
 #include "core/KingRand.h"
 #include "game/core/GameBase.h"
 #include "game/core/TheGame.h"
@@ -12,6 +13,7 @@
 #include "game/weather/WeatherGlobals.h"
 #include "math/EngineAxes.h"
 
+#include <algorithm>
 #include <new>
 
 NodePool* gSmokePuffPool = nullptr; // 0x6F6AA0
@@ -137,6 +139,18 @@ void EmitFireSmoke(Vector3* pos, Vector3* velocity, float intensity) {
     } else {
         SpawnSmokePuff(pos, velocity);
     }
+}
+
+namespace {
+
+// Период шанса выброса дыма и пламени пожара
+constexpr double kFireEmitPeriod = 0.05;
+
+} // namespace
+
+bool FireEmitChance() {
+    const double dt = std::min(GetClampedFrameDt(), kFireEmitPeriod);
+    return VisualRand() * static_cast<double>(kKingRandScale) * kFireEmitPeriod <= dt;
 }
 
 void EmitFireSmokeLite(Vector3* pos, Vector3* velocity, float smokeShare) {

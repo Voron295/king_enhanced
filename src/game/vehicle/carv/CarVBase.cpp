@@ -20,6 +20,7 @@
 #include "game/vehicle/VehicleGlobals.h"
 #include "game/vehicle/VehicleNodes.h"
 #include "game/vehicle/VehicleRunTrace.h"
+#include "game/vehicle/carv/AbsSettings.h"
 #include "game/vehicle/tech/TechData.h"
 #include "game/vehicle/wear/VehicleWearSnapshot.h"
 #include "game/vrstate/ModuleRegistry.h"
@@ -1213,6 +1214,11 @@ static void SpreadContactPatch(CarVBase* car, ColPoint& q, int wheelIdx) {
     }
 }
 
+bool CarVBase::IsWheelSkidding(int32 w) const {
+    constexpr double kSkidSlipAngle = 0.174533; // 10 градусов
+    return (mWheelSliding[w] != 0 && std::fabs(static_cast<double>(mWheelSlipAngle[w])) > kSkidSlipAngle) || mWheelSlipFlag[w] != 0;
+}
+
 // 0x502810. Отклик поверхности/материала под колесом.
 // Возврат - эффективный material-id (13 при попадании в лужу, иначе sp->mParam).
 int CarVBase::WheelSurfaceResponse(ColPoint* hit, int wheelIdx) {
@@ -1249,10 +1255,6 @@ int CarVBase::WheelSurfaceResponse(ColPoint* hit, int wheelIdx) {
         }
     }
 
-    // Условие скид-события (снос колеса) по углу увода / флагу проскальзывания.
-    auto condSkid = [&]() -> bool {
-        return (mWheelSliding[w] != 0 && std::fabs((double)mWheelSlipAngle[w]) > 0.174533) || mWheelSlipFlag[w] != 0;
-    };
     // Обновить коэф. из ShapeParams (второе чтение) + скид-след + интеграция
     // аккумуляторов - общий хвост для материалов 1/5/8.
     auto sharedSurfaceBlock = [&]() {
@@ -1274,7 +1276,7 @@ int CarVBase::WheelSurfaceResponse(ColPoint* hit, int wheelIdx) {
                 }
             }
         }
-        if (mCabState.mIsPlayerDriven && condSkid() && !mWheelAirborne[w]) {
+        if (mCabState.mIsPlayerDriven && IsWheelSkidding(w) && !mWheelAirborne[w]) {
             mWheelSkidState[w] = 2;
         }
         float skidVelCap, skidSpan;
@@ -1326,7 +1328,7 @@ int CarVBase::WheelSurfaceResponse(ColPoint* hit, int wheelIdx) {
                     mWheelRollResistCoeff[w] = FloatFromBits(sp->mValues[1]);
                 }
                 if (!mWheelAirborne[w]) {
-                    bool c = condSkid();
+                    bool c = IsWheelSkidding(w);
                     if (mCabState.mIsPlayerDriven && c)
                         mWheelSkidState[w] = 1;
                     if (mCabState.mIsPlayerDriven && c && !mWheelAirborne[w])
@@ -2941,6 +2943,7 @@ float CarVBase::DistributeWheelForces() {
     // Цикл A: обнуление сил + локалей.
     for (int i = 0; i < mWheelsCount; ++i) {
         mWheelSlipFlag[i]   = 0;
+        mWheelForceArm[i]   = kWheelRolling;
         mWheelDriveForce[i] = gZeroVector;
         mWheelBrakeForce[i] = gZeroVector;
         wheelWeight[i]      = 0.0f;
@@ -2988,6 +2991,13 @@ float CarVBase::DistributeWheelForces() {
 
         double diff = (double)drivenShare[i] - (double)torqueMag[i];
 
+        // ABS: тормоз сильнее сцепления колеса держится на доле сцепления, колесо катится и
+        // сохраняет боковые силы
+        if (mCabState.mAbsFitted != 0 && std::fabs(diff) > std::fabs((double)slipLoad) &&
+            std::fabs((double)torqueMag[i]) > std::fabs((double)drivenShare[i]) && std::fabs((double)mForwardSpeed) > gAbsSettings.minSpeed) {
+            diff = std::copysign(gAbsSettings.gripShare * std::fabs((double)slipLoad), diff);
+        }
+
         if (std::fabs((double)slipLoad) >= std::fabs(diff)) {
             // SIMPLE: |slipLoad| >= |diff|.
             if (std::fabs((double)drivenShare[i]) >= std::fabs((double)torqueMag[i])) {
@@ -3011,7 +3021,8 @@ float CarVBase::DistributeWheelForces() {
         } else {
             // COMPLEX: |slipLoad| < |diff|.
             if (std::fabs((double)drivenShare[i]) >= std::fabs((double)torqueMag[i])) {
-                mWheelSliding[i] = 1;
+                mWheelForceArm[i] = kWheelSpinning;
+                mWheelSliding[i]  = 1;
                 // Затухание сохранённой боковой силы прошлого кадра
                 mWheelSideForce[i]      = mWheelSideForce[i] * 0.1f;
                 mWheelCorneringForce[i] = mWheelCorneringForce[i] * 0.1f;
@@ -3027,6 +3038,7 @@ float CarVBase::DistributeWheelForces() {
                 continue;
             }
             // |drivenShare| < |torqueMag|: колесо скользит.
+            mWheelForceArm[i] = kWheelLocked;
             if (std::fabs((double)mForwardSpeed) > 1.0) {
                 mWheelSliding[i]  = 1;
                 mWheelSlipFlag[i] = -1;
@@ -3359,6 +3371,19 @@ double CarVBase::PredictedRpmAtGear(int gear) {
     double rpm = (double)mForwardSpeed / (radiusSum / n) * (double)gearRatio * 0.15915494309189535;
     double flr = (double)mRedlineRpm * 0.05;
     return (rpm >= flr) ? rpm : flr; // NaN и меньше floor -> floor
+}
+
+bool CarVBase::DrivenWheelsAirborne() const {
+    int driven = 0;
+    for (int i = 0; i < mWheelsCount; i++) {
+        if (mWheelDriven[i] != 0) {
+            if (mWheelAirborne[i] == 0) {
+                return false;
+            }
+            driven++;
+        }
+    }
+    return driven > 0;
 }
 
 // 0x4FF600 - драйвтрейн-сила для передачи gear.
@@ -4087,7 +4112,9 @@ void CarVBase::make_inner_EngineGearboxUpdate() {
         }
 
     LABEL_108:
-        if (shiftCmd == CarVCabState::kShiftNone) {
+        // В воздухе обороты по ведущим колёсам не видны (PredictedRpmAtGear даёт 0): без газа
+        // поиск ушёл бы в нейтраль, из которой выводит только газ. Передача держится до касания.
+        if (shiftCmd == CarVCabState::kShiftNone && !DrivenWheelsAirborne()) {
             float curTorque     = (float)EngineTorqueAtRpm(rpm);
             float curDriveForce = (float)DriveForceCurGear(curTorque);
             if (!((double)mRedlineRpm * 0.2 > std::fabs((double)rpm))  // redline*0.2 <= |rpm| или NaN

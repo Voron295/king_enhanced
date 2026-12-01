@@ -1128,13 +1128,17 @@ void TreeRender::ForgetTree(BlockGenerator* gen) {
     gen->mLiveTreeIndex = -1;
 }
 
+void TreeRender::ResetLamps() {
+    if (gTreeLampGrid) {
+        gTreeLampGrid->BeginFrame();
+    }
+}
+
 // Ветер живых деревьев: [0..3] X-группа, [4..7] Z-группа {offset,vel,accel,time};
 // амплитуда - длина сегмента ствола. Сломанное дерево (TreeBox) уходит в 2-int
 // инстанс без ветра
 void TreeRender::PrepareFrame(float dt) {
-    if (gTreeLampGrid) {
-        gTreeLampGrid->BeginFrame();
-    }
+    ResetLamps();
     if (gCrownBuilder) {
         gCrownBuilder->SetSwayTime((float)(GameTimeMs() * 0.001));
     }

@@ -79,6 +79,8 @@ ShaderSourceD3D11 GetShaderSourceD3D11(rhi::ProgramId id) {
             return {Stage("quad2d_vs.dxbc"), Stage("sprite2d_ps.dxbc")};
         case rhi::ProgramId::Color2D:
             return {Stage("quad2d_vs.dxbc"), Stage("color2d_ps.dxbc")};
+        case rhi::ProgramId::Line2D:
+            return {Stage("quad2d_vs.dxbc"), Stage("line2d_ps.dxbc")};
         case rhi::ProgramId::Capture2D:
             return {Stage("quad2d_vs.dxbc"), Stage("capture2d_ps.dxbc")};
         case rhi::ProgramId::RhiTestWrite:

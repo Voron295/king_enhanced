@@ -5,6 +5,7 @@
 #include "game/core/TheGame.h"
 #include "game/items/VrItems.h"
 #include "game/vrstate/ModuleRegistry.h"
+#include "game/vrstate/VrStateObj.h"
 #include "game/world/GameModule.h"
 #include "math/Matrix.h"
 #include "ui/menu/MenuControls.h"
@@ -13,6 +14,11 @@
 
 ItemBenzo::ItemBenzo(TheGame* game, BlockBase* container, BlockBase* anmObj)
     : ItemNode(game, container, anmObj, 100, 2.0f, 0, gIdentityMatrix, 1) {
+}
+
+ItemBenzo* ItemBenzo::FromVrIndex(int32 vrIndex) {
+    VrStateObj* const obj = gTheGame->mModuleRegistry.GetById(vrIndex);
+    return obj ? static_cast<ItemBenzo*>(obj->mSpawned) : nullptr;
 }
 
 // 0x573690

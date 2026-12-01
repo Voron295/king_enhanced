@@ -571,7 +571,7 @@ void DrawLightSection() {
     ImGui::SetItemTooltip("Вне обхода - неподвижные лампы, поданные без блока в обходе главного вида: модель отсечена, а свет попадает в кадр");
     if (gFrameRenderer.IsDeferredLighting()) {
         ImGui::Checkbox("Лампы вне обхода", &gDeferredOffscreenLamps);
-        ImGui::SetItemTooltip("[RENDER] offscreenlamps; действует только при глобальных лампах");
+        ImGui::SetItemTooltip("Действует только при глобальных лампах");
         ImGui::SameLine();
         ImGui::TextDisabled("в списке неподвижных ламп комнат: %u", static_cast<uint32>(gOffscreenLamps.GetLampCount()));
     }

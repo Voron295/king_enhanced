@@ -484,6 +484,28 @@ void MovingItem::ResetRegistry() {
     gMovingPriority    = 0x64;
 }
 
+// Блок предмета переходит в комнату нового модуля при размещении, а комнаты физики догоняют
+// его только следующим шагом. Предмет, пересёкший границу в шаг выгрузки, переживает модуль
+// (его блок уже в другом), а комнаты остаются в удалённом: следующая трассировка от них
+// читает освобождённую память. Комната блока - та, куда придёт трассировка следующего шага.
+void MovingItem::MoveRoomsOutOfModule(const GameModule* module) {
+    for (ListItem* link = gMovingBoxRegistry; link;) {
+        SelfListItem* const node = static_cast<SelfListItem*>(link);
+        MovingItem* const item   = static_cast<MovingItem*>(node);
+        link                     = node->mNext;
+
+        BlockBase* const home = item->mRootBlock;
+        if (home == nullptr || home->mModule == module) {
+            continue;
+        }
+        for (BlockBase** room : {&item->mBlockA, &item->mPrevBlock, &item->mBoxBlock}) {
+            if (*room != nullptr && (*room)->mModule == module) {
+                *room = home;
+            }
+        }
+    }
+}
+
 // 0x4E5C47 - комната для отрезка: на попадание отдаёт найденную комнату, иначе сам
 // корень. Не путать с ResolveRoomForSegment - другая функция с другой сигнатурой.
 BlockRoom* ResolveRoomForBoxSegment(BlockContainer* root, const Vector3* top, const Vector3* bottom) {

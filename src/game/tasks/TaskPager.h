@@ -4,6 +4,7 @@
 
 #include <stddef.h>
 
+struct HudSpace;
 class Font;
 class Mask;
 class ScreenElement;
@@ -75,7 +76,7 @@ public:
     // 0x5698C0
     ~TaskPager() override;
 
-    void DrawBarSideFill(GfxSurface* surface, int32 barLeft, int32 barWidth);
+    void DrawBarSideFill(GfxSurface* surface, const HudSpace& space, int32 tabloRight);
 
     // 0x56AA00
     void Process() override;

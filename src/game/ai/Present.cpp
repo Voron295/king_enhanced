@@ -32,15 +32,18 @@
 #include <cstring>
 
 int32 PresentIdGetFlags(PresentId id) {
-    const Present* p = *id;
-    if (p == nullptr || p->mMagic != Present::kMagicAlive) {
+    if (IsPresentIdInvalid(id)) {
         std::sprintf(gAimsPresentIdScratch, "()");
         PrintAimsLog(33, 100, kAiMainFile, kAiMainId, 0x40D2, "Invalid id", "PresentId", gAimsPresentIdScratch);
     }
     return (*id)->mFlags;
 }
 
+// У хендла "презента нет" (end()) записи нет: голова списка не инициализирована
 int IsPresentIdInvalid(PresentId id) {
+    if (id == gPresents.end()) {
+        return 1;
+    }
     const Present* p = *id;
     if (!p || p->mMagic != Present::kMagicAlive) {
         return 1;
@@ -262,7 +265,7 @@ public:
     // Живость проверяется только у записи игрока.
     void Run() override {
         const PlayerId player(mPlayer);
-        if (player->mMagic != AI_Player::kMagicAlive) {
+        if (IsPlayerIdInvalid(player)) {
             return;
         }
         PickPresentNow(player, PresentId(mPresent));

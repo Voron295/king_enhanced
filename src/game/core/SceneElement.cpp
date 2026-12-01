@@ -22,6 +22,7 @@
 #include "game/core/GameBase.h" // GetFullPath (mGamePath - поле уровня GameBase)
 #include "game/core/ModuleLoadContext.h"
 #include "game/core/TheGame.h"
+#include "game/items/MovingItem.h"
 #include "game/vrstate/ModuleRegistry.h"
 #include "game/world/GameModule.h"
 #include "game/world/NamedResourceStorage.h"
@@ -386,6 +387,7 @@ static int UnloadLinkedModuleCallback(BlockBase* block, void* context) {
     GameModule* module  = linked->mModule;
     SceneElement* owner = (SceneElement*)ctx->owner;
 
+    MovingItem::MoveRoomsOutOfModule(module);
     ModuleRegistry* registry = owner->GetModuleRegistry();
     if (registry) {
         registry->NotifyUnloaded(module->mModuleName);
@@ -945,6 +947,7 @@ GameModule* SceneElement::LoadModuleAndSetRoom(const char* moduleName, const cha
 
     if (BlockRoom* const room = mCurrentRoom->GetRoom()) {
         GameModule* const roomModule = room->mModule;
+        MovingItem::MoveRoomsOutOfModule(roomModule);
         roomModule->TraverseTree(UnloadLinkedModuleCallback, &ctx);
         while (ctx.unloadRead != ctx.unloadWrite) {
             delete ctx.unloadRing[ctx.unloadRead];

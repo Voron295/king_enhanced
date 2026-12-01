@@ -26,6 +26,7 @@ __attribute__((constructor(101))) void EnterDataDirectory() {
 
 void PrepareProcess() {
     const char* const external = SDL_GetAndroidExternalStoragePath();
+    // Без KING_DATA_DIR truck.ini к этому моменту уже прочитан мимо каталога данных
     if (!getenv("KING_DATA_DIR") && external && chdir(external) != 0) {
         __android_log_print(ANDROID_LOG_ERROR, kLogTag, "chdir %s failed", external);
     }

@@ -6,6 +6,8 @@
 #include <string>
 #include <vector>
 
+struct HudSettings;
+
 // Подписи и списки настроек вывода: общие у окна выбора при старте и окна
 // настроек графики в паузе
 
@@ -50,6 +52,31 @@ struct DisplayLabels {
     const char* mDefaultValues;
     const char* mEarlyTraffic;
     const char* mEarlyTrafficTip;
+    const char* mTrailerFraming;
+    const char* mTrailerFramingTip;
+    const char* mTrafficDensity;
+    const char* mTrafficDensityTip;
+    const char* mLicenceMovieOnce;
+    const char* mLicenceMovieOnceTip;
+    const char* mTyreSmoke;
+    const char* mTyreSmokeTip;
+    const char* mInterfaceTab;
+    const char* mHudGroup;
+    const char* mMapGroup;
+    const char* mTopBarScale;
+    const char* mTopBarScaleTip;
+    const char* mSideScale;
+    const char* mSideScaleTip;
+    const char* mBottomScale;
+    const char* mBottomScaleTip;
+    const char* mMapSize;
+    const char* mMapSizeTip;
+    const char* mMinimapSize;
+    const char* mMinimapSizeTip;
+    const char* mMapLineScale;
+    const char* mMapLineScaleTip;
+    const char* mMapIconScale;
+    const char* mMapIconScaleTip;
 };
 
 extern const DisplayLabels kDisplayLabelsRussian;
@@ -87,9 +114,32 @@ struct GameplayValues {
     bool highCabinEye       = true;
     bool cabZoom            = true;
     bool earlyTraffic       = true;
+    bool trailerFraming     = true;
+    double trafficDensity   = 1.0;
+    bool licenceMovieOnce   = true;
+    bool tyreSmoke          = true;
 };
 // Колонка шириной width от текущей позиции курсора; text рисует подпись (в главном меню - с
 // тенью); true - значение изменено
 bool DrawGameplayOptions(const DisplayLabels& labels, GameplayValues& values, float width, void (*text)(const char*));
 // Ширина, которой хватает вкладке "Геймплей" при ширине ползунков sliderWidth
 float GameplayOptionsWidth(const DisplayLabels& labels, float sliderWidth);
+
+// Вкладка "Интерфейс" окна при запуске и окна настроек (HudSettings)
+struct InterfaceValues {
+    double topBarScale  = 1.0;
+    double sideScale    = 1.0;
+    double bottomScale  = 1.0;
+    double mapLineScale = 1.0;
+    double mapIconScale = 1.0;
+    double mapSize      = 1.0;
+    double minimapSize  = 1.0;
+
+    bool operator==(const InterfaceValues&) const = default;
+};
+InterfaceValues ReadInterfaceValues(const HudSettings& settings);
+void WriteInterfaceValues(const InterfaceValues& values, HudSettings& settings);
+// Колонка шириной width, как у DrawGameplayOptions; sideScaleMax и bottomScaleMax - пределы
+// поправок боковых панелей и строки сообщений на кадре заезда. true - значение изменено
+bool DrawInterfaceOptions(const DisplayLabels& labels, InterfaceValues& values, double sideScaleMax, double bottomScaleMax, float width, void (*text)(const char*));
+float InterfaceOptionsWidth(const DisplayLabels& labels, float sliderWidth);

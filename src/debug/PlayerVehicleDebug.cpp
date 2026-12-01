@@ -21,6 +21,7 @@
 #include "game/vehicle/VehicleGlobals.h"
 #include "game/vehicle/VehicleList.h"
 #include "game/vehicle/VehicleNodes.h"
+#include "game/vehicle/carv/AbsSettings.h"
 #include "game/vehicle/carv/CarVBase.h"
 #include "game/vehicle/tech/TechData.h"
 #include "game/vehicle/tech/TechDataLoader.h"
@@ -621,6 +622,8 @@ void DrawTechList(Vehicle* current) {
 } // namespace
 
 void DrawPlayerVehicleSection() {
+    ImGui::SeparatorText("ABS");
+    gAbsSettings.DrawUi();
     Vehicle* const veh = PlayerVehicle();
     if (!veh) {
         ImGui::TextDisabled("Нет заезда");

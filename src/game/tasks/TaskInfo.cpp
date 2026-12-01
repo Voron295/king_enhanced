@@ -62,7 +62,7 @@ void ReadPlayerSystems(VehCoeff* systems) {
 
 void ShowPanelHint(int32 localeId) {
     if (gTaskMess != nullptr && gTaskMess->mMessageState == TaskMess::kMessNone) {
-        gTaskMess->ShowMessage(TaskMess::kMessHint, GetLocaleString(localeId));
+        gTaskMess->ShowMessage(TaskMess::kMessHint, BindKeyHints(GetLocaleString(localeId)).c_str());
     }
 }
 

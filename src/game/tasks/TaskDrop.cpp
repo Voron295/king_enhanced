@@ -19,10 +19,28 @@ TaskDrop::TaskDrop(TheGame* game, int* counter, GfxSurface* surface, Mask* glass
     Task::Activate(1);
 }
 
-// Капля падает (vy = dt*50) и дрейфует вбок (vx = (mX/width - 0.5)*speed*0.9 +
-// (rand%8 - 4)); рисует трек из 3 splat'ов на 1/3, 2/3, 3/3 движения этого кадра.
+namespace {
+
+// Период шага капли в секундах и скорость падения в пикселях в секунду
+constexpr double kDropStepPeriod = 0.04;
+constexpr double kDropFallSpeed  = 50.0;
+
+} // namespace
+
+// Капля падает с постоянной скоростью и дрейфует вбок (vx = (mX/width - 0.5)*speed*0.9 +
+// (rand%8 - 4)); рисует трек из 3 splat'ов на 1/3, 2/3, 3/3 движения этого шага. Шаг идёт
+// по своим часам (mStepTime), а дробная часть падения переходит в следующий шаг (mFallCarry),
+// поэтому скорость падения не зависит от fps.
 void TaskDrop::Process() {
-    int vy           = static_cast<int>(mTheGame->mGlobalRate * 50.0);
+    mStepTime += mTheGame->mGlobalRate;
+    if (mStepTime < kDropStepPeriod) {
+        Task::AddNodeToManager(1);
+        return;
+    }
+    mFallCarry += mStepTime * kDropFallSpeed;
+    mStepTime = 0.0;
+    int vy    = static_cast<int>(mFallCarry);
+    mFallCarry -= vy;
     int r            = VisualRand() % 8;
     GfxSurface* surf = mSurface;
     int vx           = static_cast<int>(

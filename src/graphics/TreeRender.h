@@ -43,6 +43,8 @@ void ForgetTree(BlockGenerator* gen);
 // качания крон и смена списка фонарей подсветки. Отрисовка в любом виде только
 // читает их
 void PrepareFrame(float dt);
+// Очистить список фонарей подсветки перед видом, который рисуется без PrepareFrame
+void ResetLamps();
 } // namespace TreeRender
 
 class BlockGenerator;

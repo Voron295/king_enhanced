@@ -310,7 +310,7 @@ static void ProcessMessageKeys() {
     if (GetTaskMessageState() != TaskMess::kMessHint) {
         Vehicle* const veh = gViewerInstance->mAttachedVehicle;
         if (veh && veh->mCarData && veh->mCarData->mCurrentEngineState == CarVBase::kEngineOff) {
-            ShowTaskMessage(TaskMess::kMessHint, GetLocaleString(kStrPressSpaceIgnition), 0, 0);
+            ShowTaskMessage(TaskMess::kMessHint, BindKeyHints(GetLocaleString(kStrPressSpaceIgnition)).c_str(), 0, 0);
         }
     }
 }

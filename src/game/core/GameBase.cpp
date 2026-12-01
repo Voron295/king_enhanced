@@ -15,6 +15,7 @@
 #include "game/blocks/model/ModelElement.h"
 #include "game/blocks/model/StaticMeshBuilder.h"
 #include "game/core/TheGame.h"
+#include "game/effects/glow/TaskTwinsCollector.h"
 #include "game/items/TaskTouch.h"
 #include "game/ovl/OvlRoom.h"
 #include "game/tasks/EngineTask.h"
@@ -220,6 +221,10 @@ GameBase::~GameBase() {
 
 // 0x5E16C0 (слот 12) - тело одного кадра
 void GameBase::ProcessRender() {
+    if (mRedrawOnly) {
+        RedrawFrame();
+        return;
+    }
     // Сброс аккумуляторов таймингов кадра
     gSceneTimeAcc      = 0.0;
     gFacesTimeAcc      = 0.0;
@@ -406,7 +411,7 @@ void* GameBase::RenderRoom() {
     if (mCurrentRoom && mCurrentRoom->GetRoom()) {
         mRenderer->SetCameraTransform(&gIdentityMatrix, &gIdentityMatrix);
         BlockRoom* const room = mCurrentRoom ? mCurrentRoom->GetRoom() : nullptr;
-        room->PreRender(gGameApp.mSoundEnabled ? 1 : 5, &nodeMatrix, &viewMatrix, mRenderer);
+        room->PreRender(PreRenderFlags(), &nodeMatrix, &viewMatrix, mRenderer);
     }
     mGameModules->RenderRoom(mCurrentRoom, mIniParams, 1, mRenderer);
 
@@ -437,7 +442,7 @@ void* GameBase::RenderForeground() {
 
     if (mForegroundObject) {
         mRenderer->SetCameraTransform(&gIdentityMatrix, &gIdentityMatrix);
-        mForegroundObject->PreRender(gGameApp.mSoundEnabled ? 1 : 5, &nodeMatrix, &viewMatrix, mRenderer);
+        mForegroundObject->PreRender(PreRenderFlags(), &nodeMatrix, &viewMatrix, mRenderer);
     }
     SceneElement::RenderForeground();
     gForegroundTime = static_cast<float>(GameTimeMs() - start);
@@ -527,7 +532,7 @@ void* GameBase::RenderBackground() {
     }
     if (mBackgroundObject) {
         mRenderer->SetCameraTransform(&gIdentityMatrix, &gIdentityMatrix);
-        mBackgroundObject->PreRender(gGameApp.mSoundEnabled ? 1 : 5, &nodeMatrix, &viewMatrix, mRenderer);
+        mBackgroundObject->PreRender(PreRenderFlags(), &nodeMatrix, &viewMatrix, mRenderer);
     }
     gBackgroundTime = static_cast<float>(GameTimeMs() - start);
     return nullptr;
@@ -1274,6 +1279,40 @@ int GameBase::UpdateFreeCamera() {
     return 0;
 }
 
+int GameBase::PreRenderFlags() const {
+    return gGameApp.mSoundEnabled && !mRedrawOnly ? BlockBase::kDrawReverse : BlockBase::kDrawReverse | BlockBase::kDrawSkipSound;
+}
+
+// Стадии идут в порядке планировщика: фон, комната, передний план. Всё, что шагает раз за
+// кадр (террейн, море, ветер, лампы), стоит. Тени и блики машин остаются от последнего кадра
+// с шагом мира, вспышек мигалок нет: они живут один кадр
+void GameBase::RedrawFrame() {
+    const ClockTrackScope clock(platform::ClockTrack::Render);
+    const double rate = mGlobalRate;
+    mGlobalRate       = 0.0;
+    mStereoEye        = 0;
+
+    gFrameRenderer.BeginView(FrameView::Main);
+    pGraphicsData->ClearGraphicsBuffers();
+    BeginFrameRender();
+    if (mIniParams->mBackFile == -1) {
+        ClearDevice(8);
+    }
+    RenderBackground();
+    ReleaseDrawUploadedCopies();
+    TreeRender::ResetLamps();
+    EngineTask::DrawRoomStage(this);
+    RenderForeground();
+    // Обход комнаты собрал двойников свечений заново: следующий кадр нарисовал бы их дважды
+    if (gAEffectsGame && gTaskTwinsCollector) {
+        gTaskTwinsCollector->Clear();
+    }
+    EndFrameRender();
+    gFrameRenderer.EndView();
+
+    mGlobalRate = rate;
+}
+
 // 0x5DE570 (слот 45) - начало кадра: замер времени кадра (mFrameLen/mGlobalRate/mTimePassed), сброс
 // тайминга рендера, публикация стерео-параметров и маркера кадра в Renderer, копия текущей палитры модуля
 // в mPalette, публикация mRenderFlags в gRenderStateFlags. Возврат не используется
@@ -1301,9 +1340,13 @@ int GameBase::BeginFrame() {
         mGlobalRate = 0.0;
     }
 
-    Renderer* r    = mRenderer;
     mRenderTime    = 0.0; // сброс аккумулятора профайлера рендера
     mPrevFrameTick = now;
+    return BeginFrameRender();
+}
+
+int GameBase::BeginFrameRender() {
+    Renderer* r = mRenderer;
 
     // Начало кадра рендера: сброс статистики, света и кэшей, без clear
     r->BeginRenderPass(-1);
@@ -1333,9 +1376,7 @@ int GameBase::BeginFrame() {
     return (int)mRenderFlags;
 }
 
-// 0x5DE740 (слот 46) - конец кадра: применение сменённой палитры, сброс текстур и света рендера,
-// удаление устаревших звуковых голосов
-void GameBase::EndFrame() {
+void GameBase::EndFrameRender() {
     if (mPaletteChangedFlag) {
         // Залить mPalette в устройство
         mPalette.Upload();
@@ -1346,6 +1387,12 @@ void GameBase::EndFrame() {
 
     // Конец кадра рендера: снять текстурные стадии и весь стек света
     mRenderer->EndRenderPass();
+}
+
+// 0x5DE740 (слот 46) - конец кадра: применение сменённой палитры, сброс текстур и света рендера,
+// удаление устаревших звуковых голосов
+void GameBase::EndFrame() {
+    EndFrameRender();
     BlockLamp::DeleteRetired();
 
     if (gGameApp.mSoundEnabled) {

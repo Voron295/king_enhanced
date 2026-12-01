@@ -1,41 +1,30 @@
 #include "game/world/NamedResourceStorage.h"
 
 #include "core/Log.h"
-#include "game/world/NamedResource.h"
 #include "game/world/OffscreenLamps.h"
+
+#include <algorithm>
+#include <cstring>
 
 bool NamedResourceStorage::mIsInitialized = false; // 0x71E864
 
-// Пул объявлен раньше хранилища: при выгрузке оно возвращает в него свои записи
-Pool<NamedResource> gResourcePool(60000);        // 0x71E850
-NamedResourceStorage gNamedResourceStorage(500); // 0x71E840
+NamedResourceStorage gNamedResourceStorage;        // 0x71E840
 
-// 0x5D2470
-int NamedResourceStorage::GetBucket(const char* name) {
-    if (!name) {
-        return 0;
-    }
+namespace {
 
-    unsigned int hash = 0;
-    for (const char* p = name; *p; ++p) {
-        hash += static_cast<unsigned char>(*p);
-    }
-
-    return static_cast<int>(hash % 500u);
+// Имя из одних пробелов (или пустое) ресурсом не считается
+bool IsBlankName(const char* name) {
+    return name[std::strspn(name, " ")] == '\0';
 }
 
-NamedResourceStorage::NamedResourceStorage(int bucketsCount) {
-    mBucketsCount = bucketsCount;
-    mBuckets      = new NamedResource*[bucketsCount];
-    for (int i = 0; i < bucketsCount; ++i) {
-        mBuckets[i] = nullptr;
-    }
+} // namespace
+
+NamedResourceStorage::NamedResourceStorage() {
     mIsInitialized = true;
 }
 
 NamedResourceStorage::~NamedResourceStorage() {
     Flush();
-    delete[] mBuckets;
     mIsInitialized = false;
 }
 
@@ -43,54 +32,29 @@ void NamedResourceStorage::Flush() {
     if (!mIsInitialized) {
         return;
     }
-    for (int i = 0; i < mBucketsCount; ++i) {
-        if (mBuckets[i]) {
-            while (mBuckets[i]->mNext) {
-                auto* next = static_cast<NamedResource*>(mBuckets[i]->mNext);
-                next->Remove();
-                delete next;
-            }
-            delete mBuckets[i];
-            mBuckets[i] = nullptr;
-        }
-    }
-    if (mLinkList) {
-        while (mLinkList->mNext) {
-            auto* next = static_cast<NamedResource*>(mLinkList->mNext);
-            next->Remove();
-            delete next;
-        }
-        delete mLinkList;
-        mLinkList = nullptr;
-    }
+    const std::lock_guard<std::mutex> lock(mMutex);
+    mResources.clear();
+    mLinks.clear();
+}
+
+void NamedResourceStorage::SetCurrentModule(GameModule* module) {
+    const std::lock_guard<std::mutex> lock(mMutex);
+    mCurrentModule = module;
+}
+
+GameModule* NamedResourceStorage::GetCurrentModule() const {
+    const std::lock_guard<std::mutex> lock(mMutex);
+    return mCurrentModule;
 }
 
 // 0x5D24B0
 void NamedResourceStorage::AddResource(const char* name, void* data) {
-    if (!name || !*name || !strcmp(name, "nil"))
+    if (!name || IsBlankName(name) || !std::strcmp(name, "nil")) {
         return;
-
-    const char* trimmed = name;
-    if (*trimmed == ' ') {
-        while (*++trimmed == ' ') {
-        }
     }
-    if (!*trimmed)
-        return;
-
-    NamedResource* res = new NamedResource(name);
-    if (!res)
-        LogError("Not enough blocks in user-defined heap for Name Definition");
-
-    res->mData   = data;
-    res->mModule = mCurrentModule;
-
-    int bucket              = GetBucket(name);
-    NamedResource* existing = mBuckets[bucket];
-    if (existing)
-        res->InsertAfter(existing);
-    else
-        mBuckets[bucket] = res;
+    const std::lock_guard<std::mutex> lock(mMutex);
+    std::vector<Resource>& list = mResources[name];
+    list.insert(list.begin(), Resource {data, mCurrentModule});
 }
 
 // 0x5D2690
@@ -98,96 +62,60 @@ void NamedResourceStorage::ForEachByName(const char* name, void (*visit)(void* d
     if (!name) {
         return;
     }
-    for (NamedResource* res = mBuckets[GetBucket(name)]; res; res = static_cast<NamedResource*>(res->mNext)) {
-        if (!strcmp(name, res->mName)) {
-            visit(res->mData, context);
+    std::vector<Resource> list;
+    {
+        const std::lock_guard<std::mutex> lock(mMutex);
+        const auto found = mResources.find(name);
+        if (found == mResources.end()) {
+            return;
         }
+        // Копия: обход не должен зависеть от изменений хранилища из visit
+        list = found->second;
+    }
+    for (const Resource& res : list) {
+        visit(res.mData, context);
     }
 }
 
-bool NamedResourceStorage::Get(const char* name, void** data) {
+bool NamedResourceStorage::Get(const char* name, void** data) const {
+    const std::lock_guard<std::mutex> lock(mMutex);
+    return FindResource(name, data);
+}
+
+bool NamedResourceStorage::FindResource(const char* name, void** data) const {
+    *data = nullptr;
     if (!name) {
-        *data = nullptr;
         return false;
     }
-
-    NamedResource* res = mBuckets[GetBucket(name)];
-    if (res) {
-        while (strcmp(name, res->mName)) {
-            if (!res->mNext) {
-                *data = nullptr;
-                return false;
-            }
-            res = static_cast<NamedResource*>(res->mNext);
-        }
-        *data = res->mData;
-        return true;
+    const auto found = mResources.find(name);
+    if (found == mResources.end() || found->second.empty()) {
+        return false;
     }
-
-    *data = nullptr;
-    return false;
+    *data = found->second.front().mData;
+    return true;
 }
 
 // 0x5D25C0
 void NamedResourceStorage::SetLink(const char* name, void* outPtr) {
-    if (!name)
+    if (!name || IsBlankName(name)) {
         return;
-
-    const char* trimmed = name;
-    if (*trimmed == ' ') {
-        while (*++trimmed == ' ') {
-        }
     }
-    if (!*trimmed)
-        return;
-
-    NamedResource* res = new NamedResource(name);
-    if (!res)
-        LogError("Not enough blocks in user-defined heap for Name Definition");
-
-    res->mData   = outPtr;
-    res->mModule = mCurrentModule;
-
-    if (mLinkList)
-        res->InsertAfter(mLinkList);
-    else
-        mLinkList = res;
+    const std::lock_guard<std::mutex> lock(mMutex);
+    mLinks.push_back(Link {name, outPtr, mCurrentModule});
 }
 
 // 0x5D2730
 const char* NamedResourceStorage::ProcessLink() {
     OffscreenLamps::Invalidate();
-    if (!mLinkList)
-        return nullptr;
-
-    // Все узлы после головы
-    auto* node = static_cast<NamedResource*>(mLinkList->mNext);
-    while (node) {
-        auto* next = static_cast<NamedResource*>(node->mNext);
-        if (Get(node->mName, (void**)node->mData)) {
-            node->Remove();
-            delete node;
-        } else if (strncmp(node->mName, "$$", 2) != 0) {
-            return node->mName;
+    const std::lock_guard<std::mutex> lock(mMutex);
+    for (size_t i = mLinks.size(); i-- > 0;) {
+        const Link& link = mLinks[i];
+        if (FindResource(link.mName.c_str(), static_cast<void**>(link.mTarget))) {
+            mLinks.erase(mLinks.begin() + static_cast<std::ptrdiff_t>(i));
+        } else if (std::strncmp(link.mName.c_str(), "$$", 2) != 0) {
+            return link.mName.c_str();
         }
-        node = next;
     }
-
-    // Голова
-    if (!Get(mLinkList->mName, (void**)mLinkList->mData)) {
-        if (strncmp(mLinkList->mName, "$$", 2) != 0)
-            return mLinkList->mName;
-        return nullptr;
-    }
-
-    NamedResource* first = mLinkList;
-    if (first->mNext) {
-        mLinkList = static_cast<NamedResource*>(first->mNext);
-        first->Remove();
-    } else {
-        mLinkList = nullptr;
-    }
-    delete first;
     return nullptr;
 }
 
@@ -196,46 +124,13 @@ void NamedResourceStorage::RemoveByModule(GameModule* module) {
     if (!mIsInitialized) {
         return;
     }
-
-    for (int i = 0; i < mBucketsCount; ++i) {
-        NamedResource* res = mBuckets[i];
-        if (!res) {
-            continue;
-        }
-        NamedResource* next;
-        do {
-            next = static_cast<NamedResource*>(res->mNext);
-            if (res->mModule == module) {
-                if (res == mBuckets[i]) {
-                    mBuckets[i] = next;
-                }
-                res->Remove();
-                delete res;
-            }
-            res = next;
-        } while (next);
+    const std::lock_guard<std::mutex> lock(mMutex);
+    for (auto it = mResources.begin(); it != mResources.end();) {
+        std::vector<Resource>& list = it->second;
+        list.erase(std::remove_if(list.begin(), list.end(), [module](const Resource& res) { return res.mModule == module; }), list.end());
+        it = list.empty() ? mResources.erase(it) : std::next(it);
     }
-
-    if (!mLinkList) {
-        return;
-    }
-
-    auto* node = static_cast<NamedResource*>(mLinkList->mNext);
-    while (node) {
-        auto* next = static_cast<NamedResource*>(node->mNext);
-        if (node->mModule == module) {
-            node->Remove();
-            delete node;
-        }
-        node = next;
-    }
-
-    if (mLinkList->mModule == module) {
-        auto* next = static_cast<NamedResource*>(mLinkList->mNext);
-        mLinkList->Remove();
-        delete mLinkList;
-        mLinkList = next;
-    }
+    mLinks.erase(std::remove_if(mLinks.begin(), mLinks.end(), [module](const Link& link) { return link.mModule == module; }), mLinks.end());
 }
 
 // 0x5EF380

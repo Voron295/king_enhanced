@@ -1,9 +1,10 @@
 #pragma once
+#include "audio/Sound.h"
 #include "core/common.h"
 
-class Sound;
+#include <memory>
 
-// Плоская таблица хэндлов звуков игрового вида: 45 ресурсов и три служебных поля в хвосте.
+// Таблица хэндлов звуков игрового вида: 45 ресурсов, служебные поля в хвосте и второй голос extcar.
 // Заполняет её TheGame::OnSessionStart, читают Viewer и звуковой слой машины.
 struct ViewerSounds {
     Sound* mBreak {};         // 0x00 "breakSound"
@@ -59,6 +60,8 @@ struct ViewerSounds {
     int8 mStopFadeFrames {};
     // 0xE4 - таймер звуков камеры
     float mCameraSoundTime {};
+    // Второй голос extcar: тот же файл и петля, своя точка
+    std::unique_ptr<Sound> mExtCarSecond;
 
     // 0x4E0280
     ViewerSounds() = default;

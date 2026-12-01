@@ -2,6 +2,7 @@
 #include "game/tasks/Task.h"
 
 #include <stddef.h>
+#include <string>
 
 class TheGame;
 class Texture;
@@ -84,6 +85,11 @@ extern TaskMess* gTaskMess;
 inline int32 GetTaskMessageState() {
     return gTaskMess ? gTaskMess->mMessageState : TaskMess::kMessNone;
 }
+
+// Текст подсказки с клавишами по текущим привязкам: клавиша по умолчанию и клавиша без имени
+// остаются как в тексте. Вызывается только для подсказок покупки, продажи, найма, обслуживания,
+// загрузки и запуска двигателя: остальные сообщения слова "плюс" и "минус" не заменяют.
+std::string BindKeyHints(const char* text);
 
 // 0x56AE20 - строка в TaskMess; принятой строке запоминаются два параметра для HUD.
 void ShowTaskMessage(int32 state, const char* text, int32 arg, int32 value);

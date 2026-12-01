@@ -15,12 +15,35 @@
 #include "math/EngineAxes.h"
 #include "ui/menu/MenuControls.h"
 
+#include <algorithm>
 #include <cmath>
 #include <stddef.h>
 
 OrbitCamera gOrbitCamera; // 0x6F6988
 
+namespace {
+
+// Дистанция камеры после сброса, м
+constexpr double kResetDistance = 11.5;
+// Высота орбиты оригинала: дистанция^2 / 1000
+constexpr double kOrbitHeightPerDistanceSq = 0.001;
+// Охват автопоезда: камера в kFrameGapMin..kFrameGapMin + kFrameGapZoom м (по зуму) за концом прицепа,
+// на kFrameRoofClearance м над крышей плюс подъём kFrameSlope на метр отступа (линия вниз под 9 градусов)
+constexpr double kFrameGapMin        = 4.0;
+constexpr double kFrameGapZoom       = 7.0;
+constexpr double kFrameRoofClearance = 1.0;
+constexpr double kFrameSlope         = 0.16;
+// Постоянная времени перехода при сцепке и отцепке, с; переход закончен ближе kFrameSettle м
+constexpr double kFrameEaseTime = 0.5;
+constexpr double kFrameSettle   = 0.01;
+
+} // namespace
+
 Matrix OrbitCamera::OrbitPose(const Matrix* vehicleMatrix) {
+    return OrbitPose(vehicleMatrix, mDistance, mDistance * mDistance * kOrbitHeightPerDistanceSq);
+}
+
+Matrix OrbitCamera::OrbitPose(const Matrix* vehicleMatrix, double distance, double height) {
     Vector3 forward    = vehicleMatrix->TransformDir(gWorldFront);
     forward.z          = 0.0f;
     const Vector3 flat = forward.Normalized();
@@ -36,7 +59,77 @@ Matrix OrbitCamera::OrbitPose(const Matrix* vehicleMatrix) {
         angle = -angle;
     }
     const Vector3 anchor = GetMirrorCameraPosForVehicle(gViewerInstance->mAttachedVehicle, 1) + vehicleMatrix->pos;
-    return Matrix::Translation(0.0f, static_cast<float>(-mDistance), static_cast<float>(mDistance * mDistance * 0.001)) * Matrix::RotationZ(static_cast<float>(angle + mYaw)) * Matrix::Translation(anchor.x, anchor.y, anchor.z);
+    return Matrix::Translation(0.0f, static_cast<float>(-distance), static_cast<float>(height)) * Matrix::RotationZ(static_cast<float>(angle + mYaw)) * Matrix::Translation(anchor.x, anchor.y, anchor.z);
+}
+
+void OrbitCamera::SelectRigZoom(bool hitched, int32 zoomMin, int32 zoomMax) {
+    const int32 rig = hitched ? 1 : 0;
+    if (mRigHitched != rig) {
+        if (mRigHitched >= 0) {
+            mRigZoom[mRigHitched] = mDistance;
+        }
+        if (mRigHitched >= 0 || hitched) {
+            mDistance = mRigZoom[rig] < 0.0 ? (zoomMin + zoomMax) * 0.5 : mRigZoom[rig];
+        }
+        mRigHitched = rig;
+    }
+    // Без прицепа зум остаётся как в оригинале (с перебегом на шаг); с прицепом дистанция
+    // сразу в диапазоне зума автопоезда
+    if (hitched) {
+        mDistance = std::clamp(mDistance, static_cast<double>(zoomMin), static_cast<double>(zoomMax));
+    }
+}
+
+Matrix OrbitCamera::FrameRig(const Matrix* vehicleMatrix, Vehicle* vehicle, Trailer* trailer, int32 zoomMin, int32 zoomMax, double rate, bool cut) {
+    const Matrix pose         = OrbitPose(vehicleMatrix);
+    const double baseDistance = mDistance;
+    const double baseHeight   = mDistance * mDistance * kOrbitHeightPerDistanceSq;
+    double distance           = baseDistance;
+    double height             = baseHeight;
+    if (trailer) {
+        // Насколько габарит прицепа уходит назад от точки камеры машины вдоль оси камеры и где его крыша
+        const Vector3 anchor   = GetMirrorCameraPosForVehicle(vehicle, 1) + vehicleMatrix->pos;
+        MovingBox* const box   = trailer->GetTask();
+        const Matrix boxMatrix = box->GetPosMatrix();
+        double rear            = 0.0;
+        double top             = 0.0;
+        for (int i = 0; i < 8; ++i) {
+            const Vector3 corner {(i & 1) ? box->mBoxMaxX : box->mBoxMinX, (i & 2) ? box->mBoxMaxY : box->mBoxMinY, (i & 4) ? box->mBoxMaxZ : box->mBoxMinZ};
+            const Vector3 rel = boxMatrix.TransformPoint(corner) - anchor;
+            rear              = std::max(rear, -rel.DotD(pose.front));
+            top               = std::max(top, static_cast<double>(rel.z));
+        }
+        // Зум ставит камеру в 4..11 м за концом прицепа; линия над задней кромкой крыши идёт
+        // вниз под 9 градусов - дорогу впереди тягача видно поверх прицепа
+        const double zoom = zoomMax > zoomMin ? std::clamp((mDistance - zoomMin) / (zoomMax - zoomMin), 0.0, 1.0) : 0.5;
+        distance          = std::max(rear + kFrameGapMin + kFrameGapZoom * zoom, baseDistance);
+        height            = std::max(top + kFrameRoofClearance + (distance - rear) * kFrameSlope, baseHeight);
+    }
+    // Сцепка и отцепка - плавный переход; после сброса камеры - сразу
+    const double ease = 1.0 - std::exp(-rate / kFrameEaseTime);
+    if (distance <= baseDistance && height <= baseHeight) {
+        if (mFrameDistance <= 0.0 || cut) {
+            mFrameDistance = 0.0;
+            return pose;
+        }
+        mFrameDistance += (baseDistance - mFrameDistance) * ease;
+        mFrameHeight += (baseHeight - mFrameHeight) * ease;
+        if (std::fabs(mFrameDistance - baseDistance) < kFrameSettle && std::fabs(mFrameHeight - baseHeight) < kFrameSettle) {
+            mFrameDistance = 0.0;
+            return pose;
+        }
+    } else {
+        if (cut) {
+            mFrameDistance = distance;
+            mFrameHeight   = height;
+        } else if (mFrameDistance <= 0.0) {
+            mFrameDistance = baseDistance;
+            mFrameHeight   = baseHeight;
+        }
+        mFrameDistance += (distance - mFrameDistance) * ease;
+        mFrameHeight += (height - mFrameHeight) * ease;
+    }
+    return OrbitPose(vehicleMatrix, mFrameDistance, mFrameHeight);
 }
 
 BlockRoom* OrbitCamera::Reset() {
@@ -44,8 +137,14 @@ BlockRoom* OrbitCamera::Reset() {
     Vehicle* const vehicle = gViewerInstance->mAttachedVehicle;
     mRoom                  = static_cast<BlockRoom*>(vehicle->GetTask()->GetRoot());
     vehicle->GetTask()->GetMatrix(&mMatrix);
-    mResetPos             = mMatrix.pos;
-    mDistance             = 11.5;
+    mResetPos = mMatrix.pos;
+    // Зум автопоезда запоминается и переживает сброс, без прицепа дистанция возвращается к исходной
+    if (mRigHitched == 1) {
+        mRigZoom[1] = mDistance;
+    }
+    mDistance             = kResetDistance;
+    mRigZoom[0]           = kResetDistance;
+    mRigHitched           = -1;
     mYaw                  = 0.0;
     BlockRoom* const room = UpdatePose(&mMatrix, 0.0);
     mSmoothYaw            = 0.0;
@@ -62,6 +161,7 @@ BlockRoom* OrbitCamera::UpdatePose(Matrix* out, double k) {
         mResetPending = 1;
         return tvCamera->GetCurrentRoom();
     }
+    const bool cut = mResetPending != 0;
     if (mResetPending != 0) {
         mResetPending = 0;
         k             = 0.0;
@@ -83,10 +183,18 @@ BlockRoom* OrbitCamera::UpdatePose(Matrix* out, double k) {
     Vehicle* const vehicle = gViewerInstance->mAttachedVehicle;
     if (vehicle->GetTowRole() == Vehicle::kTowTractor) {
         trailer = static_cast<Tractor*>(vehicle)->mTrailer;
-        if (vehicle->mHasTrailerCoupled != 0) {
+        // mHasTrailerCoupled приходит только из сетевой записи чужой машины; у своего тягача
+        // о сцепке говорит сам прицеп
+        if (vehicle->mHasTrailerCoupled != 0 || trailer != nullptr) {
             zoomMax = 25;
             zoomMin = 18;
         }
+    }
+    if (gCameraSettings.trailerFraming) {
+        SelectRigZoom(trailer != nullptr, zoomMin, zoomMax);
+    } else {
+        mRigHitched    = -1;
+        mFrameDistance = 0.0;
     }
     // Шаг зума не клампится - дистанция выходит за предел на один шаг
     if (GetActionKeyState(kActionCamNear) && gViewerInstance->mCameraMode != Viewer::kCameraCab) {
@@ -114,7 +222,7 @@ BlockRoom* OrbitCamera::UpdatePose(Matrix* out, double k) {
 
     Matrix vehicleMatrix;
     vehicle->GetTask()->GetMatrix(&vehicleMatrix);
-    Matrix pose       = OrbitPose(&vehicleMatrix);
+    Matrix pose       = gCameraSettings.trailerFraming ? FrameRig(&vehicleMatrix, vehicle, trailer, zoomMin, zoomMax, rate, cut) : OrbitPose(&vehicleMatrix);
     const double keep = 1.0 - k;
     pose.pos          = pose.pos * (float)keep + mMatrix.pos * (float)k;
     mMatrix           = pose;

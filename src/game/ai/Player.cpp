@@ -20,6 +20,7 @@
 #include "game/scheme/SchemeSymbol.h" // SchemeSymbol_NameEquals
 #include "game/tasks/TaskMess.h"      // gTaskMess - строка сообщений HUD
 #include "game/tasks/viewer/Viewer.h"
+#include "game/vehicle/TrafficSettings.h"
 #include "game/vehicle/Vehicle.h"
 #include "game/vehicle/VehicleGlobals.h"
 #include "game/vehicle/tech/TechData.h"
@@ -99,9 +100,9 @@ static void AssertPositionRangesPlay(const PositionId& pos, int line) {
 
 // Аксессоры
 
-// 0x456970 - запись не жива.
+// 0x456970 - запись не жива. У хендла "игрока нет" (end()) записи нет: голова списка не инициализирована
 int IsPlayerIdInvalid(PlayerId p) {
-    return p->mMagic != AI_Player::kMagicAlive;
+    return p == gPlayersPool.end() || p->mMagic != AI_Player::kMagicAlive;
 }
 
 // Запись реестра техники либо nullptr, если id вне реестра
@@ -267,11 +268,8 @@ void ScheduleBankruptcyCheck(PlayerId p) {
 
 // 0x43F890
 uint32 GetPlayerFlags(PlayerId p) {
-    if (p->mMagic != AI_Player::kMagicAlive) {
-        return 0;
-    }
     if (IsPlayerIdInvalid(p)) {
-        AimsFatalLog(16571);
+        return 0;
     }
     RefreshPlayerFlags(p);
     return p->mFlags;
@@ -2358,8 +2356,11 @@ void AI_Player::ProcessVehData(char** data) {
                     mDisplayName.push_back(b);
                 }
 
-                // Три нулевых double, у которых нет поля-приёмника.
-                *data += 24;
+                // Три double без поля у оригинала: в первом - отметка ролика о лицензиях, два
+                // других пропускаются.
+                double licenceMovieMark = 0.0;
+                InetReadRaw(data, &licenceMovieMark);
+                *data += 16;
 
                 InetReadRaw(data, &mPrevPosX);
                 InetReadRaw(data, &mPrevPosY);
@@ -2388,6 +2389,9 @@ void AI_Player::ProcessVehData(char** data) {
                     rec.ReadInetData(data);
                     mLicenceExpiries.push_back(rec);
                 }
+                // 0.0 - сохранение оригинала: ролик показывался при каждой выдаче, у игрока с
+                // лицензиями он уже был
+                mLicenceMovieShown = licenceMovieMark > 0.0 || (licenceMovieMark == 0.0 && !mLicenceExpiries.empty());
 
                 InetReadRaw(data, &mSlotIndex);
 
@@ -3144,7 +3148,8 @@ void updateGhosts() {
     if (gTrafficJam) {
         return;
     }
-    if (gSpawnCounts[kRoleGhost] >= gAiTypeCounts[kRoleGhost]) {
+    const int32 ghostCap = static_cast<int32>(gAiTypeCounts[kRoleGhost] * gTrafficSettings.DensityScale(gIsMultiplayerRunning != 0) + 0.5);
+    if (gSpawnCounts[kRoleGhost] >= ghostCap) {
         return;
     }
     if (mainAi->mActivity == AI_Player::kActivityRacing) {
@@ -3610,7 +3615,7 @@ void xLoadEntities() {
     if (mainPlayer == gPlayersPool.end()) {
         PlayerId current = GetCurrentPlayerId();
         mainPlayer       = current;
-        if (mainPlayer->mMagic != AI_Player::kMagicAlive) {
+        if (mainPlayer == gPlayersPool.end() || mainPlayer->mMagic != AI_Player::kMagicAlive) {
             XLoadEntitiesComplete();
             return;
         }
@@ -5978,7 +5983,7 @@ public:
 
 void FineForBribingJob::Run() {
     const PlayerId p(mPlayer);
-    if (p->mMagic != AI_Player::kMagicAlive) {
+    if (IsPlayerIdInvalid(p)) {
         return;
     }
     cleanBeforeLaw(p);

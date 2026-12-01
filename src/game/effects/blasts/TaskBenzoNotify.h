@@ -3,7 +3,6 @@
 #include "game/effects/blasts/TaskBlowBenzo.h"
 #include "game/tasks/Task.h"
 
-class ItemBenzo;
 class TheGame;
 
 // 0x64D530 - отложенная пометка "колонка сгорела": через delay секунд задача гаснет,
@@ -11,14 +10,14 @@ class TheGame;
 class TaskBenzoNotify : public Task {
 public:
     BenzoPumpCallback mCallback;
-    ItemBenzo* mBenzo;
+    int32 mBenzoVrIndex;
     int32 mPumpId;
     TheGame* mGame;
     float mElapsed;
     float mDelay;
 
     // 0x4DC800
-    TaskBenzoNotify(TheGame* game, int32 pumpId, BenzoPumpCallback callback, ItemBenzo* benzo, float delay);
+    TaskBenzoNotify(TheGame* game, int32 pumpId, BenzoPumpCallback callback, int32 benzoVrIndex, float delay);
     // 0x4DC8E0
     ~TaskBenzoNotify() override;
 

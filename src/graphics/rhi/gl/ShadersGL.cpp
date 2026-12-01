@@ -113,6 +113,8 @@ ShaderSourceGL GetShaderSourceGL(rhi::ProgramId id, bool es) {
             return {File("quad2d_vs", es), File("sprite2d_ps", es)};
         case rhi::ProgramId::Color2D:
             return {File("quad2d_vs", es), File("color2d_ps", es)};
+        case rhi::ProgramId::Line2D:
+            return {File("quad2d_vs", es), File("line2d_ps", es)};
         case rhi::ProgramId::Capture2D:
             return {File("quad2d_vs", es), File("capture2d_ps", es)};
         case rhi::ProgramId::RhiTestWrite:

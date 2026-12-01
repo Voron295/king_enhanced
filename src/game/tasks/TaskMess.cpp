@@ -3,10 +3,81 @@
 #include "game/core/SceneElement.h" // GetDepthModeForRes
 #include "game/core/TheGame.h"
 #include "game/world/NamedResourceStorage.h"
+#include "input/InputDeviceRecord.h"
+#include "input/InputManager.h"
+#include "ui/menu/MenuControls.h"
 
 #include <cstring>
+#include <string>
 
 TaskMess* gTaskMess = nullptr; // 0x6F3450
+
+namespace {
+
+// Клавиша в тексте подсказки mess.txt и действие, которое она называет
+struct KeyHintToken {
+    const char* mText;
+    int32 mAction;
+};
+
+// Длинные варианты раньше коротких: "<->" - хвост "Num<+>/<->". Русский mess.txt - в cp1251:
+// "<пробел>", "плюс", "минус"; слова заменяются только целиком
+constexpr KeyHintToken kKeyHintTokens[] = {
+    {"Num <+>", kActionBuy},
+    {"Num<+>", kActionBuy},
+    {"Num <->", kActionSell},
+    {"Num<->", kActionSell},
+    {"<Space Bar>", kActionStartEngine},
+    {"<\xEF\xF0\xEE\xE1\xE5\xEB>", kActionStartEngine},
+    {"\xEC\xE8\xED\xF3\xF1", kActionSell},
+    {"\xEF\xEB\xFE\xF1", kActionBuy},
+    {"<+>", kActionBuy},
+    {"<->", kActionSell},
+};
+
+// Буква латиницы или кириллицы cp1251 (А-я, Ё, ё)
+bool IsHintLetter(char c) {
+    const uint8 code = static_cast<uint8>(c);
+    return (code >= 'A' && code <= 'Z') || (code >= 'a' && code <= 'z') || code >= 0xC0 || code == 0xA8 || code == 0xB8;
+}
+
+} // namespace
+
+// Текст с клавишами по текущим привязкам; клавиша по умолчанию и клавиша без имени
+// остаются как в тексте
+std::string BindKeyHints(const char* text) {
+    std::string out;
+    if (!text) {
+        return out;
+    }
+    const char* const start = text;
+    while (*text) {
+        bool replaced = false;
+        for (const KeyHintToken& token : kKeyHintTokens) {
+            const size_t len = strlen(token.mText);
+            if (strncmp(text, token.mText, len) != 0) {
+                continue;
+            }
+            // Слово - только целиком: "плюс" внутри другого слова не клавиша
+            const bool cutBefore = IsHintLetter(token.mText[0]) && text != start && IsHintLetter(text[-1]);
+            const bool cutAfter  = IsHintLetter(token.mText[len - 1]) && IsHintLetter(text[len]);
+            if (cutBefore || cutAfter) {
+                continue;
+            }
+            const int32 defaultKey = InputDeviceRecord::GetDefaultKey(token.mAction);
+            const int32 key        = gMenuControls ? gMenuControls->GetBinding(token.mAction) : defaultKey;
+            const char* const name = key != defaultKey ? GetKeyName(key) : nullptr;
+            out += name ? std::string("<") + name + ">" : std::string(token.mText);
+            text += len;
+            replaced = true;
+            break;
+        }
+        if (!replaced) {
+            out += *text++;
+        }
+    }
+    return out;
+}
 
 // 0x56AE80. Планирование (TaskManager::Add + Activate) - внутри конструктора.
 TaskMess::TaskMess(TheGame* game)

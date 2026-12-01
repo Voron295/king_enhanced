@@ -35,10 +35,10 @@ static_assert(ReflectionSettings::kMaxFilterSamples == EnvProbe::kMaxFilterSampl
 
 namespace {
 
-// Камера за кадр или от точки куба чтения дальше этого - куб с чужого места хуже
+// Точка съёмки за кадр или от точки куба чтения дальше этого - куб с чужого места хуже
 // нового: круг заново, все грани в этом кадре, м
 constexpr float kResetDistance = 25.0f;
-// Отставание точки куба чтения от камеры, до которого на ходу хватает граней за
+// Отставание точки куба чтения от точки съёмки, до которого на ходу хватает граней за
 // кадр: дальше их больше. Отставание - до двух кругов, край бокса параллакса
 // впереди камеры с ним приближается, м
 constexpr float kMaxLag = 15.0f;
@@ -310,6 +310,7 @@ SceneViewCapture EnvProbeViews::RenderFace(SceneElement* game, uint32 face) {
         glare->HideForEnvFace();
     }
     // Свет главного вида снимается после граней; его пятна фар в deferred заменены лучами
+    // и освещать поверхности в гранях не должны
     const bool hideHeadlights = gLightManager && gFrameRenderer.IsDeferredLighting() && gDeferredHeadlightCones;
     if (hideHeadlights) {
         gLightManager->SetHideHeadlights(true);

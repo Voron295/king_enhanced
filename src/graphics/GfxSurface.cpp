@@ -326,42 +326,46 @@ static uint32 ChannelToD3D(uint8 v) {
     return (uint32)(int32)((double)v * (1.0 / 255.0) * 255.0);
 }
 
-// Отрезки одного цвета одной отрисовкой; только аппаратный кадр
-void DrawLines(GfxSurface* surface, std::span<const LineSegment> lines, SurfaceColor color) {
-    GraphicsPalette* const palette = surface->GetPalette();
-    if (surface->mIsD3D != 1 || !palette || lines.empty()) {
-        return;
-    }
-    const Rect window = surface->GetWindowRect();
+static bool IsTranslucent(const GfxSurface* surface) {
+    return surface->mBlendMode == GfxSurface::kBlendTranslucent;
+}
 
+// Цвет и прозрачность линий поверхности
+static uint32 LineArgb(GfxSurface* surface, SurfaceColor color) {
     uint32 rgb = 0;
-    ToArgb(color, palette, &rgb);
+    ToArgb(color, surface->GetPalette(), &rgb);
     const uint8 r = (uint8)(rgb >> 16);
     const uint8 g = (uint8)(rgb >> 8);
     const uint8 b = (uint8)rgb;
 
-    const bool translucent = surface->mBlendMode == GfxSurface::kBlendTranslucent;
-    uint32 alpha           = 0xFF;
-    if (translucent) {
+    uint32 alpha = 0xFF;
+    if (IsTranslucent(surface)) {
         alpha = (uint32)(int32)((1.0 - (double)surface->mOpacity) * 255.0);
     }
-    const uint32 argb = (alpha << 24) | (ChannelToD3D(r) << 16) | (ChannelToD3D(g) << 8) | ChannelToD3D(b);
+    return (alpha << 24) | (ChannelToD3D(r) << 16) | (ChannelToD3D(g) << 8) | ChannelToD3D(b);
+}
+
+// Точка поверхности в кадре
+static CanvasPoint FramePoint(const Rect& window, float x, float y) {
+    CanvasPoint point = {x + static_cast<float>(window.left), y + static_cast<float>(window.top)};
+    TransformDrawPoint(point.mX, point.mY);
+    return point;
+}
+
+void DrawThickLines(GfxSurface* surface, std::span<const LineSegment> lines, float width, SurfaceColor color) {
+    if (surface->mIsD3D != 1 || !surface->GetPalette() || lines.empty()) {
+        return;
+    }
+    const Rect window = surface->GetWindowRect();
+    const uint32 argb = LineArgb(surface, color);
 
     static std::vector<CanvasPoint> ends;
-    ends.resize(lines.size() * 2);
-    for (size_t i = 0; i < lines.size(); ++i) {
-        const LineSegment& line = lines[i];
-        CanvasPoint& from       = ends[i * 2];
-        CanvasPoint& to         = ends[i * 2 + 1];
-        from.mX                 = (float)(line.x1 + window.left);
-        from.mY                 = (float)(line.y1 + window.top);
-        to.mX                   = (float)(line.x2 + window.left);
-        to.mY                   = (float)(line.y2 + window.top);
-        TransformDrawPoint(from.mX, from.mY);
-        TransformDrawPoint(to.mX, to.mY);
+    ends.clear();
+    for (const LineSegment& line : lines) {
+        ends.push_back(FramePoint(window, line.x1, line.y1));
+        ends.push_back(FramePoint(window, line.x2, line.y2));
     }
-    // Линии рисуются в цель трёхмерной сцены, в том числе уменьшенную
-    gCanvas.DrawLines(ends, argb, translucent);
+    gCanvas.DrawThickLines(ends, width, argb);
 }
 
 // 0x5B7330
@@ -369,8 +373,14 @@ void DrawLine(GfxSurface* surface, int x1, int y1, int x2, int y2, SurfaceColor 
     GraphicsPalette* palette = surface->GetPalette();
 
     if (surface->mIsD3D == 1) {
-        const LineSegment line = {x1, y1, x2, y2};
-        DrawLines(surface, {&line, 1}, color);
+        if (!palette) {
+            return;
+        }
+        const Rect window        = surface->GetWindowRect();
+        const uint32 argb        = LineArgb(surface, color);
+        const CanvasPoint ends[] = {FramePoint(window, static_cast<float>(x1), static_cast<float>(y1)), FramePoint(window, static_cast<float>(x2), static_cast<float>(y2))};
+        // Линии рисуются в цель трёхмерной сцены, в том числе уменьшенную
+        gCanvas.DrawLines(ends, argb, IsTranslucent(surface));
         return;
     }
 

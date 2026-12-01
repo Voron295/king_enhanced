@@ -26,8 +26,15 @@
 #include "ui/menu/ingame/MenuInGameGas.h"
 #include "ui/menu/ingame/MenuInGameService.h"
 
+#include <cmath>
 #include <cstdio>
 #include <cstring>
+
+// Ширины полосы, с которых действуют её раскладки: сложенная 1024 - до
+// kBarLayout1024MaxWidth, шире - полная
+static const int32 kBarLayout800Width     = 800;
+static const int32 kBarLayout1024Width    = 1024;
+static const int32 kBarLayout1024MaxWidth = 0x4B4;
 
 // Кэш значений приборной строки: снимается раз в fps кадров, рисуется каждый кадр.
 
@@ -403,19 +410,28 @@ void TaskPager::DrawInstruments(ScreenElement* screen, int32 hudX) {
     }
 }
 
-// Поля по бокам от полосы приборов, когда кадр шире неё: повтор крайних кусков
-// фона до краёв кадра. Рисуется в координатах кадра.
-void TaskPager::DrawBarSideFill(GfxSurface* surface, int32 barLeft, int32 barWidth) {
+// Поля по бокам от полосы приборов до краёв кадра: повтор крайних кусков фона.
+// Рисуется в пространстве полосы; tabloRight - правый край фона в нём
+void TaskPager::DrawBarSideFill(GfxSurface* surface, const HudSpace& space, int32 tabloRight) {
     // Декоративные блоки фона слева и справа от окна приборов
     static const int32 kTileWidth = 480;
-    const DrawTransformScope frame(1.0f, 0, 0);
-    const int32 texWidth = mTabloTexture->mWidth;
-    Rect leftTile        = {0, 0, kTileWidth - 1, mTabloTexture->mHeight - 1};
-    for (int32 x = barLeft - kTileWidth; x > -kTileWidth; x -= kTileWidth) {
-        DrawTextureRect(surface, mTabloTexture, &leftTile, x, 0);
+    const int32 texWidth          = mTabloTexture->mWidth;
+    // Отрицательные координаты рисование отсекает: левое поле - в своём пространстве,
+    // начало которого левее кадра на целое число кусков, последний кусок кончается у полосы
+    const float tileFrame  = static_cast<float>(kTileWidth) * space.mScale;
+    const int32 leftTiles  = static_cast<int32>(std::ceil(static_cast<float>(space.mOriginX) / tileFrame));
+    const int32 leftOrigin = space.mOriginX - static_cast<int32>(std::lround(static_cast<float>(leftTiles) * tileFrame));
+    Rect leftTile          = {0, 0, kTileWidth - 1, mTabloTexture->mHeight - 1};
+    if (leftTiles > 0) {
+        const DrawTransformScope left(space.mScale, leftOrigin, space.mOriginY);
+        for (int32 i = 0; i < leftTiles; ++i) {
+            DrawTextureRect(surface, mTabloTexture, &leftTile, i * kTileWidth, 0);
+        }
     }
-    Rect rightTile = {texWidth - kTileWidth, 0, texWidth - 1, mTabloTexture->mHeight - 1};
-    for (int32 x = barLeft + barWidth; x < surface->mWidth; x += kTileWidth) {
+    // Правее фона - и у полосы по центру, и у сложенной полосы, и дробный остаток ширины кадра
+    const float frameRight = static_cast<float>(surface->mWidth - space.mOriginX) / space.mScale;
+    Rect rightTile         = {texWidth - kTileWidth, 0, texWidth - 1, mTabloTexture->mHeight - 1};
+    for (int32 x = tabloRight; static_cast<float>(x) < frameRight; x += kTileWidth) {
         DrawTextureRect(surface, mTabloTexture, &rightTile, x, 0);
     }
 }
@@ -430,30 +446,35 @@ void TaskPager::Draw() {
     const int32 screenWidth = space.mWidth;
     const DrawTransformScope transform(space.mScale, space.mOriginX, space.mOriginY);
 
-    // Раскладка HUD по ширине экрана; pagerX/pagerY читаются только в хвосте.
+    // Раскладка HUD по ширине полосы в пикселях её графики: на узком кадре полоса складывается -
+    // фон сдвигается влево, окно приборов встаёт к левому краю, пейджер - правее него или под
+    // полосой. Раскладка выбирается самая широкая из тех, что входят в кадр: каждая свёрстана
+    // под свою ширину. pagerX/pagerY читаются только в хвосте.
     int32 pagerX = 0xAA;
     int32 pagerY = 0x32;
     int32 hudX   = -10;  // x-база приборной строки
     int32 tabloX = -479; // x фона "tablo.txr"
-    if (screenWidth > 0x4B4) {
+    if (screenWidth > kBarLayout1024MaxWidth) {
         // Кадр уже полосы: она прижата к правому краю, чтобы пейджер был виден целиком
         const int32 shift = screenWidth < mTabloTexture->mWidth ? screenWidth - mTabloTexture->mWidth : 0;
         pagerX            = 0x489 + shift;
         pagerY            = 0x0B;
         tabloX            = shift;
         hudX              = 0x1D5 + shift;
-    } else if (screenWidth > 0x320) {
+    } else if (screenWidth >= kBarLayout1024Width) {
         pagerX = 0x2AA;
         pagerY = 0x0B;
         tabloX = -479;
-    } else if (screenWidth > 0x280) {
+    } else if (screenWidth >= kBarLayout800Width) {
         pagerX = 0xFA;
         pagerY = 0x32;
         tabloX = -399;
         hudX   = 0x46;
     }
 
-    const int32 drawCounter = ++mDrawCounter;
+    // Перерисовка без шага мира рисует последний пересчёт: без счётчика, мигания и звука
+    const bool redraw       = gTheGame->mRedrawOnly;
+    const int32 drawCounter = redraw ? mDrawCounter : ++mDrawCounter;
 
     // Средняя длительность кадра и производный "fps"
     TheGame* const game   = gTheGame;
@@ -464,6 +485,8 @@ void TaskPager::Draw() {
         avgFrame = 0.001;
     }
     int32 fps = static_cast<int32>(1.0 / avgFrame);
+    // Мигание (топливо и износ на исходе, тревога) - раз в секунду и поверх меню
+    const int32 blinkPeriod = fps;
 
     // Пока открыто меню заправки, СТО или подключения - пересчитывать значения каждый кадр
     if (gGameApp.mInputScreen == gMenuInGameService || gGameApp.mInputScreen == gMenuInGameGas || gGameApp.mInputScreen == gMenuInGameConnect) {
@@ -473,9 +496,9 @@ void TaskPager::Draw() {
     // Гейт частоты пересчёта: значения приборов, мигание и тревога обновляются при остатке 0 и 1
     // и в первые 10 кадров; приборная строка рисуется каждый кадр по последнему пересчёту
     const int32 remainder = drawCounter % fps;
-    const bool refresh    = remainder == 0 || remainder == 1 || drawCounter < 10;
+    const bool refresh    = !redraw && (remainder == 0 || remainder == 1 || drawCounter < 10);
     if (refresh) {
-        if (remainder == 0) {
+        if (drawCounter % blinkPeriod == 0) {
             gHudBlinkPhase ^= 1;
         }
         gHudAlarmBeep = 0;
@@ -483,9 +506,7 @@ void TaskPager::Draw() {
 
     // Фон приборной строки
     DrawTexture2(screen->pGraphicsData, tabloX, 0, mTabloTexture);
-    if (space.mOriginX > 0) {
-        DrawBarSideFill(screen->pGraphicsData, space.mOriginX, space.mWidth);
-    }
+    DrawBarSideFill(screen->pGraphicsData, space, tabloX + mTabloTexture->mWidth);
 
     if (refresh) {
         // Без привязанной машины выход мимо хвоста: панель пейджера тоже не рисуется
@@ -503,7 +524,7 @@ void TaskPager::Draw() {
     // --- общий хвост ---
 
     // Звук пустого бака
-    if (gHudAlarmBeep != 0) {
+    if (gHudAlarmBeep != 0 && !redraw) {
         mEmptyTankSound->UpdateSoundVoice(0.6f, 0.6f, 0);
     }
 

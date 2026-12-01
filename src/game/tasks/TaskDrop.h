@@ -15,6 +15,8 @@ public:
     Mask* mGlass2Mask;    // 0x2C - маска капли
     int mX;               // 0x30 - позиция X, пиксели
     int mY;               // 0x34 - позиция Y, пиксели
+    double mStepTime {};  // игровое время с прошлого шага капли, с
+    double mFallCarry {}; // падение, ещё не ушедшее в целые пиксели
 
     // Регистрация в менеджере задач и Activate(1) - в конструкторе.
     TaskDrop(TheGame* game, int* counter, GfxSurface* surface, Mask* glass2Mask, int x, int y);

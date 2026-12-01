@@ -1,5 +1,6 @@
 #include "game/vehicle/Vehicle.h"
 
+#include "core/GameClock.h"
 #include "core/Log.h"
 #include "debug/LightCapture.h"
 #include "game/ai/Player.h"
@@ -345,6 +346,7 @@ int Vehicle::Render(int renderFlags, Renderer* renderer) {
         // Тени, блики и свечения машины включают главный вид и зеркала
         if (renderer->IsPointVisible(&sphere) && !renderer->IsSideEffectFree()) {
             mVisibleInFrame = 1;
+            mDrawnTime      = GetGameTickCount();
         }
         renderer->ResetWorldTransform();
     }
@@ -777,7 +779,8 @@ bool Vehicle::HasDeferredBeams() const {
     return IsViewerVehicle() || gRemoteHeadlightsEnabled >= 0.5f;
 }
 
-// Огни и зоны износа - те же, что у ореолов фар
+// Лучи фар требуют ещё и целой середины переда (kWearZoneFrontCenter), у ореолов фар
+// этой проверки нет. При одних габаритах лучей нет: габариты дорогу не освещают
 int32 Vehicle::GatherLights(int32 beamMode, VehicleLight* out) {
     MovingBox* const task               = GetTask();
     const VehicleWearRecord* const wear = task->mWearRecords;

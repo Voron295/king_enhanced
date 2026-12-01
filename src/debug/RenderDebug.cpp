@@ -105,8 +105,8 @@ void DrawRenderSection() {
     if (ImGui::Checkbox("Статистика рендера", &stats)) {
         gFrameProfiler.SetEnabled(stats);
     }
-    ImGui::Checkbox("Без LOD (nolod)", &gDisplaySettings.noLod);
-    ImGui::SetItemTooltip("Модели всегда самым детальным уровнем; отсечение по дальности остаётся. В truck.ini пишет только окно выбора при старте");
+    ImGui::Checkbox("Без LOD", &gDisplaySettings.noLod);
+    ImGui::SetItemTooltip("Модели всегда самым детальным уровнем; отсечение по дальности остаётся. Сохраняется вместе с настройками игрока");
 
     ImGui::SeparatorText("Освещение");
     const bool deferred = gFrameRenderer.IsDeferredLighting();
@@ -118,12 +118,12 @@ void DrawRenderSection() {
     ImGui::SetNextItemWidth(ImGui::GetFontSize() * 16.0f);
     ImGui::SliderFloat("Экспозиция", &gDeferredExposure, 0.05f, 20.0f, "%.2f", ImGuiSliderFlags_Logarithmic | ImGuiSliderFlags_AlwaysClamp);
     ImGui::SetNextItemWidth(ImGui::GetFontSize() * 16.0f);
-    ImGui::SliderFloat("Свечения (glowgain)", &gDeferredGlowGain, 0.0f, 20.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+    ImGui::SliderFloat("Свечения", &gDeferredGlowGain, 0.0f, 20.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
     ImGui::Checkbox("Лампы поддерева светят всем", &gDeferredGlobalLamps);
-    ImGui::Checkbox("Лампы вне обхода (offscreenlamps)", &gDeferredOffscreenLamps);
+    ImGui::Checkbox("Лампы вне обхода", &gDeferredOffscreenLamps);
     ImGui::SetItemTooltip("Неподвижные лампы комнат светят и при отсечённой модели, если свет попадает в кадр; только при глобальных лампах");
-    ImGui::Checkbox("Фары лучами (headlights=cones)", &gDeferredHeadlightCones);
+    ImGui::Checkbox("Фары лучами", &gDeferredHeadlightCones);
     ImGui::SetItemTooltip("Лучи от фар машин, стоп-сигналы и задний ход; выключено - прожекторы над пятном, как в forward. Параметры лучей - раздел \"Фары\"");
-    ImGui::TextDisabled("Значения действуют до выхода и в truck.ini не пишутся");
+    ImGui::TextDisabled("Значения освещения действуют до выхода и в файл не пишутся");
     DrawGBufferViewSelection();
 }

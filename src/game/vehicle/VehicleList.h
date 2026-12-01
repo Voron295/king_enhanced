@@ -35,10 +35,10 @@ Vehicle* CreateVehicleByTechClass(TheGame* game, Car_V* cv, PlayerId playerId);
 // --- Кластер близости к игроку (ближний режим = детальная коллизия) ---
 
 // 0x4CEFC0 - гейт выхода из ближнего режима (1 = можно выйти). Дистанция до машины камеры
-// > 300 - да; 100..300 - только при |carData->mAiLateralOffset| <= 0.5 и без бита 2 в mAiLaneFlags;
-// < 100 - нет
+// > 300 - да; от TrafficSettings::LeaveDistance до 300 - только при |carData->mAiLateralOffset| <= 0.5
+// и без бита 2 в mAiLaneFlags; ближе - нет
 int IsVehicleNearPlayer(Vehicle* veh);
-// 0x4CEF20 - гейт входа в ближний режим: дистанция до машины камеры < 80
+// 0x4CEF20 - гейт входа в ближний режим: дистанция до машины камеры < TrafficSettings::EnterDistance
 int IsVehicleVeryNearPlayer(Vehicle* veh);
 // 0x4CF0A0 - выход из ближнего режима: понизить детализацию коллизии, mInPose = поза
 // с pos = мировой офсет-точкой, снять бит 1 у *flags (и записать флаги игроку)

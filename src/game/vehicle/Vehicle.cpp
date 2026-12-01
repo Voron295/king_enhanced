@@ -420,6 +420,7 @@ void Vehicle::InitFromTechData() {
         }
         mInWheelSlip[i]   = 0;
         mClodStartTime[i] = 0.0f;
+        mClodLastTime[i]  = 0.0f;
         mClodSurface[i]   = -1;
     }
 

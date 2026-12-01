@@ -189,6 +189,10 @@ private:
     void ReadConfig(const char* configFile);
     // 0x5E3B40 - главное окно, видеорежим, корневой экран
     void FirstInit();
+    // Снимок, заказанный MakeScreenshot: после всего HUD, который рисуется вслед за вводом
+    void WriteRequestedPhoto();
+
+    bool mPhotoRequested {};
 };
 
 extern GameApp gGameApp; // 0x696770

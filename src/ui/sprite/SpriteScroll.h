@@ -31,6 +31,10 @@ protected:
     int mCrossOffset {}; // смещение элементов поперек оси прокрутки
     // Нажатый элемент kElement*: id ребёнка или направление клика по дорожке
     int mPressedElement {kElementNone};
+    // Повтор шага зажатой стрелки или дорожки по часам: время следующего шага (мс GameTimeMs)
+    // и был ли уже первый шаг этого нажатия
+    double mRepeatDueMs {};
+    bool mRepeatStarted {};
     int mIsHorizontal;  // ориентация: 1 - горизонтальный, иначе вертикальный
     SpriteScrollCallback mScrollCallback {};
     Sprite* mTarget {}; // спрайт, передаваемый в колбэк прокрутки

@@ -228,6 +228,16 @@ public:
     BlockBase* mRoomBlock;            // блок комнаты машины (attach -> Viewer.mRoomBlock)
     Matrix mCameraMatrix;             // матрица (attach -> Viewer.mCameraMatrix)
     int mPrevNoKbd;                   // предыдущее mCabState.mNoKbd - детект смены источника ввода (UpdateSteering)
+
+    // Ветка сил колеса в DistributeWheelForces: катится, тяга сильнее сцепления (буксует), тормоз
+    // сильнее сцепления (заблокировано). Читает дым из-под шин
+    enum WheelForceArm : uint8 {
+        kWheelRolling,
+        kWheelSpinning,
+        kWheelLocked
+    };
+    WheelForceArm mWheelForceArm[8] {};
+
     // Значения mEngineState
     enum : int32 {
         kEngineOff      = 0,
@@ -833,6 +843,10 @@ public:
     // (CVector::Scale). Вызыватели WheelSpinIntegrate, SolverIterationStep.
     float DistributeWheelForces();
 
+    // Колесо скользит: снос с углом увода больше 10 градусов или проскальзывание привода и тормоза.
+    // Одно условие для следа на дороге и дыма из-под шин
+    bool IsWheelSkidding(int32 w) const;
+
     // 0x4F4FF0 (make_frs) - первичный расчёт сил трения колёс. Аргумент wheelLoadAbs -
     // источник нагрузок колёс (Car_V+0xD20 mWheelLoad от IntegrateStep / предиктор-
     // состояние от SolverIterationStep). Цикл 1: боковая сила mWheelSideForce[i] =
@@ -976,6 +990,8 @@ public:
     // (mSaddleOffset по ведущим mWheelDriven контактным mWheelAirborne==0 колёсам) *
     // m_aGearsData[gear] / (2*pi); floor = mRedlineRpm*0.05.
     double PredictedRpmAtGear(int gear);
+    // Ни одно ведущее колесо не касается земли (по mWheelAirborne).
+    bool DrivenWheelsAirborne() const;
     // 0x4FF600 - драйвтрейн-сила для передачи gear = TechDriveForce(mTechId, x, gear).
     double DriveForceAtGear(float x, int gear);
     // 0x4FF5E0 - то же для текущей передачи mGearIndex.

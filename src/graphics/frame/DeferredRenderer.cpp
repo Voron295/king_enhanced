@@ -51,7 +51,7 @@ constexpr float kPuddleEdge        = 0.1f;
 // Порог выше любого шума: луж нет
 constexpr float kPuddleNone = 2.0f;
 // Рябь от капель: ячейка с одной каплей, м; капель в секунду на ячейку; наклон
-// кольца при [REFLECTIONS] puddleripple = 1 и полном дожде
+// кольца при puddleRipple = 1 и полном дожде
 constexpr float kRippleCell  = 0.4f;
 constexpr float kRippleRate  = 1.3f;
 constexpr float kRippleSlope = 0.25f;

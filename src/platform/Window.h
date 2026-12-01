@@ -155,7 +155,7 @@ struct MonitorInfo {
     char device[32]  = {};
     uint32 displayId = 0; // номер дисплея SDL
 };
-// Мониторы в порядке перечисления ОС; номер в этом порядке сохраняется в ini
+// Мониторы в порядке перечисления ОС; номер в этом порядке - настройка graphics.display.monitor
 std::vector<MonitorInfo> EnumerateMonitors();
 // Режимы монитора от 640x480 без повторов, от крупных к мелким
 std::vector<Size> EnumerateDisplayModes(const MonitorInfo& monitor);
@@ -195,6 +195,18 @@ struct DisplayChoice {
     bool highCabinEye       = true;
     bool cabZoom            = true;
     bool earlyTraffic       = true;
+    bool trailerFraming     = true;
+    double trafficDensity   = 1.0;
+    bool licenceMovieOnce   = true;
+    bool tyreSmoke          = true;
+    // Вкладка "Интерфейс"
+    double topBarScale  = 1.0;
+    double sideScale    = 1.0;
+    double bottomScale  = 1.0;
+    double mapLineScale = 1.0;
+    double mapIconScale = 1.0;
+    double mapSize      = 1.0;
+    double minimapSize  = 1.0;
 };
 
 enum class DisplayDialogResult : uint8 {

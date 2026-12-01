@@ -186,7 +186,8 @@ struct LateState;
 
 // Ключ сэмплера стадии: адрес, фильтры увеличения и уменьшения, мипы
 struct SamplerKey {
-    bool mClamp {};
+    bool mClampU {};
+    bool mClampV {};
     bool mMagLinear {};
     bool mMinLinear {};
     bool mMipLinear {};
@@ -459,7 +460,7 @@ private:
     rhi::CullMode mCull {rhi::CullMode::Back};
 
     std::unordered_map<uint64, rhi::Pipeline> mPipelines;
-    rhi::Sampler mSamplers[32];
+    rhi::Sampler mSamplers[64];
     rhi::SceneShaderKey mProgramKey;
     rhi::Program mProgram;
 

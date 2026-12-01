@@ -3,7 +3,7 @@
 #include "graphics/rhi/FrameCounters.h"
 
 // Статистика рендера, усреднённая за секунду: строки для экрана и журнала.
-// Включается ключом [RENDER] stats или из отладочного меню
+// Включается настройкой render.stats или из отладочного меню
 class FrameProfiler {
 public:
     static constexpr uint32 kLineCount = 16;

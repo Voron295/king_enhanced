@@ -14,7 +14,7 @@ struct RaceLayout {
     float mWideScreen {};
 };
 
-// Снимается до смены gDisplaySettings: пространства HUD зависят от них
+// Снимается до смены gDisplaySettings и gHudSettings: пространства HUD зависят от них
 RaceLayout CaptureRaceLayout();
 
 // Смена кадра посреди заезда: видеорежим width x height (если размер другой),
@@ -23,5 +23,5 @@ RaceLayout CaptureRaceLayout();
 void ResizeRaceFrame(const RaceLayout& before, int32 width, int32 height);
 
 // Кадр после смены размера готов: снимок паузы, снятый в старом кадре, снимается
-// заново. Зовётся после MarkFrameComplete, там же, где меню паузы снимает фон
+// заново, без шага мира. Зовётся после MarkFrameComplete, там же, где меню паузы снимает фон
 void CompleteRaceFrameResize();

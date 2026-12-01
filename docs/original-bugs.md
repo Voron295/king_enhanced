@@ -193,7 +193,6 @@
 | `game/effects/drops/DropEmitter.cpp` | DropEmitter::UpdateColorFromPalette | Каналы ARGB упаковываются без маскирования | при выходе HslToRgb за [0,1] биты одного канала портят соседний |
 | `game/effects/drops/DropEmitterSnow.cpp` | DropEmitterSnow::Publish | Каналы цвета упаковываются без маскирования | при выходе тинта за диапазон биты лезут в соседний канал |
 | `game/effects/drops/DropEmitterSurface.h` | DropEmitterSurface::Spawn / PrepareFrame | Зона mZoneStatic никогда не наполняется (пустой Refill), а Spawn обращается к ней примерно в 5% случаев | отказ Spawn гасит весь остаток спавна брызг за кадр - брызг меньше, чем задумано |
-| `game/effects/drops/DropZoneSea.cpp` | DropZoneSea::Sample | Y точки запроса волны берётся от p.x вместо p.y | высота капли берётся из другой точки волны - капли висят над водой или тонут |
 | `game/effects/drops/DropZoneTraceList.cpp` | DropZoneTraceList::Sample | Для формы неизвестного типа функция возвращает 1, не заполнив выходные векторы | эмиттер берёт неинициализированные позицию и нормаль |
 | `game/effects/drops/DropZoneTraceList.cpp` | DropZoneTraceList::Sample | Индекс треугольника веера граней берётся из 1..count-3 | на последнем треугольнике веера капли не появляются |
 | `game/effects/glow/GlowNode.cpp` | DynamicGlowResourceCallback | Аккумулятор результата эмиссии OR'ится с единицей | варнинг "Problem with glow in module %s" недостижим, переполнение пула не диагностируется |
@@ -216,7 +215,6 @@
 | `game/effects/particles/NodePool.cpp` | PoolFree | node не проверяется на NULL до разыменования node->mPool | падение на NULL |
 | `game/effects/particles/ParticleCloud.cpp` | ParticleCloud::ApplyPalette | Канал цвета, умноженный на яркость, не клампится | при brightness > 1 канал переливается в соседний, цвет комьев искажается |
 | `game/effects/particles/ParticlePools.cpp` | ParticlePool::Preallocate | При неудачном выделении буфера ошибка только логируется, затем цепочки строятся по NULL | падение (с бросающим new практически недостижимо) |
-| `game/effects/particles/TaskParticles.cpp` | TaskParticles::Emit | Третий знаковый кламп первого бурста применён ко второй проекции вместо третьей | вертикальная составляющая скорости искр не приводится к +-1, разлёт по оси up шире задуманного |
 | `game/effects/particles/TaskParticles.cpp` | TaskParticles::Process | После удаления умершего узла следующий узел становится prev и пропускается в этом кадре | узел, идущий за умершим, не обновляется один кадр (дёрганье искр) |
 | `game/effects/particles/WheelSprayParticle.cpp` | EmitWheelSpray | Индекс кадра gMvaporMaterialsCount - 1 не проверяется на пустую таблицу | при отсутствии материалов mvapor читается память перед таблицей (чужой глобал как материал) |
 | `game/effects/particles/WindLeafParticle.cpp` | EmitWindDebris | Индекс кадра пыли count - 2 не проверяется | при менее чем двух материалах dust читается память перед таблицей |
@@ -299,7 +297,6 @@
 | `ui/hud/HudDraw.cpp` | DrawTheHud | Деление на ширину tip1_middMsk без проверки нуля | Деление на ноль, если маска не загрузилась или её ширина 0 |
 | `ui/hud/HudDraw.cpp` | DrawTheHud | Ранний выход идёт мимо блока сброса тултипа | gTooltipVisible остаётся 1 при обнулённом gTooltipSprite |
 | `ui/hud/HudDraw.cpp` | DrawTheHud | Спрайт с id 1 уходит на выход мимо блока сброса | Тултип не рисуется и не гаснет, gTooltipSprite висит навсегда |
-| `ui/hud/Map.cpp` | Map::Build | Первый отрезок дороги пишется без проверки segment < mCount | Возможная запись за конец массива отрезков |
 | `ui/hud/Map.cpp` | Map::Draw | Пустое имя узла с флагом 8 передаётся в strncmp как nullptr | Разыменование нуля |
 | `ui/hud/VehicleStatusHud.cpp` | DrawVehicleStatusHud | Цикл ламп идёт до 20 при таблице из 19 | Лишняя пустая итерация, на поведение не влияет |
 | `ui/menu/MainMenu.cpp` | StopFrameFromForeignThread | при вызове не из потока кадра, когда поток кадра не в простое, цикл ожидания пустой и флаг не перечитывается | вечное зависание вызывающего потока |
@@ -411,7 +408,6 @@
 | `game/blocks/BlockEnv.cpp` | BlockEnv::CreateFromFile | буфер 64 байта, из файла читается 32, без гарантированного терминатора | токенайзер может читать неинициализированный хвост буфера |
 | `game/blocks/BlockGlow.h` | BlockGlow::SetElements | прежний массив элементов не освобождается | утечка, если массив уже был |
 | `game/blocks/BlockLoad.cpp` | LoadBlock | при ошибке ReadFromFile созданный блок не удаляется | утечка блока на битом .b3d |
-| `game/blocks/BlockLodFade.cpp` | BlockLodFade::Render | при level == 0 кроссфейд читает mLodDistances[-1] | чтение за началом массива (значение потом отбрасывается клампом) |
 | `game/blocks/BlockPeople.cpp` | BlockPeople::AddQuad | проверка переполнения на == 100, а не >= 100 | счётчик, перескочивший 100, писал бы за границу массива квадов |
 | `game/blocks/BlockPeople.cpp` | BlockPeople::Create | при parent == nullptr блок создаётся и parent разыменовывается | падение; вызыватель всегда передаёт живой контейнер |
 | `game/blocks/BlockRef.h` | BlockRef::GetEffectiveList | номер списка клампится до числа списков, а не до последнего индекса | индекс == mChildrenCount выходит за массив списков |
@@ -612,13 +608,6 @@
 | `io/FfbEffectInternal.h` | AbsDiff | модуль разности без защиты от INT_MIN | переполнение при крайних значениях параметра эффекта |
 | `io/GameFile.h` | ReadShortFromFile / DoubleLinkedNode::ReadChainFromFile | знаковое расширение 16-битного слова, на котором держится проверка маркера | маркер 0xFFFE читается как -2, проверка маркера в ReadChainFromFile опирается на это |
 | `io/GameFile.h` | ReadShortFromFile и соседи | при неудачном fread возвращается значение указателя FILE*, а не ошибка | после EOF читается мусор (ловится только проверками маркеров выше) |
-
-## Ввод
-
-| Файл | Функция | Что не так | Последствие |
-|---|---|---|---|
-| `input/JoyProfile.cpp` | JoyProfile::ReadAll | проверка "nums пуст" читает nums[4] - слот за пределами прочитанных значений | проверка смотрит неинициализированный элемент массива |
-| `input/JoyProfile.cpp` | JoyProfile::ReadAll | с kUnset сверяется список секций, а не список ключей | проверка всегда проходит, пустая секция kmjin.ini не отсекается |
 
 ## Звук
 

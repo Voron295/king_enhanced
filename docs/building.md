@@ -91,10 +91,4 @@ python tools/harness/run.py --name tour --script tools/harness/scenarios/tour.tx
 
 ## Стиль кода
 
-Форматирование - `.clang-format` в корне, применять ко всем изменённым файлам C++:
-
-```bash
-clang-format -i <файлы>
-```
-
-Проверки clang-tidy - `.clang-tidy` и `tools/tidy`. Остальные соглашения - [AGENTS.md](../AGENTS.md).
+Соглашения и форматирование - [AGENTS.md](../AGENTS.md), проверки clang-tidy - `.clang-tidy` и `tools/tidy`.

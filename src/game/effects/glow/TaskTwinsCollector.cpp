@@ -35,11 +35,15 @@ TaskTwinsCollector::~TaskTwinsCollector() {
     delete[] mItems;
 }
 
-// 0x4C4D40 - конец тика: освободить узлы двойников, обнулить счётчики и перевзвести задачу
-void TaskTwinsCollector::Process() {
+void TaskTwinsCollector::Clear() {
     mSortNode->ClearViewBlocks();
     mCount          = 0;
     gGlowPoolCursor = 0;
+}
+
+// 0x4C4D40 - конец тика: освободить узлы двойников, обнулить счётчики и перевзвести задачу
+void TaskTwinsCollector::Process() {
+    Clear();
     AddNodeToManager(1);
 }
 

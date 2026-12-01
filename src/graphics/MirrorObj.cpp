@@ -17,6 +17,7 @@
 #include "graphics/Mask.h"
 #include "graphics/Mirrors.h"
 #include "graphics/frame/FrameRenderer.h"
+#include "ui/hud/HudLayout.h"
 #include "ui/menu/MenuGraphics.h" // gMenuGraphics, GetVideoIni
 
 MirrorObj gMirrorObj;             // 0x6F68D0
@@ -253,9 +254,9 @@ void MirrorObj::ApplyHudLayout() {
         mMaskLeft                  = NamedResourceStorage::GetByName<Mask>(masks[0]);
         mMaskRight                 = NamedResourceStorage::GetByName<Mask>(masks[1]);
         mMaskTop                   = NamedResourceStorage::GetByName<Mask>(masks[2]);
-        // верхнее зеркало держится правого края кадра
+        // Верхнее зеркало держится правого края кадра и стоит под полосой приборов
         gMirrorTopX    = layout.topX + gGameApp.mWidth - layout.frameWidth;
-        gMirrorTopY    = layout.topY;
+        gMirrorTopY    = layout.topY + GetTopBarBottom() - kTopBarHeight;
         gMirrorTopDX   = layout.topDX;
         gMirrorTopDY   = layout.topDY;
         gMirrorTopW    = layout.topW;
