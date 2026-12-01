@@ -57,6 +57,7 @@ const DisplayLabels kDisplayLabelsRussian = {
     "Толщина дорог и рамки на карте. 100% - автоматически: на экранах выше 1200 точек линии растут вместе с экраном",
     "Иконки и подписи",
     "Размер иконок и подписей на карте. 100% - автоматически: на экранах выше 1200 точек они растут вместе с экраном",
+    "Свет",
 };
 
 const DisplayLabels kDisplayLabelsEnglish = {
@@ -108,6 +109,7 @@ const DisplayLabels kDisplayLabelsEnglish = {
     "Width of the roads and the frame on the map. 100% - automatic: on screens taller than 1200 pixels the lines grow with the screen",
     "Icons and labels",
     "Size of the icons and labels on the map. 100% - automatic: on screens taller than 1200 pixels they grow with the screen",
+    "Lighting",
 };
 
 std::vector<std::string> MakeMonitorItems(const std::vector<platform::MonitorInfo>& monitors, const DisplayLabels& labels) {
@@ -371,6 +373,14 @@ void WriteInterfaceValues(const InterfaceValues& values, HudSettings& settings) 
 
 float InterfaceOptionsWidth(const DisplayLabels& labels, float sliderWidth) {
     return InterfaceLabelsWidth(labels) + sliderWidth;
+}
+
+float LightingOptionsWidth(const DisplayLabels& labels) {
+    return 0.0f;
+}
+
+bool DrawLightingOptions(const DisplayLabels& labels, LightingValues& values, bool deferred, float width, void (*text)(const char*)) {
+    return false;
 }
 
 bool DrawInterfaceOptions(const DisplayLabels& labels, InterfaceValues& values, double sideScaleMax, double bottomScaleMax, float width, void (*text)(const char*)) {

@@ -77,6 +77,7 @@ struct WindowState {
     int32 mQuality = 55;
     GameplayValues mGameplay;
     InterfaceValues mInterface;
+    LightingValues mLighting;
     // Ползунок двигают: значение уже действует, файл пишется по отпусканию
     bool mGameplayUnsaved  = false;
     bool mInterfaceUnsaved = false;
@@ -333,6 +334,12 @@ void DrawContents(float width) {
     if (ImGui::BeginTabBar("##tabs")) {
         if (ImGui::BeginTabItem(labels.mGraphicsTab)) {
             DrawGraphicsTab(width);
+            ImGui::EndTabItem();
+        }
+        if (ImGui::BeginTabItem(labels.mLightingTab)) {
+            if (DrawLightingOptions(labels, state.mLighting, gFrameRenderer.IsDeferredLighting(), width, DrawShadowText)) {
+                sPending.mSaveDisplay = true;
+            }
             ImGui::EndTabItem();
         }
         if (ImGui::BeginTabItem(labels.mGameplayTab)) {
