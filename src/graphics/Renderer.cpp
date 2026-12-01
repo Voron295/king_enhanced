@@ -150,6 +150,9 @@ bool Renderer::SetupWorldTransform(Matrix* localMat, Matrix* relative) {
     }
     Matrix worldViewProj                 = tmp * mProjMatrixStack[mProjMatrixTop];
     mFullMatrixStack[mFullMatrixTop + 1] = worldViewProj;
+    if (mPortalWindowsIgnored > 0) {
+        mUnclippedMatrixStack[mFullMatrixTop + 1] = tmp * mProjMatrixStack[1];
+    }
 
     gScene3D.SetWorld(mWorldMatrixStack[mWorldMatrixTop]);
 
@@ -597,10 +600,16 @@ int Renderer::IsPointVisible(BoundSphere* sphere) {
     return kClipInside;
 }
 
-// Плоскости зависят только от полной матрицы и границ: подряд идущие сферы
-// одного объекта проверяются без пересчёта. Сравнение побитовое
+void Renderer::UpdateUnclippedMatrix() {
+    mUnclippedMatrixStack[mFullMatrixTop] = mWorldMatrixStack[mWorldMatrixTop] * mViewMatrix * mProjMatrixStack[1];
+}
+
+// Плоскости зависят только от матрицы вида (полной или без окон порталов) и границ: подряд
+// идущие сферы одного объекта проверяются без пересчёта. Сравнение побитовое
 void Renderer::UpdateFrustumPlanes() {
-    const Matrix& full = mFullMatrixStack[mFullMatrixTop];
+    // Базовая проекция - уровень 1 стека, выше лежат окна порталов
+    const bool unclipped = mPortalWindowsIgnored > 0 && mMirrorRoomDepth == 0 && mProjMatrixTop > 1;
+    const Matrix& full   = unclipped ? mUnclippedMatrixStack[mFullMatrixTop] : mFullMatrixStack[mFullMatrixTop];
     if (!mFrustumValid || memcmp(&full, &mFrustumMatrix, sizeof(Matrix)) != 0 || memcmp(&mFarPlane, &mFrustumFar, sizeof(double)) != 0 ||
         memcmp(&mNearPlane, &mFrustumNear, sizeof(double)) != 0) {
         BuildFrustumPlanes(full, mFarPlane, mNearPlane);

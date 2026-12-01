@@ -590,6 +590,7 @@ public:
     int ProcessColPoint(int flags, ColPoint& point) override; // 0x546A60
     int PreRender(int renderFlags, Matrix* nodeMatrix, Matrix* viewMatrix,
         Renderer* renderer) override;                         // 0x546AF0
+    bool PartsIgnorePortalWindows() const override { return true; }
 
     // --- Диспетчеры по номеру категории износа (0..6) ---
     // Категории износа wearId GetWearAmount/RestoreWear
