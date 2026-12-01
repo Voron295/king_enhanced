@@ -7,6 +7,8 @@
 #include "io/GameFile.h"
 #include "math/Matrix.h"
 
+#include <optional>
+
 BlockAnmObj::BlockAnmObj(const char* name)
     : BlockBase(name, BlockType::AnmObj) {
     mModel          = nullptr;
@@ -68,6 +70,11 @@ int BlockAnmObj::Render(int renderFlags, Renderer* renderer) {
     if (mModel && renderer->IsPointVisible(&mPos)) {
         if (mModel->mModule != mModule) {
             renderer->SetupFromGameModule(mModel->mModule);
+        }
+
+        std::optional<Renderer::PortalWindowsIgnoredScope> fullView;
+        if (PartsIgnorePortalWindows()) {
+            fullView.emplace(renderer);
         }
 
         int savedPassSkip = renderer->mMaterialPassSkip;

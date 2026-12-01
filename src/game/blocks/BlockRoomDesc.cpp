@@ -9,6 +9,7 @@
 
 #include <cmath>
 #include <cstring>
+#include <optional>
 
 // 0x5FB740 - p лежит на отрезке [a, b] с допуском fabs(b-a) + 0.001
 static bool IsWithinSegment(float p, float a, float b) {
@@ -102,7 +103,13 @@ int BlockRoomDesc::Render(int renderFlags, Renderer* renderer) {
                 renderer->SetupFromGameModule(linkedModule);
             }
 
-            mLinkedBlock->Render(renderFlags, renderer);
+            {
+                std::optional<Renderer::MirrorRoomScope> mirrorRoom;
+                if (mIsMirror) {
+                    mirrorRoom.emplace(renderer);
+                }
+                mLinkedBlock->Render(renderFlags, renderer);
+            }
 
             if (mLinkedBlock->mModule != mModule) {
                 renderer->SetupFromGameModule(mModule);

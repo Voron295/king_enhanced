@@ -29,4 +29,8 @@ public:
     int Render(int renderFlags, Renderer* renderer) override;                                            // 0x5F9850
     int ProcessColPoint(int flags, ColPoint& point) override;                                            // 0x5F9A90
     int PreRender(int renderFlags, Matrix* nodeMatrix, Matrix* viewMatrix, Renderer* renderer) override; // 0x5F9CB0
+
+    // Части признанного видимым объекта режутся плоскостями всего вида, а не окном портала.
+    // Нужно объекту, который торчит из своей комнаты в соседнюю
+    virtual bool PartsIgnorePortalWindows() const { return false; }
 };

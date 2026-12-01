@@ -216,6 +216,44 @@ public:
     // 0x5B60B0 - pop портального окна (снимает проекцию, вьюпорт, world-трансформ)
     int PopPortalWindow();
 
+    // Окно портала сужает проверку видимости до проёма. Машина, кузов которой торчит из своей комнаты
+    // в комнату камеры, этим окном обрезается, хотя на экране видна целиком. Пока область жива,
+    // сферы проверяются по плоскостям вида без окон порталов; окна зеркальных комнат (портал с
+    // именем mirror*) остаются: за ними отражённое не должно выходить из рамки. Область ставится
+    // после того, как объект целиком признан видимым: сам объект проверяется с окном. За стеной
+    // комнаты части машины не защищены ничем, кроме буфера глубины, поэтому область нужна только
+    // тем, кто торчит из комнаты
+    class PortalWindowsIgnoredScope {
+    public:
+        explicit PortalWindowsIgnoredScope(Renderer* renderer)
+            : mRenderer(renderer) {
+            if (mRenderer->mPortalWindowsIgnored++ == 0) {
+                mRenderer->UpdateUnclippedMatrix();
+            }
+        }
+        ~PortalWindowsIgnoredScope() { --mRenderer->mPortalWindowsIgnored; }
+        PortalWindowsIgnoredScope(const PortalWindowsIgnoredScope&)            = delete;
+        PortalWindowsIgnoredScope& operator=(const PortalWindowsIgnoredScope&) = delete;
+
+    private:
+        Renderer* mRenderer;
+    };
+
+    // Пока область жива, рисуется содержимое окна зеркальной комнаты
+    class MirrorRoomScope {
+    public:
+        explicit MirrorRoomScope(Renderer* renderer)
+            : mRenderer(renderer) {
+            ++mRenderer->mMirrorRoomDepth;
+        }
+        ~MirrorRoomScope() { --mRenderer->mMirrorRoomDepth; }
+        MirrorRoomScope(const MirrorRoomScope&)            = delete;
+        MirrorRoomScope& operator=(const MirrorRoomScope&) = delete;
+
+    private:
+        Renderer* mRenderer;
+    };
+
     // 0x5B4970 - 3D-отрезок: обе точки через mFullMatrixStack[top], клип frustum, проекция на
     // mSurface и DrawLine
     void DrawLine3D(Vector3 from, Vector3 to, int32 color);
@@ -236,6 +274,8 @@ private:
 
     void BuildFrustumPlanes(const Matrix& full, double farRange, double nearVal);
     void UpdateFrustumPlanes();
+    // Матрица вершины стека мира с базовой проекцией вместо окна портала
+    void UpdateUnclippedMatrix();
 
     // Плоскости IsPointVisible и входные данные, из которых они построены
     FrustumPlane mFrustumPlanes[kFrustumPlaneCount] {};
@@ -243,6 +283,11 @@ private:
     double mFrustumFar {};
     double mFrustumNear {};
     bool mFrustumValid {};
+    int32 mPortalWindowsIgnored {};
+    // Те же матрицы, что в mFullMatrixStack, но с базовой проекцией; ведутся, пока область
+    // PortalWindowsIgnoredScope жива
+    Matrix mUnclippedMatrixStack[kMatrixStackSize];
+    int32 mMirrorRoomDepth {};
 
     // Последний ответ GetInverseOrigin и его матрица
     Matrix mInverseOriginMatrix;
