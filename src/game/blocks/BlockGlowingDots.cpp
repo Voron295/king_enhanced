@@ -23,7 +23,7 @@ int BlockGlowingDots::ReadFromFile(FILE* f, void* data1, void* data2) {
     ReadIntFromFile(f); // не используется
 
     mVerticesCount = ReadIntFromFile(f);
-    mVertices = new scene3d::ColorVertex[mVerticesCount];
+    mVertices      = new scene3d::ColorVertex[mVerticesCount];
 
     for (int32 i = 0; i < mVerticesCount; ++i) {
         ReadVectorFromFile(mVertices[i].pos, f);
@@ -48,8 +48,8 @@ int BlockGlowingDots::Render(int renderFlags, Renderer* renderer) {
 
     if (mVerticesCount) {
         scene3d::DynamicDraw draw;
-        draw.mTopology = rhi::Topology::Points;
-        draw.mVertices = mVertices;
+        draw.mTopology    = rhi::Topology::Points;
+        draw.mVertices    = mVertices;
         draw.mVertexCount = static_cast<uint32>(mVerticesCount);
 
         rhi::CountEffectDraw(rhi::kEffectGlow, draw.mVertexCount);

@@ -15,5 +15,5 @@ public:
     ~BlockGlowingDots() override;
 
     int ReadFromFile(FILE* f, void* data1, void* data2) override; // 0x5FA7F0
-    int Render(int renderFlags, Renderer* renderer);              // 0x5FA960
+    int Render(int renderFlags, Renderer* renderer) override;     // 0x5FA960
 };
