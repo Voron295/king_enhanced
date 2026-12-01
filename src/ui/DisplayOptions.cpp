@@ -1,7 +1,6 @@
 #include "ui/DisplayOptions.h"
 
 #include "game/tasks/viewer/CameraSettings.h"
-#include "game/vehicle/TrafficSettings.h"
 #include "third_party/imgui/imgui.h"
 #include "ui/hud/HudSettings.h"
 
@@ -38,26 +37,9 @@ const DisplayLabels kDisplayLabelsRussian = {
     "Назад",
     "Графика",
     "Геймплей",
-    "Отставание камеры",
-    "Насколько внешняя камера отстаёт от машины: 0 - жёстко за машиной, больше - плавнее и дальше. В оригинале 0.85",
-    "Поворот камеры",
-    "Скорость поворота внешней камеры клавишами, радиан в секунду. В оригинале 1.05 (60 градусов в секунду)",
-    "Глаз в высокой кабине на месте водителя",
-    "У высоких кабин вид из кабины - с высоты водителя из техданных машины. Выключено - как в оригинале: глаз опущен до 1 м ниже, вид слишком низкий",
-    "Зум в кабине приближает и саму кабину",
-    "Клавиши зума в кабине (Home и End) приближают и отдаляют кабину вместе с миром за стеклом, пределы шире. Выключено - как в оригинале: зум меняет только мир за стеклом",
     "Как в оригинале",
     "По умолчанию",
-    "Трафик переходит на полную физику с 150 м",
-    "Машины трафика переходят на полную физику в 150 м от игрока, а не в 80 м, как в оригинале: переход не виден, машины меньше дёргаются и реже едут задом",
-    "Камера охватывает автопоезд",
-    "С полуприцепом внешняя камера отходит за его конец и поднимается над крышей: дорогу впереди видно поверх прицепа. Выключено - как в оригинале: камера над серединой прицепа",
-    "Плотность трафика",
-    "Во сколько раз больше попутных машин может ездить вокруг игрока и во сколько раз чаще они появляются. 1 - как в оригинале. Частота появления меняется со следующей загрузки игры",
-    "Ролик о лицензиях один раз",
-    "Ролик, который идёт, когда за победу в соревновании выдают лицензии, показывается только в первый раз за прохождение. Выключено - как в оригинале: при каждой выдаче, с паузой на перезагрузку сцены после него",
-    "Дым из-под шин при заносе и буксовании",
-    "Шины дымят, когда колесо скользит по асфальту: в заносе, при развороте на месте, при пробуксовке и блокировке. Выключено - как в оригинале: дым только у передних колёс при нажатом на ходу тормозе, скользят они или нет",
+    false,
     "Интерфейс",
     "HUD",
     "Карта",
@@ -106,26 +88,9 @@ const DisplayLabels kDisplayLabelsEnglish = {
     "Back",
     "Graphics",
     "Gameplay",
-    "Camera lag",
-    "How far the chase camera lags behind the vehicle: 0 - rigidly behind, more - smoother and farther. Original: 0.85",
-    "Camera turn",
-    "Chase camera turn speed with keys, radians per second. Original: 1.05 (60 degrees per second)",
-    "Driver eye height in tall cabs",
-    "In tall cabs the cab view is at the driver eye height from vehicle data. Off - as in the original: the eye is lowered by up to 1 m",
-    "Cab zoom also zooms the cab",
-    "Zoom keys in the cab (Home and End) zoom the cab together with the world outside, with wider limits. Off - as in the original: zoom changes only the world outside",
     "As in original",
     "Defaults",
-    "Traffic switches to full physics at 150 m",
-    "Traffic vehicles switch to full physics 150 m from the player instead of 80 m as in the original: the switch is out of sight, less jerking and reversing",
-    "Chase camera frames the whole rig",
-    "With a semitrailer the chase camera moves back past its end and rises over its roof: the road ahead shows over the trailer. Off - as in the original: the camera sits over the middle of the trailer",
-    "Traffic density",
-    "How many times more traffic vehicles may drive around the player and how many times more often they appear. 1 - as in the original. The spawn rate changes from the next game load",
-    "Licence movie only once",
-    "The movie played when a competition win grants licences is shown only the first time in a playthrough. Off - as in the original: at every grant, with a pause to reload the scene after it",
-    "Tyre smoke in slides and wheelspin",
-    "Tyres smoke when a wheel slides on asphalt: in a slide, a donut, wheelspin or a locked wheel. Off - as in the original: smoke only at the front wheels while braking on the move, sliding or not",
+    true,
     "Interface",
     "HUD",
     "Map",
@@ -235,18 +200,70 @@ void ItemTooltip(const char* text) {
 
 namespace {
 
+const char* RowLabel(const GameplayRow& row, const DisplayLabels& labels) {
+    return labels.mEnglish ? row.labelEn : row.label;
+}
+
+const char* RowTip(const GameplayRow& row, const DisplayLabels& labels) {
+    return labels.mEnglish ? row.tipEn : row.tip;
+}
+
 float GameplayLabelsWidth(const DisplayLabels& labels) {
-    return std::max({ImGui::CalcTextSize(labels.mChaseSmoothing).x, ImGui::CalcTextSize(labels.mChaseRotate).x, ImGui::CalcTextSize(labels.mTrafficDensity).x}) + ImGui::GetStyle().ItemSpacing.x * 2.0f;
+    float width = 0.0f;
+    for (const GameplayRow& row : GameplayRows()) {
+        if (row.number) {
+            width = std::max(width, ImGui::CalcTextSize(RowLabel(row, labels)).x);
+        }
+    }
+    return width + ImGui::GetStyle().ItemSpacing.x * 2.0f;
 }
 
 float CheckboxWidth(const char* label) {
     return ImGui::GetFrameHeight() + ImGui::GetStyle().ItemInnerSpacing.x + ImGui::CalcTextSize(label).x;
 }
 
+// true - значение изменено
+bool DrawGameplayRow(const GameplayRow& row, const DisplayLabels& labels, GameplayValues& values, float startX, float fieldX, float fieldWidth, void (*text)(const char*)) {
+    bool changed = false;
+    ImGui::PushID(&row);
+    ImGui::SetCursorPosX(startX);
+    if (row.number) {
+        float number = static_cast<float>(values.*row.number);
+        ImGui::AlignTextToFramePadding();
+        text(RowLabel(row, labels));
+        ItemTooltip(RowTip(row, labels));
+        ImGui::SameLine(fieldX);
+        ImGui::SetNextItemWidth(fieldWidth);
+        if (ImGui::SliderFloat("##value", &number, row.low, row.high, "%.2f", ImGuiSliderFlags_AlwaysClamp)) {
+            values.*row.number = number;
+            changed            = true;
+        }
+        ItemTooltip(RowTip(row, labels));
+    } else {
+        // Подпись флажка рисует text: у текста флажка imgui тени нет
+        if (ImGui::Checkbox("##value", &(values.*row.flag))) {
+            changed = true;
+        }
+        ItemTooltip(RowTip(row, labels));
+        ImGui::SameLine(0.0f, ImGui::GetStyle().ItemInnerSpacing.x);
+        ImGui::AlignTextToFramePadding();
+        text(RowLabel(row, labels));
+        ItemTooltip(RowTip(row, labels));
+    }
+    ImGui::PopID();
+    return changed;
+}
+
 } // namespace
 
 float GameplayOptionsWidth(const DisplayLabels& labels, float sliderWidth) {
-    return std::max({GameplayLabelsWidth(labels) + sliderWidth, CheckboxWidth(labels.mHighCabinEye), CheckboxWidth(labels.mCabZoom), CheckboxWidth(labels.mEarlyTraffic), CheckboxWidth(labels.mTrailerFraming), CheckboxWidth(labels.mLicenceMovieOnce), CheckboxWidth(labels.mTyreSmoke)});
+    float width = GameplayLabelsWidth(labels) + sliderWidth;
+    for (const GameplayRow& row : GameplayRows()) {
+        if (row.flag) {
+            width = std::max(width, CheckboxWidth(RowLabel(row, labels)));
+        }
+    }
+    return width;
 }
 
 bool DrawGameplayOptions(const DisplayLabels& labels, GameplayValues& values, float width, void (*text)(const char*)) {
@@ -254,109 +271,28 @@ bool DrawGameplayOptions(const DisplayLabels& labels, GameplayValues& values, fl
     const float fieldX     = startX + GameplayLabelsWidth(labels);
     const float fieldWidth = std::max(startX + width - fieldX, ImGui::GetFontSize() * 4.0f);
     bool changed           = false;
-    float lag              = static_cast<float>(values.chaseSmoothing);
-    ImGui::AlignTextToFramePadding();
-    text(labels.mChaseSmoothing);
-    ItemTooltip(labels.mChaseSmoothingTip);
-    ImGui::SameLine(fieldX);
-    ImGui::SetNextItemWidth(fieldWidth);
-    if (ImGui::SliderFloat("##chaseSmoothing", &lag, 0.0f, 0.95f, "%.2f", ImGuiSliderFlags_AlwaysClamp)) {
-        values.chaseSmoothing = lag;
-        changed               = true;
+    bool resetDrawn        = false;
+    for (const GameplayRow& row : GameplayRows()) {
+        if (row.flag && !resetDrawn) {
+            // Кнопки сбрасывают только два ползунка камеры перед ними
+            resetDrawn = true;
+            ImGui::SetCursorPosX(fieldX);
+            if (ImGui::Button(labels.mOriginalValues)) {
+                values.chaseSmoothing   = CameraSettings::kOriginalChaseSmoothing;
+                values.chaseRotateSpeed = CameraSettings::kOriginalChaseRotateSpeed;
+                changed                 = true;
+            }
+            ImGui::SameLine();
+            if (ImGui::Button(labels.mDefaultValues)) {
+                const CameraSettings defaults {};
+                values.chaseSmoothing   = defaults.chaseSmoothing;
+                values.chaseRotateSpeed = defaults.chaseRotateSpeed;
+                changed                 = true;
+            }
+            ImGui::Spacing();
+        }
+        changed |= DrawGameplayRow(row, labels, values, startX, fieldX, fieldWidth, text);
     }
-    ItemTooltip(labels.mChaseSmoothingTip);
-    float turn = static_cast<float>(values.chaseRotateSpeed);
-    ImGui::AlignTextToFramePadding();
-    text(labels.mChaseRotate);
-    ItemTooltip(labels.mChaseRotateTip);
-    ImGui::SameLine(fieldX);
-    ImGui::SetNextItemWidth(fieldWidth);
-    if (ImGui::SliderFloat("##chaseRotate", &turn, 0.1f, 3.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp)) {
-        values.chaseRotateSpeed = turn;
-        changed                 = true;
-    }
-    ItemTooltip(labels.mChaseRotateTip);
-    ImGui::SetCursorPosX(fieldX);
-    if (ImGui::Button(labels.mOriginalValues)) {
-        values.chaseSmoothing   = CameraSettings::kOriginalChaseSmoothing;
-        values.chaseRotateSpeed = CameraSettings::kOriginalChaseRotateSpeed;
-        changed                 = true;
-    }
-    ImGui::SameLine();
-    if (ImGui::Button(labels.mDefaultValues)) {
-        const CameraSettings defaults {};
-        values.chaseSmoothing   = defaults.chaseSmoothing;
-        values.chaseRotateSpeed = defaults.chaseRotateSpeed;
-        changed                 = true;
-    }
-    ImGui::Spacing();
-    // Подпись флажка рисует text: у текста флажка imgui тени нет
-    ImGui::SetCursorPosX(startX);
-    if (ImGui::Checkbox("##highCabinEye", &values.highCabinEye)) {
-        changed = true;
-    }
-    ItemTooltip(labels.mHighCabinEyeTip);
-    ImGui::SameLine(0.0f, ImGui::GetStyle().ItemInnerSpacing.x);
-    ImGui::AlignTextToFramePadding();
-    text(labels.mHighCabinEye);
-    ItemTooltip(labels.mHighCabinEyeTip);
-    ImGui::SetCursorPosX(startX);
-    if (ImGui::Checkbox("##cabZoom", &values.cabZoom)) {
-        changed = true;
-    }
-    ItemTooltip(labels.mCabZoomTip);
-    ImGui::SameLine(0.0f, ImGui::GetStyle().ItemInnerSpacing.x);
-    ImGui::AlignTextToFramePadding();
-    text(labels.mCabZoom);
-    ItemTooltip(labels.mCabZoomTip);
-    ImGui::SetCursorPosX(startX);
-    if (ImGui::Checkbox("##earlyTraffic", &values.earlyTraffic)) {
-        changed = true;
-    }
-    ItemTooltip(labels.mEarlyTrafficTip);
-    ImGui::SameLine(0.0f, ImGui::GetStyle().ItemInnerSpacing.x);
-    ImGui::AlignTextToFramePadding();
-    text(labels.mEarlyTraffic);
-    ItemTooltip(labels.mEarlyTrafficTip);
-    ImGui::SetCursorPosX(startX);
-    if (ImGui::Checkbox("##trailerFraming", &values.trailerFraming)) {
-        changed = true;
-    }
-    ItemTooltip(labels.mTrailerFramingTip);
-    ImGui::SameLine(0.0f, ImGui::GetStyle().ItemInnerSpacing.x);
-    ImGui::AlignTextToFramePadding();
-    text(labels.mTrailerFraming);
-    ItemTooltip(labels.mTrailerFramingTip);
-    float trafficDensityValue = static_cast<float>(values.trafficDensity);
-    ImGui::SetCursorPosX(startX);
-    ImGui::AlignTextToFramePadding();
-    text(labels.mTrafficDensity);
-    ItemTooltip(labels.mTrafficDensityTip);
-    ImGui::SameLine(fieldX);
-    ImGui::SetNextItemWidth(fieldWidth);
-    if (ImGui::SliderFloat("##trafficDensity", &trafficDensityValue, static_cast<float>(TrafficSettings::kMinDensity), static_cast<float>(TrafficSettings::kMaxDensity), "%.2f", ImGuiSliderFlags_AlwaysClamp)) {
-        values.trafficDensity = trafficDensityValue;
-        changed               = true;
-    }
-    ItemTooltip(labels.mTrafficDensityTip);
-    ImGui::SetCursorPosX(startX);
-    if (ImGui::Checkbox("##licenceMovieOnce", &values.licenceMovieOnce)) {
-        changed = true;
-    }
-    ItemTooltip(labels.mLicenceMovieOnceTip);
-    ImGui::SameLine(0.0f, ImGui::GetStyle().ItemInnerSpacing.x);
-    ImGui::AlignTextToFramePadding();
-    text(labels.mLicenceMovieOnce);
-    ItemTooltip(labels.mLicenceMovieOnceTip);
-    ImGui::SetCursorPosX(startX);
-    if (ImGui::Checkbox("##tyreSmoke", &values.tyreSmoke)) {
-        changed = true;
-    }
-    ItemTooltip(labels.mTyreSmokeTip);
-    ImGui::SameLine(0.0f, ImGui::GetStyle().ItemInnerSpacing.x);
-    ImGui::AlignTextToFramePadding();
-    text(labels.mTyreSmoke);
-    ItemTooltip(labels.mTyreSmokeTip);
     return changed;
 }
 

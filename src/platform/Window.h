@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/GameplayValues.h"
 #include "core/IntTypes.h"
 #include "math/Rect.h"
 #include "math/Size.h"
@@ -189,16 +190,8 @@ struct DisplayChoice {
     int32 reflectionLevel = 3;
     bool ssr              = true;
     bool paintReflections = true;
-    // Вкладка "Геймплей": камеры
-    double chaseSmoothing   = 0.0;
-    double chaseRotateSpeed = 0.0;
-    bool highCabinEye       = true;
-    bool cabZoom            = true;
-    bool earlyTraffic       = true;
-    bool trailerFraming     = true;
-    double trafficDensity   = 1.0;
-    bool licenceMovieOnce   = true;
-    bool tyreSmoke          = true;
+    // Вкладка "Геймплей"
+    GameplayValues gameplay;
     // Вкладка "Интерфейс"
     double topBarScale  = 1.0;
     double sideScale    = 1.0;
