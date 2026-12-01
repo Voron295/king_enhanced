@@ -37,12 +37,15 @@ int Mirrors::ProcessEvents(void* controllerData) {
 }
 
 void Mirrors::ProcessRender() {
-    //Если камера в салоне смотрит практически прямо, то просто не расчитываем и 
-    //не рисуем зеркала, чтобы они не мерцали при игре в формате 16x9
-    if (abs(gCabViewAngle) < 0.2) {
+    // При взгляде прямо, качение кабины меняет знак отклонения frontX в функции PrepareView(),
+    // из-за чего постоянно переключается отрисовка то правого, то левого зеркала, и возникает мерцание.
+    // Поэтому при малых углах поворота салонной камеры не производим расчёт и отрисовку зеркал.
+    constexpr float kMinMirrorRenderAngleRad = 0.2f;
+
+    if (std::fabs(gCabViewAngle) < kMinMirrorRenderAngleRad) {
         return;
     }
-	
+
     MirrorFrame frame;
     if (!PrepareView(&frame)) {
         return;
