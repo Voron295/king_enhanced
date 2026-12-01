@@ -28,26 +28,32 @@ int BlockLod::ReadFromFile(FILE* f, void* data1, void* data2) {
     int32 count        = ReadIntFromFile(f);
     const int32 result = LoadChildren(f, count, 2, data1, data2);
     mDetailedList      = FindDetailedList();
+    mNearOnly          = mDetailedList != kNoDetailedList && !GetSubBlockAt(1);
     return result;
 }
 
-// Сферы в поставке вложены кольцами: внутри - детальный вариант. Плоскости делят
-// мир на области, и детальный вариант - где граней больше
+// Сферы и цилиндры в поставке вложены кольцами: ближний вариант - детальный. Плоскости делят
+// мир на области без ближней стороны, и детальный вариант - где граней больше. Единственный
+// список ближней стороны - деталь, которую модель убирает вдали; единственный дальний или
+// плоскостной - отсечение по области, а не уровень детализации
 int8 BlockLod::FindDetailedList() {
     BlockBase* const inside  = GetSubBlockAt(0);
     BlockBase* const outside = GetSubBlockAt(1);
-    if (!inside || !outside) {
+    if (!inside && !outside) {
         return kNoDetailedList;
     }
-    if (mShape.mType != ShapeData::kShapePlane) {
-        return 0;
+    if (mShape.mType == ShapeData::kShapePlane) {
+        if (!inside || !outside) {
+            return kNoDetailedList;
+        }
+        const uint32 insideFaces  = CountListFaces(inside);
+        const uint32 outsideFaces = CountListFaces(outside);
+        if (insideFaces == outsideFaces) {
+            return kNoDetailedList;
+        }
+        return insideFaces > outsideFaces ? 0 : 1;
     }
-    const uint32 insideFaces  = CountListFaces(inside);
-    const uint32 outsideFaces = CountListFaces(outside);
-    if (insideFaces == outsideFaces) {
-        return kNoDetailedList;
-    }
-    return insideFaces > outsideFaces ? 0 : 1;
+    return inside ? 0 : kNoDetailedList;
 }
 
 uint32 BlockLod::CountListFaces(BlockBase* head) {
@@ -78,15 +84,19 @@ uint32 BlockLod::CountFaces(BlockBase* block) {
     return faces;
 }
 
-int32 BlockLod::SelectList(Vector3 eye) {
+int32 BlockLod::SelectList(Vector3 eye, bool sideEffectFree) {
     const int32 list = mShape.ContainsPoint(eye) ? 0 : 1;
-    if (!gDisplaySettings.noLod || mDetailedList == kNoDetailedList || list == mDetailedList || !DrawsSomething(list, eye)) {
+    if (!gDisplaySettings.noLod || mDetailedList == kNoDetailedList || list == mDetailedList || (mNearOnly && sideEffectFree)) {
+        return list;
+    }
+    // Вложенный узел, который ничего не рисует, - намеренно пустой список; отсутствующий - расстояние без детали
+    if (GetSubBlockAt(list) && !DrawsSomething(list, eye, sideEffectFree)) {
         return list;
     }
     return mDetailedList;
 }
 
-bool BlockLod::DrawsSomething(int32 list, Vector3& eye) {
+bool BlockLod::DrawsSomething(int32 list, Vector3& eye, bool sideEffectFree) {
     BlockBase* const head = GetSubBlockAt(list);
     if (!head) {
         return false;
@@ -94,8 +104,9 @@ bool BlockLod::DrawsSomething(int32 list, Vector3& eye) {
     if (head->mNext || head->mType != BlockType::Lod) {
         return true;
     }
+    // Вложенный узел сам выбирает список по тому же правилу, что при отрисовке
     BlockLod* const next = static_cast<BlockLod*>(head);
-    return next->DrawsSomething(next->mShape.ContainsPoint(eye) ? 0 : 1, eye);
+    return next->DrawsSomething(next->SelectList(eye, sideEffectFree), eye, sideEffectFree);
 }
 
 // 0x5F8EA0
@@ -103,7 +114,7 @@ int BlockLod::Render(int renderFlags, Renderer* renderer) {
     if (!BlockBase::Render(renderFlags, renderer)) {
         return 0;
     }
-    RenderChildList(SelectList(renderer->GetLodLocalPos()), renderFlags, renderer);
+    RenderChildList(SelectList(renderer->GetLodLocalPos(), renderer->IsSideEffectFree()), renderFlags, renderer);
     return 1;
 }
 
