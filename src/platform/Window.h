@@ -200,6 +200,8 @@ struct DisplayChoice {
     double mapIconScale = 1.0;
     double mapSize      = 1.0;
     double minimapSize  = 1.0;
+    // Лампы тоннелей: graphics.quality; действуют только при deferred
+    bool tunnelLamps = true;
 };
 
 enum class DisplayDialogResult : uint8 {
