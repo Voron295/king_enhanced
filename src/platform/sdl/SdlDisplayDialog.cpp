@@ -95,7 +95,7 @@ void InitState(DialogState& state) {
     state.mPaint           = state.mInitial.paintReflections;
     state.mNoLod           = state.mInitial.noLod;
     state.mHide            = !state.mInitial.showDialog;
-    state.mGameplay        = {state.mInitial.chaseSmoothing, state.mInitial.chaseRotateSpeed, state.mInitial.highCabinEye, state.mInitial.cabZoom, state.mInitial.earlyTraffic, state.mInitial.trailerFraming, state.mInitial.trafficDensity, state.mInitial.licenceMovieOnce, state.mInitial.tyreSmoke};
+    state.mGameplay        = state.mInitial.gameplay;
     state.mInterface       = {
               .topBarScale  = state.mInitial.topBarScale,
               .sideScale    = state.mInitial.sideScale,
@@ -117,15 +117,7 @@ void ReadState(const DialogState& state, DisplayChoice& choice) {
     choice.ssr              = state.mSsr;
     choice.paintReflections = state.mPaint;
     choice.noLod            = state.mNoLod;
-    choice.chaseSmoothing   = state.mGameplay.chaseSmoothing;
-    choice.chaseRotateSpeed = state.mGameplay.chaseRotateSpeed;
-    choice.highCabinEye     = state.mGameplay.highCabinEye;
-    choice.cabZoom          = state.mGameplay.cabZoom;
-    choice.earlyTraffic     = state.mGameplay.earlyTraffic;
-    choice.trailerFraming   = state.mGameplay.trailerFraming;
-    choice.trafficDensity   = state.mGameplay.trafficDensity;
-    choice.licenceMovieOnce = state.mGameplay.licenceMovieOnce;
-    choice.tyreSmoke        = state.mGameplay.tyreSmoke;
+    choice.gameplay         = state.mGameplay;
     choice.topBarScale      = state.mInterface.topBarScale;
     choice.sideScale        = state.mInterface.sideScale;
     choice.bottomScale      = state.mInterface.bottomScale;
