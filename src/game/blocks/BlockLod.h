@@ -22,19 +22,25 @@ public:
     int PreRender(int renderFlags, Matrix* nodeMatrix, Matrix* viewMatrix, Renderer* renderer) override; // 0x5F8F00
 
     // Рисуемый список при глазе eye в пространстве блока. В режиме без LOD -
-    // самый детальный, если исходный выбор что-то рисует
-    int32 SelectList(Vector3 eye);
+    // самый детальный, если исходный выбор что-то рисует. Деталь без дальнего варианта (фонарь,
+    // колесо) вдали рисуют только виды, которые видит игрок: тени и пробы окружения (sideEffectFree)
+    // дальше её не показывают
+    int32 SelectList(Vector3 eye, bool sideEffectFree = false);
 
 private:
     static constexpr int8 kNoDetailedList = -1;
-    // Список с самой детальной геометрией; kNoDetailedList - один из списков
-    // пуст (отсечение, а не уровень детализации) или списки не различаются
+    // Список с самой детальной геометрией. kNoDetailedList - узел не задаёт уровни
+    // детализации: списки не различаются, у плоскости один из списков пуст или единственный
+    // список лежит на дальней стороне сферы (отсечение). Единственный список ближней стороны
+    // сферы - деталь, у которой нет дальнего варианта
     int8 mDetailedList {kNoDetailedList};
+    // Единственный список ближней стороны: у узла нет дальнего варианта
+    bool mNearOnly {};
 
     int8 FindDetailedList();
-    // Рисует ли исходный выбор списка что-нибудь: цепочка вложенных LOD может
+    // Рисует ли список что-нибудь с учётом выбора вложенных LOD: цепочка может
     // кончиться пустым списком
-    bool DrawsSomething(int32 list, Vector3& eye);
+    bool DrawsSomething(int32 list, Vector3& eye, bool sideEffectFree);
     static uint32 CountFaces(BlockBase* block);
     static uint32 CountListFaces(BlockBase* head);
 };

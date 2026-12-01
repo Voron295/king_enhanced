@@ -24,7 +24,7 @@ struct DisplaySettings : config::Section<DisplaySettings, config::Scope::User> {
     CONFIG_FIELD(bool, windowed, {}, {.label = "В окне", .tooltip = "Оконный режим; на Android и iOS - всегда полный экран"})
     CONFIG_FIELD(bool, vsync, true, {.label = "Вертикальная синхронизация"})
     CONFIG_FIELD(bool, showDialog, true, {.label = "Окно выбора при старте", .tooltip = "Выключено - окно открывают Shift при запуске или ключ командной строки -display"})
-    CONFIG_FIELD(bool, noLod, true, {.label = "Без LOD", .tooltip = "Модели рисуются самым детальным уровнем; отсечение по дальности остаётся"})
+    CONFIG_FIELD(bool, noLod, true, {.label = "Без LOD", .tooltip = "Модели рисуются самым детальным уровнем; фонари, колёса и другие детали, которые оригинал убирает вдали, остаются на любом расстоянии (в тенях и отражениях окружения их нет); отсечение по области остаётся"})
 
     // Бэкенд рендера этого запуска: render.renderApi под платформу
     rhi::Backend activeRenderApi = rhi::Backend::D3D11;
