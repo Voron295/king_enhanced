@@ -6,32 +6,37 @@
 
 class GfxSurface;
 struct LineSegment;
+struct Rect;
+class Vector3;
 
-// Отрезок дороги на карте (0x28). Y уже перевёрнут: карта рисуется с -world.y.
+// Отрезок дороги на карте. Y уже перевёрнут: карта рисуется с -world.y.
 struct MapSegment {
-    double mX1 {};         // 0x00
-    double mY1 {};         // 0x08
-    double mX2 {};         // 0x10
-    double mY2 {};         // 0x18
-    int32 mRoadId {-1};    // 0x20
-    uint16 mDiscovered {}; // 0x24 - дорога открыта и рисуется без чита
+    double mX1 {};
+    double mY1 {};
+    double mX2 {};
+    double mY2 {};
+    int32 mRoadId {-1};
+    bool mDiscovered {}; // дорога открыта и рисуется без чита
 
-    // 0x529050 - отрезок в координатах поверхности; false - отрезок вне рамки мини-карты
-    bool Project(GfxSurface* surface, double scaleX, double scaleY, double offsetX, double offsetY, int32 minimap, LineSegment& out) const;
+    // 0x529050 - отрезок в координатах поверхности, обрезанный по рамке frame (nullptr - без
+    // рамки); false - отрезок вне рамки
+    bool Project(double scaleX, double scaleY, double offsetX, double offsetY, const Rect* frame, LineSegment& out) const;
 };
 
-// Карта заезда (0x28) - статический объект gMap; отрезки дорог с шагом 1/400
-// высоты карты и её габариты.
+// Карта заезда - статический объект gMap: отрезки дорог и габариты карты. Дорога снимается
+// с шагом 1/400 высоты карты и упрощается: прямой участок - один отрезок
 class Map {
 private:
-    MapSegment* mSegments {}; // 0x00
-    int32 mCount {};          // 0x04
-    double mMinX {};          // 0x08
-    double mMaxX {};          // 0x10
-    double mMinY {};          // 0x18
-    double mMaxY {};          // 0x20
+    std::vector<MapSegment> mSegments;
+    double mMinX {};
+    double mMaxX {};
+    double mMinY {};
+    double mMaxY {};
     // Отрезки кадра для одной отрисовки
     std::vector<LineSegment> mLines;
+
+    // Отрезки дороги по её точкам; tolerance - наибольшее отклонение точки от отрезка
+    void AddRoad(const std::vector<Vector3>& points, double tolerance, int32 roadId, bool discovered);
 
 public:
     // 0x529120 - пересобрать карту по дорогам на старте сессии

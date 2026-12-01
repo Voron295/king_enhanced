@@ -24,6 +24,28 @@ struct HudSettings : config::Section<HudSettings, config::Scope::User> {
     static constexpr double kBottomScaleMax = 2.5;
 
     CONFIG_FIELD(double, bottomScale, 1.0, {.min = kBottomScaleMin, .max = kBottomScaleMax, .label = "Масштаб строки сообщений", .tooltip = "Размер строки сообщений внизу кадра относительно автоматического: на кадрах шире 1600 строка во всю ширину кадра. Крупнее - строка у нижнего края по центру, края её фона за кадром. Предел по кадру: видно не меньше, чем на 640x480", .format = "%.2f"})
+
+    // Больше 1 полная карта не входит в кадр
+    static constexpr double kMapSizeMin = 0.3;
+    static constexpr double kMapSizeMax = 1.0;
+
+    CONFIG_FIELD(double, mapSize, 1.0, {.min = kMapSizeMin, .max = kMapSizeMax, .label = "Размер карты", .tooltip = "Размер полной карты: 1 - вписана в кадр. Меньше - карта в левом верхнем углу", .format = "%.2f"})
+
+    // При наибольшем размере рамка мини-карты - почти вся высота вида
+    static constexpr double kMinimapSizeMin = 0.5;
+    static constexpr double kMinimapSizeMax = 1.75;
+
+    CONFIG_FIELD(double, minimapSize, 1.0, {.min = kMinimapSizeMin, .max = kMinimapSizeMax, .label = "Размер мини-карты", .tooltip = "Размер рамки мини-карты: 1 - половина высоты вида. Масштаб дорог в ней не меняется, видно больше или меньше окрестностей", .format = "%.2f"})
+
+    static constexpr double kMapLineScaleMin = 0.5;
+    static constexpr double kMapLineScaleMax = 4.0;
+
+    CONFIG_FIELD(double, mapLineScale, 1.0, {.min = kMapLineScaleMin, .max = kMapLineScaleMax, .label = "Толщина линий карты", .tooltip = "Толщина дорог и рамки карты относительно автоматической: на кадрах выше 1200 линии растут с высотой кадра", .format = "%.2f"})
+
+    static constexpr double kMapIconScaleMin = 0.5;
+    static constexpr double kMapIconScaleMax = 3.0;
+
+    CONFIG_FIELD(double, mapIconScale, 1.0, {.min = kMapIconScaleMin, .max = kMapIconScaleMax, .label = "Масштаб иконок карты", .tooltip = "Размер иконок и подписей карты относительно автоматического: на кадрах выше 1200 они растут с высотой кадра", .format = "%.2f"})
 };
 
 extern HudSettings& gHudSettings;

@@ -49,10 +49,9 @@ struct DialogState {
     bool mNoLod            = true;
     GameplayValues mGameplay;
     InterfaceValues mInterface;
-    bool mHide            = false;
-    float mGraphicsHeight = 0.0f;
-    bool mPopupOpen       = false;
-    bool mEnterPress      = false;
+    bool mHide       = false;
+    bool mPopupOpen  = false;
+    bool mEnterPress = false;
 };
 
 struct GlWindow {
@@ -97,7 +96,15 @@ void InitState(DialogState& state) {
     state.mNoLod           = state.mInitial.noLod;
     state.mHide            = !state.mInitial.showDialog;
     state.mGameplay        = {state.mInitial.chaseSmoothing, state.mInitial.chaseRotateSpeed, state.mInitial.highCabinEye, state.mInitial.cabZoom, state.mInitial.earlyTraffic, state.mInitial.trailerFraming, state.mInitial.trafficDensity, state.mInitial.licenceMovieOnce, state.mInitial.tyreSmoke};
-    state.mInterface       = {state.mInitial.topBarScale, state.mInitial.sideScale, state.mInitial.bottomScale};
+    state.mInterface       = {
+              .topBarScale  = state.mInitial.topBarScale,
+              .sideScale    = state.mInitial.sideScale,
+              .bottomScale  = state.mInitial.bottomScale,
+              .mapLineScale = state.mInitial.mapLineScale,
+              .mapIconScale = state.mInitial.mapIconScale,
+              .mapSize      = state.mInitial.mapSize,
+              .minimapSize  = state.mInitial.minimapSize,
+    };
 }
 
 void ReadState(const DialogState& state, DisplayChoice& choice) {
@@ -122,6 +129,10 @@ void ReadState(const DialogState& state, DisplayChoice& choice) {
     choice.topBarScale      = state.mInterface.topBarScale;
     choice.sideScale        = state.mInterface.sideScale;
     choice.bottomScale      = state.mInterface.bottomScale;
+    choice.mapLineScale     = state.mInterface.mapLineScale;
+    choice.mapIconScale     = state.mInterface.mapIconScale;
+    choice.mapSize          = state.mInterface.mapSize;
+    choice.minimapSize      = state.mInterface.minimapSize;
     choice.showDialog       = !state.mHide;
     ReadDisplayMode(state.mModes, state.mMode, choice.frameSize, choice.width, choice.height);
 }
@@ -179,6 +190,19 @@ void DrawGraphicsTab(DialogState& state, float fieldX, float comboWidth) {
     ImGui::Checkbox(labels.mNoLod, &state.mNoLod);
 }
 
+// Высота содержимого вкладки: оно раскладывается в окне за краем экрана, ввод туда не доходит
+template <class Draw>
+float MeasureTab(const Draw& draw) {
+    constexpr float kOffscreen = -10000.0f;
+    ImGui::SetNextWindowPos(ImVec2(kOffscreen, kOffscreen));
+    ImGui::Begin("##measure", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoBringToFrontOnFocus);
+    const float top = ImGui::GetCursorPosY();
+    draw();
+    const float height = ImGui::GetCursorPosY() - top;
+    ImGui::End();
+    return height;
+}
+
 // Окно imgui на всю клиентскую область; contentSize - размер, под который
 // подгоняется окно SDL
 Outcome DrawDialog(DialogState& state, Size& contentSize) {
@@ -199,25 +223,31 @@ Outcome DrawDialog(DialogState& state, Size& contentSize) {
     const float gameplayWidth = style.WindowPadding.x + std::fmax(GameplayOptionsWidth(labels, ImGui::GetFontSize() * 10.0f), InterfaceOptionsWidth(labels, ImGui::GetFontSize() * 10.0f));
     const float right         = std::fmax(std::fmax(std::fmax(fieldX + comboWidth, style.WindowPadding.x + hideWidth), std::fmax(deferredWidth, noLodWidth)), gameplayWidth);
 
-    // Высота окна - по вкладке графики, она выше: окно не прыгает при смене вкладки
-    const float tabsTop = ImGui::GetCursorPosY();
+    const auto drawText      = [](const char* text) { ImGui::TextUnformatted(text); };
+    const float tabWidth     = right - style.WindowPadding.x;
+    const auto drawGraphics  = [&] { DrawGraphicsTab(state, fieldX, comboWidth); };
+    const auto drawGameplay  = [&] { DrawGameplayOptions(labels, state.mGameplay, tabWidth, drawText); };
+    const auto drawInterface = [&] { DrawInterfaceOptions(labels, state.mInterface, HudSettings::kSideScaleMax, HudSettings::kBottomScaleMax, tabWidth, drawText); };
+    // Высота окна - по высшей из вкладок: окно не прыгает при их смене
+    const float tabHeight = std::fmax(MeasureTab(drawGraphics), std::fmax(MeasureTab(drawGameplay), MeasureTab(drawInterface)));
+    float tabsBottom      = 0.0f;
     if (ImGui::BeginTabBar("##tabs")) {
+        tabsBottom = ImGui::GetCursorPosY() + tabHeight;
         if (ImGui::BeginTabItem(labels.mGraphicsTab)) {
-            DrawGraphicsTab(state, fieldX, comboWidth);
-            state.mGraphicsHeight = ImGui::GetCursorPosY() - tabsTop;
+            drawGraphics();
             ImGui::EndTabItem();
         }
         if (ImGui::BeginTabItem(labels.mGameplayTab)) {
-            DrawGameplayOptions(labels, state.mGameplay, right - style.WindowPadding.x, [](const char* text) { ImGui::TextUnformatted(text); });
+            drawGameplay();
             ImGui::EndTabItem();
         }
         if (ImGui::BeginTabItem(labels.mInterfaceTab)) {
-            DrawInterfaceOptions(labels, state.mInterface, HudSettings::kSideScaleMax, HudSettings::kBottomScaleMax, right - style.WindowPadding.x, [](const char* text) { ImGui::TextUnformatted(text); });
+            drawInterface();
             ImGui::EndTabItem();
         }
         ImGui::EndTabBar();
     }
-    ImGui::SetCursorPosY(std::fmax(ImGui::GetCursorPosY(), tabsTop + state.mGraphicsHeight));
+    ImGui::SetCursorPosY(std::fmax(ImGui::GetCursorPosY(), tabsBottom));
     ImGui::Spacing();
     ImGui::Checkbox(labels.mHide, &state.mHide);
     ImGui::Spacing();

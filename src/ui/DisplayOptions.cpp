@@ -59,12 +59,22 @@ const DisplayLabels kDisplayLabelsRussian = {
     "Дым из-под шин при заносе и буксовании",
     "Шины дымят, когда колесо скользит по асфальту: в заносе, при развороте на месте, при пробуксовке и блокировке. Выключено - как в оригинале: дым только у передних колёс при нажатом на ходу тормозе, скользят они или нет",
     "Интерфейс",
+    "HUD",
+    "Карта",
     "Верхняя строка приборов",
     "Размер верхней строки приборов в заезде. 100% - автоматически: на экранах выше 1200 точек строка растёт вместе с экраном, на остальных - как в оригинале. Изображение начинается под строкой. Строка, которой не хватает ширины экрана, складывается, как в оригинале на 1024x768 и меньше",
     "Боковые панели и меню",
     "Размер боковых панелей, панелей F1-F3 и меню заезда (пауза, сохранение, заправка, сервис, радио). 100% - автоматически: панели растянуты на высоту экрана под верхней строкой. Больше - панели и меню крупнее: левые у левого края, правые у правого, по высоте - по середине экрана под строкой, верх и низ их фона уходят за край. Предел зависит от экрана: панели не крупнее, чем в оригинале на 640x480 (на 1920x1080 - 165%, на 1920x1200 и больше - 265%)",
     "Строка сообщений внизу",
     "Размер строки сообщений внизу экрана (подсказки, круги, ожидание игроков в сети). 100% - автоматически: на экранах шире 1600 точек строка во всю ширину, на остальных - как в оригинале. Больше - строка крупнее, у нижнего края по центру, края её фона уходят за край. Предел зависит от экрана: строка не крупнее, чем в оригинале на 640x480 (на 1920x1080 - 250%)",
+    "Размер карты",
+    "Размер полной карты. 100% - вписана в экран, меньше - карта в левом верхнем углу и закрывает меньше дороги",
+    "Размер мини-карты",
+    "Размер рамки мини-карты. Масштаб дорог в ней не меняется: видно больше или меньше окрестностей",
+    "Толщина линий",
+    "Толщина дорог и рамки на карте. 100% - автоматически: на экранах выше 1200 точек линии растут вместе с экраном",
+    "Иконки и подписи",
+    "Размер иконок и подписей на карте. 100% - автоматически: на экранах выше 1200 точек они растут вместе с экраном",
 };
 
 const DisplayLabels kDisplayLabelsEnglish = {
@@ -117,12 +127,22 @@ const DisplayLabels kDisplayLabelsEnglish = {
     "Tyre smoke in slides and wheelspin",
     "Tyres smoke when a wheel slides on asphalt: in a slide, a donut, wheelspin or a locked wheel. Off - as in the original: smoke only at the front wheels while braking on the move, sliding or not",
     "Interface",
+    "HUD",
+    "Map",
     "Top instrument bar",
     "Size of the top instrument bar in a race. 100% - automatic: on screens taller than 1200 pixels the bar grows with the screen, otherwise as in the original. The 3D view starts below the bar. A bar too wide for the screen folds up the way the original does at 1024x768 and below",
     "Side panels and menus",
     "Size of the side panels, F1-F3 panels and race menus (pause, save, refuelling, service, radio). 100% - automatic: the panels fill the screen height below the top bar. Larger - the panels and menus grow: left ones stay at the left edge, right ones at the right, vertically centred below the bar, the top and bottom of their backgrounds go off screen. The limit depends on the screen: the panels are never larger than in the original at 640x480 (165% at 1920x1080, 265% at 1920x1200 and above)",
     "Bottom message line",
     "Size of the message line at the bottom of the screen (hints, laps, waiting for network players). 100% - automatic: on screens wider than 1600 pixels the line spans the full width, otherwise as in the original. Larger - the line grows, centred at the bottom edge, the ends of its background go off screen. The limit depends on the screen: the line is never larger than in the original at 640x480 (250% at 1920x1080)",
+    "Map size",
+    "Size of the full map. 100% - fits the screen, smaller - the map stays in the top left corner and covers less of the road",
+    "Minimap size",
+    "Size of the minimap frame. The scale of the roads in it does not change: more or less of the surroundings is visible",
+    "Line width",
+    "Width of the roads and the frame on the map. 100% - automatic: on screens taller than 1200 pixels the lines grow with the screen",
+    "Icons and labels",
+    "Size of the icons and labels on the map. 100% - automatic: on screens taller than 1200 pixels they grow with the screen",
 };
 
 std::vector<std::string> MakeMonitorItems(const std::vector<platform::MonitorInfo>& monitors, const DisplayLabels& labels) {
@@ -350,8 +370,22 @@ int32 ScaleToPercent(double scale) {
 }
 
 float InterfaceLabelsWidth(const DisplayLabels& labels) {
-    const float widest = std::max({ImGui::CalcTextSize(labels.mTopBarScale).x, ImGui::CalcTextSize(labels.mSideScale).x, ImGui::CalcTextSize(labels.mBottomScale).x});
+    const float widest = std::max({ImGui::CalcTextSize(labels.mTopBarScale).x, ImGui::CalcTextSize(labels.mSideScale).x, ImGui::CalcTextSize(labels.mBottomScale).x, ImGui::CalcTextSize(labels.mMapLineScale).x, ImGui::CalcTextSize(labels.mMapIconScale).x, ImGui::CalcTextSize(labels.mMapSize).x, ImGui::CalcTextSize(labels.mMinimapSize).x});
     return widest + ImGui::GetStyle().ItemSpacing.x * 2.0f;
+}
+
+// Заголовок группы с линией до правого края колонки
+void DrawGroupTitle(const char* title, float startX, float width, void (*text)(const char*)) {
+    ImGui::AlignTextToFramePadding();
+    text(title);
+    const float gap   = ImGui::GetStyle().ItemSpacing.x;
+    const ImVec2 min  = ImGui::GetItemRectMin();
+    const ImVec2 max  = ImGui::GetItemRectMax();
+    const float y     = std::floor((min.y + max.y) * 0.5f);
+    const float right = ImGui::GetWindowPos().x - ImGui::GetScrollX() + startX + width;
+    if (right > max.x + gap) {
+        ImGui::GetWindowDrawList()->AddLine(ImVec2(max.x + gap, y), ImVec2(right, y), ImGui::GetColorU32(ImGuiCol_Separator));
+    }
 }
 
 bool DrawScaleSlider(const char* id, const char* label, const char* tip, double& value, double min, double max, float fieldX, float fieldWidth, void (*text)(const char*)) {
@@ -377,6 +411,28 @@ bool DrawScaleSlider(const char* id, const char* label, const char* tip, double&
 
 } // namespace
 
+InterfaceValues ReadInterfaceValues(const HudSettings& settings) {
+    return {
+        .topBarScale  = settings.topBarScale,
+        .sideScale    = settings.sideScale,
+        .bottomScale  = settings.bottomScale,
+        .mapLineScale = settings.mapLineScale,
+        .mapIconScale = settings.mapIconScale,
+        .mapSize      = settings.mapSize,
+        .minimapSize  = settings.minimapSize,
+    };
+}
+
+void WriteInterfaceValues(const InterfaceValues& values, HudSettings& settings) {
+    settings.topBarScale  = values.topBarScale;
+    settings.sideScale    = values.sideScale;
+    settings.bottomScale  = values.bottomScale;
+    settings.mapLineScale = values.mapLineScale;
+    settings.mapIconScale = values.mapIconScale;
+    settings.mapSize      = values.mapSize;
+    settings.minimapSize  = values.minimapSize;
+}
+
 float InterfaceOptionsWidth(const DisplayLabels& labels, float sliderWidth) {
     return InterfaceLabelsWidth(labels) + sliderWidth;
 }
@@ -385,16 +441,22 @@ bool DrawInterfaceOptions(const DisplayLabels& labels, InterfaceValues& values, 
     const float startX     = ImGui::GetCursorPosX();
     const float fieldX     = startX + InterfaceLabelsWidth(labels);
     const float fieldWidth = std::max(startX + width - fieldX, ImGui::GetFontSize() * 4.0f);
-    bool changed           = DrawScaleSlider("##topBarScale", labels.mTopBarScale, labels.mTopBarScaleTip, values.topBarScale, HudSettings::kTopBarScaleMin, HudSettings::kTopBarScaleMax, fieldX, fieldWidth, text);
-    changed                = DrawScaleSlider("##sideScale", labels.mSideScale, labels.mSideScaleTip, values.sideScale, HudSettings::kSideScaleMin, sideScaleMax, fieldX, fieldWidth, text) || changed;
-    changed                = DrawScaleSlider("##bottomScale", labels.mBottomScale, labels.mBottomScaleTip, values.bottomScale, HudSettings::kBottomScaleMin, bottomScaleMax, fieldX, fieldWidth, text) || changed;
+    DrawGroupTitle(labels.mHudGroup, startX, width, text);
+    bool changed = DrawScaleSlider("##topBarScale", labels.mTopBarScale, labels.mTopBarScaleTip, values.topBarScale, HudSettings::kTopBarScaleMin, HudSettings::kTopBarScaleMax, fieldX, fieldWidth, text);
+    changed      = DrawScaleSlider("##sideScale", labels.mSideScale, labels.mSideScaleTip, values.sideScale, HudSettings::kSideScaleMin, sideScaleMax, fieldX, fieldWidth, text) || changed;
+    changed      = DrawScaleSlider("##bottomScale", labels.mBottomScale, labels.mBottomScaleTip, values.bottomScale, HudSettings::kBottomScaleMin, bottomScaleMax, fieldX, fieldWidth, text) || changed;
+    ImGui::Spacing();
+    DrawGroupTitle(labels.mMapGroup, startX, width, text);
+    changed = DrawScaleSlider("##mapSize", labels.mMapSize, labels.mMapSizeTip, values.mapSize, HudSettings::kMapSizeMin, HudSettings::kMapSizeMax, fieldX, fieldWidth, text) || changed;
+    changed = DrawScaleSlider("##minimapSize", labels.mMinimapSize, labels.mMinimapSizeTip, values.minimapSize, HudSettings::kMinimapSizeMin, HudSettings::kMinimapSizeMax, fieldX, fieldWidth, text) || changed;
+    changed = DrawScaleSlider("##mapLineScale", labels.mMapLineScale, labels.mMapLineScaleTip, values.mapLineScale, HudSettings::kMapLineScaleMin, HudSettings::kMapLineScaleMax, fieldX, fieldWidth, text) || changed;
+    changed = DrawScaleSlider("##mapIconScale", labels.mMapIconScale, labels.mMapIconScaleTip, values.mapIconScale, HudSettings::kMapIconScaleMin, HudSettings::kMapIconScaleMax, fieldX, fieldWidth, text) || changed;
+    ImGui::Spacing();
     ImGui::SetCursorPosX(fieldX);
     if (ImGui::Button(labels.mDefaultValues)) {
-        const HudSettings defaults {};
-        changed            = changed || values.topBarScale != defaults.topBarScale || values.sideScale != defaults.sideScale || values.bottomScale != defaults.bottomScale;
-        values.topBarScale = defaults.topBarScale;
-        values.sideScale   = defaults.sideScale;
-        values.bottomScale = defaults.bottomScale;
+        const InterfaceValues defaults = ReadInterfaceValues(HudSettings {});
+        changed                        = changed || values != defaults;
+        values                         = defaults;
     }
     return changed;
 }

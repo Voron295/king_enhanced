@@ -297,7 +297,6 @@
 | `ui/hud/HudDraw.cpp` | DrawTheHud | Деление на ширину tip1_middMsk без проверки нуля | Деление на ноль, если маска не загрузилась или её ширина 0 |
 | `ui/hud/HudDraw.cpp` | DrawTheHud | Ранний выход идёт мимо блока сброса тултипа | gTooltipVisible остаётся 1 при обнулённом gTooltipSprite |
 | `ui/hud/HudDraw.cpp` | DrawTheHud | Спрайт с id 1 уходит на выход мимо блока сброса | Тултип не рисуется и не гаснет, gTooltipSprite висит навсегда |
-| `ui/hud/Map.cpp` | Map::Build | Первый отрезок дороги пишется без проверки segment < mCount | Возможная запись за конец массива отрезков |
 | `ui/hud/Map.cpp` | Map::Draw | Пустое имя узла с флагом 8 передаётся в strncmp как nullptr | Разыменование нуля |
 | `ui/hud/VehicleStatusHud.cpp` | DrawVehicleStatusHud | Цикл ламп идёт до 20 при таблице из 19 | Лишняя пустая итерация, на поведение не влияет |
 | `ui/menu/MainMenu.cpp` | StopFrameFromForeignThread | при вызове не из потока кадра, когда поток кадра не в простое, цикл ожидания пустой и флаг не перечитывается | вечное зависание вызывающего потока |

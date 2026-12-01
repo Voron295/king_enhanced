@@ -40,6 +40,8 @@ enum class ProgramId : uint8 {
     Sprite2D,
     // 2D: цвет вершины
     Color2D,
+    // 2D: отрезок с круглыми концами и сглаженным краем
+    Line2D,
     // Копия кадра (текстура 0, выборка по пикселю без сэмплера) в текстуру стекла;
     // константы CaptureConstants в слоте 0 пиксельной стадии
     Capture2D,
@@ -105,7 +107,6 @@ enum class ProgramId : uint8 {
     EnvProbeFarFill,
 };
 
-constexpr uint32 kProgramCount = 36;
 // Программы Scene3D* (прямые, G-прохода, отложенного прозрачного) идут в ProgramId первыми
 constexpr uint32 kSceneProgramCount = 15;
 constexpr uint32 kSceneStages       = 4;

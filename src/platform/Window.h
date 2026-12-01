@@ -200,9 +200,13 @@ struct DisplayChoice {
     bool licenceMovieOnce   = true;
     bool tyreSmoke          = true;
     // Вкладка "Интерфейс"
-    double topBarScale = 1.0;
-    double sideScale   = 1.0;
-    double bottomScale = 1.0;
+    double topBarScale  = 1.0;
+    double sideScale    = 1.0;
+    double bottomScale  = 1.0;
+    double mapLineScale = 1.0;
+    double mapIconScale = 1.0;
+    double mapSize      = 1.0;
+    double minimapSize  = 1.0;
 };
 
 enum class DisplayDialogResult : uint8 {

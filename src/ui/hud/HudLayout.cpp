@@ -12,8 +12,11 @@
 // Ширина полосы приборов и строки сообщений в пикселях их графики
 static const int32 kBarWidth = 1600;
 
-// Высота кадра, выше которой полоса приборов растёт вместе с кадром
-static const int32 kTopBarBaseFrameHeight = 1200;
+// Высота кадра, выше которой полоса приборов, линии и иконки карты растут вместе с кадром
+static const int32 kBaseFrameHeight = 1200;
+
+// Толщина линий карты на кадрах до 1200 в пикселях: сглаженная линия тоньше бледнеет
+static const float kMapLineWidth = 1.5f;
 
 // Ширина кадра, под которую свёрстана самая узкая раскладка полосы приборов
 static const int32 kCompactBarWidth = 640;
@@ -160,11 +163,14 @@ HudSpace GetBottomHudSpace() {
     return space;
 }
 
+static float FrameHeightScale() {
+    return std::max(1.0f, static_cast<float>(gGameApp.mHeight) / static_cast<float>(kBaseFrameHeight));
+}
+
 // Не крупнее, чем входит в ширину кадра самая узкая раскладка полосы
 static float TopBarScale() {
     const float width     = static_cast<float>(gGameApp.mWidth);
-    const float height    = static_cast<float>(gGameApp.mHeight);
-    const float autoScale = std::max(1.0f, height / static_cast<float>(kTopBarBaseFrameHeight));
+    const float autoScale = FrameHeightScale();
     const float fitWidth  = width / static_cast<float>(kCompactBarWidth);
     return std::min(autoScale * static_cast<float>(gHudSettings.topBarScale), fitWidth);
 }
@@ -203,6 +209,14 @@ float GetRaceViewWideScreenFactor() {
         return factor;
     }
     return factor * static_cast<float>(height) / static_cast<float>(height - extra);
+}
+
+float GetMapLineWidth() {
+    return kMapLineWidth * FrameHeightScale() * static_cast<float>(gHudSettings.mapLineScale);
+}
+
+float GetMapIconScale() {
+    return FrameHeightScale() * static_cast<float>(gHudSettings.mapIconScale);
 }
 
 HudSpace GetLoadingScreenSpace(int32 imageWidth, int32 imageHeight) {

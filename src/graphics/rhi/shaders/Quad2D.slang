@@ -1,4 +1,4 @@
-// Программы 2D: Sprite2D, Color2D, Capture2D, DeferredCapture
+// Программы 2D: Sprite2D, Color2D, Line2D, Capture2D, DeferredCapture
 #include "Common.slang"
 #include "DeferredLighting.slang"
 
@@ -45,6 +45,21 @@ float4 PSTextured(VSOut i) : SV_Target {
 [shader("fragment")]
 float4 PSColored(VSOut i) : SV_Target {
     return i.color;
+}
+
+// Ширина сглаженного края отрезка в пикселях цели: меньше - чётче и ступенчатее
+static const float kLineEdge = 0.65;
+
+// Отрезок с круглыми концами: uv - точка вдоль и поперёк от его середины,
+// uvBounds - половина длины и радиус, всё в пикселях кадра
+[shader("fragment")]
+float4 PSLine(VSOut i) : SV_Target {
+    float2 beyond = float2(max(abs(i.uv.x) - i.uvBounds.x, 0.0), i.uv.y);
+    float dist    = length(beyond) - i.uvBounds.y;
+    // Цель бывает мельче кадра, её пиксель тогда больше пикселя кадра
+    float edge    = length(float2(ddx(i.uv.y), ddy(i.uv.y))) * kLineEdge;
+    float cover   = saturate(0.5 - dist / edge);
+    return float4(i.color.rgb, i.color.a * cover);
 }
 
 cbuffer Capture : register(b0) {

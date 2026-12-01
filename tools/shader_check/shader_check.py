@@ -25,6 +25,7 @@ PROGRAMS = {
     'FrameSharp': ('frame_vs', 'frame_sharp_ps'),
     'Sprite2D': ('quad2d_vs', 'sprite2d_ps'),
     'Color2D': ('quad2d_vs', 'color2d_ps'),
+    'Line2D': ('quad2d_vs', 'line2d_ps'),
     'Capture2D': ('quad2d_vs', 'capture2d_ps'),
     # Пиксельная стадия сцены: варианты по константам специализации
     'Scene3D': (None, 'scene_variant_ps'),

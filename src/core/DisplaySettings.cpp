@@ -179,6 +179,10 @@ bool RunDisplayDialog(const char* commandLine) {
     choice.topBarScale      = gHudSettings.topBarScale;
     choice.sideScale        = gHudSettings.sideScale;
     choice.bottomScale      = gHudSettings.bottomScale;
+    choice.mapLineScale     = gHudSettings.mapLineScale;
+    choice.mapIconScale     = gHudSettings.mapIconScale;
+    choice.mapSize          = gHudSettings.mapSize;
+    choice.minimapSize      = gHudSettings.minimapSize;
     switch (platform::RunDisplayDialog(monitors, choice)) {
         case platform::DisplayDialogResult::Accepted:
             if (choice.monitor != s.activeMonitor) {
@@ -217,6 +221,10 @@ bool RunDisplayDialog(const char* commandLine) {
             gHudSettings.topBarScale         = choice.topBarScale;
             gHudSettings.sideScale           = choice.sideScale;
             gHudSettings.bottomScale         = choice.bottomScale;
+            gHudSettings.mapLineScale        = choice.mapLineScale;
+            gHudSettings.mapIconScale        = choice.mapIconScale;
+            gHudSettings.mapSize             = choice.mapSize;
+            gHudSettings.minimapSize         = choice.minimapSize;
             SaveSettings();
             return true;
         case platform::DisplayDialogResult::Cancelled:

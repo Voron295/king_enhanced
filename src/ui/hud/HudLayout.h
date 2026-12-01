@@ -46,5 +46,9 @@ int32 GetTopOverlayTop();
 // Во сколько раз шире 4:3 кадр, у которого 3D-вид того же размера стоит под полосой
 // высотой kTopBarHeight: под такой кадр заданы множители обзора кабины
 float GetRaceViewWideScreenFactor();
+// Толщина линий карты в пикселях кадра
+float GetMapLineWidth();
+// Масштаб иконок и подписей карты
+float GetMapIconScale();
 // Экран загрузки с картинкой imageWidth x imageHeight: картинка закрывает кадр целиком
 HudSpace GetLoadingScreenSpace(int32 imageWidth, int32 imageHeight);

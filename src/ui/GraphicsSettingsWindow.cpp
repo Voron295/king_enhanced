@@ -16,6 +16,7 @@
 #include "ui/hud/HudLayout.h"
 #include "ui/hud/HudSettings.h"
 #include "ui/menu/Menu.h"
+#include "ui/menu/MenuControls.h"
 #include "ui/menu/MenuGraphics.h"
 #include "ui/menu/ingame/MenuInGamePause.h"
 #include "ui/menu/ingame/RaceFrameResize.h"
@@ -170,7 +171,7 @@ void InitState(WindowState& state, Place place, const DisplayLabels& labels) {
     state.mSsr             = gReflectionUserSettings.ssr;
     state.mPaint           = gReflectionUserSettings.paint;
     state.mGameplay        = {gCameraSettings.chaseSmoothing, gCameraSettings.chaseRotateSpeed, gCameraSettings.highCabinEye, gCameraSettings.cabZoom, gTrafficSettings.earlyDetail, gCameraSettings.trailerFraming, gTrafficSettings.density, gCareerSettings.licenceMovieOnce, gEffectsUserSettings.tyreSmoke};
-    state.mInterface       = {gHudSettings.topBarScale, gHudSettings.sideScale, gHudSettings.bottomScale};
+    state.mInterface       = ReadInterfaceValues(gHudSettings);
     if (gMenuGraphics) {
         state.mDetail  = OriginalToPercent(gMenuGraphics->GetDetailLevel());
         state.mQuality = OriginalToPercent(gMenuGraphics->GetGraphicsQuality());
@@ -357,12 +358,13 @@ void DrawContents(float width) {
             shown.bottomScale          = std::min(shown.bottomScale, bottomScaleMax);
             const InterfaceValues prev = shown;
             if (DrawInterfaceOptions(labels, shown, sideScaleMax, bottomScaleMax, width, DrawShadowText)) {
-                state.mInterface.topBarScale = shown.topBarScale;
-                if (shown.sideScale != prev.sideScale) {
-                    state.mInterface.sideScale = shown.sideScale;
+                const InterfaceValues saved = state.mInterface;
+                state.mInterface            = shown;
+                if (shown.sideScale == prev.sideScale) {
+                    state.mInterface.sideScale = saved.sideScale;
                 }
-                if (shown.bottomScale != prev.bottomScale) {
-                    state.mInterface.bottomScale = shown.bottomScale;
+                if (shown.bottomScale == prev.bottomScale) {
+                    state.mInterface.bottomScale = saved.bottomScale;
                 }
                 sPending.mInterface     = true;
                 state.mInterfaceUnsaved = true;
@@ -420,15 +422,15 @@ void ApplyDisplay() {
     gGraphicsDevice.ApplyWindowSettings(state.mWindowed);
 }
 
-// Раскладка заезда и снимок под паузой зависят от масштабов, поэтому пересобираются
+// Раскладка заезда и снимок под паузой зависят от масштабов, поэтому пересобираются; от
+// настроек карты - только снимок, на котором она открыта
 void ApplyInterface() {
     const WindowState& state = sState;
     const bool inRace        = state.mPlace == Place::Pause && gTheGame && gTheGame->mMenuInGamePause;
     const RaceLayout before  = inRace ? CaptureRaceLayout() : RaceLayout {};
-    gHudSettings.topBarScale = state.mInterface.topBarScale;
-    gHudSettings.sideScale   = state.mInterface.sideScale;
-    gHudSettings.bottomScale = state.mInterface.bottomScale;
-    if (inRace) {
+    const bool layout        = gHudSettings.topBarScale != state.mInterface.topBarScale || gHudSettings.sideScale != state.mInterface.sideScale || gHudSettings.bottomScale != state.mInterface.bottomScale;
+    WriteInterfaceValues(state.mInterface, gHudSettings);
+    if (inRace && (layout || gMenuControls->GetMapShowState() != 0)) {
         ResizeRaceFrame(before, gGameApp.mWidth, gGameApp.mHeight);
     }
 }

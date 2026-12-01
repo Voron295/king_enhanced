@@ -4,6 +4,7 @@
 #include "graphics/DrawTransformScope.h"
 #include "graphics/rhi/FrameCounters.h"
 
+#include <cmath>
 #include <cstring>
 
 Canvas gCanvas;
@@ -28,6 +29,9 @@ rhi::BlendState AlphaBlend(rhi::BlendFactor src) {
     blend.mDstAlpha = rhi::BlendFactor::One;
     return blend;
 }
+
+// Запас квада отрезка под сглаженный край; на цели мельче кадра пиксель больше пикселя кадра
+const float kLineEdgeMargin = 2.0f;
 
 // Прямоугольник dst без части выше границы вывода; srcTop - верх источника, сдвинутый так же.
 // false - выше границы весь прямоугольник
@@ -60,6 +64,7 @@ bool Canvas::Init(rhi::Device* device, CanvasHost* host, CanvasImageSource* imag
 
     mSpriteProgram = mDevice->CreateProgram(rhi::ProgramId::Sprite2D);
     mColorProgram  = mDevice->CreateProgram(rhi::ProgramId::Color2D);
+    mLineProgram   = mDevice->CreateProgram(rhi::ProgramId::Line2D);
 
     rhi::SamplerDesc sampler;
     sampler.mAddressU = rhi::Address::Clamp;
@@ -97,7 +102,7 @@ bool Canvas::Init(rhi::Device* device, CanvasHost* host, CanvasImageSource* imag
     mQuadIndices  = mDevice->CreateBuffer(buffer, indices.data());
 
     mVertices.reserve(kMaxVertices);
-    return mSpriteProgram.IsValid() && mColorProgram.IsValid() && mSamplerLinear.IsValid() && mSamplerPoint.IsValid() && mVertexBuffer.IsValid() && mQuadIndices.IsValid();
+    return mSpriteProgram.IsValid() && mColorProgram.IsValid() && mLineProgram.IsValid() && mSamplerLinear.IsValid() && mSamplerPoint.IsValid() && mVertexBuffer.IsValid() && mQuadIndices.IsValid();
 }
 
 void Canvas::Shutdown() {
@@ -109,6 +114,7 @@ void Canvas::Shutdown() {
     mImages        = nullptr;
     mSpriteProgram = {};
     mColorProgram  = {};
+    mLineProgram   = {};
     for (auto& row : mPipelines) {
         for (rhi::Pipeline& pipeline : row) {
             pipeline = {};
@@ -228,6 +234,37 @@ void Canvas::DrawLines(std::span<const CanvasPoint> ends, uint32 argb, bool blen
     }
 }
 
+void Canvas::DrawThickLines(std::span<const CanvasPoint> ends, float width, uint32 argb) {
+    rhi::DeviceTimeScope timeScope;
+    const float radius = width * 0.5f;
+    const float margin = radius + kLineEdgeMargin;
+    for (size_t first = 0; first + 1 < ends.size(); first += 2) {
+        const CanvasPoint& from = ends[first];
+        const CanvasPoint& to   = ends[first + 1];
+        const float dx          = to.mX - from.mX;
+        const float dy          = to.mY - from.mY;
+        const float length      = std::sqrt(dx * dx + dy * dy);
+        // Отрезок из одной точки - круг
+        const float dirX    = length > 0.0f ? dx / length : 1.0f;
+        const float dirY    = length > 0.0f ? dy / length : 0.0f;
+        const float half    = length * 0.5f;
+        const float middleX = (from.mX + to.mX) * 0.5f;
+        const float middleY = (from.mY + to.mY) * 0.5f;
+
+        CanvasVertex* const out = Append(Kind::ThickLines, Blend::Alpha, false, {}, 4);
+        if (!out) {
+            return;
+        }
+        for (uint32 i = 0; i < 4; ++i) {
+            const float along  = (i & 1) ? half + margin : -half - margin;
+            const float across = (i & 2) ? margin : -margin;
+            out[i]             = MakeVertex(middleX + dirX * along - dirY * across, middleY + dirY * along + dirX * across, along, across, argb);
+            out[i].mMinU       = half;
+            out[i].mMinV       = radius;
+        }
+    }
+}
+
 void Canvas::Flush() {
     if (mBatches.empty() || mFlushing) {
         return;
@@ -326,8 +363,18 @@ rhi::Pipeline Canvas::GetPipeline(Kind kind, Blend blend) {
         return pipeline;
     }
     rhi::PipelineDesc desc;
-    desc.mProgram = kind == Kind::Textured ? mSpriteProgram : mColorProgram;
-    desc.mLayout  = mLayout;
+    switch (kind) {
+        case Kind::Textured:
+            desc.mProgram = mSpriteProgram;
+            break;
+        case Kind::ThickLines:
+            desc.mProgram = mLineProgram;
+            break;
+        default:
+            desc.mProgram = mColorProgram;
+            break;
+    }
+    desc.mLayout = mLayout;
     if (blend == Blend::Premultiplied) {
         desc.mBlend = AlphaBlend(rhi::BlendFactor::One);
     } else if (blend == Blend::Alpha) {

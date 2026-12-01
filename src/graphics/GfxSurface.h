@@ -83,14 +83,15 @@ void DrawLine(GfxSurface* surface, int x1, int y1, int x2, int y2, SurfaceColor 
 
 // Отрезок в координатах поверхности
 struct LineSegment {
-    int32 x1;
-    int32 y1;
-    int32 x2;
-    int32 y2;
+    float x1;
+    float y1;
+    float x2;
+    float y2;
 };
 
-// Много отрезков одного цвета одной отрисовкой. Только для аппаратного кадра
-void DrawLines(GfxSurface* surface, std::span<const LineSegment> lines, SurfaceColor color);
+// Много отрезков одного цвета толщиной width пикселей кадра, концы круглые. Только для
+// аппаратного кадра
+void DrawThickLines(GfxSurface* surface, std::span<const LineSegment> lines, float width, SurfaceColor color);
 
 struct RGBA {
     uint8 r;
