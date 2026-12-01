@@ -37,6 +37,15 @@ int Mirrors::ProcessEvents(void* controllerData) {
 }
 
 void Mirrors::ProcessRender() {
+    // При взгляде прямо, качение кабины меняет знак отклонения frontX в функции PrepareView(),
+    // из-за чего постоянно переключается отрисовка то правого, то левого зеркала, и возникает мерцание.
+    // Поэтому при малых углах поворота салонной камеры не производим расчёт и отрисовку зеркал.
+    constexpr float kMinMirrorRenderAngleRad = 0.2f;
+
+    if (std::fabs(gCabViewAngle) < kMinMirrorRenderAngleRad) {
+        return;
+    }
+
     MirrorFrame frame;
     if (!PrepareView(&frame)) {
         return;
