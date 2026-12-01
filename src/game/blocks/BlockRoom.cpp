@@ -93,7 +93,7 @@ void AddStaticBounds(BlockBase* block, BoundsBox& box) {
         case BlockType::Room:
         case BlockType::Space:
         case BlockType::Sound:
-        case BlockType::Collision:
+        case BlockType::GlowingDots:
         case BlockType::CollisionShape:
         case BlockType::Base:
             return;
