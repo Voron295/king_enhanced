@@ -192,6 +192,8 @@ void ShadowViews::BeginFrame() {
     gShadowMaps.BeginFrame();
 }
 
+// Слот фары даёт одно предложение: первый луч слота (при дальнем свете - дальний,
+// ближний под ним идёт без тени)
 void ShadowViews::OfferBeam(const Vehicle* vehicle, const VehicleLight& light, int32 index, bool player) {
     if (!vehicle || light.mSlot >= kPlayerBeams || index < 0) {
         return;

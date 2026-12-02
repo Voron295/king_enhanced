@@ -358,7 +358,8 @@ void HeadlightPreview::Draw(Vehicle* vehicle, uint32 slot, BeamPreviewMode mode,
             const bool stop = light.mKind == VehicleLight::Kind::Stop;
             DrawPoint(light.mPosition, light.mDirection.Normalized(), light.mRight, light.mUp);
             DebugDrawSphere(light.mPosition, stop ? setup.stop.range : setup.reverse.range, stop ? kColorStop : kColorReverse);
-        } else {
+        } else if ((light.mKind == VehicleLight::Kind::HighBeam) == high) {
+            // Превью показывает луч выбранного режима; ближний под дальним не рисуется
             DrawBeam(light, shape, beamCount == 0);
             beams[beamCount++] = light;
         }
@@ -491,7 +492,7 @@ void HeadlightPreview::DrawSpot(Vehicle* vehicle, SpotGrid& grid, const VehicleL
     };
     const float luminance = 0.2126f * shape.mColor[0] + 0.7152f * shape.mColor[1] + 0.0722f * shape.mColor[2];
     const float scale     = shape.mIntensity * luminance * gHeadlightSettings.gain;
-    float labelDistance   = shape.mRange * kBeamAimShare;
+    float labelDistance   = shape.mAim;
     if (peak > 0.0f) {
         DrawContour(mLevels.data(), mPoints.data(), peak * kLevelTenth, kColorTenth);
         DrawContour(mLevels.data(), mPoints.data(), peak * kLevelHalf, kColorHalf);

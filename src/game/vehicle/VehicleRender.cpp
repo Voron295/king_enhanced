@@ -820,12 +820,21 @@ int32 Vehicle::GatherLights(int32 beamMode, VehicleLight* out) {
     const bool rearLeft  = wear[kWearZoneBackLeft].mValue == 0;
     const bool rearRight = wear[kWearZoneBackRight].mValue == 0;
     if (beamMode != kHeadlightsOff && wear[kWearZoneFrontCenter].mValue == 0) {
-        const VehicleLight::Kind beam = beamMode == kHeadlightsHigh ? VehicleLight::Kind::HighBeam : VehicleLight::Kind::LowBeam;
+        // Дальний свет включается вместе с ближним: ближний даёт рассеянный свет вокруг
+        // луча. Дальний идёт первым в паре: карту теней фары получает первый луч
+        // слота, а у дальнего она нужной дальности
+        const bool high = beamMode == kHeadlightsHigh;
         if (wear[kWearZoneFrontLeft].mValue == 0) {
-            add(beam, 0, tech.mFaraDir0, "фара левая");
+            if (high) {
+                add(VehicleLight::Kind::HighBeam, 0, tech.mFaraDir0, "фара левая");
+            }
+            add(VehicleLight::Kind::LowBeam, 0, tech.mFaraDir0, "фара левая");
         }
         if (wear[kWearZoneFrontRight].mValue == 0) {
-            add(beam, 1, frontRightDir, "фара правая");
+            if (high) {
+                add(VehicleLight::Kind::HighBeam, 1, frontRightDir, "фара правая");
+            }
+            add(VehicleLight::Kind::LowBeam, 1, frontRightDir, "фара правая");
         }
     }
     if (mIsBraking != 0) {

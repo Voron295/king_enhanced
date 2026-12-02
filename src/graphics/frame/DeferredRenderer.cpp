@@ -507,7 +507,7 @@ int32 DeferredRenderer::AddVehicleLight(const VehicleLight& light) {
         out.position[3]    = s.mRange;
         out.direction[3]   = s.mWrap;
         out.attenuation[0] = kBeamAttenuation0;
-        out.attenuation[2] = kBeamAttenuation2;
+        out.attenuation[2] = s.mAttenuation2;
         out.attenuation[3] = s.mStart;
         out.spot[0]        = s.mHotPosition;
         out.spot[1]        = s.mHotWidth;

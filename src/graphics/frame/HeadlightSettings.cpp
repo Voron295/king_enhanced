@@ -15,11 +15,15 @@ void SanitizeColor(LightColor& color) {
 void SanitizeBeam(BeamSettings& beam) {
     beam.brightness = std::clamp(beam.brightness, 0.0f, 1000000.0f);
     SanitizeColor(beam.color);
-    beam.range  = std::clamp(beam.range, 5.0f, 1000.0f);
-    beam.width  = std::clamp(beam.width, 1.0f, 80.0f);
-    beam.height = std::clamp(beam.height, 1.0f, 60.0f);
-    beam.tilt   = std::clamp(beam.tilt, -10.0f, 20.0f);
-    beam.start  = std::clamp(beam.start, 0.0f, beam.range * 0.5f);
+    beam.range       = std::clamp(beam.range, 5.0f, 1000.0f);
+    beam.falloff     = std::clamp(beam.falloff, 0.1f, 1000.0f);
+    beam.aim         = std::clamp(beam.aim, 0.0f, beam.range);
+    beam.hotWidth    = std::clamp(beam.hotWidth, 0.1f, 20.0f);
+    beam.hotStrength = std::clamp(beam.hotStrength, 1.0f, 1000.0f);
+    beam.width       = std::clamp(beam.width, 1.0f, 80.0f);
+    beam.height      = std::clamp(beam.height, 1.0f, 60.0f);
+    beam.tilt        = std::clamp(beam.tilt, -10.0f, 20.0f);
+    beam.start       = std::clamp(beam.start, 0.0f, beam.range * 0.5f);
 }
 
 void SanitizeTail(TailLightSettings& tail) {
@@ -38,26 +42,34 @@ void SanitizePoint(LightPointOffset& point) {
 
 LowBeamSettings HeadlightSettings::DefaultLowBeam() {
     LowBeamSettings low;
-    low.brightness = 482.0f;
-    low.color      = {1.0f, 0.93f, 0.82f};
-    low.range      = 12.0f;
-    low.width      = 61.2f;
-    low.height     = 60.0f;
-    low.tilt       = 5.69f;
-    low.start      = kBeamDefaultStart;
-    low.cutTop     = true;
-    low.cutHeight  = -0.6f;
-    low.rightStep  = true;
+    low.brightness  = 1.0f;
+    low.color       = {1.0f, 0.93f, 0.82f};
+    low.range       = 120.0f;
+    low.falloff     = 30.0f;
+    low.aim         = 20.0f;
+    low.width       = 60.0f;
+    low.height      = 60.0f;
+    low.tilt        = 1.0f;
+    low.hotWidth    = 4.0f;
+    low.hotStrength = 4.0f;
+    low.start       = kBeamDefaultStart;
+    low.cutTop      = true;
+    low.cutHeight   = 2.0f;
+    low.rightStep   = true;
     return low;
 }
 
 BeamSettings HeadlightSettings::DefaultHighBeam() {
     BeamSettings high = DefaultLowBeam();
-    high.brightness   = 2073.0f;
-    high.range        = 60.0f;
-    high.width        = 59.9f;
-    high.height       = 40.3f;
-    high.tilt         = 10.0f;
+    high.brightness   = 20.0f;
+    high.range        = 250.0f;
+    high.falloff      = 70.0f;
+    high.aim          = 90.0f;
+    high.width        = 25.0f;
+    high.height       = 40.0f;
+    high.tilt         = 0.6f;
+    high.hotWidth     = 2.5f;
+    high.hotStrength  = 8.0f;
     return high;
 }
 
