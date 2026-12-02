@@ -1,5 +1,6 @@
 #include "game/tasks/viewer/ListenerSpace.h"
 
+#include "audio/AudioDevSettings.h"
 #include "audio/AudioSettings.h"
 #include "audio/Sound.h"
 #include "game/vehicle/Vehicle.h"
@@ -16,8 +17,6 @@ namespace {
 // 22-26 лучей через коллизию - 10 раз в секунду; допуск - на сумму шагов кадра
 const double kSampleInterval = 0.1;
 const double kTimeTolerance  = 1e-6;
-// Сглаживание долей: въезд в тоннель нарастает примерно за 0.4 с
-const double kSmoothing = 0.15;
 
 } // namespace
 
@@ -34,7 +33,7 @@ void ListenerSpace::Update(Vehicle* vehicle, double frameDt) {
         ProbeEnclosure(vehicle->GetTaskBlock(), pose.pos, pose.front, &mRaw);
     }
     // Первая проба ставит доли сразу: камера могла появиться уже в тоннеле
-    const float blend = mSampled ? static_cast<float>(1.0 - std::exp(-frameDt / kSmoothing)) : 1.0f;
+    const float blend = mSampled ? static_cast<float>(1.0 - std::exp(-frameDt / gAudioDevSettings.spaceSmoothing)) : 1.0f;
     mSampled          = true;
     mTunnel += (mRaw.tunnel - mTunnel) * blend;
     mOpen += (mRaw.open - mOpen) * blend;

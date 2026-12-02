@@ -1,3 +1,4 @@
+#include "audio/AudioDevSettings.h"
 #include "debug/DebugPanel.h"
 #include "game/effects/DustSettings.h"
 #include "game/effects/TyreSmokeSettings.h"
@@ -12,4 +13,6 @@ void DrawEffectsSection() {
     gClodSettings.DrawUi();
     ImGui::SeparatorText("Дым из-под шин");
     gTyreSmokeSettings.DrawUi();
+    ImGui::SeparatorText("Звук: отражения, Доплер, гудок");
+    gAudioDevSettings.DrawUi();
 }

@@ -1,16 +1,11 @@
 #include "platform/miniaudio/SpaceReverb.h"
 
+#include "audio/AudioDevSettings.h"
+
 #include <algorithm>
 #include <cmath>
 
 namespace platform {
-
-// Тоннель - EAX-пресет "driving tunnel". Полуоткрытое место - "city streets" со спадом
-// 1 с: с родными 1.8 с каждая выемка и стена у дороги звучит как тоннель
-const SpaceReverb::Preset SpaceReverb::kPresets[kSpaceCount] = {
-    {0.3162f, 0.3981f, 3.42f, 0.94f, 0.7079f, 0.051f, 0.7079f, 0.047f},
-    {0.3162f, 0.7079f, 1.0f, 1.12f, 0.2818f, 0.046f, 0.1995f, 0.028f},
-};
 
 namespace {
 
@@ -26,9 +21,6 @@ const float kSilence           = 1e-25f;
 // Ранние отражения: отводы после задержки пресета, мс, и их доли
 const float kTapMs[2][5]  = {{0.0f, 4.3f, 9.1f, 14.7f, 21.3f}, {1.9f, 6.2f, 11.8f, 17.5f, 24.0f}};
 const float kTapWeight[5] = {1.0f, 0.85f, 0.7f, 0.55f, 0.4f};
-// Пять отводов реже ранних отражений EAX-ревербератора, поэтому их общая энергия поднята до
-// его уровня (+5 дБ к энергии входа): с меньшей тоннель звучит глухо сразу после звука
-const float kTapEnergy = 3.16f;
 
 uint32 Samples(double seconds, uint32 sampleRate) {
     return static_cast<uint32>(std::lround(seconds * sampleRate));
@@ -58,8 +50,12 @@ float Flush(float v) {
 
 SpaceReverb::SpaceReverb(uint32 sampleRate)
     : mSampleRate(sampleRate) {
+    // Тоннель - EAX-пресет "driving tunnel", полуоткрытое место - "city streets" со спадом
+    // короче родного, иначе каждая выемка у дороги звучит как тоннель
+    const SpacePresetSettings* const places[kSpaceCount] = {&gAudioDevSettings.tunnel, &gAudioDevSettings.open};
     for (int32 i = 0; i < kSpaceCount; ++i) {
-        InitRoom(mRooms[i], kPresets[i]);
+        const SpacePresetSettings& p = *places[i];
+        InitRoom(mRooms[i], {p.gain, p.gainHf, p.decay, p.decayHfRatio, p.reflectionsGain, p.reflectionsDelay, p.lateGain, p.lateDelay});
     }
 }
 
@@ -72,7 +68,9 @@ void SpaceReverb::InitRoom(Room& room, const Preset& preset) {
     for (float w : kTapWeight) {
         tapEnergy += w * w;
     }
-    const float tapNorm = std::sqrt(kTapEnergy / tapEnergy);
+    // Пять отводов реже ранних отражений EAX-ревербератора, поэтому их общая энергия задана
+    // выше энергии входа: с меньшей тоннель звучит глухо сразу после звука
+    const float tapNorm = std::sqrt(gAudioDevSettings.tapEnergy / tapEnergy);
     uint32 longest      = 0;
     for (int32 ch = 0; ch < 2; ++ch) {
         for (int32 i = 0; i < kTapCount; ++i) {

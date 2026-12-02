@@ -28,7 +28,6 @@ public:
         float lateDelay;        // задержка хвоста после ранних отражений, с
     };
 
-    static const Preset kPresets[kSpaceCount];
     static constexpr float kHfReference = 5000.0f;
 
     explicit SpaceReverb(uint32 sampleRate);

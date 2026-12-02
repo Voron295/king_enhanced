@@ -1,5 +1,6 @@
 #include "game/vehicle/carv/Car_V.h"
 
+#include "audio/AudioDevSettings.h"
 #include "audio/AudioSettings.h"
 #include "audio/Doppler.h"
 #include "audio/Sound.h"
@@ -529,8 +530,6 @@ struct HornClaim {
     double mTime;
 };
 std::unordered_map<const Sound*, HornClaim> sHornClaims;
-// Столько секунд заявка на гудок считается живой
-const double kHornClaimWindow = 0.25;
 // Последние секунды хвоста гудок затихает до нуля
 const double kHornFadeTime = 0.2;
 // Дальность гудка и канал микширования оригинала
@@ -556,7 +555,7 @@ void Car_V::UpdateHorn(bool held) {
     }
     Sound* const horn = mOwnerVehicle->GetHornSound();
     HornClaim& claim  = sHornClaims[horn];
-    if (!held && claim.mCar != this && now >= claim.mTime && now - claim.mTime < kHornClaimWindow) {
+    if (!held && claim.mCar != this && now >= claim.mTime && now - claim.mTime < gAudioDevSettings.hornClaimWindow) {
         return;
     }
     double level = 1.0;

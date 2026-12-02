@@ -1,5 +1,6 @@
 #include "game/world/Enclosure.h"
 
+#include "audio/AudioDevSettings.h"
 #include "game/blocks/BlockContainer.h"
 #include "game/blocks/collision/ColPoint.h"
 #include "game/world/CollisionQuery.h"
@@ -17,19 +18,9 @@ const float kWallRise  = 0.087f;    // боковой луч поднят на 5
 const float kDiagonal  = 0.785398f; // боковые лучи: поперёк, 45 градусов вперёд и назад
 const int32 kRoofRays  = 5;
 const int32 kWallRays  = 3;
-// Три луча крыши из пяти и два стены из трёх - уже полностью: один луч в шов или
-// просвет фонаря не роняет оценку посреди тоннеля
-const float kFullShare  = 0.6f;
-const float kNearWall   = 8.0f;  // стена ближе - полный вес стороны
-const float kFarWall    = 20.0f; // дальше - нулевой
-const float kWeakSide   = 0.7f;  // улица: вес слабой стороны
-const float kStrongSide = 0.3f;  // и сильной: одна стена у дороги значит мало
 // Смещения вертикальных лучей: поперёк и вдоль курса, м
 const float kRoofOffsets[kRoofRays][2] = {{0.0f, 0.0f}, {3.0f, 0.0f}, {-3.0f, 0.0f}, {0.0f, 5.0f}, {0.0f, -5.0f}};
 const float kWallAngles[kWallRays]     = {0.0f, kDiagonal, -kDiagonal};
-// Крыша ещё и так далеко впереди и позади - длинный крытый проезд: тоннель и без стен в
-// досягаемости (широкий подземный проезд); мост для этого слишком узок
-const float kLongRoof = 15.0f;
 
 // Ближайшее попадание отрезка a -> b в любую из коллизий, доля длины; 1 - мимо
 float Trace(BlockContainer* room, const Vector3& a, const Vector3& b) {
@@ -78,18 +69,18 @@ float TraceBothWays(BlockContainer* room, const Vector3& a, const Vector3& b) {
 }
 
 float Full(float share) {
-    return (std::min)(share / kFullShare, 1.0f);
+    return (std::min)(share / gAudioDevSettings.enclosure.fullShare, 1.0f);
 }
 
 // Вес стороны по расстоянию до её стен
 float NearWeight(float distance) {
-    if (distance <= kNearWall) {
+    if (distance <= gAudioDevSettings.enclosure.nearWall) {
         return 1.0f;
     }
-    if (distance >= kFarWall) {
+    if (distance >= gAudioDevSettings.enclosure.farWall) {
         return 0.0f;
     }
-    return (kFarWall - distance) / (kFarWall - kNearWall);
+    return (gAudioDevSettings.enclosure.farWall - distance) / (gAudioDevSettings.enclosure.farWall - gAudioDevSettings.enclosure.nearWall);
 }
 
 } // namespace
@@ -129,7 +120,7 @@ bool ProbeEnclosure(BlockBase* room, const Vector3& pos, const Vector3& front, E
             heightSum += kRoofStart + t * (kRoofReach - kRoofStart);
         }
     }
-    const bool longRoof = roofs == kRoofRays && roofAt(0.0f, kLongRoof) < 1.0f && roofAt(0.0f, -kLongRoof) < 1.0f;
+    const bool longRoof = roofs == kRoofRays && roofAt(0.0f, gAudioDevSettings.enclosure.longRoof) < 1.0f && roofAt(0.0f, -gAudioDevSettings.enclosure.longRoof) < 1.0f;
 
     // Наружу: стена, обращённая к дороге, видна с дороги
     const float rayLength = kWallReach * std::sqrt(1.0f + kWallRise * kWallRise);
@@ -166,7 +157,7 @@ bool ProbeEnclosure(BlockBase* room, const Vector3& pos, const Vector3& front, E
     const float nearL     = hits[0] ? left * NearWeight(sideDist[0] / hits[0]) : 0.0f;
     const float nearR     = hits[1] ? right * NearWeight(sideDist[1] / hits[1]) : 0.0f;
     const float roofOnly  = cover * (1.0f - walled);
-    const float wallsOnly = (1.0f - cover) * (kWeakSide * (std::min)(nearL, nearR) + kStrongSide * (std::max)(nearL, nearR));
+    const float wallsOnly = (1.0f - cover) * (gAudioDevSettings.enclosure.weakSide * (std::min)(nearL, nearR) + gAudioDevSettings.enclosure.strongSide * (std::max)(nearL, nearR));
     out->open             = (std::max)(roofOnly, wallsOnly);
     return true;
 }

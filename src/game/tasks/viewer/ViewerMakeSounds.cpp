@@ -1,5 +1,6 @@
 #include "game/tasks/viewer/Viewer.h"
 
+#include "audio/AudioDevSettings.h"
 #include "audio/AudioSettings.h"
 #include "audio/Doppler.h"
 #include "audio/Sound.h"
@@ -230,9 +231,6 @@ void Viewer::PlayNeighbourSounds(Vehicle* veh) {
     mExtCarVoiceOwners[1] = owners[1];
 }
 
-// Постоянная сглаживания множителя, с: скорость машины от кадра к кадру скачет на ударах
-static const double kDopplerSmoothing = 0.1;
-
 void Viewer::UpdateExtCarPitch(int32 k, Vehicle* veh, const Vehicle* car, const Vector3& pos, bool fresh) {
     Sound* const voice = k == 0 ? gViewerSounds.mExtCar : gViewerSounds.mExtCarSecond.get();
     if (!voice) {
@@ -250,7 +248,7 @@ void Viewer::UpdateExtCarPitch(int32 k, Vehicle* veh, const Vehicle* car, const 
     const double target    = DopplerPitch(DopplerAway(pos, velocity));
     double pitch           = target;
     if (!fresh) {
-        const double blend = std::min(1.0, mGameInstance->mGlobalRate / kDopplerSmoothing);
+        const double blend = std::min(1.0, mGameInstance->mGlobalRate / gAudioDevSettings.dopplerSmoothing);
         pitch              = mExtCarVoicePitch[k] + (target - mExtCarVoicePitch[k]) * blend;
     }
     mExtCarVoicePitch[k] = static_cast<float>(pitch);
