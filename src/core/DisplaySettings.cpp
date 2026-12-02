@@ -176,6 +176,7 @@ bool RunDisplayDialog(const char* commandLine) {
     choice.mapIconScale     = gHudSettings.mapIconScale;
     choice.mapSize          = gHudSettings.mapSize;
     choice.minimapSize      = gHudSettings.minimapSize;
+    choice.tunnelLamps      = gGraphicsQuality.tunnelLamps;
     switch (platform::RunDisplayDialog(monitors, choice)) {
         case platform::DisplayDialogResult::Accepted:
             if (choice.monitor != s.activeMonitor) {
@@ -203,13 +204,14 @@ bool RunDisplayDialog(const char* commandLine) {
                 }
             }
             choice.gameplay.Apply();
-            gHudSettings.topBarScale  = choice.topBarScale;
-            gHudSettings.sideScale    = choice.sideScale;
-            gHudSettings.bottomScale  = choice.bottomScale;
-            gHudSettings.mapLineScale = choice.mapLineScale;
-            gHudSettings.mapIconScale = choice.mapIconScale;
-            gHudSettings.mapSize      = choice.mapSize;
-            gHudSettings.minimapSize  = choice.minimapSize;
+            gHudSettings.topBarScale     = choice.topBarScale;
+            gHudSettings.sideScale       = choice.sideScale;
+            gHudSettings.bottomScale     = choice.bottomScale;
+            gHudSettings.mapLineScale    = choice.mapLineScale;
+            gHudSettings.mapIconScale    = choice.mapIconScale;
+            gHudSettings.mapSize         = choice.mapSize;
+            gHudSettings.minimapSize     = choice.minimapSize;
+            gGraphicsQuality.tunnelLamps = choice.tunnelLamps;
             SaveSettings();
             return true;
         case platform::DisplayDialogResult::Cancelled:

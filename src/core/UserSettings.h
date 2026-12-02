@@ -14,6 +14,8 @@
 // Качество картинки: группа graphics.quality
 struct GraphicsQualitySettings : config::Section<GraphicsQualitySettings, config::Scope::User> {
     CONFIG_FIELD(DisplaySettings::Lighting, lighting, DisplaySettings::Lighting::Deferred, {.label = "Освещение", .tooltip = "deferred - улучшенная графика, forward - классическая картинка. Действует со следующего запуска; на GLES всегда forward", .names = DisplaySettings::kLightingNames})
+    // Лампы, нарисованные на стенах и потолке тоннелей, светят при улучшенной графике
+    CONFIG_FIELD(bool, tunnelLamps, true, {.label = "Лампы тоннелей", .tooltip = "Нарисованные лампы тоннелей освещают дорогу и машины"})
 };
 
 // Графика: группа graphics

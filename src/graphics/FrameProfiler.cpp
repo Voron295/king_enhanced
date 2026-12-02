@@ -93,6 +93,7 @@ void FrameProfiler::EndFrame(uint64 presentTicks) {
     deferredSum.mLateLightsOver += deferred.mLateLightsOver;
     deferredSum.mVehicleLights += deferred.mVehicleLights;
     deferredSum.mOffscreenLamps += deferred.mOffscreenLamps;
+    deferredSum.mPaintedLamps += deferred.mPaintedLamps;
     deferredSum.mClusterCells += deferred.mClusterCells;
     deferredSum.mClusterIndices += deferred.mClusterIndices;
     deferredSum.mClusterOverflow += deferred.mClusterOverflow;
@@ -243,7 +244,7 @@ void FrameProfiler::Publish(double seconds) {
         // Отложенное прозрачное по классам; over - освещаемым не хватило предела ламп объекта
         snprintf(mLines[12], kLineSize, "late: lit %.1f glow %.1f alpha %.1f | lights over %.1f", average(deferred.mLateLit), average(deferred.mLateEmissive), average(deferred.mLateAlpha), average(deferred.mLateLightsOver));
         // Кластеры прохода света; full - кластеры, упёршиеся в предел списка, drop - потерянные попадания
-        snprintf(mLines[13], kLineSize, "clusters: cells %.1f idx %.1f max %u full %.1f drop %.1f | vehicle lights %.1f offscreen lamps %.1f", average(deferred.mClusterCells), average(deferred.mClusterIndices), deferred.mClusterPeak, average(deferred.mClusterOverflow), average(deferred.mClusterDropped), average(deferred.mVehicleLights), average(deferred.mOffscreenLamps));
+        snprintf(mLines[13], kLineSize, "clusters: cells %.1f idx %.1f max %u full %.1f drop %.1f | vehicle lights %.1f offscreen lamps %.1f painted %.1f", average(deferred.mClusterCells), average(deferred.mClusterIndices), deferred.mClusterPeak, average(deferred.mClusterOverflow), average(deferred.mClusterDropped), average(deferred.mVehicleLights), average(deferred.mOffscreenLamps), average(deferred.mPaintedLamps));
     }
     // Тени: обходы видов, карты прошлых кадров, отрисовки и время главного потока на кадр; slots - наибольшее
     // число видов атласа; cascades - обходы каскадов солнца и луны, их отрисовки и время; blobs - пятна-тени

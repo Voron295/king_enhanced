@@ -28,6 +28,7 @@
 #include "game/world/NamedResourceStorage.h"
 #include "game/world/OffscreenLamps.h"
 #include "game/world/OverlayModule.h"
+#include "game/world/PaintedLamps.h"
 #include "game/world/Room.h"
 #include "game/world/RoomRenderParams.h"
 #include "graphics/DisplayState.h"
@@ -359,6 +360,8 @@ static int UnlinkRoomDescCallback(BlockBase* block, void* context) {
 void SceneElement::UnloadModule(GameModule* module) {
     // Модуль удаляется и в потоке загрузки: список ламп забывает его здесь, в главном
     OffscreenLamps::Invalidate();
+    // Список нарисованных ламп не потокобезопасен: главный поток (стадия 0) забывает модуль здесь, а не в деструкторе
+    gPaintedLamps.ForgetModule(module);
     GameModule* baseModule = mGameModules;
     if (baseModule == module) {
         return;
@@ -698,6 +701,7 @@ static int BuildRenderDataCallback(BlockBase* block, void* context) {
     RenderBuildContext* ctx = static_cast<RenderBuildContext*>(context);
     switch (block->mType) {
         case BlockType::ModelElement: {
+            PaintedLamps::Scan(*(ModelElement*)block, ctx->mMaterials);
             ((ModelElement*)block)->BuildRenderData(ctx);
             break;
         }

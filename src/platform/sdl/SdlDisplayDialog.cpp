@@ -49,6 +49,7 @@ struct DialogState {
     bool mNoLod            = true;
     GameplayValues mGameplay;
     InterfaceValues mInterface;
+    LightingValues mLighting;
     bool mHide       = false;
     bool mPopupOpen  = false;
     bool mEnterPress = false;
@@ -85,25 +86,26 @@ void InitState(DialogState& state) {
     const bool valid                         = state.mInitial.monitor >= 0 && static_cast<size_t>(state.mInitial.monitor) < monitors.size();
     state.mMonitor                           = valid ? state.mInitial.monitor : 0;
     FillModes(state, state.mMonitor);
-    state.mWindowed        = state.mInitial.windowed;
-    state.mVsync           = state.mInitial.vsync;
-    state.mDeferred        = state.mInitial.deferredLighting;
-    state.mLevelItems      = MakeLevelItems(*state.mLabels);
-    state.mShadowLevel     = std::clamp(state.mInitial.shadowLevel, 0, 4);
-    state.mReflectionLevel = std::clamp(state.mInitial.reflectionLevel, 0, 4);
-    state.mSsr             = state.mInitial.ssr;
-    state.mPaint           = state.mInitial.paintReflections;
-    state.mNoLod           = state.mInitial.noLod;
-    state.mHide            = !state.mInitial.showDialog;
-    state.mGameplay        = state.mInitial.gameplay;
-    state.mInterface       = {
-              .topBarScale  = state.mInitial.topBarScale,
-              .sideScale    = state.mInitial.sideScale,
-              .bottomScale  = state.mInitial.bottomScale,
-              .mapLineScale = state.mInitial.mapLineScale,
-              .mapIconScale = state.mInitial.mapIconScale,
-              .mapSize      = state.mInitial.mapSize,
-              .minimapSize  = state.mInitial.minimapSize,
+    state.mWindowed             = state.mInitial.windowed;
+    state.mVsync                = state.mInitial.vsync;
+    state.mDeferred             = state.mInitial.deferredLighting;
+    state.mLevelItems           = MakeLevelItems(*state.mLabels);
+    state.mShadowLevel          = std::clamp(state.mInitial.shadowLevel, 0, 4);
+    state.mReflectionLevel      = std::clamp(state.mInitial.reflectionLevel, 0, 4);
+    state.mSsr                  = state.mInitial.ssr;
+    state.mPaint                = state.mInitial.paintReflections;
+    state.mNoLod                = state.mInitial.noLod;
+    state.mLighting.tunnelLamps = state.mInitial.tunnelLamps;
+    state.mHide                 = !state.mInitial.showDialog;
+    state.mGameplay             = state.mInitial.gameplay;
+    state.mInterface            = {
+                   .topBarScale  = state.mInitial.topBarScale,
+                   .sideScale    = state.mInitial.sideScale,
+                   .bottomScale  = state.mInitial.bottomScale,
+                   .mapLineScale = state.mInitial.mapLineScale,
+                   .mapIconScale = state.mInitial.mapIconScale,
+                   .mapSize      = state.mInitial.mapSize,
+                   .minimapSize  = state.mInitial.minimapSize,
     };
 }
 
@@ -118,6 +120,7 @@ void ReadState(const DialogState& state, DisplayChoice& choice) {
     choice.paintReflections = state.mPaint;
     choice.noLod            = state.mNoLod;
     choice.gameplay         = state.mGameplay;
+    choice.tunnelLamps      = state.mLighting.tunnelLamps;
     choice.topBarScale      = state.mInterface.topBarScale;
     choice.sideScale        = state.mInterface.sideScale;
     choice.bottomScale      = state.mInterface.bottomScale;
@@ -213,20 +216,25 @@ Outcome DrawDialog(DialogState& state, Size& contentSize) {
     const float deferredWidth = state.mInitial.lightingChoice ? fieldX + ImGui::GetFrameHeight() + style.ItemInnerSpacing.x + ImGui::CalcTextSize(labels.mDeferred).x : 0.0f;
     const float noLodWidth    = fieldX + ImGui::GetFrameHeight() + style.ItemInnerSpacing.x + ImGui::CalcTextSize(labels.mNoLod).x;
     const float gameplayWidth = style.WindowPadding.x + std::fmax(GameplayOptionsWidth(labels, ImGui::GetFontSize() * 10.0f), InterfaceOptionsWidth(labels, ImGui::GetFontSize() * 10.0f));
-    const float right         = std::fmax(std::fmax(std::fmax(fieldX + comboWidth, style.WindowPadding.x + hideWidth), std::fmax(deferredWidth, noLodWidth)), gameplayWidth);
+    const float right         = std::fmax(std::fmax(std::fmax(fieldX + comboWidth, style.WindowPadding.x + hideWidth), std::fmax(deferredWidth, noLodWidth)), std::fmax(gameplayWidth, style.WindowPadding.x + LightingOptionsWidth(labels)));
 
     const auto drawText      = [](const char* text) { ImGui::TextUnformatted(text); };
     const float tabWidth     = right - style.WindowPadding.x;
     const auto drawGraphics  = [&] { DrawGraphicsTab(state, fieldX, comboWidth); };
+    const auto drawLighting  = [&] { DrawLightingOptions(labels, state.mLighting, state.mInitial.lightingChoice && state.mDeferred, tabWidth, drawText); };
     const auto drawGameplay  = [&] { DrawGameplayOptions(labels, state.mGameplay, tabWidth, drawText); };
     const auto drawInterface = [&] { DrawInterfaceOptions(labels, state.mInterface, HudSettings::kSideScaleMax, HudSettings::kBottomScaleMax, tabWidth, drawText); };
     // Высота окна - по высшей из вкладок: окно не прыгает при их смене
-    const float tabHeight = std::fmax(MeasureTab(drawGraphics), std::fmax(MeasureTab(drawGameplay), MeasureTab(drawInterface)));
+    const float tabHeight = std::fmax(std::fmax(MeasureTab(drawGraphics), MeasureTab(drawLighting)), std::fmax(MeasureTab(drawGameplay), MeasureTab(drawInterface)));
     float tabsBottom      = 0.0f;
     if (ImGui::BeginTabBar("##tabs")) {
         tabsBottom = ImGui::GetCursorPosY() + tabHeight;
         if (ImGui::BeginTabItem(labels.mGraphicsTab)) {
             drawGraphics();
+            ImGui::EndTabItem();
+        }
+        if (ImGui::BeginTabItem(labels.mLightingTab)) {
+            drawLighting();
             ImGui::EndTabItem();
         }
         if (ImGui::BeginTabItem(labels.mGameplayTab)) {

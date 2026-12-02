@@ -3,6 +3,8 @@
 #include "graphics/RenderTypes.h"
 #include "io/StreamManager.h"
 
+#include <atomic>
+
 enum TextureFlags {
     TEXTURE_LOADED      = 0x1,   // пиксельные данные загружены
     TEXTURE_HAS_SURFACE = 0x2,   // поверхность устройства выделена
@@ -88,6 +90,9 @@ public:
     // .res или отображение .rmp. 0 - источник уже в mDepth байт на пиксель, строки сверху вниз
     uint8 mSourceBytesPerPixel {};
     bool mSourceBottomUp {};
+    // Кеш FindTunnelLampTexture: -1 - не она, kTunnelLampUnknown - не сверялась; пишут два потока
+    static constexpr int8 kTunnelLampUnknown = -2;
+    mutable std::atomic<int8> mTunnelLamp {kTunnelLampUnknown};
 
     Texture(const char* name);
     Texture(const char* name, FILE* f, int pos);
