@@ -94,11 +94,17 @@ void AudioDevice::SetSuspended(bool suspended) {
     MaEngine::SetSuspended(suspended);
 }
 
-std::unique_ptr<AudioVoice> AudioDevice::CreateVoice(const PcmFormat& format, const void* pcm, uint32 bytes) {
+std::unique_ptr<AudioVoice> AudioDevice::CreateVoice(const PcmFormat& format, const void* pcm, uint32 bytes, bool reflected) {
     if (!gEngine) {
         return nullptr;
     }
-    return MaAudioVoice::Create(gEngine, format, pcm, bytes);
+    return MaAudioVoice::Create(gEngine, format, pcm, bytes, reflected);
+}
+
+void AudioDevice::SetSpaceMix(float tunnel, float open) {
+    if (gEngine) {
+        gEngine->SetSpaceMix(tunnel, open);
+    }
 }
 
 std::unique_ptr<AudioStream> AudioDevice::CreateStream(const PcmFormat& format, uint32 queueBytes) {

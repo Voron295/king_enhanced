@@ -20,6 +20,7 @@ struct GameplayValues {
     double ambience         = 0.5;
     bool sirenPerCar        = true;
     double sirenFade        = 1.0;
+    bool reverb             = true;
 
     // Копия текущих настроек игры
     static GameplayValues Current();

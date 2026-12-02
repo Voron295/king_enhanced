@@ -943,6 +943,9 @@ const char* GameModule::LoadRes(const char* subFolder, FILE* File, int flags, co
                         } else {
                             snd = SoundFile::LoadExt(name, idx, noload);
                         }
+                        if (snd) {
+                            snd->mReflected = SoundFile::IsReflectedFile(name);
+                        }
                         ++idx;
                         gNamedResourceStorage.AddResource(name, snd);
                         ++i;

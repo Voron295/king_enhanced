@@ -17,8 +17,9 @@ namespace platform {
 // независимых усиления.
 class MaAudioVoice : public AudioVoice {
 public:
-    // nullptr - формат не PCM 8/16 бит моно/стерео или пустой клип.
-    static std::unique_ptr<MaAudioVoice> Create(std::shared_ptr<MaEngine> engine, const PcmFormat& format, const void* pcm, uint32 bytes);
+    // nullptr - формат не PCM 8/16 бит моно/стерео или пустой клип. reflected - выход в
+    // шину отражений движка
+    static std::unique_ptr<MaAudioVoice> Create(std::shared_ptr<MaEngine> engine, const PcmFormat& format, const void* pcm, uint32 bytes, bool reflected);
     ~MaAudioVoice() override;
 
     void Play(bool loop) override;

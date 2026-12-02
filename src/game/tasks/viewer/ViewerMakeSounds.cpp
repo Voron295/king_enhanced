@@ -9,6 +9,7 @@
 #include "game/blocks/collision/BlockCollisionShape.h"
 #include "game/core/TheGame.h"
 #include "game/items/MovingBox.h"
+#include "game/tasks/viewer/ListenerSpace.h"
 #include "game/tasks/viewer/ViewerSounds.h"
 #include "game/vehicle/Vehicle.h"
 #include "game/vehicle/VehicleGlobals.h"
@@ -27,6 +28,7 @@ static const float gAirBrakeRepeatDelay = 1.0f;
 
 void Viewer::MakeSounds() {
     Vehicle* const veh = mAttachedVehicle;
+    gListenerSpace.Update(veh, mGameInstance->mGlobalRate);
     if (!veh) {
         return;
     }

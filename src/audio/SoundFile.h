@@ -19,6 +19,7 @@ public:
         kSoundWholeFile    = 0x4, // mSize - весь файл вместе с 44-байтным заголовком WAV
     };
     int32 mFlags {};
+    bool mReflected {}; // звук снаружи машины: его отражают стены вокруг слушателя
 
     SoundFile() = default;
     explicit SoundFile(const char* name); // 0x5FD190
@@ -37,4 +38,9 @@ public:
 
     // 0x5FCE60 - аллок массива gSoundFiles[count] + таблицы каналов.
     static void InitArray(int count);
+
+    // Звук с таким файлом (имя из SOUNDFILES, с каталогом и расширением) идёт с эхом:
+    // двигатели (и из кабины), шины, гудки, сирены, удары. Голоса раций, сигналы меню и
+    // заданий, приборы кабины, гроза, дождь, ветер и море - без эха
+    static bool IsReflectedFile(const char* path);
 };

@@ -52,6 +52,7 @@
 #include "game/tasks/TaskTrfLights.h"
 #include "game/tasks/TaskTvCameraMonitor.h" // gLastSeaModule 0x6F34D0
 #include "game/tasks/viewer/CameraSettings.h"
+#include "game/tasks/viewer/ListenerSpace.h"
 #include "game/tasks/viewer/Viewer.h"
 #include "game/tasks/viewer/ViewerSounds.h" // gViewerSounds 0x6D1CF0 (слот 34/35)
 #include "game/tasks/wipers/TaskWipers.h"   // gTaskWipers
@@ -1356,6 +1357,7 @@ void TheGame::OnSessionEnd() {
     gViewerSounds.mStopFadeFrames = 1;
     gHelicopterCount              = 0;
     BlockSound::ClearOwnedVoices();
+    gListenerSpace.Reset();
     // Сброс девяти глобалов кэша "последнего найденного дерева/блока"
     ResetCollisionTreeCaches();
     // Хвост уровня L3: пул сетевых id -> слив очереди пакетов -> сброс полей L1 и перезапуск сессии слотами 31/30;

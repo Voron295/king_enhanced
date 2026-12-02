@@ -9,7 +9,9 @@
 #include "io/FilePath.h"
 #include "io/GameFile.h"
 
+#include <cctype>
 #include <cstring>
+#include <string>
 
 // 0x5FD190 - конструктор с именем файла (для отложенной загрузки).
 SoundFile::SoundFile(const char* name) {
@@ -207,4 +209,75 @@ void SoundFile::InitArray(int count) {
         gSoundFiles[i] = nullptr;
     }
     SoundChannel::TableAlloc(count);
+}
+
+namespace {
+
+// Файлы SOUNDFILES без отражений: сигналы меню и заданий, приборы кабины, погода и море
+const char* const kUnreflectedFiles[] = {
+    "pager",
+    "start",
+    "timeout",
+    "photo",
+    "order",
+    "order1",
+    "youlost",
+    "youwin",
+    "applause",
+    "ovation",
+    "ovation1",
+    "antiradar",
+    "alarm",
+    "emptytank",
+    "repair",
+    "refuel",
+    "gear",
+    "wipers",
+    "shield",
+    "hornupgr",
+    "hitme",
+    "rain",
+    "wind",
+    "sea",
+    "thunder",
+};
+// Голоса раций: driver1_m, police2_f, mafia3_m, oponent1_f, police_01 и 01m .. 24f
+const char* const kRadioVoicePrefixes[] = {"driver", "police_", "police1", "police2", "mafia", "oponent"};
+
+} // namespace
+
+bool SoundFile::IsReflectedFile(const char* path) {
+    if (!path) {
+        return false;
+    }
+    std::string name(path);
+    const size_t slash = name.find_last_of("/\\");
+    if (slash != std::string::npos) {
+        name.erase(0, slash + 1);
+    }
+    const size_t dot = name.rfind('.');
+    if (dot != std::string::npos) {
+        name.erase(dot);
+    }
+    for (char& c : name) {
+        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    }
+    if (name.empty()) {
+        return false;
+    }
+    const bool numberedVoice = name.size() == 3 && std::isdigit(static_cast<unsigned char>(name[0])) && std::isdigit(static_cast<unsigned char>(name[1])) && (name[2] == 'm' || name[2] == 'f');
+    if (numberedVoice) {
+        return false;
+    }
+    for (const char* prefix : kRadioVoicePrefixes) {
+        if (name.compare(0, strlen(prefix), prefix) == 0) {
+            return false;
+        }
+    }
+    for (const char* file : kUnreflectedFiles) {
+        if (name == file) {
+            return false;
+        }
+    }
+    return true;
 }

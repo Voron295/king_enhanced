@@ -1,6 +1,8 @@
 #include "SoundVoice.h"
 
 #include "SoundChannel.h"
+#include "SoundFile.h"
+#include "audio/AudioSettings.h"
 #include "audio/SoundGlobals.h"
 #include "platform/AudioDevice.h"
 
@@ -163,7 +165,9 @@ int SoundVoice::ApplyPriority() {
 // будет переспрошен на следующем тике.
 int SoundVoice::RealStart() {
     const SoundChannel& ch = gChannelTable[mFileId];
-    mOutput                = platform::AudioDevice::CreateVoice(ch.mFormat, mWaveData, mDataSize);
+    const SoundFile* file  = (mFileId >= 0 && mFileId < gSoundFilesCount) ? gSoundFiles[mFileId] : nullptr;
+    const bool reflected   = gAudioSettings.reverb && file && file->mReflected;
+    mOutput                = platform::AudioDevice::CreateVoice(ch.mFormat, mWaveData, mDataSize, reflected);
     if (!mOutput) {
         return 0;
     }

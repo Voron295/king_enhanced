@@ -23,3 +23,5 @@ FreeType используется под лицензией FTL:
 Сборка для Android включает Java-классы SDL3 (`android/app/src/main/java/org/libsdl`, лицензия zlib) и Gradle Wrapper (Apache License 2.0).
 
 Инструменты сборки шейдеров (Slang, SPIRV-Cross, fxc) в репозиторий не входят; их лицензии на сгенерированные шейдеры не распространяются.
+
+Числа, перенесённые в код без файлов: задержки гребёнок и фазовращателей ревербератора `src/platform/miniaudio/SpaceReverb.cpp` - настройка Freeverb (Jezar at Dreampoint, общественное достояние); параметры двух мест отражений - значения EAX-пресетов "driving tunnel" и "city streets" (Creative Technology; значения из публичного описания EAX без кода).
