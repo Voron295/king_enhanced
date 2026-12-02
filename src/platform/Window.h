@@ -200,6 +200,8 @@ struct DisplayChoice {
     double mapIconScale = 1.0;
     double mapSize      = 1.0;
     double minimapSize  = 1.0;
+    // Свет в кабине: graphics.quality
+    bool cabLight = true;
 };
 
 enum class DisplayDialogResult : uint8 {

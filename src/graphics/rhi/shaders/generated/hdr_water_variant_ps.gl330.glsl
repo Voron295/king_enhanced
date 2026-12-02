@@ -278,6 +278,7 @@ layout(std140) uniform SceneEnvironment
     vec4 gFogRange;
     ivec4 gLightCount;
     _Array_std140_Light8 gLights;
+    vec4 gCabDimming;
 } SceneEnvironment_1;
 
 layout(std140) uniform SceneLights

@@ -57,6 +57,9 @@ const DisplayLabels kDisplayLabelsRussian = {
     "Толщина дорог и рамки на карте. 100% - автоматически: на экранах выше 1200 точек линии растут вместе с экраном",
     "Иконки и подписи",
     "Размер иконок и подписей на карте. 100% - автоматически: на экранах выше 1200 точек они растут вместе с экраном",
+    "Свет",
+    "Свет кабины",
+    "Кабина освещена слабее мира за стеклом. Выключено - кабина светится, как в оригинале",
 };
 
 const DisplayLabels kDisplayLabelsEnglish = {
@@ -108,6 +111,9 @@ const DisplayLabels kDisplayLabelsEnglish = {
     "Width of the roads and the frame on the map. 100% - automatic: on screens taller than 1200 pixels the lines grow with the screen",
     "Icons and labels",
     "Size of the icons and labels on the map. 100% - automatic: on screens taller than 1200 pixels they grow with the screen",
+    "Lighting",
+    "Cab light",
+    "The cab is lit less than the world outside. Off - the cab is lit as in the original",
 };
 
 std::vector<std::string> MakeMonitorItems(const std::vector<platform::MonitorInfo>& monitors, const DisplayLabels& labels) {
@@ -371,6 +377,29 @@ void WriteInterfaceValues(const InterfaceValues& values, HudSettings& settings) 
 
 float InterfaceOptionsWidth(const DisplayLabels& labels, float sliderWidth) {
     return InterfaceLabelsWidth(labels) + sliderWidth;
+}
+
+float LightingOptionsWidth(const DisplayLabels& labels) {
+    return CheckboxWidth(labels.mCabLight);
+}
+
+bool DrawLightingOptions(const DisplayLabels& labels, LightingValues& values, float width, void (*text)(const char*)) {
+    const float startX = ImGui::GetCursorPosX();
+    bool changed       = false;
+    // Подпись флажка рисует text: у текста флажка imgui тени нет
+    const auto row = [&](const char* id, bool& value, const char* label, const char* tip) {
+        ImGui::SetCursorPosX(startX);
+        if (ImGui::Checkbox(id, &value)) {
+            changed = true;
+        }
+        ItemTooltip(tip);
+        ImGui::SameLine(0.0f, ImGui::GetStyle().ItemInnerSpacing.x);
+        ImGui::AlignTextToFramePadding();
+        text(label);
+        ItemTooltip(tip);
+    };
+    row("##cabLight", values.cabLight, labels.mCabLight, labels.mCabLightTip);
+    return changed;
 }
 
 bool DrawInterfaceOptions(const DisplayLabels& labels, InterfaceValues& values, double sideScaleMax, double bottomScaleMax, float width, void (*text)(const char*)) {

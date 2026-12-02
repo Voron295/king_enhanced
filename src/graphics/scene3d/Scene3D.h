@@ -239,6 +239,9 @@ public:
     void SetFogRange(float start, float end);
     // Источники света шейдера, не больше rhi::kSceneMaxLights
     void SetLights(const rhi::LightConstants* lights, uint32 count);
+    // Затемнение вида из кабины: доля собственного света кабины (цвет вершин, эмиссия, фоновый
+    // свет) и доля потолка освещённого цвета; 0, 0 - как в оригинале
+    void SetCabDimming(float own, float ceiling);
     // Развёртка окружения: полная матрица движка (12 чисел: right, front, up, pos)
     // и камера в пространстве объекта
     void SetEnvironmentTransform(const float* matrix, const float* camera);

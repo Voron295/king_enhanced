@@ -202,6 +202,7 @@ layout(std140) uniform SceneEnvironment
     highp vec4 gFogRange;
     ivec4 gLightCount;
     _Array_std140_Light8 gLights;
+    highp vec4 gCabDimming;
 } SceneEnvironment_1;
 
 uniform mediump sampler2D tex0;

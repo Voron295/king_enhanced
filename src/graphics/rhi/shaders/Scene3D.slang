@@ -26,6 +26,9 @@ cbuffer SceneEnvironment : register(b1) {
     float4 gFogRange;
     int4 gLightCount;
     Light gLights[8];
+    // Вид из кабины, вне его нули. x - на какую долю темнее собственный свет кабины (цвет
+    // вершин, эмиссия и фоновый свет), y - на какую долю ниже 1 потолок освещённого цвета
+    float4 gCabDimming;
 };
 
 cbuffer SceneMaterial : register(b2) {
@@ -97,6 +100,9 @@ VSOut WorldVertex(float3 pos, float3 normalIn, float4 diffuseIn, float4 specular
     if (gMatFlags.x == 0) {
         o.diffuse  = diffuseIn;
         o.specular = specularIn;
+        if (gCabDimming.x != 0.0) {
+            o.diffuse.rgb *= 1.0 - gCabDimming.x;
+        }
         return o;
     }
 
@@ -145,8 +151,15 @@ VSOut WorldVertex(float3 pos, float3 normalIn, float4 diffuseIn, float4 specular
             specular += light.specular.rgb * pow(max(dot(normal, halfway), 0.0), max(gMatParams.x, 0.0001)) * strength;
         }
     }
-    o.diffuse.rgb = saturate(matEmissive.rgb + matAmbient.rgb * ambient + matDiffuse.rgb * diffuse);
-    o.diffuse.a   = matDiffuse.a;
+    if (gCabDimming.x == 0.0 && gCabDimming.y == 0.0) {
+        o.diffuse.rgb = saturate(matEmissive.rgb + matAmbient.rgb * ambient + matDiffuse.rgb * diffuse);
+    } else {
+        // Вид из кабины. Потолок держит освещённое не ярче самой кабины: иначе капот на
+        // солнце упирается в 1 и светится на фоне потемневшей панели
+        float3 own    = (matEmissive.rgb + matAmbient.rgb * ambient) * (1.0 - gCabDimming.x);
+        o.diffuse.rgb = min(saturate(own + matDiffuse.rgb * diffuse), 1.0 - gCabDimming.y);
+    }
+    o.diffuse.a = matDiffuse.a;
     if (fade >= 0 && gMatSources.x == 0) {
         float alpha = gMatParams.z * float(fade) * 0.0039215689;
         o.diffuse.a = alpha > 0.99 ? 1.0 : alpha;
@@ -172,6 +185,9 @@ VSOut ColorVertex(float3 pos, float4 diffuse, bool fog) {
 #else
     o.diffuse = diffuse;
 #endif
+    if (gCabDimming.x != 0.0) {
+        o.diffuse.rgb *= 1.0 - gCabDimming.x;
+    }
     o.specular     = float4(0.0, 0.0, 0.0, 0.0);
     o.uv0          = float2(0.0, 0.0);
     o.uv1          = float2(0.0, 0.0);

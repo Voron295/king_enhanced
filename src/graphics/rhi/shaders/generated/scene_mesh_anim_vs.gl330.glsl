@@ -53,6 +53,7 @@ layout(std140) uniform SceneEnvironment
     vec4 gFogRange;
     ivec4 gLightCount;
     _Array_std140_Light8 gLights;
+    vec4 gCabDimming;
 } SceneEnvironment_1;
 
 layout(std140) uniform SceneMaterial
@@ -112,1547 +113,1583 @@ void main()
         fade = -1;
     }
     bool _54 = (SceneObject_1.gObjectFlags.w & 2) != 0;
-    vec4 _3686;
-    vec4 _3687;
-    vec4 _3688;
-    vec2 _3689;
-    vec2 _3690;
-    vec2 _3691;
-    float _3693;
+    vec4 _3809;
+    vec4 _3810;
+    vec4 _3811;
+    vec2 _3812;
+    vec2 _3813;
+    vec2 _3814;
+    float _3816;
     do
     {
-        vec2 _3722 = vec2(0.0);
-        vec2 _3723 = vec2(0.0);
-        vec2 _3724 = vec2(0.0);
-        float _3726 = 1.0;
-        vec4 _1174 = (vec4(inPos, 1.0) * mat4(vec4(SceneObject_1.gWorld.data[0].x, SceneObject_1.gWorld.data[1].x, SceneObject_1.gWorld.data[2].x, SceneObject_1.gWorld.data[3].x), vec4(SceneObject_1.gWorld.data[0].y, SceneObject_1.gWorld.data[1].y, SceneObject_1.gWorld.data[2].y, SceneObject_1.gWorld.data[3].y), vec4(SceneObject_1.gWorld.data[0].z, SceneObject_1.gWorld.data[1].z, SceneObject_1.gWorld.data[2].z, SceneObject_1.gWorld.data[3].z), vec4(SceneObject_1.gWorld.data[0].w, SceneObject_1.gWorld.data[1].w, SceneObject_1.gWorld.data[2].w, SceneObject_1.gWorld.data[3].w))) * mat4(vec4(SceneView_1.gView.data[0].x, SceneView_1.gView.data[1].x, SceneView_1.gView.data[2].x, SceneView_1.gView.data[3].x), vec4(SceneView_1.gView.data[0].y, SceneView_1.gView.data[1].y, SceneView_1.gView.data[2].y, SceneView_1.gView.data[3].y), vec4(SceneView_1.gView.data[0].z, SceneView_1.gView.data[1].z, SceneView_1.gView.data[2].z, SceneView_1.gView.data[3].z), vec4(SceneView_1.gView.data[0].w, SceneView_1.gView.data[1].w, SceneView_1.gView.data[2].w, SceneView_1.gView.data[3].w));
-        vec4 _1179 = _1174 * mat4(vec4(SceneView_1.gProj.data[0].x, SceneView_1.gProj.data[1].x, SceneView_1.gProj.data[2].x, SceneView_1.gProj.data[3].x), vec4(SceneView_1.gProj.data[0].y, SceneView_1.gProj.data[1].y, SceneView_1.gProj.data[2].y, SceneView_1.gProj.data[3].y), vec4(SceneView_1.gProj.data[0].z, SceneView_1.gProj.data[1].z, SceneView_1.gProj.data[2].z, SceneView_1.gProj.data[3].z), vec4(SceneView_1.gProj.data[0].w, SceneView_1.gProj.data[1].w, SceneView_1.gProj.data[2].w, SceneView_1.gProj.data[3].w));
-        vec4 _3719 = vec4(_1179.x, _1179.y * rhi.flipY, (2.0 * _1179.z) - _1179.w, _1179.w);
+        vec2 _3845 = vec2(0.0);
+        vec2 _3846 = vec2(0.0);
+        vec2 _3847 = vec2(0.0);
+        float _3849 = 1.0;
+        vec4 _1240 = (vec4(inPos, 1.0) * mat4(vec4(SceneObject_1.gWorld.data[0].x, SceneObject_1.gWorld.data[1].x, SceneObject_1.gWorld.data[2].x, SceneObject_1.gWorld.data[3].x), vec4(SceneObject_1.gWorld.data[0].y, SceneObject_1.gWorld.data[1].y, SceneObject_1.gWorld.data[2].y, SceneObject_1.gWorld.data[3].y), vec4(SceneObject_1.gWorld.data[0].z, SceneObject_1.gWorld.data[1].z, SceneObject_1.gWorld.data[2].z, SceneObject_1.gWorld.data[3].z), vec4(SceneObject_1.gWorld.data[0].w, SceneObject_1.gWorld.data[1].w, SceneObject_1.gWorld.data[2].w, SceneObject_1.gWorld.data[3].w))) * mat4(vec4(SceneView_1.gView.data[0].x, SceneView_1.gView.data[1].x, SceneView_1.gView.data[2].x, SceneView_1.gView.data[3].x), vec4(SceneView_1.gView.data[0].y, SceneView_1.gView.data[1].y, SceneView_1.gView.data[2].y, SceneView_1.gView.data[3].y), vec4(SceneView_1.gView.data[0].z, SceneView_1.gView.data[1].z, SceneView_1.gView.data[2].z, SceneView_1.gView.data[3].z), vec4(SceneView_1.gView.data[0].w, SceneView_1.gView.data[1].w, SceneView_1.gView.data[2].w, SceneView_1.gView.data[3].w));
+        vec4 _1245 = _1240 * mat4(vec4(SceneView_1.gProj.data[0].x, SceneView_1.gProj.data[1].x, SceneView_1.gProj.data[2].x, SceneView_1.gProj.data[3].x), vec4(SceneView_1.gProj.data[0].y, SceneView_1.gProj.data[1].y, SceneView_1.gProj.data[2].y, SceneView_1.gProj.data[3].y), vec4(SceneView_1.gProj.data[0].z, SceneView_1.gProj.data[1].z, SceneView_1.gProj.data[2].z, SceneView_1.gProj.data[3].z), vec4(SceneView_1.gProj.data[0].w, SceneView_1.gProj.data[1].w, SceneView_1.gProj.data[2].w, SceneView_1.gProj.data[3].w));
+        vec4 _3842 = vec4(_1245.x, _1245.y * rhi.flipY, (2.0 * _1245.z) - _1245.w, _1245.w);
         if ((SceneObject_1.gObjectFlags.w & 1) != 0)
         {
-            _3726 = clamp((SceneEnvironment_1.gFogRange.y - abs(_1174.z)) / (SceneEnvironment_1.gFogRange.y - SceneEnvironment_1.gFogRange.x), 0.0, 1.0);
+            _3849 = clamp((SceneEnvironment_1.gFogRange.y - abs(_1240.z)) / (SceneEnvironment_1.gFogRange.y - SceneEnvironment_1.gFogRange.x), 0.0, 1.0);
         }
-        vec4 _3720;
+        vec4 _3843;
+        vec4 _3844;
         if (SceneMaterial_1.gMatFlags.x == 0)
         {
-            _3720 = vec4(1.0);
-            _3686 = _3719;
-            _3687 = vec4(1.0);
-            _3688 = vec4(0.0);
-            _3689 = _3722;
-            _3690 = _3723;
-            _3691 = _3724;
-            _3693 = _3726;
+            _3843 = vec4(1.0);
+            _3844 = vec4(0.0);
+            if (SceneEnvironment_1.gCabDimming.x != 0.0)
+            {
+                vec4 _1274 = _3843;
+                vec3 _1279 = _1274.xyz * (1.0 - SceneEnvironment_1.gCabDimming.x);
+                vec4 _3919 = _1274;
+                _3919.x = _1279.x;
+                _3919.y = _1279.y;
+                _3919.z = _1279.z;
+                _3843 = _3919;
+            }
+            _3809 = _3842;
+            _3810 = _3843;
+            _3811 = _3844;
+            _3812 = _3845;
+            _3813 = _3846;
+            _3814 = _3847;
+            _3816 = _3849;
             break;
         }
-        vec3 _1149;
+        vec3 _1215;
         if (SceneObject_1.gObjectFlags.y != 0)
         {
-            _1149 = ((vec4(inNormal, 0.0) * mat4(vec4(SceneObject_1.gWorld.data[0].x, SceneObject_1.gWorld.data[1].x, SceneObject_1.gWorld.data[2].x, SceneObject_1.gWorld.data[3].x), vec4(SceneObject_1.gWorld.data[0].y, SceneObject_1.gWorld.data[1].y, SceneObject_1.gWorld.data[2].y, SceneObject_1.gWorld.data[3].y), vec4(SceneObject_1.gWorld.data[0].z, SceneObject_1.gWorld.data[1].z, SceneObject_1.gWorld.data[2].z, SceneObject_1.gWorld.data[3].z), vec4(SceneObject_1.gWorld.data[0].w, SceneObject_1.gWorld.data[1].w, SceneObject_1.gWorld.data[2].w, SceneObject_1.gWorld.data[3].w))) * mat4(vec4(SceneView_1.gView.data[0].x, SceneView_1.gView.data[1].x, SceneView_1.gView.data[2].x, SceneView_1.gView.data[3].x), vec4(SceneView_1.gView.data[0].y, SceneView_1.gView.data[1].y, SceneView_1.gView.data[2].y, SceneView_1.gView.data[3].y), vec4(SceneView_1.gView.data[0].z, SceneView_1.gView.data[1].z, SceneView_1.gView.data[2].z, SceneView_1.gView.data[3].z), vec4(SceneView_1.gView.data[0].w, SceneView_1.gView.data[1].w, SceneView_1.gView.data[2].w, SceneView_1.gView.data[3].w))).xyz;
+            _1215 = ((vec4(inNormal, 0.0) * mat4(vec4(SceneObject_1.gWorld.data[0].x, SceneObject_1.gWorld.data[1].x, SceneObject_1.gWorld.data[2].x, SceneObject_1.gWorld.data[3].x), vec4(SceneObject_1.gWorld.data[0].y, SceneObject_1.gWorld.data[1].y, SceneObject_1.gWorld.data[2].y, SceneObject_1.gWorld.data[3].y), vec4(SceneObject_1.gWorld.data[0].z, SceneObject_1.gWorld.data[1].z, SceneObject_1.gWorld.data[2].z, SceneObject_1.gWorld.data[3].z), vec4(SceneObject_1.gWorld.data[0].w, SceneObject_1.gWorld.data[1].w, SceneObject_1.gWorld.data[2].w, SceneObject_1.gWorld.data[3].w))) * mat4(vec4(SceneView_1.gView.data[0].x, SceneView_1.gView.data[1].x, SceneView_1.gView.data[2].x, SceneView_1.gView.data[3].x), vec4(SceneView_1.gView.data[0].y, SceneView_1.gView.data[1].y, SceneView_1.gView.data[2].y, SceneView_1.gView.data[3].y), vec4(SceneView_1.gView.data[0].z, SceneView_1.gView.data[1].z, SceneView_1.gView.data[2].z, SceneView_1.gView.data[3].z), vec4(SceneView_1.gView.data[0].w, SceneView_1.gView.data[1].w, SceneView_1.gView.data[2].w, SceneView_1.gView.data[3].w))).xyz;
         }
         else
         {
-            _1149 = vec3(0.0);
+            _1215 = vec3(0.0);
         }
-        vec4 _1595;
+        vec4 _1715;
         do
         {
             if (SceneMaterial_1.gMatSources.x == 1)
             {
-                _1595 = vec4(1.0);
+                _1715 = vec4(1.0);
                 break;
             }
             if (SceneMaterial_1.gMatSources.x == 2)
             {
-                _1595 = vec4(0.0);
+                _1715 = vec4(0.0);
                 break;
             }
-            _1595 = SceneMaterial_1.gMatDiffuse;
+            _1715 = SceneMaterial_1.gMatDiffuse;
             break;
         } while(false);
-        vec4 _1608;
+        vec4 _1728;
         do
         {
             if (SceneMaterial_1.gMatSources.y == 1)
             {
-                _1608 = vec4(1.0);
+                _1728 = vec4(1.0);
                 break;
             }
             if (SceneMaterial_1.gMatSources.y == 2)
             {
-                _1608 = vec4(0.0);
+                _1728 = vec4(0.0);
                 break;
             }
-            _1608 = SceneMaterial_1.gMatAmbient;
+            _1728 = SceneMaterial_1.gMatAmbient;
             break;
         } while(false);
-        vec4 _1621;
+        vec4 _1741;
         do
         {
             if (SceneMaterial_1.gMatSources.z == 1)
             {
-                _1621 = vec4(1.0);
+                _1741 = vec4(1.0);
                 break;
             }
             if (SceneMaterial_1.gMatSources.z == 2)
             {
-                _1621 = vec4(0.0);
+                _1741 = vec4(0.0);
                 break;
             }
-            _1621 = SceneMaterial_1.gMatEmissive;
+            _1741 = SceneMaterial_1.gMatEmissive;
             break;
         } while(false);
-        vec4 _1634;
+        vec4 _1754;
         do
         {
             if (SceneMaterial_1.gMatSources.w == 1)
             {
-                _1634 = vec4(1.0);
+                _1754 = vec4(1.0);
                 break;
             }
             if (SceneMaterial_1.gMatSources.w == 2)
             {
-                _1634 = vec4(0.0);
+                _1754 = vec4(0.0);
                 break;
             }
-            _1634 = SceneMaterial_1.gMatSpecular;
+            _1754 = SceneMaterial_1.gMatSpecular;
             break;
         } while(false);
-        int _1153 = 0;
-        vec3 _1150 = SceneEnvironment_1.gAmbient.xyz;
-        vec3 _1151 = vec3(0.0);
-        vec3 _1152 = vec3(0.0);
-        vec3 _1258 = _1174.xyz;
-        float _1154;
-        bool _1155;
-        vec3 _1156;
-        float _1157;
+        int _1219 = 0;
+        vec3 _1216 = SceneEnvironment_1.gAmbient.xyz;
+        vec3 _1217 = vec3(0.0);
+        vec3 _1218 = vec3(0.0);
+        vec3 _1339 = _1240.xyz;
+        float _1220;
+        bool _1221;
+        vec3 _1222;
+        float _1223;
         for (;;)
         {
-            if (!(_1153 < 8))
+            if (!(_1219 < 8))
             {
                 break;
             }
-            if (_1153 >= SceneEnvironment_1.gLightCount.x)
+            if (_1219 >= SceneEnvironment_1.gLightCount.x)
             {
                 break;
             }
-            int _1273 = _1153;
-            int _1279 = int(SceneEnvironment_1.gLights.data[_1273].attenuation.w);
-            if (_1279 == 3)
+            int _1358 = _1219;
+            int _1364 = int(SceneEnvironment_1.gLights.data[_1358].attenuation.w);
+            if (_1364 == 3)
             {
-                _1156 = -normalize((vec4(SceneEnvironment_1.gLights.data[_1273].direction.xyz, 0.0) * mat4(vec4(SceneView_1.gView.data[0].x, SceneView_1.gView.data[1].x, SceneView_1.gView.data[2].x, SceneView_1.gView.data[3].x), vec4(SceneView_1.gView.data[0].y, SceneView_1.gView.data[1].y, SceneView_1.gView.data[2].y, SceneView_1.gView.data[3].y), vec4(SceneView_1.gView.data[0].z, SceneView_1.gView.data[1].z, SceneView_1.gView.data[2].z, SceneView_1.gView.data[3].z), vec4(SceneView_1.gView.data[0].w, SceneView_1.gView.data[1].w, SceneView_1.gView.data[2].w, SceneView_1.gView.data[3].w))).xyz);
-                _1157 = 1.0;
+                _1222 = -normalize((vec4(SceneEnvironment_1.gLights.data[_1358].direction.xyz, 0.0) * mat4(vec4(SceneView_1.gView.data[0].x, SceneView_1.gView.data[1].x, SceneView_1.gView.data[2].x, SceneView_1.gView.data[3].x), vec4(SceneView_1.gView.data[0].y, SceneView_1.gView.data[1].y, SceneView_1.gView.data[2].y, SceneView_1.gView.data[3].y), vec4(SceneView_1.gView.data[0].z, SceneView_1.gView.data[1].z, SceneView_1.gView.data[2].z, SceneView_1.gView.data[3].z), vec4(SceneView_1.gView.data[0].w, SceneView_1.gView.data[1].w, SceneView_1.gView.data[2].w, SceneView_1.gView.data[3].w))).xyz);
+                _1223 = 1.0;
             }
             else
             {
-                vec3 _1289 = (vec4(SceneEnvironment_1.gLights.data[_1273].position.xyz, 1.0) * mat4(vec4(SceneView_1.gView.data[0].x, SceneView_1.gView.data[1].x, SceneView_1.gView.data[2].x, SceneView_1.gView.data[3].x), vec4(SceneView_1.gView.data[0].y, SceneView_1.gView.data[1].y, SceneView_1.gView.data[2].y, SceneView_1.gView.data[3].y), vec4(SceneView_1.gView.data[0].z, SceneView_1.gView.data[1].z, SceneView_1.gView.data[2].z, SceneView_1.gView.data[3].z), vec4(SceneView_1.gView.data[0].w, SceneView_1.gView.data[1].w, SceneView_1.gView.data[2].w, SceneView_1.gView.data[3].w))).xyz - _1258;
-                float _1291 = max(length(_1289), 9.9999999747524270787835121154785e-07);
-                vec3 _1293 = _1289 / vec3(_1291);
-                if (_1291 > SceneEnvironment_1.gLights.data[_1273].position.w)
+                vec3 _1374 = (vec4(SceneEnvironment_1.gLights.data[_1358].position.xyz, 1.0) * mat4(vec4(SceneView_1.gView.data[0].x, SceneView_1.gView.data[1].x, SceneView_1.gView.data[2].x, SceneView_1.gView.data[3].x), vec4(SceneView_1.gView.data[0].y, SceneView_1.gView.data[1].y, SceneView_1.gView.data[2].y, SceneView_1.gView.data[3].y), vec4(SceneView_1.gView.data[0].z, SceneView_1.gView.data[1].z, SceneView_1.gView.data[2].z, SceneView_1.gView.data[3].z), vec4(SceneView_1.gView.data[0].w, SceneView_1.gView.data[1].w, SceneView_1.gView.data[2].w, SceneView_1.gView.data[3].w))).xyz - _1339;
+                float _1376 = max(length(_1374), 9.9999999747524270787835121154785e-07);
+                vec3 _1378 = _1374 / vec3(_1376);
+                if (_1376 > SceneEnvironment_1.gLights.data[_1358].position.w)
                 {
-                    _1154 = 0.0;
+                    _1220 = 0.0;
                 }
                 else
                 {
-                    _1154 = 1.0 / max((SceneEnvironment_1.gLights.data[_1273].attenuation.x + (SceneEnvironment_1.gLights.data[_1273].attenuation.y * _1291)) + ((SceneEnvironment_1.gLights.data[_1273].attenuation.z * _1291) * _1291), 9.9999999747524270787835121154785e-07);
+                    _1220 = 1.0 / max((SceneEnvironment_1.gLights.data[_1358].attenuation.x + (SceneEnvironment_1.gLights.data[_1358].attenuation.y * _1376)) + ((SceneEnvironment_1.gLights.data[_1358].attenuation.z * _1376) * _1376), 9.9999999747524270787835121154785e-07);
                 }
-                if (_1279 == 2)
+                if (_1364 == 2)
                 {
-                    float _1322 = dot(-_1293, normalize((vec4(SceneEnvironment_1.gLights.data[_1273].direction.xyz, 0.0) * mat4(vec4(SceneView_1.gView.data[0].x, SceneView_1.gView.data[1].x, SceneView_1.gView.data[2].x, SceneView_1.gView.data[3].x), vec4(SceneView_1.gView.data[0].y, SceneView_1.gView.data[1].y, SceneView_1.gView.data[2].y, SceneView_1.gView.data[3].y), vec4(SceneView_1.gView.data[0].z, SceneView_1.gView.data[1].z, SceneView_1.gView.data[2].z, SceneView_1.gView.data[3].z), vec4(SceneView_1.gView.data[0].w, SceneView_1.gView.data[1].w, SceneView_1.gView.data[2].w, SceneView_1.gView.data[3].w))).xyz));
-                    if (_1322 <= SceneEnvironment_1.gLights.data[_1273].spot.y)
+                    float _1407 = dot(-_1378, normalize((vec4(SceneEnvironment_1.gLights.data[_1358].direction.xyz, 0.0) * mat4(vec4(SceneView_1.gView.data[0].x, SceneView_1.gView.data[1].x, SceneView_1.gView.data[2].x, SceneView_1.gView.data[3].x), vec4(SceneView_1.gView.data[0].y, SceneView_1.gView.data[1].y, SceneView_1.gView.data[2].y, SceneView_1.gView.data[3].y), vec4(SceneView_1.gView.data[0].z, SceneView_1.gView.data[1].z, SceneView_1.gView.data[2].z, SceneView_1.gView.data[3].z), vec4(SceneView_1.gView.data[0].w, SceneView_1.gView.data[1].w, SceneView_1.gView.data[2].w, SceneView_1.gView.data[3].w))).xyz));
+                    if (_1407 <= SceneEnvironment_1.gLights.data[_1358].spot.y)
                     {
-                        _1157 = 0.0;
+                        _1223 = 0.0;
                     }
                     else
                     {
-                        if (_1322 < SceneEnvironment_1.gLights.data[_1273].spot.x)
+                        if (_1407 < SceneEnvironment_1.gLights.data[_1358].spot.x)
                         {
-                            _1157 = _1154 * pow(max((_1322 - SceneEnvironment_1.gLights.data[_1273].spot.y) / max(SceneEnvironment_1.gLights.data[_1273].spot.x - SceneEnvironment_1.gLights.data[_1273].spot.y, 9.9999999747524270787835121154785e-07), 0.0), SceneEnvironment_1.gLights.data[_1273].direction.w);
+                            _1223 = _1220 * pow(max((_1407 - SceneEnvironment_1.gLights.data[_1358].spot.y) / max(SceneEnvironment_1.gLights.data[_1358].spot.x - SceneEnvironment_1.gLights.data[_1358].spot.y, 9.9999999747524270787835121154785e-07), 0.0), SceneEnvironment_1.gLights.data[_1358].direction.w);
                         }
                         else
                         {
-                            _1157 = _1154;
+                            _1223 = _1220;
                         }
                     }
                 }
                 else
                 {
-                    _1157 = _1154;
+                    _1223 = _1220;
                 }
-                _1156 = _1293;
+                _1222 = _1378;
             }
-            float _1359 = max(dot(_1149, _1156), 0.0);
+            float _1444 = max(dot(_1215, _1222), 0.0);
             if (_54)
             {
-                _1155 = _1359 > 0.0;
+                _1221 = _1444 > 0.0;
             }
             else
             {
-                _1155 = false;
+                _1221 = false;
             }
-            if (_1155)
+            if (_1221)
             {
-                _1152 += ((SceneEnvironment_1.gLights.data[_1273].specular.xyz * pow(max(dot(_1149, normalize(_1156 + vec3(0.0, 0.0, -1.0))), 0.0), max(SceneMaterial_1.gMatParams.x, 9.9999997473787516355514526367188e-05))) * _1157);
+                _1218 += ((SceneEnvironment_1.gLights.data[_1358].specular.xyz * pow(max(dot(_1215, normalize(_1222 + vec3(0.0, 0.0, -1.0))), 0.0), max(SceneMaterial_1.gMatParams.x, 9.9999997473787516355514526367188e-05))) * _1223);
             }
-            _1153++;
-            _1150 += (SceneEnvironment_1.gLights.data[_1273].ambient.xyz * _1157);
-            _1151 += ((SceneEnvironment_1.gLights.data[_1273].diffuse.xyz * _1359) * _1157);
+            _1219++;
+            _1216 += (SceneEnvironment_1.gLights.data[_1358].ambient.xyz * _1223);
+            _1217 += ((SceneEnvironment_1.gLights.data[_1358].diffuse.xyz * _1444) * _1223);
             continue;
         }
-        vec3 _1743 = clamp((_1621.xyz + (_1608.xyz * _1150)) + (_1595.xyz * _1151), vec3(0.0), vec3(1.0));
-        vec4 _3795 = _3720;
-        _3795.x = _1743.x;
-        _3795.y = _1743.y;
-        _3795.z = _1743.z;
-        _3795.w = _1595.w;
-        _3720 = _3795;
+        if (SceneEnvironment_1.gCabDimming.x == 0.0)
+        {
+            _1221 = SceneEnvironment_1.gCabDimming.y == 0.0;
+        }
+        else
+        {
+            _1221 = false;
+        }
+        if (_1221)
+        {
+            vec3 _1866 = clamp((_1741.xyz + (_1728.xyz * _1216)) + (_1715.xyz * _1217), vec3(0.0), vec3(1.0));
+            vec4 _3930 = _3843;
+            _3930.x = _1866.x;
+            _3930.y = _1866.y;
+            _3930.z = _1866.z;
+            _3843 = _3930;
+        }
+        else
+        {
+            vec3 _1514 = min(clamp(((_1741.xyz + (_1728.xyz * _1216)) * (1.0 - SceneEnvironment_1.gCabDimming.x)) + (_1715.xyz * _1217), vec3(0.0), vec3(1.0)), vec3(1.0 - SceneEnvironment_1.gCabDimming.y));
+            vec4 _3924 = _3843;
+            _3924.x = _1514.x;
+            _3924.y = _1514.y;
+            _3924.z = _1514.z;
+            _3843 = _3924;
+        }
+        vec4 _3936 = _3843;
+        _3936.w = _1715.w;
+        _3843 = _3936;
         if (fade >= 0)
         {
-            _1155 = SceneMaterial_1.gMatSources.x == 0;
+            _1221 = SceneMaterial_1.gMatSources.x == 0;
         }
         else
         {
-            _1155 = false;
+            _1221 = false;
         }
-        if (_1155)
+        if (_1221)
         {
-            float _1427 = (SceneMaterial_1.gMatParams.z * float(fade)) * 0.0039215688593685626983642578125;
-            if (_1427 > 0.9900000095367431640625)
+            float _1547 = (SceneMaterial_1.gMatParams.z * float(fade)) * 0.0039215688593685626983642578125;
+            if (_1547 > 0.9900000095367431640625)
             {
-                _1154 = 1.0;
+                _1220 = 1.0;
             }
             else
             {
-                _1154 = _1427;
+                _1220 = _1547;
             }
-            vec4 _3803 = _3720;
-            _3803.w = _1154;
-            _3720 = _3803;
+            vec4 _3938 = _3843;
+            _3938.w = _1220;
+            _3843 = _3938;
         }
-        _3686 = _3719;
-        _3687 = _3720;
-        _3688 = vec4(clamp(_1634.xyz * _1152, vec3(0.0), vec3(1.0)), 0.0);
-        _3689 = _3722;
-        _3690 = _3723;
-        _3691 = _3724;
-        _3693 = _3726;
+        vec4 _1557 = vec4(clamp(_1754.xyz * _1218, vec3(0.0), vec3(1.0)), 0.0);
+        _3844 = _1557;
+        _3809 = _3842;
+        _3810 = _3843;
+        _3811 = _1557;
+        _3812 = _3845;
+        _3813 = _3846;
+        _3814 = _3847;
+        _3816 = _3849;
         break;
     } while(false);
-    vec4 _3770 = _3686;
-    vec4 _3771 = _3687;
-    vec4 _3772 = _3688;
-    vec2 _3773 = _3689;
-    vec2 _3774 = _3690;
-    vec2 _3775 = _3691;
-    float _3777 = _3693;
-    vec2 _1761;
+    vec4 _3893 = _3809;
+    vec4 _3894 = _3810;
+    vec4 _3895 = _3811;
+    vec2 _3896 = _3812;
+    vec2 _3897 = _3813;
+    vec2 _3898 = _3814;
+    float _3900 = _3816;
+    vec2 _1884;
     do
     {
-        vec2 _1762 = inUv0;
+        vec2 _1885 = inUv0;
         if (SceneMaterial_1.gUvMode.x == 0)
         {
-            _1761 = _1762;
+            _1884 = _1885;
             break;
         }
-        bool _1790 = (SceneMaterial_1.gUvMode.x & 16) != 0;
-        bool _1792 = (SceneMaterial_1.gUvMode.x & 2) != 0;
-        float _1763;
-        float _1764;
-        if (_1792)
+        bool _1913 = (SceneMaterial_1.gUvMode.x & 16) != 0;
+        bool _1915 = (SceneMaterial_1.gUvMode.x & 2) != 0;
+        float _1886;
+        float _1887;
+        if (_1915)
         {
-            float _1796 = SceneMaterial_1.gUvMove.data[0].z * SceneFrame_1.gFrameTime.x;
-            _1763 = sin(_1796);
-            _1764 = cos(_1796);
+            float _1919 = SceneMaterial_1.gUvMove.data[0].z * SceneFrame_1.gFrameTime.x;
+            _1886 = sin(_1919);
+            _1887 = cos(_1919);
         }
         else
         {
-            _1763 = 0.0;
-            _1764 = 1.0;
+            _1886 = 0.0;
+            _1887 = 1.0;
         }
-        bool _1801 = (SceneMaterial_1.gUvMode.x & 1) != 0;
-        bool _1765;
-        if (_1801)
+        bool _1924 = (SceneMaterial_1.gUvMode.x & 1) != 0;
+        bool _1888;
+        if (_1924)
         {
-            if (_1790)
+            if (_1913)
             {
-                _1765 = _1792;
+                _1888 = _1915;
             }
             else
             {
-                _1765 = false;
+                _1888 = false;
             }
-            _1765 = !_1765;
+            _1888 = !_1888;
         }
         else
         {
-            _1765 = false;
+            _1888 = false;
         }
-        vec2 _1766;
-        if (_1765)
+        vec2 _1889;
+        if (_1888)
         {
-            vec2 _1814 = SceneMaterial_1.gUvMove.data[0].xy * SceneFrame_1.gFrameTime.x;
-            _1766 = _1814 - trunc(_1814);
+            vec2 _1937 = SceneMaterial_1.gUvMove.data[0].xy * SceneFrame_1.gFrameTime.x;
+            _1889 = _1937 - trunc(_1937);
         }
         else
         {
-            _1766 = vec2(0.0);
+            _1889 = vec2(0.0);
         }
-        bool _1819 = (SceneMaterial_1.gUvMode.x & 8) != 0;
-        if (_1819)
+        bool _1942 = (SceneMaterial_1.gUvMode.x & 8) != 0;
+        if (_1942)
         {
-            float _1821 = SceneFrame_1.gFrameTime.x * 4.5;
-            _1763 = sin(_1821);
-            _1764 = cos(_1821);
+            float _1944 = SceneFrame_1.gFrameTime.x * 4.5;
+            _1886 = sin(_1944);
+            _1887 = cos(_1944);
         }
-        int _1825 = SceneMaterial_1.gUvMode.x >> 8;
-        if (_1790)
+        int _1948 = SceneMaterial_1.gUvMode.x >> 8;
+        if (_1913)
         {
-            if (_1801)
+            if (_1924)
             {
-                _1762 += _1766;
+                _1885 += _1889;
             }
             else
             {
-                if (_1792)
+                if (_1915)
                 {
-                    vec2 _1838 = _1762 - SceneMaterial_1.gUvParams.data[0].xy;
-                    float _1839 = _1838.y;
-                    float _1842 = _1838.x;
-                    _1762 = vec2(((_1839 * _1763) + (_1764 * _1842)) + SceneMaterial_1.gUvParams.data[0].x, ((_1839 * _1764) - (_1763 * _1842)) + SceneMaterial_1.gUvParams.data[0].y);
+                    vec2 _1961 = _1885 - SceneMaterial_1.gUvParams.data[0].xy;
+                    float _1962 = _1961.y;
+                    float _1965 = _1961.x;
+                    _1885 = vec2(((_1962 * _1886) + (_1887 * _1965)) + SceneMaterial_1.gUvParams.data[0].x, ((_1962 * _1887) - (_1886 * _1965)) + SceneMaterial_1.gUvParams.data[0].y);
                 }
                 else
                 {
                     if ((SceneMaterial_1.gUvMode.x & 4) != 0)
                     {
-                        vec2 _1940;
+                        vec2 _2063;
                         do
                         {
-                            vec3 _1941 = inPos;
-                            bool _1948 = _1825 == 3;
-                            if (_1948)
+                            vec3 _2064 = inPos;
+                            bool _2071 = _1948 == 3;
+                            if (_2071)
                             {
-                                _1941 = (((SceneObject_1.gEnvMatrix.data[0].xyz * inPos.x) + (SceneObject_1.gEnvMatrix.data[1].xyz * inPos.y)) + (SceneObject_1.gEnvMatrix.data[2].xyz * inPos.z)) + SceneObject_1.gEnvMatrix.data[3].xyz;
+                                _2064 = (((SceneObject_1.gEnvMatrix.data[0].xyz * inPos.x) + (SceneObject_1.gEnvMatrix.data[1].xyz * inPos.y)) + (SceneObject_1.gEnvMatrix.data[2].xyz * inPos.z)) + SceneObject_1.gEnvMatrix.data[3].xyz;
                             }
                             else
                             {
-                                vec3 _1954 = normalize(SceneObject_1.gEnvCamera.xyz - inPos);
-                                float _1959 = _1954.z;
-                                _1941 = vec3(-_1954.x, -_1954.y, _1959);
-                                if (abs(_1959) < 0.001000000047497451305389404296875)
+                                vec3 _2077 = normalize(SceneObject_1.gEnvCamera.xyz - inPos);
+                                float _2082 = _2077.z;
+                                _2064 = vec3(-_2077.x, -_2077.y, _2082);
+                                if (abs(_2082) < 0.001000000047497451305389404296875)
                                 {
-                                    vec3 _3809 = _1941;
-                                    _3809.z = 0.001000000047497451305389404296875;
-                                    _1941 = _3809;
+                                    vec3 _3944 = _2064;
+                                    _3944.z = 0.001000000047497451305389404296875;
+                                    _2064 = _3944;
                                 }
                                 else
                                 {
-                                    if (_1941.z > 1.0)
+                                    if (_2064.z > 1.0)
                                     {
-                                        vec3 _3807 = _1941;
-                                        _3807.z = 1.0;
-                                        _1941 = _3807;
+                                        vec3 _3942 = _2064;
+                                        _3942.z = 1.0;
+                                        _2064 = _3942;
                                     }
                                     else
                                     {
-                                        if (_1941.z < (-1.0))
+                                        if (_2064.z < (-1.0))
                                         {
-                                            vec3 _3805 = _1941;
-                                            _3805.z = -1.0;
-                                            _1941 = _3805;
+                                            vec3 _3940 = _2064;
+                                            _3940.z = -1.0;
+                                            _2064 = _3940;
                                         }
                                     }
                                 }
-                                vec3 _1981 = _1941;
-                                _1981.x = clamp(_1981.x, -1.0, 1.0);
-                                _1941 = _1981;
+                                vec3 _2104 = _2064;
+                                _2104.x = clamp(_2104.x, -1.0, 1.0);
+                                _2064 = _2104;
                             }
-                            if (_1825 == 0)
+                            if (_1948 == 0)
                             {
-                                if (_1941.z < 9.9999997473787516355514526367188e-06)
+                                if (_2064.z < 9.9999997473787516355514526367188e-06)
                                 {
-                                    vec3 _3813 = _1941;
-                                    _3813.z = 9.9999997473787516355514526367188e-06;
-                                    _1941 = _3813;
+                                    vec3 _3948 = _2064;
+                                    _3948.z = 9.9999997473787516355514526367188e-06;
+                                    _2064 = _3948;
                                 }
-                                float _2019 = abs(_1941.z);
-                                _1940 = vec2((((SceneMaterial_1.gUvParams.data[0].z * _1941.x) * 0.5) / _2019) + 0.5, (((SceneMaterial_1.gUvParams.data[0].w * _1941.y) * 0.5) / _2019) + 0.5);
+                                float _2142 = abs(_2064.z);
+                                _2063 = vec2((((SceneMaterial_1.gUvParams.data[0].z * _2064.x) * 0.5) / _2142) + 0.5, (((SceneMaterial_1.gUvParams.data[0].w * _2064.y) * 0.5) / _2142) + 0.5);
                                 break;
                             }
-                            bool _2036 = _1825 == 1;
-                            bool _1942;
-                            if (_2036)
+                            bool _2159 = _1948 == 1;
+                            bool _2065;
+                            if (_2159)
                             {
-                                _1942 = true;
+                                _2065 = true;
                             }
                             else
                             {
-                                _1942 = _1825 == 2;
+                                _2065 = _1948 == 2;
                             }
-                            if (_1942)
+                            if (_2065)
                             {
-                                float _1943;
-                                if (_2036)
+                                float _2066;
+                                if (_2159)
                                 {
-                                    _1943 = acos(_1941.z) * 0.6366198062896728515625;
+                                    _2066 = acos(_2064.z) * 0.6366198062896728515625;
                                 }
                                 else
                                 {
-                                    _1943 = 1.0 - (_1941.z * 0.5);
+                                    _2066 = 1.0 - (_2064.z * 0.5);
                                 }
-                                float _2056 = acos(_1941.x);
-                                float _1944;
-                                if (_1941.y < 0.0)
+                                float _2179 = acos(_2064.x);
+                                float _2067;
+                                if (_2064.y < 0.0)
                                 {
-                                    _1944 = 6.28318500518798828125 - _2056;
+                                    _2067 = 6.28318500518798828125 - _2179;
                                 }
                                 else
                                 {
-                                    _1944 = _2056;
+                                    _2067 = _2179;
                                 }
-                                _1940 = vec2(_1944 * 0.15915493667125701904296875, _1943);
+                                _2063 = vec2(_2067 * 0.15915493667125701904296875, _2066);
                                 break;
                             }
-                            if (_1948)
+                            if (_2071)
                             {
-                                _1940 = vec2((_1941.x * 0.14285714924335479736328125) + 0.5, 0.60000002384185791015625 - (_1941.z * 0.25));
+                                _2063 = vec2((_2064.x * 0.14285714924335479736328125) + 0.5, 0.60000002384185791015625 - (_2064.z * 0.25));
                                 break;
                             }
-                            _1940 = _1762;
+                            _2063 = _1885;
                             break;
                         } while(false);
-                        _1762 = _1940;
+                        _1885 = _2063;
                     }
                 }
             }
-            _1761 = _1762;
+            _1884 = _1885;
             break;
         }
-        if (_1801)
+        if (_1924)
         {
-            _1762 += _1766;
+            _1885 += _1889;
         }
-        if (_1792)
+        if (_1915)
         {
-            vec2 _1872 = _1762 - SceneMaterial_1.gUvParams.data[0].xy;
-            float _1873 = _1872.y;
-            float _1876 = _1872.x;
-            _1762 = vec2(((_1873 * _1763) + (_1764 * _1876)) + SceneMaterial_1.gUvParams.data[0].x, ((_1873 * _1764) - (_1763 * _1876)) + SceneMaterial_1.gUvParams.data[0].y);
+            vec2 _1995 = _1885 - SceneMaterial_1.gUvParams.data[0].xy;
+            float _1996 = _1995.y;
+            float _1999 = _1995.x;
+            _1885 = vec2(((_1996 * _1886) + (_1887 * _1999)) + SceneMaterial_1.gUvParams.data[0].x, ((_1996 * _1887) - (_1886 * _1999)) + SceneMaterial_1.gUvParams.data[0].y);
         }
-        bool _1892 = (SceneMaterial_1.gUvMode.x & 4) != 0;
-        if (_1892)
+        bool _2015 = (SceneMaterial_1.gUvMode.x & 4) != 0;
+        if (_2015)
         {
-            vec2 _2083;
+            vec2 _2206;
             do
             {
-                vec3 _2084 = inPos;
-                bool _2091 = _1825 == 3;
-                if (_2091)
+                vec3 _2207 = inPos;
+                bool _2214 = _1948 == 3;
+                if (_2214)
                 {
-                    _2084 = (((SceneObject_1.gEnvMatrix.data[0].xyz * inPos.x) + (SceneObject_1.gEnvMatrix.data[1].xyz * inPos.y)) + (SceneObject_1.gEnvMatrix.data[2].xyz * inPos.z)) + SceneObject_1.gEnvMatrix.data[3].xyz;
+                    _2207 = (((SceneObject_1.gEnvMatrix.data[0].xyz * inPos.x) + (SceneObject_1.gEnvMatrix.data[1].xyz * inPos.y)) + (SceneObject_1.gEnvMatrix.data[2].xyz * inPos.z)) + SceneObject_1.gEnvMatrix.data[3].xyz;
                 }
                 else
                 {
-                    vec3 _2097 = normalize(SceneObject_1.gEnvCamera.xyz - inPos);
-                    float _2102 = _2097.z;
-                    _2084 = vec3(-_2097.x, -_2097.y, _2102);
-                    if (abs(_2102) < 9.9999997473787516355514526367188e-06)
+                    vec3 _2220 = normalize(SceneObject_1.gEnvCamera.xyz - inPos);
+                    float _2225 = _2220.z;
+                    _2207 = vec3(-_2220.x, -_2220.y, _2225);
+                    if (abs(_2225) < 9.9999997473787516355514526367188e-06)
                     {
-                        vec3 _3819 = _2084;
-                        _3819.z = 9.9999997473787516355514526367188e-06;
-                        _2084 = _3819;
+                        vec3 _3954 = _2207;
+                        _3954.z = 9.9999997473787516355514526367188e-06;
+                        _2207 = _3954;
                     }
                     else
                     {
-                        if (_2084.z > 1.0)
+                        if (_2207.z > 1.0)
                         {
-                            vec3 _3817 = _2084;
-                            _3817.z = 1.0;
-                            _2084 = _3817;
+                            vec3 _3952 = _2207;
+                            _3952.z = 1.0;
+                            _2207 = _3952;
                         }
                         else
                         {
-                            if (_2084.z < (-1.0))
+                            if (_2207.z < (-1.0))
                             {
-                                vec3 _3815 = _2084;
-                                _3815.z = -1.0;
-                                _2084 = _3815;
+                                vec3 _3950 = _2207;
+                                _3950.z = -1.0;
+                                _2207 = _3950;
                             }
                         }
                     }
-                    vec3 _2124 = _2084;
-                    _2124.x = clamp(_2124.x, -1.0, 1.0);
-                    _2084 = _2124;
+                    vec3 _2247 = _2207;
+                    _2247.x = clamp(_2247.x, -1.0, 1.0);
+                    _2207 = _2247;
                 }
-                if (_1825 == 0)
+                if (_1948 == 0)
                 {
-                    if (_2084.z < 9.9999997473787516355514526367188e-06)
+                    if (_2207.z < 9.9999997473787516355514526367188e-06)
                     {
-                        vec3 _3823 = _2084;
-                        _3823.z = 9.9999997473787516355514526367188e-06;
-                        _2084 = _3823;
+                        vec3 _3958 = _2207;
+                        _3958.z = 9.9999997473787516355514526367188e-06;
+                        _2207 = _3958;
                     }
-                    float _2162 = abs(_2084.z);
-                    _2083 = vec2((((SceneMaterial_1.gUvParams.data[0].z * _2084.x) * 0.5) / _2162) + 0.5, (((SceneMaterial_1.gUvParams.data[0].w * _2084.y) * 0.5) / _2162) + 0.5);
+                    float _2285 = abs(_2207.z);
+                    _2206 = vec2((((SceneMaterial_1.gUvParams.data[0].z * _2207.x) * 0.5) / _2285) + 0.5, (((SceneMaterial_1.gUvParams.data[0].w * _2207.y) * 0.5) / _2285) + 0.5);
                     break;
                 }
-                bool _2179 = _1825 == 1;
-                bool _2085;
-                if (_2179)
+                bool _2302 = _1948 == 1;
+                bool _2208;
+                if (_2302)
                 {
-                    _2085 = true;
+                    _2208 = true;
                 }
                 else
                 {
-                    _2085 = _1825 == 2;
+                    _2208 = _1948 == 2;
                 }
-                if (_2085)
+                if (_2208)
                 {
-                    float _2086;
-                    if (_2179)
+                    float _2209;
+                    if (_2302)
                     {
-                        _2086 = acos(_2084.z) * 0.6366198062896728515625;
+                        _2209 = acos(_2207.z) * 0.6366198062896728515625;
                     }
                     else
                     {
-                        _2086 = 1.0 - (_2084.z * 0.5);
+                        _2209 = 1.0 - (_2207.z * 0.5);
                     }
-                    float _2199 = acos(_2084.x);
-                    float _2087;
-                    if (_2084.y < 0.0)
+                    float _2322 = acos(_2207.x);
+                    float _2210;
+                    if (_2207.y < 0.0)
                     {
-                        _2087 = 6.28318500518798828125 - _2199;
+                        _2210 = 6.28318500518798828125 - _2322;
                     }
                     else
                     {
-                        _2087 = _2199;
+                        _2210 = _2322;
                     }
-                    _2083 = vec2(_2087 * 0.15915493667125701904296875, _2086);
+                    _2206 = vec2(_2210 * 0.15915493667125701904296875, _2209);
                     break;
                 }
-                if (_2091)
+                if (_2214)
                 {
-                    _2083 = vec2((_2084.x * 0.14285714924335479736328125) + 0.5, 0.60000002384185791015625 - (_2084.z * 0.25));
+                    _2206 = vec2((_2207.x * 0.14285714924335479736328125) + 0.5, 0.60000002384185791015625 - (_2207.z * 0.25));
                     break;
                 }
-                _2083 = _1762;
+                _2206 = _1885;
                 break;
             } while(false);
-            _1762 = _2083;
+            _1885 = _2206;
         }
-        if (_1819)
+        if (_1942)
         {
-            float _1904 = sin(inPos.x * 2.51327419281005859375) + cos(inPos.y * 2.19911479949951171875);
-            float _1911 = cos((inPos.y + inPos.x) * 0.942477762699127197265625) + sin((inPos.x - inPos.y) * 1.256637096405029296875);
-            float _1767;
-            if (_1892)
+            float _2027 = sin(inPos.x * 2.51327419281005859375) + cos(inPos.y * 2.19911479949951171875);
+            float _2034 = cos((inPos.y + inPos.x) * 0.942477762699127197265625) + sin((inPos.x - inPos.y) * 1.256637096405029296875);
+            float _1890;
+            if (_2015)
             {
-                _1767 = 0.00124999997206032276153564453125;
+                _1890 = 0.00124999997206032276153564453125;
             }
             else
             {
-                _1767 = 0.00999999977648258209228515625;
+                _1890 = 0.00999999977648258209228515625;
             }
-            vec2 _3825 = _1762;
-            _3825.y = _3825.y + (((_1911 * _1764) - (_1904 * _1763)) * _1767);
-            _3825.x = _3825.x + (((_1904 * _1764) + (_1911 * _1763)) * _1767);
-            _1762 = _3825;
+            vec2 _3960 = _1885;
+            _3960.y = _3960.y + (((_2034 * _1887) - (_2027 * _1886)) * _1890);
+            _3960.x = _3960.x + (((_2027 * _1887) + (_2034 * _1886)) * _1890);
+            _1885 = _3960;
         }
-        _1761 = _1762;
+        _1884 = _1885;
         break;
     } while(false);
-    vec2 _2225;
+    vec2 _2348;
     if (0 < SceneObject_1.gObjectFlags.z)
     {
-        _2225 = _1761;
+        _2348 = _1884;
     }
     else
     {
-        _2225 = vec2(0.0);
+        _2348 = vec2(0.0);
     }
-    _3773 = _2225;
-    vec2 _2237;
+    _3896 = _2348;
+    vec2 _2360;
     do
     {
-        vec2 _2238 = inUv1;
+        vec2 _2361 = inUv1;
         if (SceneMaterial_1.gUvMode.y == 0)
         {
-            _2237 = _2238;
+            _2360 = _2361;
             break;
         }
-        bool _2266 = (SceneMaterial_1.gUvMode.y & 16) != 0;
-        bool _2268 = (SceneMaterial_1.gUvMode.y & 2) != 0;
-        float _2239;
-        float _2240;
-        if (_2268)
+        bool _2389 = (SceneMaterial_1.gUvMode.y & 16) != 0;
+        bool _2391 = (SceneMaterial_1.gUvMode.y & 2) != 0;
+        float _2362;
+        float _2363;
+        if (_2391)
         {
-            float _2272 = SceneMaterial_1.gUvMove.data[1].z * SceneFrame_1.gFrameTime.x;
-            _2239 = sin(_2272);
-            _2240 = cos(_2272);
+            float _2395 = SceneMaterial_1.gUvMove.data[1].z * SceneFrame_1.gFrameTime.x;
+            _2362 = sin(_2395);
+            _2363 = cos(_2395);
         }
         else
         {
-            _2239 = 0.0;
-            _2240 = 1.0;
+            _2362 = 0.0;
+            _2363 = 1.0;
         }
-        bool _2277 = (SceneMaterial_1.gUvMode.y & 1) != 0;
-        bool _2241;
-        if (_2277)
+        bool _2400 = (SceneMaterial_1.gUvMode.y & 1) != 0;
+        bool _2364;
+        if (_2400)
         {
-            if (_2266)
+            if (_2389)
             {
-                _2241 = _2268;
+                _2364 = _2391;
             }
             else
             {
-                _2241 = false;
+                _2364 = false;
             }
-            _2241 = !_2241;
+            _2364 = !_2364;
         }
         else
         {
-            _2241 = false;
+            _2364 = false;
         }
-        vec2 _2242;
-        if (_2241)
+        vec2 _2365;
+        if (_2364)
         {
-            vec2 _2290 = SceneMaterial_1.gUvMove.data[1].xy * SceneFrame_1.gFrameTime.x;
-            _2242 = _2290 - trunc(_2290);
+            vec2 _2413 = SceneMaterial_1.gUvMove.data[1].xy * SceneFrame_1.gFrameTime.x;
+            _2365 = _2413 - trunc(_2413);
         }
         else
         {
-            _2242 = vec2(0.0);
+            _2365 = vec2(0.0);
         }
-        bool _2295 = (SceneMaterial_1.gUvMode.y & 8) != 0;
-        if (_2295)
+        bool _2418 = (SceneMaterial_1.gUvMode.y & 8) != 0;
+        if (_2418)
         {
-            float _2297 = SceneFrame_1.gFrameTime.x * 4.5;
-            _2239 = sin(_2297);
-            _2240 = cos(_2297);
+            float _2420 = SceneFrame_1.gFrameTime.x * 4.5;
+            _2362 = sin(_2420);
+            _2363 = cos(_2420);
         }
-        int _2301 = SceneMaterial_1.gUvMode.y >> 8;
-        if (_2266)
+        int _2424 = SceneMaterial_1.gUvMode.y >> 8;
+        if (_2389)
         {
-            if (_2277)
+            if (_2400)
             {
-                _2238 += _2242;
+                _2361 += _2365;
             }
             else
             {
-                if (_2268)
+                if (_2391)
                 {
-                    vec2 _2314 = _2238 - SceneMaterial_1.gUvParams.data[1].xy;
-                    float _2315 = _2314.y;
-                    float _2318 = _2314.x;
-                    _2238 = vec2(((_2315 * _2239) + (_2240 * _2318)) + SceneMaterial_1.gUvParams.data[1].x, ((_2315 * _2240) - (_2239 * _2318)) + SceneMaterial_1.gUvParams.data[1].y);
+                    vec2 _2437 = _2361 - SceneMaterial_1.gUvParams.data[1].xy;
+                    float _2438 = _2437.y;
+                    float _2441 = _2437.x;
+                    _2361 = vec2(((_2438 * _2362) + (_2363 * _2441)) + SceneMaterial_1.gUvParams.data[1].x, ((_2438 * _2363) - (_2362 * _2441)) + SceneMaterial_1.gUvParams.data[1].y);
                 }
                 else
                 {
                     if ((SceneMaterial_1.gUvMode.y & 4) != 0)
                     {
-                        vec2 _2416;
+                        vec2 _2539;
                         do
                         {
-                            vec3 _2417 = inPos;
-                            bool _2424 = _2301 == 3;
-                            if (_2424)
+                            vec3 _2540 = inPos;
+                            bool _2547 = _2424 == 3;
+                            if (_2547)
                             {
-                                _2417 = (((SceneObject_1.gEnvMatrix.data[0].xyz * inPos.x) + (SceneObject_1.gEnvMatrix.data[1].xyz * inPos.y)) + (SceneObject_1.gEnvMatrix.data[2].xyz * inPos.z)) + SceneObject_1.gEnvMatrix.data[3].xyz;
+                                _2540 = (((SceneObject_1.gEnvMatrix.data[0].xyz * inPos.x) + (SceneObject_1.gEnvMatrix.data[1].xyz * inPos.y)) + (SceneObject_1.gEnvMatrix.data[2].xyz * inPos.z)) + SceneObject_1.gEnvMatrix.data[3].xyz;
                             }
                             else
                             {
-                                vec3 _2430 = normalize(SceneObject_1.gEnvCamera.xyz - inPos);
-                                float _2435 = _2430.z;
-                                _2417 = vec3(-_2430.x, -_2430.y, _2435);
-                                if (abs(_2435) < 0.001000000047497451305389404296875)
+                                vec3 _2553 = normalize(SceneObject_1.gEnvCamera.xyz - inPos);
+                                float _2558 = _2553.z;
+                                _2540 = vec3(-_2553.x, -_2553.y, _2558);
+                                if (abs(_2558) < 0.001000000047497451305389404296875)
                                 {
-                                    vec3 _3835 = _2417;
-                                    _3835.z = 0.001000000047497451305389404296875;
-                                    _2417 = _3835;
+                                    vec3 _3970 = _2540;
+                                    _3970.z = 0.001000000047497451305389404296875;
+                                    _2540 = _3970;
                                 }
                                 else
                                 {
-                                    if (_2417.z > 1.0)
+                                    if (_2540.z > 1.0)
                                     {
-                                        vec3 _3833 = _2417;
-                                        _3833.z = 1.0;
-                                        _2417 = _3833;
+                                        vec3 _3968 = _2540;
+                                        _3968.z = 1.0;
+                                        _2540 = _3968;
                                     }
                                     else
                                     {
-                                        if (_2417.z < (-1.0))
+                                        if (_2540.z < (-1.0))
                                         {
-                                            vec3 _3831 = _2417;
-                                            _3831.z = -1.0;
-                                            _2417 = _3831;
+                                            vec3 _3966 = _2540;
+                                            _3966.z = -1.0;
+                                            _2540 = _3966;
                                         }
                                     }
                                 }
-                                vec3 _2457 = _2417;
-                                _2457.x = clamp(_2457.x, -1.0, 1.0);
-                                _2417 = _2457;
+                                vec3 _2580 = _2540;
+                                _2580.x = clamp(_2580.x, -1.0, 1.0);
+                                _2540 = _2580;
                             }
-                            if (_2301 == 0)
+                            if (_2424 == 0)
                             {
-                                if (_2417.z < 9.9999997473787516355514526367188e-06)
+                                if (_2540.z < 9.9999997473787516355514526367188e-06)
                                 {
-                                    vec3 _3839 = _2417;
-                                    _3839.z = 9.9999997473787516355514526367188e-06;
-                                    _2417 = _3839;
+                                    vec3 _3974 = _2540;
+                                    _3974.z = 9.9999997473787516355514526367188e-06;
+                                    _2540 = _3974;
                                 }
-                                float _2495 = abs(_2417.z);
-                                _2416 = vec2((((SceneMaterial_1.gUvParams.data[1].z * _2417.x) * 0.5) / _2495) + 0.5, (((SceneMaterial_1.gUvParams.data[1].w * _2417.y) * 0.5) / _2495) + 0.5);
+                                float _2618 = abs(_2540.z);
+                                _2539 = vec2((((SceneMaterial_1.gUvParams.data[1].z * _2540.x) * 0.5) / _2618) + 0.5, (((SceneMaterial_1.gUvParams.data[1].w * _2540.y) * 0.5) / _2618) + 0.5);
                                 break;
                             }
-                            bool _2512 = _2301 == 1;
-                            bool _2418;
-                            if (_2512)
+                            bool _2635 = _2424 == 1;
+                            bool _2541;
+                            if (_2635)
                             {
-                                _2418 = true;
+                                _2541 = true;
                             }
                             else
                             {
-                                _2418 = _2301 == 2;
+                                _2541 = _2424 == 2;
                             }
-                            if (_2418)
+                            if (_2541)
                             {
-                                float _2419;
-                                if (_2512)
+                                float _2542;
+                                if (_2635)
                                 {
-                                    _2419 = acos(_2417.z) * 0.6366198062896728515625;
+                                    _2542 = acos(_2540.z) * 0.6366198062896728515625;
                                 }
                                 else
                                 {
-                                    _2419 = 1.0 - (_2417.z * 0.5);
+                                    _2542 = 1.0 - (_2540.z * 0.5);
                                 }
-                                float _2532 = acos(_2417.x);
-                                float _2420;
-                                if (_2417.y < 0.0)
+                                float _2655 = acos(_2540.x);
+                                float _2543;
+                                if (_2540.y < 0.0)
                                 {
-                                    _2420 = 6.28318500518798828125 - _2532;
+                                    _2543 = 6.28318500518798828125 - _2655;
                                 }
                                 else
                                 {
-                                    _2420 = _2532;
+                                    _2543 = _2655;
                                 }
-                                _2416 = vec2(_2420 * 0.15915493667125701904296875, _2419);
+                                _2539 = vec2(_2543 * 0.15915493667125701904296875, _2542);
                                 break;
                             }
-                            if (_2424)
+                            if (_2547)
                             {
-                                _2416 = vec2((_2417.x * 0.14285714924335479736328125) + 0.5, 0.60000002384185791015625 - (_2417.z * 0.25));
+                                _2539 = vec2((_2540.x * 0.14285714924335479736328125) + 0.5, 0.60000002384185791015625 - (_2540.z * 0.25));
                                 break;
                             }
-                            _2416 = _2238;
+                            _2539 = _2361;
                             break;
                         } while(false);
-                        _2238 = _2416;
+                        _2361 = _2539;
                     }
                 }
             }
-            _2237 = _2238;
+            _2360 = _2361;
             break;
         }
-        if (_2277)
+        if (_2400)
         {
-            _2238 += _2242;
+            _2361 += _2365;
         }
-        if (_2268)
+        if (_2391)
         {
-            vec2 _2348 = _2238 - SceneMaterial_1.gUvParams.data[1].xy;
-            float _2349 = _2348.y;
-            float _2352 = _2348.x;
-            _2238 = vec2(((_2349 * _2239) + (_2240 * _2352)) + SceneMaterial_1.gUvParams.data[1].x, ((_2349 * _2240) - (_2239 * _2352)) + SceneMaterial_1.gUvParams.data[1].y);
+            vec2 _2471 = _2361 - SceneMaterial_1.gUvParams.data[1].xy;
+            float _2472 = _2471.y;
+            float _2475 = _2471.x;
+            _2361 = vec2(((_2472 * _2362) + (_2363 * _2475)) + SceneMaterial_1.gUvParams.data[1].x, ((_2472 * _2363) - (_2362 * _2475)) + SceneMaterial_1.gUvParams.data[1].y);
         }
-        bool _2368 = (SceneMaterial_1.gUvMode.y & 4) != 0;
-        if (_2368)
+        bool _2491 = (SceneMaterial_1.gUvMode.y & 4) != 0;
+        if (_2491)
         {
-            vec2 _2559;
+            vec2 _2682;
             do
             {
-                vec3 _2560 = inPos;
-                bool _2567 = _2301 == 3;
-                if (_2567)
+                vec3 _2683 = inPos;
+                bool _2690 = _2424 == 3;
+                if (_2690)
                 {
-                    _2560 = (((SceneObject_1.gEnvMatrix.data[0].xyz * inPos.x) + (SceneObject_1.gEnvMatrix.data[1].xyz * inPos.y)) + (SceneObject_1.gEnvMatrix.data[2].xyz * inPos.z)) + SceneObject_1.gEnvMatrix.data[3].xyz;
+                    _2683 = (((SceneObject_1.gEnvMatrix.data[0].xyz * inPos.x) + (SceneObject_1.gEnvMatrix.data[1].xyz * inPos.y)) + (SceneObject_1.gEnvMatrix.data[2].xyz * inPos.z)) + SceneObject_1.gEnvMatrix.data[3].xyz;
                 }
                 else
                 {
-                    vec3 _2573 = normalize(SceneObject_1.gEnvCamera.xyz - inPos);
-                    float _2578 = _2573.z;
-                    _2560 = vec3(-_2573.x, -_2573.y, _2578);
-                    if (abs(_2578) < 9.9999997473787516355514526367188e-06)
+                    vec3 _2696 = normalize(SceneObject_1.gEnvCamera.xyz - inPos);
+                    float _2701 = _2696.z;
+                    _2683 = vec3(-_2696.x, -_2696.y, _2701);
+                    if (abs(_2701) < 9.9999997473787516355514526367188e-06)
                     {
-                        vec3 _3845 = _2560;
-                        _3845.z = 9.9999997473787516355514526367188e-06;
-                        _2560 = _3845;
+                        vec3 _3980 = _2683;
+                        _3980.z = 9.9999997473787516355514526367188e-06;
+                        _2683 = _3980;
                     }
                     else
                     {
-                        if (_2560.z > 1.0)
+                        if (_2683.z > 1.0)
                         {
-                            vec3 _3843 = _2560;
-                            _3843.z = 1.0;
-                            _2560 = _3843;
+                            vec3 _3978 = _2683;
+                            _3978.z = 1.0;
+                            _2683 = _3978;
                         }
                         else
                         {
-                            if (_2560.z < (-1.0))
+                            if (_2683.z < (-1.0))
                             {
-                                vec3 _3841 = _2560;
-                                _3841.z = -1.0;
-                                _2560 = _3841;
+                                vec3 _3976 = _2683;
+                                _3976.z = -1.0;
+                                _2683 = _3976;
                             }
                         }
                     }
-                    vec3 _2600 = _2560;
-                    _2600.x = clamp(_2600.x, -1.0, 1.0);
-                    _2560 = _2600;
+                    vec3 _2723 = _2683;
+                    _2723.x = clamp(_2723.x, -1.0, 1.0);
+                    _2683 = _2723;
                 }
-                if (_2301 == 0)
+                if (_2424 == 0)
                 {
-                    if (_2560.z < 9.9999997473787516355514526367188e-06)
+                    if (_2683.z < 9.9999997473787516355514526367188e-06)
                     {
-                        vec3 _3849 = _2560;
-                        _3849.z = 9.9999997473787516355514526367188e-06;
-                        _2560 = _3849;
+                        vec3 _3984 = _2683;
+                        _3984.z = 9.9999997473787516355514526367188e-06;
+                        _2683 = _3984;
                     }
-                    float _2638 = abs(_2560.z);
-                    _2559 = vec2((((SceneMaterial_1.gUvParams.data[1].z * _2560.x) * 0.5) / _2638) + 0.5, (((SceneMaterial_1.gUvParams.data[1].w * _2560.y) * 0.5) / _2638) + 0.5);
+                    float _2761 = abs(_2683.z);
+                    _2682 = vec2((((SceneMaterial_1.gUvParams.data[1].z * _2683.x) * 0.5) / _2761) + 0.5, (((SceneMaterial_1.gUvParams.data[1].w * _2683.y) * 0.5) / _2761) + 0.5);
                     break;
                 }
-                bool _2655 = _2301 == 1;
-                bool _2561;
-                if (_2655)
+                bool _2778 = _2424 == 1;
+                bool _2684;
+                if (_2778)
                 {
-                    _2561 = true;
+                    _2684 = true;
                 }
                 else
                 {
-                    _2561 = _2301 == 2;
+                    _2684 = _2424 == 2;
                 }
-                if (_2561)
+                if (_2684)
                 {
-                    float _2562;
-                    if (_2655)
+                    float _2685;
+                    if (_2778)
                     {
-                        _2562 = acos(_2560.z) * 0.6366198062896728515625;
+                        _2685 = acos(_2683.z) * 0.6366198062896728515625;
                     }
                     else
                     {
-                        _2562 = 1.0 - (_2560.z * 0.5);
+                        _2685 = 1.0 - (_2683.z * 0.5);
                     }
-                    float _2675 = acos(_2560.x);
-                    float _2563;
-                    if (_2560.y < 0.0)
+                    float _2798 = acos(_2683.x);
+                    float _2686;
+                    if (_2683.y < 0.0)
                     {
-                        _2563 = 6.28318500518798828125 - _2675;
+                        _2686 = 6.28318500518798828125 - _2798;
                     }
                     else
                     {
-                        _2563 = _2675;
+                        _2686 = _2798;
                     }
-                    _2559 = vec2(_2563 * 0.15915493667125701904296875, _2562);
+                    _2682 = vec2(_2686 * 0.15915493667125701904296875, _2685);
                     break;
                 }
-                if (_2567)
+                if (_2690)
                 {
-                    _2559 = vec2((_2560.x * 0.14285714924335479736328125) + 0.5, 0.60000002384185791015625 - (_2560.z * 0.25));
+                    _2682 = vec2((_2683.x * 0.14285714924335479736328125) + 0.5, 0.60000002384185791015625 - (_2683.z * 0.25));
                     break;
                 }
-                _2559 = _2238;
+                _2682 = _2361;
                 break;
             } while(false);
-            _2238 = _2559;
+            _2361 = _2682;
         }
-        if (_2295)
+        if (_2418)
         {
-            float _2380 = sin(inPos.x * 2.51327419281005859375) + cos(inPos.y * 2.19911479949951171875);
-            float _2387 = cos((inPos.y + inPos.x) * 0.942477762699127197265625) + sin((inPos.x - inPos.y) * 1.256637096405029296875);
-            float _2243;
-            if (_2368)
+            float _2503 = sin(inPos.x * 2.51327419281005859375) + cos(inPos.y * 2.19911479949951171875);
+            float _2510 = cos((inPos.y + inPos.x) * 0.942477762699127197265625) + sin((inPos.x - inPos.y) * 1.256637096405029296875);
+            float _2366;
+            if (_2491)
             {
-                _2243 = 0.00124999997206032276153564453125;
+                _2366 = 0.00124999997206032276153564453125;
             }
             else
             {
-                _2243 = 0.00999999977648258209228515625;
+                _2366 = 0.00999999977648258209228515625;
             }
-            vec2 _3851 = _2238;
-            _3851.y = _3851.y + (((_2387 * _2240) - (_2380 * _2239)) * _2243);
-            _3851.x = _3851.x + (((_2380 * _2240) + (_2387 * _2239)) * _2243);
-            _2238 = _3851;
+            vec2 _3986 = _2361;
+            _3986.y = _3986.y + (((_2510 * _2363) - (_2503 * _2362)) * _2366);
+            _3986.x = _3986.x + (((_2503 * _2363) + (_2510 * _2362)) * _2366);
+            _2361 = _3986;
         }
-        _2237 = _2238;
+        _2360 = _2361;
         break;
     } while(false);
-    vec2 _2701;
+    vec2 _2824;
     if (1 < SceneObject_1.gObjectFlags.z)
     {
-        _2701 = _2237;
+        _2824 = _2360;
     }
     else
     {
-        _2701 = vec2(0.0);
+        _2824 = vec2(0.0);
     }
-    _3774 = _2701;
-    vec2 _2713;
+    _3897 = _2824;
+    vec2 _2836;
     do
     {
-        vec2 _2714 = inUv2;
+        vec2 _2837 = inUv2;
         if (SceneMaterial_1.gUvMode.z == 0)
         {
-            _2713 = _2714;
+            _2836 = _2837;
             break;
         }
-        bool _2742 = (SceneMaterial_1.gUvMode.z & 16) != 0;
-        bool _2744 = (SceneMaterial_1.gUvMode.z & 2) != 0;
-        float _2715;
-        float _2716;
-        if (_2744)
+        bool _2865 = (SceneMaterial_1.gUvMode.z & 16) != 0;
+        bool _2867 = (SceneMaterial_1.gUvMode.z & 2) != 0;
+        float _2838;
+        float _2839;
+        if (_2867)
         {
-            float _2748 = SceneMaterial_1.gUvMove.data[2].z * SceneFrame_1.gFrameTime.x;
-            _2715 = sin(_2748);
-            _2716 = cos(_2748);
+            float _2871 = SceneMaterial_1.gUvMove.data[2].z * SceneFrame_1.gFrameTime.x;
+            _2838 = sin(_2871);
+            _2839 = cos(_2871);
         }
         else
         {
-            _2715 = 0.0;
-            _2716 = 1.0;
+            _2838 = 0.0;
+            _2839 = 1.0;
         }
-        bool _2753 = (SceneMaterial_1.gUvMode.z & 1) != 0;
-        bool _2717;
-        if (_2753)
+        bool _2876 = (SceneMaterial_1.gUvMode.z & 1) != 0;
+        bool _2840;
+        if (_2876)
         {
-            if (_2742)
+            if (_2865)
             {
-                _2717 = _2744;
+                _2840 = _2867;
             }
             else
             {
-                _2717 = false;
+                _2840 = false;
             }
-            _2717 = !_2717;
+            _2840 = !_2840;
         }
         else
         {
-            _2717 = false;
+            _2840 = false;
         }
-        vec2 _2718;
-        if (_2717)
+        vec2 _2841;
+        if (_2840)
         {
-            vec2 _2766 = SceneMaterial_1.gUvMove.data[2].xy * SceneFrame_1.gFrameTime.x;
-            _2718 = _2766 - trunc(_2766);
+            vec2 _2889 = SceneMaterial_1.gUvMove.data[2].xy * SceneFrame_1.gFrameTime.x;
+            _2841 = _2889 - trunc(_2889);
         }
         else
         {
-            _2718 = vec2(0.0);
+            _2841 = vec2(0.0);
         }
-        bool _2771 = (SceneMaterial_1.gUvMode.z & 8) != 0;
-        if (_2771)
+        bool _2894 = (SceneMaterial_1.gUvMode.z & 8) != 0;
+        if (_2894)
         {
-            float _2773 = SceneFrame_1.gFrameTime.x * 4.5;
-            _2715 = sin(_2773);
-            _2716 = cos(_2773);
+            float _2896 = SceneFrame_1.gFrameTime.x * 4.5;
+            _2838 = sin(_2896);
+            _2839 = cos(_2896);
         }
-        int _2777 = SceneMaterial_1.gUvMode.z >> 8;
-        if (_2742)
+        int _2900 = SceneMaterial_1.gUvMode.z >> 8;
+        if (_2865)
         {
-            if (_2753)
+            if (_2876)
             {
-                _2714 += _2718;
+                _2837 += _2841;
             }
             else
             {
-                if (_2744)
+                if (_2867)
                 {
-                    vec2 _2790 = _2714 - SceneMaterial_1.gUvParams.data[2].xy;
-                    float _2791 = _2790.y;
-                    float _2794 = _2790.x;
-                    _2714 = vec2(((_2791 * _2715) + (_2716 * _2794)) + SceneMaterial_1.gUvParams.data[2].x, ((_2791 * _2716) - (_2715 * _2794)) + SceneMaterial_1.gUvParams.data[2].y);
+                    vec2 _2913 = _2837 - SceneMaterial_1.gUvParams.data[2].xy;
+                    float _2914 = _2913.y;
+                    float _2917 = _2913.x;
+                    _2837 = vec2(((_2914 * _2838) + (_2839 * _2917)) + SceneMaterial_1.gUvParams.data[2].x, ((_2914 * _2839) - (_2838 * _2917)) + SceneMaterial_1.gUvParams.data[2].y);
                 }
                 else
                 {
                     if ((SceneMaterial_1.gUvMode.z & 4) != 0)
                     {
-                        vec2 _2892;
+                        vec2 _3015;
                         do
                         {
-                            vec3 _2893 = inPos;
-                            bool _2900 = _2777 == 3;
-                            if (_2900)
+                            vec3 _3016 = inPos;
+                            bool _3023 = _2900 == 3;
+                            if (_3023)
                             {
-                                _2893 = (((SceneObject_1.gEnvMatrix.data[0].xyz * inPos.x) + (SceneObject_1.gEnvMatrix.data[1].xyz * inPos.y)) + (SceneObject_1.gEnvMatrix.data[2].xyz * inPos.z)) + SceneObject_1.gEnvMatrix.data[3].xyz;
+                                _3016 = (((SceneObject_1.gEnvMatrix.data[0].xyz * inPos.x) + (SceneObject_1.gEnvMatrix.data[1].xyz * inPos.y)) + (SceneObject_1.gEnvMatrix.data[2].xyz * inPos.z)) + SceneObject_1.gEnvMatrix.data[3].xyz;
                             }
                             else
                             {
-                                vec3 _2906 = normalize(SceneObject_1.gEnvCamera.xyz - inPos);
-                                float _2911 = _2906.z;
-                                _2893 = vec3(-_2906.x, -_2906.y, _2911);
-                                if (abs(_2911) < 0.001000000047497451305389404296875)
+                                vec3 _3029 = normalize(SceneObject_1.gEnvCamera.xyz - inPos);
+                                float _3034 = _3029.z;
+                                _3016 = vec3(-_3029.x, -_3029.y, _3034);
+                                if (abs(_3034) < 0.001000000047497451305389404296875)
                                 {
-                                    vec3 _3861 = _2893;
-                                    _3861.z = 0.001000000047497451305389404296875;
-                                    _2893 = _3861;
+                                    vec3 _3996 = _3016;
+                                    _3996.z = 0.001000000047497451305389404296875;
+                                    _3016 = _3996;
                                 }
                                 else
                                 {
-                                    if (_2893.z > 1.0)
+                                    if (_3016.z > 1.0)
                                     {
-                                        vec3 _3859 = _2893;
-                                        _3859.z = 1.0;
-                                        _2893 = _3859;
+                                        vec3 _3994 = _3016;
+                                        _3994.z = 1.0;
+                                        _3016 = _3994;
                                     }
                                     else
                                     {
-                                        if (_2893.z < (-1.0))
+                                        if (_3016.z < (-1.0))
                                         {
-                                            vec3 _3857 = _2893;
-                                            _3857.z = -1.0;
-                                            _2893 = _3857;
+                                            vec3 _3992 = _3016;
+                                            _3992.z = -1.0;
+                                            _3016 = _3992;
                                         }
                                     }
                                 }
-                                vec3 _2933 = _2893;
-                                _2933.x = clamp(_2933.x, -1.0, 1.0);
-                                _2893 = _2933;
+                                vec3 _3056 = _3016;
+                                _3056.x = clamp(_3056.x, -1.0, 1.0);
+                                _3016 = _3056;
                             }
-                            if (_2777 == 0)
+                            if (_2900 == 0)
                             {
-                                if (_2893.z < 9.9999997473787516355514526367188e-06)
+                                if (_3016.z < 9.9999997473787516355514526367188e-06)
                                 {
-                                    vec3 _3865 = _2893;
-                                    _3865.z = 9.9999997473787516355514526367188e-06;
-                                    _2893 = _3865;
+                                    vec3 _4000 = _3016;
+                                    _4000.z = 9.9999997473787516355514526367188e-06;
+                                    _3016 = _4000;
                                 }
-                                float _2971 = abs(_2893.z);
-                                _2892 = vec2((((SceneMaterial_1.gUvParams.data[2].z * _2893.x) * 0.5) / _2971) + 0.5, (((SceneMaterial_1.gUvParams.data[2].w * _2893.y) * 0.5) / _2971) + 0.5);
+                                float _3094 = abs(_3016.z);
+                                _3015 = vec2((((SceneMaterial_1.gUvParams.data[2].z * _3016.x) * 0.5) / _3094) + 0.5, (((SceneMaterial_1.gUvParams.data[2].w * _3016.y) * 0.5) / _3094) + 0.5);
                                 break;
                             }
-                            bool _2988 = _2777 == 1;
-                            bool _2894;
-                            if (_2988)
+                            bool _3111 = _2900 == 1;
+                            bool _3017;
+                            if (_3111)
                             {
-                                _2894 = true;
+                                _3017 = true;
                             }
                             else
                             {
-                                _2894 = _2777 == 2;
+                                _3017 = _2900 == 2;
                             }
-                            if (_2894)
+                            if (_3017)
                             {
-                                float _2895;
-                                if (_2988)
+                                float _3018;
+                                if (_3111)
                                 {
-                                    _2895 = acos(_2893.z) * 0.6366198062896728515625;
+                                    _3018 = acos(_3016.z) * 0.6366198062896728515625;
                                 }
                                 else
                                 {
-                                    _2895 = 1.0 - (_2893.z * 0.5);
+                                    _3018 = 1.0 - (_3016.z * 0.5);
                                 }
-                                float _3008 = acos(_2893.x);
-                                float _2896;
-                                if (_2893.y < 0.0)
+                                float _3131 = acos(_3016.x);
+                                float _3019;
+                                if (_3016.y < 0.0)
                                 {
-                                    _2896 = 6.28318500518798828125 - _3008;
+                                    _3019 = 6.28318500518798828125 - _3131;
                                 }
                                 else
                                 {
-                                    _2896 = _3008;
+                                    _3019 = _3131;
                                 }
-                                _2892 = vec2(_2896 * 0.15915493667125701904296875, _2895);
+                                _3015 = vec2(_3019 * 0.15915493667125701904296875, _3018);
                                 break;
                             }
-                            if (_2900)
+                            if (_3023)
                             {
-                                _2892 = vec2((_2893.x * 0.14285714924335479736328125) + 0.5, 0.60000002384185791015625 - (_2893.z * 0.25));
+                                _3015 = vec2((_3016.x * 0.14285714924335479736328125) + 0.5, 0.60000002384185791015625 - (_3016.z * 0.25));
                                 break;
                             }
-                            _2892 = _2714;
+                            _3015 = _2837;
                             break;
                         } while(false);
-                        _2714 = _2892;
+                        _2837 = _3015;
                     }
                 }
             }
-            _2713 = _2714;
+            _2836 = _2837;
             break;
         }
-        if (_2753)
+        if (_2876)
         {
-            _2714 += _2718;
+            _2837 += _2841;
         }
-        if (_2744)
+        if (_2867)
         {
-            vec2 _2824 = _2714 - SceneMaterial_1.gUvParams.data[2].xy;
-            float _2825 = _2824.y;
-            float _2828 = _2824.x;
-            _2714 = vec2(((_2825 * _2715) + (_2716 * _2828)) + SceneMaterial_1.gUvParams.data[2].x, ((_2825 * _2716) - (_2715 * _2828)) + SceneMaterial_1.gUvParams.data[2].y);
+            vec2 _2947 = _2837 - SceneMaterial_1.gUvParams.data[2].xy;
+            float _2948 = _2947.y;
+            float _2951 = _2947.x;
+            _2837 = vec2(((_2948 * _2838) + (_2839 * _2951)) + SceneMaterial_1.gUvParams.data[2].x, ((_2948 * _2839) - (_2838 * _2951)) + SceneMaterial_1.gUvParams.data[2].y);
         }
-        bool _2844 = (SceneMaterial_1.gUvMode.z & 4) != 0;
-        if (_2844)
+        bool _2967 = (SceneMaterial_1.gUvMode.z & 4) != 0;
+        if (_2967)
         {
-            vec2 _3035;
+            vec2 _3158;
             do
             {
-                vec3 _3036 = inPos;
-                bool _3043 = _2777 == 3;
-                if (_3043)
+                vec3 _3159 = inPos;
+                bool _3166 = _2900 == 3;
+                if (_3166)
                 {
-                    _3036 = (((SceneObject_1.gEnvMatrix.data[0].xyz * inPos.x) + (SceneObject_1.gEnvMatrix.data[1].xyz * inPos.y)) + (SceneObject_1.gEnvMatrix.data[2].xyz * inPos.z)) + SceneObject_1.gEnvMatrix.data[3].xyz;
+                    _3159 = (((SceneObject_1.gEnvMatrix.data[0].xyz * inPos.x) + (SceneObject_1.gEnvMatrix.data[1].xyz * inPos.y)) + (SceneObject_1.gEnvMatrix.data[2].xyz * inPos.z)) + SceneObject_1.gEnvMatrix.data[3].xyz;
                 }
                 else
                 {
-                    vec3 _3049 = normalize(SceneObject_1.gEnvCamera.xyz - inPos);
-                    float _3054 = _3049.z;
-                    _3036 = vec3(-_3049.x, -_3049.y, _3054);
-                    if (abs(_3054) < 9.9999997473787516355514526367188e-06)
+                    vec3 _3172 = normalize(SceneObject_1.gEnvCamera.xyz - inPos);
+                    float _3177 = _3172.z;
+                    _3159 = vec3(-_3172.x, -_3172.y, _3177);
+                    if (abs(_3177) < 9.9999997473787516355514526367188e-06)
                     {
-                        vec3 _3871 = _3036;
-                        _3871.z = 9.9999997473787516355514526367188e-06;
-                        _3036 = _3871;
+                        vec3 _4006 = _3159;
+                        _4006.z = 9.9999997473787516355514526367188e-06;
+                        _3159 = _4006;
                     }
                     else
                     {
-                        if (_3036.z > 1.0)
+                        if (_3159.z > 1.0)
                         {
-                            vec3 _3869 = _3036;
-                            _3869.z = 1.0;
-                            _3036 = _3869;
+                            vec3 _4004 = _3159;
+                            _4004.z = 1.0;
+                            _3159 = _4004;
                         }
                         else
                         {
-                            if (_3036.z < (-1.0))
+                            if (_3159.z < (-1.0))
                             {
-                                vec3 _3867 = _3036;
-                                _3867.z = -1.0;
-                                _3036 = _3867;
+                                vec3 _4002 = _3159;
+                                _4002.z = -1.0;
+                                _3159 = _4002;
                             }
                         }
                     }
-                    vec3 _3076 = _3036;
-                    _3076.x = clamp(_3076.x, -1.0, 1.0);
-                    _3036 = _3076;
+                    vec3 _3199 = _3159;
+                    _3199.x = clamp(_3199.x, -1.0, 1.0);
+                    _3159 = _3199;
                 }
-                if (_2777 == 0)
+                if (_2900 == 0)
                 {
-                    if (_3036.z < 9.9999997473787516355514526367188e-06)
+                    if (_3159.z < 9.9999997473787516355514526367188e-06)
                     {
-                        vec3 _3875 = _3036;
-                        _3875.z = 9.9999997473787516355514526367188e-06;
-                        _3036 = _3875;
+                        vec3 _4010 = _3159;
+                        _4010.z = 9.9999997473787516355514526367188e-06;
+                        _3159 = _4010;
                     }
-                    float _3114 = abs(_3036.z);
-                    _3035 = vec2((((SceneMaterial_1.gUvParams.data[2].z * _3036.x) * 0.5) / _3114) + 0.5, (((SceneMaterial_1.gUvParams.data[2].w * _3036.y) * 0.5) / _3114) + 0.5);
+                    float _3237 = abs(_3159.z);
+                    _3158 = vec2((((SceneMaterial_1.gUvParams.data[2].z * _3159.x) * 0.5) / _3237) + 0.5, (((SceneMaterial_1.gUvParams.data[2].w * _3159.y) * 0.5) / _3237) + 0.5);
                     break;
                 }
-                bool _3131 = _2777 == 1;
-                bool _3037;
-                if (_3131)
+                bool _3254 = _2900 == 1;
+                bool _3160;
+                if (_3254)
                 {
-                    _3037 = true;
+                    _3160 = true;
                 }
                 else
                 {
-                    _3037 = _2777 == 2;
+                    _3160 = _2900 == 2;
                 }
-                if (_3037)
+                if (_3160)
                 {
-                    float _3038;
-                    if (_3131)
+                    float _3161;
+                    if (_3254)
                     {
-                        _3038 = acos(_3036.z) * 0.6366198062896728515625;
+                        _3161 = acos(_3159.z) * 0.6366198062896728515625;
                     }
                     else
                     {
-                        _3038 = 1.0 - (_3036.z * 0.5);
+                        _3161 = 1.0 - (_3159.z * 0.5);
                     }
-                    float _3151 = acos(_3036.x);
-                    float _3039;
-                    if (_3036.y < 0.0)
+                    float _3274 = acos(_3159.x);
+                    float _3162;
+                    if (_3159.y < 0.0)
                     {
-                        _3039 = 6.28318500518798828125 - _3151;
+                        _3162 = 6.28318500518798828125 - _3274;
                     }
                     else
                     {
-                        _3039 = _3151;
+                        _3162 = _3274;
                     }
-                    _3035 = vec2(_3039 * 0.15915493667125701904296875, _3038);
+                    _3158 = vec2(_3162 * 0.15915493667125701904296875, _3161);
                     break;
                 }
-                if (_3043)
+                if (_3166)
                 {
-                    _3035 = vec2((_3036.x * 0.14285714924335479736328125) + 0.5, 0.60000002384185791015625 - (_3036.z * 0.25));
+                    _3158 = vec2((_3159.x * 0.14285714924335479736328125) + 0.5, 0.60000002384185791015625 - (_3159.z * 0.25));
                     break;
                 }
-                _3035 = _2714;
+                _3158 = _2837;
                 break;
             } while(false);
-            _2714 = _3035;
+            _2837 = _3158;
         }
-        if (_2771)
+        if (_2894)
         {
-            float _2856 = sin(inPos.x * 2.51327419281005859375) + cos(inPos.y * 2.19911479949951171875);
-            float _2863 = cos((inPos.y + inPos.x) * 0.942477762699127197265625) + sin((inPos.x - inPos.y) * 1.256637096405029296875);
-            float _2719;
-            if (_2844)
+            float _2979 = sin(inPos.x * 2.51327419281005859375) + cos(inPos.y * 2.19911479949951171875);
+            float _2986 = cos((inPos.y + inPos.x) * 0.942477762699127197265625) + sin((inPos.x - inPos.y) * 1.256637096405029296875);
+            float _2842;
+            if (_2967)
             {
-                _2719 = 0.00124999997206032276153564453125;
+                _2842 = 0.00124999997206032276153564453125;
             }
             else
             {
-                _2719 = 0.00999999977648258209228515625;
+                _2842 = 0.00999999977648258209228515625;
             }
-            vec2 _3877 = _2714;
-            _3877.y = _3877.y + (((_2863 * _2716) - (_2856 * _2715)) * _2719);
-            _3877.x = _3877.x + (((_2856 * _2716) + (_2863 * _2715)) * _2719);
-            _2714 = _3877;
+            vec2 _4012 = _2837;
+            _4012.y = _4012.y + (((_2986 * _2839) - (_2979 * _2838)) * _2842);
+            _4012.x = _4012.x + (((_2979 * _2839) + (_2986 * _2838)) * _2842);
+            _2837 = _4012;
         }
-        _2713 = _2714;
+        _2836 = _2837;
         break;
     } while(false);
-    vec2 _3177;
+    vec2 _3300;
     if (2 < SceneObject_1.gObjectFlags.z)
     {
-        _3177 = _2713;
+        _3300 = _2836;
     }
     else
     {
-        _3177 = vec2(0.0);
+        _3300 = vec2(0.0);
     }
-    _3775 = _3177;
-    vec2 _3189;
+    _3898 = _3300;
+    vec2 _3312;
     do
     {
-        vec2 _3190 = inUv3;
+        vec2 _3313 = inUv3;
         if (SceneMaterial_1.gUvMode.w == 0)
         {
-            _3189 = _3190;
+            _3312 = _3313;
             break;
         }
-        bool _3218 = (SceneMaterial_1.gUvMode.w & 16) != 0;
-        bool _3220 = (SceneMaterial_1.gUvMode.w & 2) != 0;
-        float _3191;
-        float _3192;
-        if (_3220)
+        bool _3341 = (SceneMaterial_1.gUvMode.w & 16) != 0;
+        bool _3343 = (SceneMaterial_1.gUvMode.w & 2) != 0;
+        float _3314;
+        float _3315;
+        if (_3343)
         {
-            float _3224 = SceneMaterial_1.gUvMove.data[3].z * SceneFrame_1.gFrameTime.x;
-            _3191 = sin(_3224);
-            _3192 = cos(_3224);
+            float _3347 = SceneMaterial_1.gUvMove.data[3].z * SceneFrame_1.gFrameTime.x;
+            _3314 = sin(_3347);
+            _3315 = cos(_3347);
         }
         else
         {
-            _3191 = 0.0;
-            _3192 = 1.0;
+            _3314 = 0.0;
+            _3315 = 1.0;
         }
-        bool _3229 = (SceneMaterial_1.gUvMode.w & 1) != 0;
-        bool _3193;
-        if (_3229)
+        bool _3352 = (SceneMaterial_1.gUvMode.w & 1) != 0;
+        bool _3316;
+        if (_3352)
         {
-            if (_3218)
+            if (_3341)
             {
-                _3193 = _3220;
+                _3316 = _3343;
             }
             else
             {
-                _3193 = false;
+                _3316 = false;
             }
-            _3193 = !_3193;
+            _3316 = !_3316;
         }
         else
         {
-            _3193 = false;
+            _3316 = false;
         }
-        vec2 _3194;
-        if (_3193)
+        vec2 _3317;
+        if (_3316)
         {
-            vec2 _3242 = SceneMaterial_1.gUvMove.data[3].xy * SceneFrame_1.gFrameTime.x;
-            _3194 = _3242 - trunc(_3242);
+            vec2 _3365 = SceneMaterial_1.gUvMove.data[3].xy * SceneFrame_1.gFrameTime.x;
+            _3317 = _3365 - trunc(_3365);
         }
         else
         {
-            _3194 = vec2(0.0);
+            _3317 = vec2(0.0);
         }
-        bool _3247 = (SceneMaterial_1.gUvMode.w & 8) != 0;
-        if (_3247)
+        bool _3370 = (SceneMaterial_1.gUvMode.w & 8) != 0;
+        if (_3370)
         {
-            float _3249 = SceneFrame_1.gFrameTime.x * 4.5;
-            _3191 = sin(_3249);
-            _3192 = cos(_3249);
+            float _3372 = SceneFrame_1.gFrameTime.x * 4.5;
+            _3314 = sin(_3372);
+            _3315 = cos(_3372);
         }
-        int _3253 = SceneMaterial_1.gUvMode.w >> 8;
-        if (_3218)
+        int _3376 = SceneMaterial_1.gUvMode.w >> 8;
+        if (_3341)
         {
-            if (_3229)
+            if (_3352)
             {
-                _3190 += _3194;
+                _3313 += _3317;
             }
             else
             {
-                if (_3220)
+                if (_3343)
                 {
-                    vec2 _3266 = _3190 - SceneMaterial_1.gUvParams.data[3].xy;
-                    float _3267 = _3266.y;
-                    float _3270 = _3266.x;
-                    _3190 = vec2(((_3267 * _3191) + (_3192 * _3270)) + SceneMaterial_1.gUvParams.data[3].x, ((_3267 * _3192) - (_3191 * _3270)) + SceneMaterial_1.gUvParams.data[3].y);
+                    vec2 _3389 = _3313 - SceneMaterial_1.gUvParams.data[3].xy;
+                    float _3390 = _3389.y;
+                    float _3393 = _3389.x;
+                    _3313 = vec2(((_3390 * _3314) + (_3315 * _3393)) + SceneMaterial_1.gUvParams.data[3].x, ((_3390 * _3315) - (_3314 * _3393)) + SceneMaterial_1.gUvParams.data[3].y);
                 }
                 else
                 {
                     if ((SceneMaterial_1.gUvMode.w & 4) != 0)
                     {
-                        vec2 _3368;
+                        vec2 _3491;
                         do
                         {
-                            vec3 _3369 = inPos;
-                            bool _3376 = _3253 == 3;
-                            if (_3376)
+                            vec3 _3492 = inPos;
+                            bool _3499 = _3376 == 3;
+                            if (_3499)
                             {
-                                _3369 = (((SceneObject_1.gEnvMatrix.data[0].xyz * inPos.x) + (SceneObject_1.gEnvMatrix.data[1].xyz * inPos.y)) + (SceneObject_1.gEnvMatrix.data[2].xyz * inPos.z)) + SceneObject_1.gEnvMatrix.data[3].xyz;
+                                _3492 = (((SceneObject_1.gEnvMatrix.data[0].xyz * inPos.x) + (SceneObject_1.gEnvMatrix.data[1].xyz * inPos.y)) + (SceneObject_1.gEnvMatrix.data[2].xyz * inPos.z)) + SceneObject_1.gEnvMatrix.data[3].xyz;
                             }
                             else
                             {
-                                vec3 _3382 = normalize(SceneObject_1.gEnvCamera.xyz - inPos);
-                                float _3387 = _3382.z;
-                                _3369 = vec3(-_3382.x, -_3382.y, _3387);
-                                if (abs(_3387) < 0.001000000047497451305389404296875)
+                                vec3 _3505 = normalize(SceneObject_1.gEnvCamera.xyz - inPos);
+                                float _3510 = _3505.z;
+                                _3492 = vec3(-_3505.x, -_3505.y, _3510);
+                                if (abs(_3510) < 0.001000000047497451305389404296875)
                                 {
-                                    vec3 _3887 = _3369;
-                                    _3887.z = 0.001000000047497451305389404296875;
-                                    _3369 = _3887;
+                                    vec3 _4022 = _3492;
+                                    _4022.z = 0.001000000047497451305389404296875;
+                                    _3492 = _4022;
                                 }
                                 else
                                 {
-                                    if (_3369.z > 1.0)
+                                    if (_3492.z > 1.0)
                                     {
-                                        vec3 _3885 = _3369;
-                                        _3885.z = 1.0;
-                                        _3369 = _3885;
+                                        vec3 _4020 = _3492;
+                                        _4020.z = 1.0;
+                                        _3492 = _4020;
                                     }
                                     else
                                     {
-                                        if (_3369.z < (-1.0))
+                                        if (_3492.z < (-1.0))
                                         {
-                                            vec3 _3883 = _3369;
-                                            _3883.z = -1.0;
-                                            _3369 = _3883;
+                                            vec3 _4018 = _3492;
+                                            _4018.z = -1.0;
+                                            _3492 = _4018;
                                         }
                                     }
                                 }
-                                vec3 _3409 = _3369;
-                                _3409.x = clamp(_3409.x, -1.0, 1.0);
-                                _3369 = _3409;
+                                vec3 _3532 = _3492;
+                                _3532.x = clamp(_3532.x, -1.0, 1.0);
+                                _3492 = _3532;
                             }
-                            if (_3253 == 0)
+                            if (_3376 == 0)
                             {
-                                if (_3369.z < 9.9999997473787516355514526367188e-06)
+                                if (_3492.z < 9.9999997473787516355514526367188e-06)
                                 {
-                                    vec3 _3891 = _3369;
-                                    _3891.z = 9.9999997473787516355514526367188e-06;
-                                    _3369 = _3891;
+                                    vec3 _4026 = _3492;
+                                    _4026.z = 9.9999997473787516355514526367188e-06;
+                                    _3492 = _4026;
                                 }
-                                float _3447 = abs(_3369.z);
-                                _3368 = vec2((((SceneMaterial_1.gUvParams.data[3].z * _3369.x) * 0.5) / _3447) + 0.5, (((SceneMaterial_1.gUvParams.data[3].w * _3369.y) * 0.5) / _3447) + 0.5);
+                                float _3570 = abs(_3492.z);
+                                _3491 = vec2((((SceneMaterial_1.gUvParams.data[3].z * _3492.x) * 0.5) / _3570) + 0.5, (((SceneMaterial_1.gUvParams.data[3].w * _3492.y) * 0.5) / _3570) + 0.5);
                                 break;
                             }
-                            bool _3464 = _3253 == 1;
-                            bool _3370;
-                            if (_3464)
+                            bool _3587 = _3376 == 1;
+                            bool _3493;
+                            if (_3587)
                             {
-                                _3370 = true;
+                                _3493 = true;
                             }
                             else
                             {
-                                _3370 = _3253 == 2;
+                                _3493 = _3376 == 2;
                             }
-                            if (_3370)
+                            if (_3493)
                             {
-                                float _3371;
-                                if (_3464)
+                                float _3494;
+                                if (_3587)
                                 {
-                                    _3371 = acos(_3369.z) * 0.6366198062896728515625;
+                                    _3494 = acos(_3492.z) * 0.6366198062896728515625;
                                 }
                                 else
                                 {
-                                    _3371 = 1.0 - (_3369.z * 0.5);
+                                    _3494 = 1.0 - (_3492.z * 0.5);
                                 }
-                                float _3484 = acos(_3369.x);
-                                float _3372;
-                                if (_3369.y < 0.0)
+                                float _3607 = acos(_3492.x);
+                                float _3495;
+                                if (_3492.y < 0.0)
                                 {
-                                    _3372 = 6.28318500518798828125 - _3484;
+                                    _3495 = 6.28318500518798828125 - _3607;
                                 }
                                 else
                                 {
-                                    _3372 = _3484;
+                                    _3495 = _3607;
                                 }
-                                _3368 = vec2(_3372 * 0.15915493667125701904296875, _3371);
+                                _3491 = vec2(_3495 * 0.15915493667125701904296875, _3494);
                                 break;
                             }
-                            if (_3376)
+                            if (_3499)
                             {
-                                _3368 = vec2((_3369.x * 0.14285714924335479736328125) + 0.5, 0.60000002384185791015625 - (_3369.z * 0.25));
+                                _3491 = vec2((_3492.x * 0.14285714924335479736328125) + 0.5, 0.60000002384185791015625 - (_3492.z * 0.25));
                                 break;
                             }
-                            _3368 = _3190;
+                            _3491 = _3313;
                             break;
                         } while(false);
-                        _3190 = _3368;
+                        _3313 = _3491;
                     }
                 }
             }
-            _3189 = _3190;
+            _3312 = _3313;
             break;
         }
-        if (_3229)
+        if (_3352)
         {
-            _3190 += _3194;
+            _3313 += _3317;
         }
-        if (_3220)
+        if (_3343)
         {
-            vec2 _3300 = _3190 - SceneMaterial_1.gUvParams.data[3].xy;
-            float _3301 = _3300.y;
-            float _3304 = _3300.x;
-            _3190 = vec2(((_3301 * _3191) + (_3192 * _3304)) + SceneMaterial_1.gUvParams.data[3].x, ((_3301 * _3192) - (_3191 * _3304)) + SceneMaterial_1.gUvParams.data[3].y);
+            vec2 _3423 = _3313 - SceneMaterial_1.gUvParams.data[3].xy;
+            float _3424 = _3423.y;
+            float _3427 = _3423.x;
+            _3313 = vec2(((_3424 * _3314) + (_3315 * _3427)) + SceneMaterial_1.gUvParams.data[3].x, ((_3424 * _3315) - (_3314 * _3427)) + SceneMaterial_1.gUvParams.data[3].y);
         }
-        bool _3320 = (SceneMaterial_1.gUvMode.w & 4) != 0;
-        if (_3320)
+        bool _3443 = (SceneMaterial_1.gUvMode.w & 4) != 0;
+        if (_3443)
         {
-            vec2 _3511;
+            vec2 _3634;
             do
             {
-                vec3 _3512 = inPos;
-                bool _3519 = _3253 == 3;
-                if (_3519)
+                vec3 _3635 = inPos;
+                bool _3642 = _3376 == 3;
+                if (_3642)
                 {
-                    _3512 = (((SceneObject_1.gEnvMatrix.data[0].xyz * inPos.x) + (SceneObject_1.gEnvMatrix.data[1].xyz * inPos.y)) + (SceneObject_1.gEnvMatrix.data[2].xyz * inPos.z)) + SceneObject_1.gEnvMatrix.data[3].xyz;
+                    _3635 = (((SceneObject_1.gEnvMatrix.data[0].xyz * inPos.x) + (SceneObject_1.gEnvMatrix.data[1].xyz * inPos.y)) + (SceneObject_1.gEnvMatrix.data[2].xyz * inPos.z)) + SceneObject_1.gEnvMatrix.data[3].xyz;
                 }
                 else
                 {
-                    vec3 _3525 = normalize(SceneObject_1.gEnvCamera.xyz - inPos);
-                    float _3530 = _3525.z;
-                    _3512 = vec3(-_3525.x, -_3525.y, _3530);
-                    if (abs(_3530) < 9.9999997473787516355514526367188e-06)
+                    vec3 _3648 = normalize(SceneObject_1.gEnvCamera.xyz - inPos);
+                    float _3653 = _3648.z;
+                    _3635 = vec3(-_3648.x, -_3648.y, _3653);
+                    if (abs(_3653) < 9.9999997473787516355514526367188e-06)
                     {
-                        vec3 _3897 = _3512;
-                        _3897.z = 9.9999997473787516355514526367188e-06;
-                        _3512 = _3897;
+                        vec3 _4032 = _3635;
+                        _4032.z = 9.9999997473787516355514526367188e-06;
+                        _3635 = _4032;
                     }
                     else
                     {
-                        if (_3512.z > 1.0)
+                        if (_3635.z > 1.0)
                         {
-                            vec3 _3895 = _3512;
-                            _3895.z = 1.0;
-                            _3512 = _3895;
+                            vec3 _4030 = _3635;
+                            _4030.z = 1.0;
+                            _3635 = _4030;
                         }
                         else
                         {
-                            if (_3512.z < (-1.0))
+                            if (_3635.z < (-1.0))
                             {
-                                vec3 _3893 = _3512;
-                                _3893.z = -1.0;
-                                _3512 = _3893;
+                                vec3 _4028 = _3635;
+                                _4028.z = -1.0;
+                                _3635 = _4028;
                             }
                         }
                     }
-                    vec3 _3552 = _3512;
-                    _3552.x = clamp(_3552.x, -1.0, 1.0);
-                    _3512 = _3552;
+                    vec3 _3675 = _3635;
+                    _3675.x = clamp(_3675.x, -1.0, 1.0);
+                    _3635 = _3675;
                 }
-                if (_3253 == 0)
+                if (_3376 == 0)
                 {
-                    if (_3512.z < 9.9999997473787516355514526367188e-06)
+                    if (_3635.z < 9.9999997473787516355514526367188e-06)
                     {
-                        vec3 _3901 = _3512;
-                        _3901.z = 9.9999997473787516355514526367188e-06;
-                        _3512 = _3901;
+                        vec3 _4036 = _3635;
+                        _4036.z = 9.9999997473787516355514526367188e-06;
+                        _3635 = _4036;
                     }
-                    float _3590 = abs(_3512.z);
-                    _3511 = vec2((((SceneMaterial_1.gUvParams.data[3].z * _3512.x) * 0.5) / _3590) + 0.5, (((SceneMaterial_1.gUvParams.data[3].w * _3512.y) * 0.5) / _3590) + 0.5);
+                    float _3713 = abs(_3635.z);
+                    _3634 = vec2((((SceneMaterial_1.gUvParams.data[3].z * _3635.x) * 0.5) / _3713) + 0.5, (((SceneMaterial_1.gUvParams.data[3].w * _3635.y) * 0.5) / _3713) + 0.5);
                     break;
                 }
-                bool _3607 = _3253 == 1;
-                bool _3513;
-                if (_3607)
+                bool _3730 = _3376 == 1;
+                bool _3636;
+                if (_3730)
                 {
-                    _3513 = true;
+                    _3636 = true;
                 }
                 else
                 {
-                    _3513 = _3253 == 2;
+                    _3636 = _3376 == 2;
                 }
-                if (_3513)
+                if (_3636)
                 {
-                    float _3514;
-                    if (_3607)
+                    float _3637;
+                    if (_3730)
                     {
-                        _3514 = acos(_3512.z) * 0.6366198062896728515625;
+                        _3637 = acos(_3635.z) * 0.6366198062896728515625;
                     }
                     else
                     {
-                        _3514 = 1.0 - (_3512.z * 0.5);
+                        _3637 = 1.0 - (_3635.z * 0.5);
                     }
-                    float _3627 = acos(_3512.x);
-                    float _3515;
-                    if (_3512.y < 0.0)
+                    float _3750 = acos(_3635.x);
+                    float _3638;
+                    if (_3635.y < 0.0)
                     {
-                        _3515 = 6.28318500518798828125 - _3627;
+                        _3638 = 6.28318500518798828125 - _3750;
                     }
                     else
                     {
-                        _3515 = _3627;
+                        _3638 = _3750;
                     }
-                    _3511 = vec2(_3515 * 0.15915493667125701904296875, _3514);
+                    _3634 = vec2(_3638 * 0.15915493667125701904296875, _3637);
                     break;
                 }
-                if (_3519)
+                if (_3642)
                 {
-                    _3511 = vec2((_3512.x * 0.14285714924335479736328125) + 0.5, 0.60000002384185791015625 - (_3512.z * 0.25));
+                    _3634 = vec2((_3635.x * 0.14285714924335479736328125) + 0.5, 0.60000002384185791015625 - (_3635.z * 0.25));
                     break;
                 }
-                _3511 = _3190;
+                _3634 = _3313;
                 break;
             } while(false);
-            _3190 = _3511;
+            _3313 = _3634;
         }
-        if (_3247)
+        if (_3370)
         {
-            float _3332 = sin(inPos.x * 2.51327419281005859375) + cos(inPos.y * 2.19911479949951171875);
-            float _3339 = cos((inPos.y + inPos.x) * 0.942477762699127197265625) + sin((inPos.x - inPos.y) * 1.256637096405029296875);
-            float _3195;
-            if (_3320)
+            float _3455 = sin(inPos.x * 2.51327419281005859375) + cos(inPos.y * 2.19911479949951171875);
+            float _3462 = cos((inPos.y + inPos.x) * 0.942477762699127197265625) + sin((inPos.x - inPos.y) * 1.256637096405029296875);
+            float _3318;
+            if (_3443)
             {
-                _3195 = 0.00124999997206032276153564453125;
+                _3318 = 0.00124999997206032276153564453125;
             }
             else
             {
-                _3195 = 0.00999999977648258209228515625;
+                _3318 = 0.00999999977648258209228515625;
             }
-            vec2 _3903 = _3190;
-            _3903.y = _3903.y + (((_3339 * _3192) - (_3332 * _3191)) * _3195);
-            _3903.x = _3903.x + (((_3332 * _3192) + (_3339 * _3191)) * _3195);
-            _3190 = _3903;
+            vec2 _4038 = _3313;
+            _4038.y = _4038.y + (((_3462 * _3315) - (_3455 * _3314)) * _3318);
+            _4038.x = _4038.x + (((_3455 * _3315) + (_3462 * _3314)) * _3318);
+            _3313 = _4038;
         }
-        _3189 = _3190;
+        _3312 = _3313;
         break;
     } while(false);
-    vec2 _3653;
+    vec2 _3776;
     if (3 < SceneObject_1.gObjectFlags.z)
     {
-        _3653 = _3189;
+        _3776 = _3312;
     }
     else
     {
-        _3653 = vec2(0.0);
+        _3776 = vec2(0.0);
     }
-    gl_Position = _3770;
-    vDiffuse = _3771;
-    vSpecular = _3772;
-    vUv0 = _3773;
-    vUv1 = _3774;
-    vUv2 = _3775;
-    vUv3 = _3653;
-    vFog = _3777;
+    gl_Position = _3893;
+    vDiffuse = _3894;
+    vSpecular = _3895;
+    vUv0 = _3896;
+    vUv1 = _3897;
+    vUv2 = _3898;
+    vUv3 = _3776;
+    vFog = _3900;
     gl_PointSize = 1.0;
 }
 

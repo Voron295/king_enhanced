@@ -145,6 +145,7 @@ struct SceneEnvironmentConstants {
     float fogRange[4];   // начало, конец
     int32 lightCount[4]; // [0]
     LightConstants lights[kSceneMaxLights];
+    float cabDimming[4]; // вид из кабины: доли затемнения собственного света и потолка освещённого
 };
 
 struct SceneMaterialConstants {

@@ -77,6 +77,7 @@ struct WindowState {
     int32 mQuality = 55;
     GameplayValues mGameplay;
     InterfaceValues mInterface;
+    LightingValues mLighting;
     // Ползунок двигают: значение уже действует, файл пишется по отпусканию
     bool mGameplayUnsaved  = false;
     bool mInterfaceUnsaved = false;
@@ -162,16 +163,17 @@ void InitState(WindowState& state, Place place, const DisplayLabels& labels) {
     if (!state.mMonitors.empty()) {
         FillModes(state, gDisplaySettings.frameSize, gDisplaySettings.width, gDisplaySettings.height);
     }
-    state.mWindowed        = gGraphicsDevice.IsWindowed();
-    state.mVsync           = gDisplaySettings.vsync;
-    state.mDeferred        = gGraphicsQuality.lighting == DisplaySettings::Lighting::Deferred;
-    state.mNoLod           = gDisplaySettings.noLod;
-    state.mShadowLevel     = GetShadowLevel();
-    state.mReflectionLevel = GetReflectionLevel();
-    state.mSsr             = gReflectionUserSettings.ssr;
-    state.mPaint           = gReflectionUserSettings.paint;
-    state.mGameplay        = GameplayValues::Current();
-    state.mInterface       = ReadInterfaceValues(gHudSettings);
+    state.mWindowed          = gGraphicsDevice.IsWindowed();
+    state.mVsync             = gDisplaySettings.vsync;
+    state.mDeferred          = gGraphicsQuality.lighting == DisplaySettings::Lighting::Deferred;
+    state.mNoLod             = gDisplaySettings.noLod;
+    state.mShadowLevel       = GetShadowLevel();
+    state.mReflectionLevel   = GetReflectionLevel();
+    state.mSsr               = gReflectionUserSettings.ssr;
+    state.mPaint             = gReflectionUserSettings.paint;
+    state.mGameplay          = GameplayValues::Current();
+    state.mInterface         = ReadInterfaceValues(gHudSettings);
+    state.mLighting.cabLight = gGraphicsQuality.cabLight;
     if (gMenuGraphics) {
         state.mDetail  = OriginalToPercent(gMenuGraphics->GetDetailLevel());
         state.mQuality = OriginalToPercent(gMenuGraphics->GetGraphicsQuality());
@@ -333,6 +335,12 @@ void DrawContents(float width) {
     if (ImGui::BeginTabBar("##tabs")) {
         if (ImGui::BeginTabItem(labels.mGraphicsTab)) {
             DrawGraphicsTab(width);
+            ImGui::EndTabItem();
+        }
+        if (ImGui::BeginTabItem(labels.mLightingTab)) {
+            if (DrawLightingOptions(labels, state.mLighting, width, DrawShadowText)) {
+                sPending.mSaveDisplay = true;
+            }
             ImGui::EndTabItem();
         }
         if (ImGui::BeginTabItem(labels.mGameplayTab)) {
@@ -502,6 +510,7 @@ void ApplyGraphicsSettingsChanges() {
         gDisplaySettings.vsync    = state.mVsync;
         gDisplaySettings.noLod    = state.mNoLod;
         gGraphicsQuality.lighting = state.mDeferred ? DisplaySettings::Lighting::Deferred : DisplaySettings::Lighting::Forward;
+        gGraphicsQuality.cabLight = state.mLighting.cabLight;
     }
     if (pending.mShadows) {
         ApplyShadowLevel(state.mShadowLevel);

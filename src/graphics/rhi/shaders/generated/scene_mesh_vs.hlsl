@@ -54,6 +54,7 @@ struct SLANG_ParameterGroup_SceneEnvironment_0
     float4 gFogRange_0;
     int4 gLightCount_0;
     Light_0  gLights_0[int(8)];
+    float4 gCabDimming_0;
 };
 
 cbuffer SceneEnvironment_0 : register(b1)
@@ -142,6 +143,10 @@ VSOut_0 WorldVertex_0(float3 pos_1, float3 normalIn_0, float4 diffuseIn_0, float
     {
         o_0.diffuse_1 = diffuseIn_0;
         o_0.specular_1 = specularIn_0;
+        if(SceneEnvironment_0.gCabDimming_0.x != 0.0)
+        {
+            o_0.diffuse_1.xyz = o_0.diffuse_1.xyz * (1.0 - SceneEnvironment_0.gCabDimming_0.x);
+        }
         return o_0;
     }
     float3 _S3 = float3(0.0, 0.0, 0.0);
@@ -165,14 +170,14 @@ VSOut_0 WorldVertex_0(float3 pos_1, float3 normalIn_0, float4 diffuseIn_0, float
     float3 ambient_1 = _S5;
     float3 diffuse_2 = _S3;
     float3 specular_2 = _S3;
-    float3 _S6 = matEmissive_0.xyz;
-    float3 _S7 = matAmbient_0.xyz;
-    float3 _S8 = matDiffuse_0.xyz;
-    float _S9 = matDiffuse_0.w;
-    bool _S10 = fade_0 >= int(0);
-    float3 _S11 = matSpecular_0.xyz;
-    float _S12 = float(fade_0);
-    float3 _S13 = viewPos_0.xyz;
+    float _S6 = matDiffuse_0.w;
+    bool _S7 = fade_0 >= int(0);
+    float3 _S8 = matEmissive_0.xyz;
+    float3 _S9 = matAmbient_0.xyz;
+    float3 _S10 = matDiffuse_0.xyz;
+    float3 _S11 = viewPos_0.xyz;
+    float3 _S12 = matSpecular_0.xyz;
+    float _S13 = float(fade_0);
     float3 _S14 = float3(0.0, 0.0, -1.0);
     for(;;)
     {
@@ -198,7 +203,7 @@ VSOut_0 WorldVertex_0(float3 pos_1, float3 normalIn_0, float4 diffuseIn_0, float
         }
         else
         {
-            float3 delta_0 = MulRow_0(float4(light_0.position_0.xyz, 1.0), unpackStorage_0(SceneView_0.gView_0)).xyz - _S13;
+            float3 delta_0 = MulRow_0(float4(light_0.position_0.xyz, 1.0), unpackStorage_0(SceneView_0.gView_0)).xyz - _S11;
             float dist_0 = max(length(delta_0), 9.99999997475242708e-07);
             float3 toLight_1 = delta_0 / dist_0;
             if(dist_0 > light_0.position_0.w)
@@ -255,9 +260,24 @@ VSOut_0 WorldVertex_0(float3 pos_1, float3 normalIn_0, float4 diffuseIn_0, float
         ambient_1 = ambient_2;
         diffuse_2 = diffuse_3;
     }
-    o_0.diffuse_1.xyz = saturate(_S6 + _S7 * ambient_1 + _S8 * diffuse_2);
-    o_0.diffuse_1[int(3)] = _S9;
-    if(_S10)
+    if(SceneEnvironment_0.gCabDimming_0.x == 0.0)
+    {
+        _S4 = SceneEnvironment_0.gCabDimming_0.y == 0.0;
+    }
+    else
+    {
+        _S4 = false;
+    }
+    if(_S4)
+    {
+        o_0.diffuse_1.xyz = saturate(_S8 + _S9 * ambient_1 + _S10 * diffuse_2);
+    }
+    else
+    {
+        o_0.diffuse_1.xyz = min(saturate((_S8 + _S9 * ambient_1) * (1.0 - SceneEnvironment_0.gCabDimming_0.x) + _S10 * diffuse_2), (float3)(1.0 - SceneEnvironment_0.gCabDimming_0.y));
+    }
+    o_0.diffuse_1[int(3)] = _S6;
+    if(_S7)
     {
         _S4 = SceneMaterial_0.gMatSources_0.x == int(0);
     }
@@ -267,7 +287,7 @@ VSOut_0 WorldVertex_0(float3 pos_1, float3 normalIn_0, float4 diffuseIn_0, float
     }
     if(_S4)
     {
-        float alpha_0 = SceneMaterial_0.gMatParams_0.z * _S12 * 0.00392156885936856;
+        float alpha_0 = SceneMaterial_0.gMatParams_0.z * _S13 * 0.00392156885936856;
         if(alpha_0 > 0.99000000953674316)
         {
             strength_0 = 1.0;
@@ -278,7 +298,7 @@ VSOut_0 WorldVertex_0(float3 pos_1, float3 normalIn_0, float4 diffuseIn_0, float
         }
         o_0.diffuse_1[int(3)] = strength_0;
     }
-    o_0.specular_1 = float4(saturate(_S11 * specular_2), 0.0);
+    o_0.specular_1 = float4(saturate(_S12 * specular_2), 0.0);
     return o_0;
 }
 

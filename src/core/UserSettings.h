@@ -14,6 +14,8 @@
 // Качество картинки: группа graphics.quality
 struct GraphicsQualitySettings : config::Section<GraphicsQualitySettings, config::Scope::User> {
     CONFIG_FIELD(DisplaySettings::Lighting, lighting, DisplaySettings::Lighting::Deferred, {.label = "Освещение", .tooltip = "deferred - улучшенная графика, forward - классическая картинка. Действует со следующего запуска; на GLES всегда forward", .names = DisplaySettings::kLightingNames})
+    // Кабина темнее мира за стеклом; false - свет кабины оригинала
+    CONFIG_FIELD(bool, cabLight, true, {.label = "Свет кабины", .tooltip = "Кабина освещена слабее мира за стеклом. Выключено - кабина светится, как в оригинале"})
 };
 
 // Графика: группа graphics

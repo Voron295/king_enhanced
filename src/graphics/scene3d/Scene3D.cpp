@@ -490,6 +490,15 @@ void Scene3D::SetLights(const rhi::LightConstants* lights, uint32 count) {
     }
 }
 
+void Scene3D::SetCabDimming(float own, float ceiling) {
+    const rhi::SceneEnvironmentConstants& current = mEnvironment.mCurrent;
+    if (current.cabDimming[0] != own || current.cabDimming[1] != ceiling) {
+        rhi::SceneEnvironmentConstants& edit = Edit(mEnvironment, rhi::kSceneBlockEnvironment);
+        edit.cabDimming[0]                   = own;
+        edit.cabDimming[1]                   = ceiling;
+    }
+}
+
 void Scene3D::SetViewport(const Rect* viewport) {
     mViewportSet = viewport != nullptr;
     if (viewport) {
