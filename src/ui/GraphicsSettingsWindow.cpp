@@ -175,6 +175,7 @@ void InitState(WindowState& state, Place place, const DisplayLabels& labels) {
     state.mInterface              = ReadInterfaceValues(gHudSettings);
     state.mLighting.cabLight      = gGraphicsQuality.cabLight;
     state.mLighting.dashBacklight = gGraphicsQuality.dashBacklight;
+    state.mLighting.cabWorldLight = gGraphicsQuality.cabWorldLight;
     if (gMenuGraphics) {
         state.mDetail  = OriginalToPercent(gMenuGraphics->GetDetailLevel());
         state.mQuality = OriginalToPercent(gMenuGraphics->GetGraphicsQuality());
@@ -339,7 +340,7 @@ void DrawContents(float width) {
             ImGui::EndTabItem();
         }
         if (ImGui::BeginTabItem(labels.mLightingTab)) {
-            if (DrawLightingOptions(labels, state.mLighting, width, DrawShadowText)) {
+            if (DrawLightingOptions(labels, state.mLighting, gFrameRenderer.IsDeferredLighting(), width, DrawShadowText)) {
                 sPending.mSaveDisplay = true;
             }
             ImGui::EndTabItem();
@@ -513,6 +514,7 @@ void ApplyGraphicsSettingsChanges() {
         gGraphicsQuality.lighting      = state.mDeferred ? DisplaySettings::Lighting::Deferred : DisplaySettings::Lighting::Forward;
         gGraphicsQuality.cabLight      = state.mLighting.cabLight;
         gGraphicsQuality.dashBacklight = state.mLighting.dashBacklight;
+        gGraphicsQuality.cabWorldLight = state.mLighting.cabWorldLight;
     }
     if (pending.mShadows) {
         ApplyShadowLevel(state.mShadowLevel);

@@ -312,6 +312,11 @@ struct Scene3D::SavedState {
     rhi::SceneViewConstants mView {};
     rhi::SceneEnvironmentConstants mEnvironment {};
     DeferredPhase mPhase {};
+    // Источники света своей сцены и несомые: вид внутри сохранения их заменяет, а публикация собирает окружение из них
+    rhi::LightConstants mOwnLights[rhi::kSceneMaxLights] {};
+    rhi::LightConstants mCarriedLights[rhi::kSceneMaxLights] {};
+    uint32 mOwnLightCount     = 0;
+    uint32 mCarriedLightCount = 0;
 };
 
 Scene3D::~Scene3D() = default;
@@ -330,7 +335,11 @@ void Scene3D::SaveState() {
     mSaved->mView        = mView.mCurrent;
     mSaved->mEnvironment = mEnvironment.mCurrent;
     mSaved->mPhase       = mDeferredPhase;
-    mDeferredPhase       = DeferredPhase::Off;
+    std::copy_n(mOwnLights, rhi::kSceneMaxLights, mSaved->mOwnLights);
+    std::copy_n(mCarriedLights, rhi::kSceneMaxLights, mSaved->mCarriedLights);
+    mSaved->mOwnLightCount     = mOwnLightCount;
+    mSaved->mCarriedLightCount = mCarriedLightCount;
+    mDeferredPhase             = DeferredPhase::Off;
 }
 
 void Scene3D::RestoreSavedState() {
@@ -340,6 +349,10 @@ void Scene3D::RestoreSavedState() {
     FlushBatch();
     RestoreState(mSaved->mState, mSaved->mView, mSaved->mEnvironment);
     mDeferredPhase = mSaved->mPhase;
+    std::copy_n(mSaved->mOwnLights, rhi::kSceneMaxLights, mOwnLights);
+    std::copy_n(mSaved->mCarriedLights, rhi::kSceneMaxLights, mCarriedLights);
+    mOwnLightCount     = mSaved->mOwnLightCount;
+    mCarriedLightCount = mSaved->mCarriedLightCount;
     mSaved.reset();
 }
 
@@ -481,8 +494,24 @@ void Scene3D::SetFogRange(float start, float end) {
 
 void Scene3D::SetLights(const rhi::LightConstants* lights, uint32 count) {
     assert(count <= rhi::kSceneMaxLights);
+    std::copy_n(lights, count, mOwnLights);
+    mOwnLightCount = count;
+    PublishLights();
+}
+
+void Scene3D::SetCarriedLights(const rhi::LightConstants* lights, uint32 count) {
+    assert(count <= rhi::kSceneMaxLights);
+    std::copy_n(lights, count, mCarriedLights);
+    mCarriedLightCount = count;
+    PublishLights();
+}
+
+void Scene3D::PublishLights() {
     rhi::LightConstants all[rhi::kSceneMaxLights] {};
-    memcpy(all, lights, count * sizeof(rhi::LightConstants));
+    memcpy(all, mOwnLights, mOwnLightCount * sizeof(rhi::LightConstants));
+    const uint32 carried = std::min(mCarriedLightCount, rhi::kSceneMaxLights - mOwnLightCount);
+    memcpy(all + mOwnLightCount, mCarriedLights, carried * sizeof(rhi::LightConstants));
+    const uint32 count                            = mOwnLightCount + carried;
     const rhi::SceneEnvironmentConstants& current = mEnvironment.mCurrent;
     if (current.lightCount[0] != static_cast<int32>(count) || memcmp(current.lights, all, sizeof(all)) != 0) {
         rhi::SceneEnvironmentConstants& edit = Edit(mEnvironment, rhi::kSceneBlockEnvironment);
@@ -491,12 +520,14 @@ void Scene3D::SetLights(const rhi::LightConstants* lights, uint32 count) {
     }
 }
 
-void Scene3D::SetCabDimming(float own, float ceiling) {
+void Scene3D::SetCabDimming(float own, float ceiling, bool cabView) {
     const rhi::SceneEnvironmentConstants& current = mEnvironment.mCurrent;
-    if (current.cabDimming[0] != own || current.cabDimming[1] != ceiling) {
+    const float view                              = cabView ? 1.0f : 0.0f;
+    if (current.cabDimming[0] != own || current.cabDimming[1] != ceiling || current.cabDimming[2] != view) {
         rhi::SceneEnvironmentConstants& edit = Edit(mEnvironment, rhi::kSceneBlockEnvironment);
         edit.cabDimming[0]                   = own;
         edit.cabDimming[1]                   = ceiling;
+        edit.cabDimming[2]                   = view;
     }
 }
 

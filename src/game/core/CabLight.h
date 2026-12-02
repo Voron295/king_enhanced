@@ -24,7 +24,7 @@ public:
     float GetSunLight() const { return mSunLight; }
 
 private:
-    // Свет мира: фоновый свет погоды и половина солнца, яркость 0..1
+    // Свет мира: фоновый свет погоды и доля sunWorldShare солнца, яркость 0..1
     static float GetWorldLight(float held);
     // Видно ли солнце из кабины: один отрезок из kShadeRays за кадр, доля открытых
     float TraceSun(const Viewer& viewer);

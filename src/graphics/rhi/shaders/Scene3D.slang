@@ -11,6 +11,7 @@ struct Light {
     float4 position;
     float4 direction;
     float4 attenuation;
+    // Косинусы половин углов конуса; z - 1, если позиция и направление в осях вида
     float4 spot;
 };
 
@@ -27,7 +28,8 @@ cbuffer SceneEnvironment : register(b1) {
     int4 gLightCount;
     Light gLights[8];
     // Вид из кабины, вне его нули. x - на какую долю темнее собственный свет кабины (цвет
-    // вершин, эмиссия и фоновый свет), y - на какую долю ниже 1 потолок освещённого цвета
+    // вершин, эмиссия и фоновый свет), y - на какую долю ниже 1 потолок освещённого цвета,
+    // z - 1 в виде из кабины со светом мира (блик не выше потолка при любых x и y)
     float4 gCabDimming;
     // Подсветка приборов в виде из кабины: rgb - оттенок лампы, w - сила (0 - подсветки нет);
     // x параметров - сила свечения поля циферблата, y - усиление цвета печати, z - усиление стрелок
@@ -128,17 +130,21 @@ VSOut WorldVertex(float3 pos, float3 normalIn, float4 diffuseIn, float4 specular
         }
         Light light = gLights[k];
         int type    = (int)light.attenuation.w;
+        // Источник мира в виде из кабины уже в осях вида
+        bool inView = light.spot.z != 0.0;
+        float3 lightDir = inView ? light.direction.xyz : MulRow(float4(light.direction.xyz, 0.0), gView).xyz;
         float3 toLight;
         float strength = 1.0;
         if (type == 3) {
-            toLight = -normalize(MulRow(float4(light.direction.xyz, 0.0), gView).xyz);
+            toLight = -normalize(lightDir);
         } else {
-            float3 delta = MulRow(float4(light.position.xyz, 1.0), gView).xyz - viewPos.xyz;
+            float3 lightPos = inView ? light.position.xyz : MulRow(float4(light.position.xyz, 1.0), gView).xyz;
+            float3 delta    = lightPos - viewPos.xyz;
             float dist   = max(length(delta), 0.000001);
             toLight      = delta / dist;
             strength     = dist > light.position.w ? 0.0 : 1.0 / max(light.attenuation.x + light.attenuation.y * dist + light.attenuation.z * dist * dist, 0.000001);
             if (type == 2) {
-                float3 axis = normalize(MulRow(float4(light.direction.xyz, 0.0), gView).xyz);
+                float3 axis = normalize(lightDir);
                 float rho   = dot(-toLight, axis);
                 if (rho <= light.spot.y) {
                     strength = 0.0;
@@ -168,7 +174,12 @@ VSOut WorldVertex(float3 pos, float3 normalIn, float4 diffuseIn, float4 specular
         float alpha = gMatParams.z * float(fade) * 0.0039215689;
         o.diffuse.a = alpha > 0.99 ? 1.0 : alpha;
     }
-    o.specular    = float4(saturate(matSpecular.rgb * specular), 0.0);
+    float3 gloss = saturate(matSpecular.rgb * specular);
+    if (gCabDimming.z != 0.0 || gCabDimming.x != 0.0 || gCabDimming.y != 0.0) {
+        // Блик в кабине не выше потолка: фара чужой машины не даёт белого пятна на капоте
+        gloss = min(gloss, max(float3(1.0, 1.0, 1.0) - gCabDimming.y - o.diffuse.rgb, 0.0));
+    }
+    o.specular = float4(gloss, 0.0);
     return o;
 }
 

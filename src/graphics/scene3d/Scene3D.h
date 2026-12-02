@@ -239,9 +239,15 @@ public:
     void SetFogRange(float start, float end);
     // Источники света шейдера, не больше rhi::kSceneMaxLights
     void SetLights(const rhi::LightConstants* lights, uint32 count);
+    // Источники мира в осях вида (spot[2] = 1), которые идут после собственных источников
+    // в свободные места; вне вида из кабины - пусто. Оси вида - оси глаза: вид из кабины (глаз в начале координат,
+    // поворот головы в матрице) и главный вид - одна камера, поэтому координаты источников в них совпадают
+    // (шейдер источники с spot[2] = 1 на матрицу вида не умножает)
+    void SetCarriedLights(const rhi::LightConstants* lights, uint32 count);
     // Затемнение вида из кабины: доля собственного света кабины (цвет вершин, эмиссия, фоновый
-    // свет) и доля потолка освещённого цвета; 0, 0 - как в оригинале
-    void SetCabDimming(float own, float ceiling);
+    // свет) и доля потолка освещённого цвета; cabView - вид из кабины со светом мира: блик не выше потолка даже без
+    // затемнения (0, 0, false - как в оригинале)
+    void SetCabDimming(float own, float ceiling, bool cabView);
     // Подсветка приборов вида из кабины: tint - оттенок и сила (w = 0 - подсветки нет), params - слабое
     // ровное свечение поля циферблата (x), усиление печати (y) и усиление стрелок (z); w - добивка до float4
     void SetBacklight(const float (&tint)[4], const float (&params)[4]);
@@ -318,6 +324,9 @@ public:
     void RestoreSavedState();
 
 private:
+    // Собственные источники, за ними источники мира - в блок окружения
+    void PublishLights();
+
     template <typename T>
     struct BlockState {
         T mCurrent {};
@@ -449,6 +458,11 @@ private:
     rhi::ConstantStream mConstants;
     BlockState<rhi::SceneViewConstants> mView;
     BlockState<rhi::SceneEnvironmentConstants> mEnvironment;
+    // Собственные источники (SetLights) и источники мира (SetCarriedLights)
+    rhi::LightConstants mOwnLights[rhi::kSceneMaxLights] {};
+    uint32 mOwnLightCount {};
+    rhi::LightConstants mCarriedLights[rhi::kSceneMaxLights] {};
+    uint32 mCarriedLightCount {};
     BlockState<rhi::SceneMaterialConstants> mMaterial;
     BlockState<rhi::SceneObjectConstants> mObject;
     BlockState<rhi::SceneFrameConstants> mFrame;

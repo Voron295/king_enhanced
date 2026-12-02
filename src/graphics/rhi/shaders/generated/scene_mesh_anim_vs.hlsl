@@ -172,6 +172,7 @@ VSOut_0 WorldVertex_0(float3 pos_1, float3 normalIn_0, float4 diffuseIn_0, float
     }
     bool _S4;
     float strength_0;
+    float3 gloss_0;
     float4 matDiffuse_0 = MaterialColor_0(SceneMaterial_0.gMatSources_0.x, SceneMaterial_0.gMatDiffuse_0, diffuseIn_0, specularIn_0);
     float4 matAmbient_0 = MaterialColor_0(SceneMaterial_0.gMatSources_0.y, SceneMaterial_0.gMatAmbient_0, diffuseIn_0, specularIn_0);
     float4 matEmissive_0 = MaterialColor_0(SceneMaterial_0.gMatSources_0.z, SceneMaterial_0.gMatEmissive_0, diffuseIn_0, specularIn_0);
@@ -186,10 +187,12 @@ VSOut_0 WorldVertex_0(float3 pos_1, float3 normalIn_0, float4 diffuseIn_0, float
     float3 _S8 = matEmissive_0.xyz;
     float3 _S9 = matAmbient_0.xyz;
     float3 _S10 = matDiffuse_0.xyz;
-    float3 _S11 = viewPos_0.xyz;
-    float3 _S12 = matSpecular_0.xyz;
-    float _S13 = float(fade_0);
+    float3 _S11 = matSpecular_0.xyz;
+    float _S12 = float(fade_0);
+    float3 _S13 = viewPos_0.xyz;
     float3 _S14 = float3(0.0, 0.0, -1.0);
+    float3 _S15 = float3(1.0, 1.0, 1.0);
+    float3 _S16 = (float3)0.0;
     for(;;)
     {
         if(k_0 < int(8))
@@ -205,16 +208,33 @@ VSOut_0 WorldVertex_0(float3 pos_1, float3 normalIn_0, float4 diffuseIn_0, float
         }
         Light_0 light_0 = SceneEnvironment_0.gLights_0[k_0];
         int type_0 = int(SceneEnvironment_0.gLights_0[k_0].attenuation_0.w);
+        bool inView_0 = SceneEnvironment_0.gLights_0[k_0].spot_0.z != 0.0;
+        if(inView_0)
+        {
+            gloss_0 = light_0.direction_0.xyz;
+        }
+        else
+        {
+            gloss_0 = MulRow_0(float4(light_0.direction_0.xyz, 0.0), unpackStorage_0(SceneView_0.gView_0)).xyz;
+        }
         float3 toLight_0;
         float strength_1;
         if(type_0 == int(3))
         {
-            toLight_0 = - normalize(MulRow_0(float4(light_0.direction_0.xyz, 0.0), unpackStorage_0(SceneView_0.gView_0)).xyz);
+            toLight_0 = - normalize(gloss_0);
             strength_1 = 1.0;
         }
         else
         {
-            float3 delta_0 = MulRow_0(float4(light_0.position_0.xyz, 1.0), unpackStorage_0(SceneView_0.gView_0)).xyz - _S11;
+            if(inView_0)
+            {
+                toLight_0 = light_0.position_0.xyz;
+            }
+            else
+            {
+                toLight_0 = MulRow_0(float4(light_0.position_0.xyz, 1.0), unpackStorage_0(SceneView_0.gView_0)).xyz;
+            }
+            float3 delta_0 = toLight_0 - _S13;
             float dist_0 = max(length(delta_0), 9.99999997475242708e-07);
             float3 toLight_1 = delta_0 / dist_0;
             if(dist_0 > light_0.position_0.w)
@@ -227,18 +247,18 @@ VSOut_0 WorldVertex_0(float3 pos_1, float3 normalIn_0, float4 diffuseIn_0, float
             }
             if(type_0 == int(2))
             {
-                float rho_0 = dot(- toLight_1, normalize(MulRow_0(float4(light_0.direction_0.xyz, 0.0), unpackStorage_0(SceneView_0.gView_0)).xyz));
-                float _S15 = light_0.spot_0.y;
-                if(rho_0 <= _S15)
+                float rho_0 = dot(- toLight_1, normalize(gloss_0));
+                float _S17 = light_0.spot_0.y;
+                if(rho_0 <= _S17)
                 {
                     strength_1 = 0.0;
                 }
                 else
                 {
-                    float _S16 = light_0.spot_0.x;
-                    if(rho_0 < _S16)
+                    float _S18 = light_0.spot_0.x;
+                    if(rho_0 < _S18)
                     {
-                        strength_1 = strength_0 * pow(max((rho_0 - _S15) / max(_S16 - _S15, 9.99999997475242708e-07), 0.0), light_0.direction_0.w);
+                        strength_1 = strength_0 * pow(max((rho_0 - _S17) / max(_S18 - _S17, 9.99999997475242708e-07), 0.0), light_0.direction_0.w);
                     }
                     else
                     {
@@ -298,7 +318,7 @@ VSOut_0 WorldVertex_0(float3 pos_1, float3 normalIn_0, float4 diffuseIn_0, float
     }
     if(_S4)
     {
-        float alpha_0 = SceneMaterial_0.gMatParams_0.z * _S13 * 0.00392156885936856;
+        float alpha_0 = SceneMaterial_0.gMatParams_0.z * _S12 * 0.00392156885936856;
         if(alpha_0 > 0.99000000953674316)
         {
             strength_0 = 1.0;
@@ -309,24 +329,49 @@ VSOut_0 WorldVertex_0(float3 pos_1, float3 normalIn_0, float4 diffuseIn_0, float
         }
         o_0.diffuse_1[int(3)] = strength_0;
     }
-    o_0.specular_1 = float4(saturate(_S12 * specular_2), 0.0);
+    float3 gloss_1 = saturate(_S11 * specular_2);
+    if(SceneEnvironment_0.gCabDimming_0.z != 0.0)
+    {
+        _S4 = true;
+    }
+    else
+    {
+        _S4 = SceneEnvironment_0.gCabDimming_0.x != 0.0;
+    }
+    if(_S4)
+    {
+        _S4 = true;
+    }
+    else
+    {
+        _S4 = SceneEnvironment_0.gCabDimming_0.y != 0.0;
+    }
+    if(_S4)
+    {
+        gloss_0 = min(gloss_1, max(_S15 - SceneEnvironment_0.gCabDimming_0.y - o_0.diffuse_1.xyz, _S16));
+    }
+    else
+    {
+        gloss_0 = gloss_1;
+    }
+    o_0.specular_1 = float4(gloss_0, 0.0);
     return o_0;
 }
 
 float2 EnvironmentUv_0(float2 uv_0, float3 pos_2, int type_1, float4 params_0, float minZ_0, float minZValue_0)
 {
     float3 p_1 = pos_2;
-    bool _S17 = type_1 == int(3);
-    if(_S17)
+    bool _S19 = type_1 == int(3);
+    if(_S19)
     {
         p_1 = pos_2.x * SceneObject_0.gEnvMatrix_0[int(0)].xyz + pos_2.y * SceneObject_0.gEnvMatrix_0[int(1)].xyz + pos_2.z * SceneObject_0.gEnvMatrix_0[int(2)].xyz + SceneObject_0.gEnvMatrix_0[int(3)].xyz;
     }
     else
     {
         float3 n_0 = normalize(SceneObject_0.gEnvCamera_0.xyz - pos_2);
-        float _S18 = n_0.z;
-        p_1 = float3(- n_0.x, - n_0.y, _S18);
-        if(abs(_S18) < minZ_0)
+        float _S20 = n_0.z;
+        p_1 = float3(- n_0.x, - n_0.y, _S20);
+        if(abs(_S20) < minZ_0)
         {
             p_1[int(2)] = minZValue_0;
         }
@@ -355,20 +400,20 @@ float2 EnvironmentUv_0(float2 uv_0, float3 pos_2, int type_1, float4 params_0, f
         float depth_0 = abs(p_1.z);
         return float2(params_0.z * p_1.x * 0.5 / depth_0 + 0.5, params_0.w * p_1.y * 0.5 / depth_0 + 0.5);
     }
-    bool _S19 = type_1 == int(1);
-    bool _S20;
-    if(_S19)
+    bool _S21 = type_1 == int(1);
+    bool _S22;
+    if(_S21)
     {
-        _S20 = true;
+        _S22 = true;
     }
     else
     {
-        _S20 = type_1 == int(2);
+        _S22 = type_1 == int(2);
     }
-    if(_S20)
+    if(_S22)
     {
         float v_1;
-        if(_S19)
+        if(_S21)
         {
             v_1 = acos(p_1.z) * 0.63661980628967285;
         }
@@ -388,7 +433,7 @@ float2 EnvironmentUv_0(float2 uv_0, float3 pos_2, int type_1, float4 params_0, f
         }
         return float2(t_1 * 0.15915493667125702, v_1);
     }
-    if(_S17)
+    if(_S19)
     {
         return float2(p_1.x * 0.1428571492433548 + 0.5, 0.60000002384185791 - p_1.z * 0.25);
     }
@@ -397,118 +442,118 @@ float2 EnvironmentUv_0(float2 uv_0, float3 pos_2, int type_1, float4 params_0, f
 
 float2 AnimateUv_0(float2 uv_1, int index_0, float3 pos_3)
 {
-    float2 _S21 = uv_1;
+    float2 _S23 = uv_1;
     int mode_0 = SceneMaterial_0.gUvMode_0[index_0];
     if(SceneMaterial_0.gUvMode_0[index_0] == int(0))
     {
-        return _S21;
+        return _S23;
     }
     float4 move_0 = SceneMaterial_0.gUvMove_0[index_0];
     float4 params_1 = SceneMaterial_0.gUvParams_0[index_0];
     float t_2 = SceneFrame_0.gFrameTime_0.x;
     bool face_0 = (mode_0 & int(16)) != int(0);
-    float2 _S22 = float2(0.0, 0.0);
-    bool _S23 = (mode_0 & int(2)) != int(0);
+    float2 _S24 = float2(0.0, 0.0);
+    bool _S25 = (mode_0 & int(2)) != int(0);
     float rotSin_0;
     float rotCos_0;
-    if(_S23)
+    if(_S25)
     {
-        float _S24 = move_0.z * t_2;
-        float _S25 = cos(_S24);
-        rotSin_0 = sin(_S24);
-        rotCos_0 = _S25;
+        float _S26 = move_0.z * t_2;
+        float _S27 = cos(_S26);
+        rotSin_0 = sin(_S26);
+        rotCos_0 = _S27;
     }
     else
     {
         rotSin_0 = 0.0;
         rotCos_0 = 1.0;
     }
-    bool _S26 = (mode_0 & int(1)) != int(0);
-    bool _S27;
-    if(_S26)
+    bool _S28 = (mode_0 & int(1)) != int(0);
+    bool _S29;
+    if(_S28)
     {
         if(face_0)
         {
-            _S27 = _S23;
+            _S29 = _S25;
         }
         else
         {
-            _S27 = false;
+            _S29 = false;
         }
-        _S27 = !_S27;
+        _S29 = !_S29;
     }
     else
     {
-        _S27 = false;
+        _S29 = false;
     }
     float2 shift_0;
-    if(_S27)
+    if(_S29)
     {
         float2 s_0 = move_0.xy * t_2;
         shift_0 = s_0 - trunc(s_0);
     }
     else
     {
-        shift_0 = _S22;
+        shift_0 = _S24;
     }
-    bool _S28 = (mode_0 & int(8)) != int(0);
-    if(_S28)
+    bool _S30 = (mode_0 & int(8)) != int(0);
+    if(_S30)
     {
-        float _S29 = t_2 * 4.5;
-        float _S30 = cos(_S29);
-        rotSin_0 = sin(_S29);
-        rotCos_0 = _S30;
+        float _S31 = t_2 * 4.5;
+        float _S32 = cos(_S31);
+        rotSin_0 = sin(_S31);
+        rotCos_0 = _S32;
     }
     int envType_0 = mode_0 >> int(8);
     if(face_0)
     {
-        if(_S26)
+        if(_S28)
         {
-            _S21 = _S21 + shift_0;
+            _S23 = _S23 + shift_0;
         }
         else
         {
-            if(_S23)
+            if(_S25)
             {
-                float2 d_0 = _S21 - params_1.xy;
-                float _S31 = d_0.y;
-                float _S32 = d_0.x;
-                _S21 = float2(_S31 * rotSin_0 + rotCos_0 * _S32 + params_1.x, _S31 * rotCos_0 - rotSin_0 * _S32 + params_1.y);
+                float2 d_0 = _S23 - params_1.xy;
+                float _S33 = d_0.y;
+                float _S34 = d_0.x;
+                _S23 = float2(_S33 * rotSin_0 + rotCos_0 * _S34 + params_1.x, _S33 * rotCos_0 - rotSin_0 * _S34 + params_1.y);
             }
             else
             {
                 if((mode_0 & int(4)) != int(0))
                 {
-                    _S21 = EnvironmentUv_0(_S21, pos_3, envType_0, params_1, 0.00100000004749745, 0.00100000004749745);
+                    _S23 = EnvironmentUv_0(_S23, pos_3, envType_0, params_1, 0.00100000004749745, 0.00100000004749745);
                 }
             }
         }
-        return _S21;
-    }
-    if(_S26)
-    {
-        _S21 = _S21 + shift_0;
-    }
-    if(_S23)
-    {
-        float2 d_1 = _S21 - params_1.xy;
-        float _S33 = d_1.y;
-        float _S34 = d_1.x;
-        _S21 = float2(_S33 * rotSin_0 + rotCos_0 * _S34 + params_1.x, _S33 * rotCos_0 - rotSin_0 * _S34 + params_1.y);
-    }
-    bool _S35 = (mode_0 & int(4)) != int(0);
-    if(_S35)
-    {
-        _S21 = EnvironmentUv_0(_S21, pos_3, envType_0, params_1, 0.00000999999974738, 0.00000999999974738);
+        return _S23;
     }
     if(_S28)
     {
-        float _S36 = pos_3.x;
-        float _S37 = pos_3.y;
-        float a_0 = sin(_S36 * 2.51327419281005859) + cos(_S37 * 2.19911479949951172);
-        float b_0 = cos((_S37 + _S36) * 0.9424777626991272) + sin((_S36 - _S37) * 1.2566370964050293);
+        _S23 = _S23 + shift_0;
+    }
+    if(_S25)
+    {
+        float2 d_1 = _S23 - params_1.xy;
+        float _S35 = d_1.y;
+        float _S36 = d_1.x;
+        _S23 = float2(_S35 * rotSin_0 + rotCos_0 * _S36 + params_1.x, _S35 * rotCos_0 - rotSin_0 * _S36 + params_1.y);
+    }
+    bool _S37 = (mode_0 & int(4)) != int(0);
+    if(_S37)
+    {
+        _S23 = EnvironmentUv_0(_S23, pos_3, envType_0, params_1, 0.00000999999974738, 0.00000999999974738);
+    }
+    if(_S30)
+    {
+        float _S38 = pos_3.x;
+        float _S39 = pos_3.y;
+        float a_0 = sin(_S38 * 2.51327419281005859) + cos(_S39 * 2.19911479949951172);
+        float b_0 = cos((_S39 + _S38) * 0.9424777626991272) + sin((_S38 - _S39) * 1.2566370964050293);
         float k_1;
-        if(_S35)
+        if(_S37)
         {
             k_1 = 0.00124999997206032;
         }
@@ -516,24 +561,24 @@ float2 AnimateUv_0(float2 uv_1, int index_0, float3 pos_3)
         {
             k_1 = 0.00999999977648258;
         }
-        _S21[int(1)] = _S21[int(1)] + (b_0 * rotCos_0 - a_0 * rotSin_0) * k_1;
-        _S21[int(0)] = _S21[int(0)] + (a_0 * rotCos_0 + b_0 * rotSin_0) * k_1;
+        _S23[int(1)] = _S23[int(1)] + (b_0 * rotCos_0 - a_0 * rotSin_0) * k_1;
+        _S23[int(0)] = _S23[int(0)] + (a_0 * rotCos_0 + b_0 * rotSin_0) * k_1;
     }
-    return _S21;
+    return _S23;
 }
 
 float2 VisibleUv_0(float2 uv_2, int index_1)
 {
-    float2 _S38;
+    float2 _S40;
     if(index_1 < SceneObject_0.gObjectFlags_0.z)
     {
-        _S38 = uv_2;
+        _S40 = uv_2;
     }
     else
     {
-        _S38 = float2(0.0, 0.0);
+        _S40 = float2(0.0, 0.0);
     }
-    return _S38;
+    return _S40;
 }
 
 void SetMeshUvs_0(inout VSOut_0 o_1, float3 pos_4, float2 uv0_1, float2 uv1_1, float2 uv2_1, float2 uv3_1)

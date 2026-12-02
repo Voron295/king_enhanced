@@ -15,12 +15,15 @@ inline constexpr float kDefaultNightShare = 0.6f;
 // подсветки приборов (backlight*) лежат в том же файле
 struct CabLightSettings : config::Section<CabLightSettings> {
     CONFIG_FIELD(float, dayShare, 0.8f, {.min = 0.0, .max = 1.0, .label = "Свет днём", .tooltip = "Доля собственного света кабины днём в ясную погоду", .format = "%.2f"})
-    // Ночью собственный свет кабины - доля nightShare дневного. Свет мира - фоновый свет погоды
-    // и половина солнца (яркость, 0..1): ночь ниже nightWorldLight, день выше dayWorldLight,
-    // между ними доля растёт линейно
+    // Ночью собственный свет кабины - доля nightShare дневного
     CONFIG_FIELD(float, nightShare, kDefaultNightShare, {.min = 0.0, .max = 1.0, .label = "Свет ночью", .tooltip = "Доля собственного света кабины глубокой ночью от дневной; 1 - ночью как днём", .format = "%.2f"})
-    CONFIG_FIELD(float, nightWorldLight, 0.21f, {.min = 0.0, .max = 2.0, .label = "Свет мира ночью", .tooltip = "Свет мира (фоновый свет погоды и половина солнца), при котором и ниже которого в кабине ночь", .format = "%.2f"})
+    // Свет мира - фоновый свет погоды и доля sunWorldShare яркости солнца (0..1): ночь ниже nightWorldLight, день выше dayWorldLight,
+    // между ними доля растёт линейно
+    CONFIG_FIELD(float, nightWorldLight, 0.21f, {.min = 0.0, .max = 2.0, .label = "Свет мира ночью", .tooltip = "Свет мира (фоновый свет погоды и доля солнца sunWorldShare), при котором и ниже которого в кабине ночь", .format = "%.2f"})
     CONFIG_FIELD(float, dayWorldLight, 0.65f, {.min = 0.0, .max = 2.0, .label = "Свет мира днём", .tooltip = "Свет мира, при котором и выше которого в кабине день", .format = "%.2f"})
+    // Доля яркости лампы солнца в свете мира; яркость лампы солнца, при которой солнце полное (полдень ясного дня - около 0.99)
+    CONFIG_FIELD(float, sunWorldShare, 0.5f, {.min = 0.0, .max = 1.0, .label = "Солнце в свете мира", .tooltip = "Какая доля яркости лампы солнца входит в свет мира, по которому кабина определяет ночь и день"})
+    CONFIG_FIELD(float, fullSun, 0.6f, {.min = 0.05, .max = 2.0, .label = "Полное солнце", .tooltip = "Яркость лампы солнца, при которой солнце считается полным и полностью гасится в тени"})
     // Непогода (0 - ясно, 1 - гроза) гасит собственный свет кабины на эту долю
     CONFIG_FIELD(float, stormDimming, 0.45f, {.min = 0.0, .max = 1.0, .label = "Затемнение в грозу", .tooltip = "На какую долю темнее кабина в грозу; в пасмурную погоду - пропорционально непогоде", .format = "%.2f"})
     CONFIG_FIELD(float, weatherTime, 1.0f, {.min = 0.0, .max = 10.0, .label = "Сглаживание погоды, с", .tooltip = "Постоянная времени, за которую кабина следует за непогодой", .format = "%.2f"})
@@ -29,6 +32,12 @@ struct CabLightSettings : config::Section<CabLightSettings> {
     CONFIG_FIELD(float, shadeDimming, 0.35f, {.min = 0.0, .max = 1.0, .label = "Затемнение в тени", .tooltip = "На какую долю темнее кабина днём, когда солнце закрыто; 0 - тень не ищется", .format = "%.2f"})
     CONFIG_FIELD(float, shadeReach, 120.0f, {.min = 1.0, .max = 1000.0, .label = "Дальность тени, м", .tooltip = "Длина отрезков к солнцу: что дальше, кабину не затеняет", .format = "%.0f"})
     CONFIG_FIELD(float, shadeTime, 0.3f, {.min = 0.0, .max = 10.0, .label = "Сглаживание тени, с", .tooltip = "Постоянная времени входа в тень и выхода из неё", .format = "%.2f"})
+    // Свет мира в кабине (graphics.quality.cabWorldLight): доля своих фар - их лучи светят вперёд
+    // из-под капота, в кабину приходит только отсвет дороги
+    CONFIG_FIELD(float, ownBeamShare, 0.1f, {.min = 0.0, .max = 1.0, .label = "Свои фары в кабине", .tooltip = "Доля света своих фар на капоте и в кабине", .format = "%.2f"})
+    // Лампы мира в кабине ночью - доля света (днём полный); фары чужих машин - доля всегда
+    CONFIG_FIELD(float, lampNightShare, 0.4f, {.min = 0.0, .max = 1.0, .label = "Лампы мира ночью", .tooltip = "Доля света ламп и фонарей мира на капоте и в кабине ночью; днём полный", .format = "%.2f"})
+    CONFIG_FIELD(float, otherBeamShare, 0.1f, {.min = 0.0, .max = 1.0, .label = "Чужие фары в кабине", .tooltip = "Доля света фар других машин на капоте и в кабине", .format = "%.2f"})
     // Подсветка приборов при включённых фарах
     CONFIG_FIELD(float, backlight, 1.0f, {.min = 0.0, .max = 4.0, .label = "Подсветка приборов", .tooltip = "Сила подсветки циферблатов ночью; 1 - шкала и цифры в цвете своей текстуры, умноженном на оттенок", .format = "%.2f"})
     CONFIG_FIELD(float, backlightDayShare, 0.0f, {.min = 0.0, .max = 1.0, .label = "Подсветка на солнце", .tooltip = "Доля подсветки под ярким солнцем; в сумерки, в грозу и без солнца - полная", .format = "%.2f"})

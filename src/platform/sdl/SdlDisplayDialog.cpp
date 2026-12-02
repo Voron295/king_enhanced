@@ -97,6 +97,7 @@ void InitState(DialogState& state) {
     state.mNoLod                  = state.mInitial.noLod;
     state.mLighting.cabLight      = state.mInitial.cabLight;
     state.mLighting.dashBacklight = state.mInitial.dashBacklight;
+    state.mLighting.cabWorldLight = state.mInitial.cabWorldLight;
     state.mHide                   = !state.mInitial.showDialog;
     state.mGameplay               = state.mInitial.gameplay;
     state.mInterface              = {
@@ -123,6 +124,7 @@ void ReadState(const DialogState& state, DisplayChoice& choice) {
     choice.gameplay         = state.mGameplay;
     choice.cabLight         = state.mLighting.cabLight;
     choice.dashBacklight    = state.mLighting.dashBacklight;
+    choice.cabWorldLight    = state.mLighting.cabWorldLight;
     choice.topBarScale      = state.mInterface.topBarScale;
     choice.sideScale        = state.mInterface.sideScale;
     choice.bottomScale      = state.mInterface.bottomScale;
@@ -223,7 +225,7 @@ Outcome DrawDialog(DialogState& state, Size& contentSize) {
     const auto drawText      = [](const char* text) { ImGui::TextUnformatted(text); };
     const float tabWidth     = right - style.WindowPadding.x;
     const auto drawGraphics  = [&] { DrawGraphicsTab(state, fieldX, comboWidth); };
-    const auto drawLighting  = [&] { DrawLightingOptions(labels, state.mLighting, tabWidth, drawText); };
+    const auto drawLighting  = [&] { DrawLightingOptions(labels, state.mLighting, state.mInitial.lightingChoice && state.mDeferred, tabWidth, drawText); };
     const auto drawGameplay  = [&] { DrawGameplayOptions(labels, state.mGameplay, tabWidth, drawText); };
     const auto drawInterface = [&] { DrawInterfaceOptions(labels, state.mInterface, HudSettings::kSideScaleMax, HudSettings::kBottomScaleMax, tabWidth, drawText); };
     // Высота окна - по высшей из вкладок: окно не прыгает при их смене
