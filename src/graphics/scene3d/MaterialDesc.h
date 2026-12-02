@@ -130,6 +130,8 @@ struct MaterialDesc {
     FogMode mFog {FogMode::Off};
     // Освещение нормалями: цвета материала; иначе цвет вершины
     bool mLit {};
+    // К стадиям добавлена текстура света подсветки приборов (scene3d::DialMaskSurface)
+    bool mDialMask {};
     RenderMaterial mMaterial {};
     // Фактор текстуры ставят только отражающие слои
     bool mHasTextureFactor {};

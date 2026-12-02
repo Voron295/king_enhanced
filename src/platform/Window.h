@@ -201,7 +201,8 @@ struct DisplayChoice {
     double mapSize      = 1.0;
     double minimapSize  = 1.0;
     // Свет в кабине: graphics.quality
-    bool cabLight = true;
+    bool cabLight      = true;
+    bool dashBacklight = true;
 };
 
 enum class DisplayDialogResult : uint8 {

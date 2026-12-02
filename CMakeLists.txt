@@ -294,6 +294,9 @@ if (KING_GAME_DIR AND NOT KING_TEST_HARNESS)
     )
 endif()
 
+# Маски подсветки приборов вшиваются в exe; файл config/dash_masks/<имя>.png рядом с exe заменяет вшитую маску
+king_embed_directory(king ${CMAKE_CURRENT_SOURCE_DIR}/res/dash_masks *.png kDashMaskFiles)
+
 # 64-битная сборка кладётся рядом с 32-битной под своим именем
 if (KING_TEST_HARNESS)
     set_target_properties(king PROPERTIES OUTPUT_NAME "king_harness")

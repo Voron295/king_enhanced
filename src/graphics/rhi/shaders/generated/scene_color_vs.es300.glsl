@@ -59,6 +59,8 @@ layout(std140) uniform SceneEnvironment
     ivec4 gLightCount;
     _Array_std140_Light8 gLights;
     vec4 gCabDimming;
+    vec4 gDialTint;
+    vec4 gDialParams;
 } SceneEnvironment_1;
 
 layout(std140) uniform SceneObject

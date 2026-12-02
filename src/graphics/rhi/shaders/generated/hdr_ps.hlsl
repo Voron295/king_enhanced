@@ -93,6 +93,8 @@ struct SLANG_ParameterGroup_SceneEnvironment_0
     int4 gLightCount_0;
     Light_0  gLights_0[int(8)];
     float4 gCabDimming_0;
+    float4 gDialTint_0;
+    float4 gDialParams_0;
 };
 
 cbuffer SceneEnvironment_0 : register(b1)
@@ -381,6 +383,38 @@ float4 WithoutEnvironment_0(float4 t_1, int stage_0)
     return _S13;
 }
 
+float4 DialLight_0(float4 light_0, float4 base_0)
+{
+    if((SceneMaterial_0.gMatFlags_0.w & int(256)) == int(0))
+    {
+        return light_0;
+    }
+    float _S14 = light_0.w;
+    bool needle_0 = _S14 > 0.5;
+    float3 _S15 = light_0.xyz;
+    float3 lamp_0;
+    if(needle_0)
+    {
+        lamp_0 = float3(SceneEnvironment_0.gDialParams_0.z, SceneEnvironment_0.gDialParams_0.z, SceneEnvironment_0.gDialParams_0.z);
+    }
+    else
+    {
+        lamp_0 = SceneEnvironment_0.gDialParams_0.y * SceneEnvironment_0.gDialTint_0.xyz;
+    }
+    float3 lamp_1 = _S15 * lamp_0;
+    float peak_0 = max(max(lamp_1.x, lamp_1.y), max(lamp_1.z, 0.00100000004749745));
+    float3 lamp_2 = lamp_1 * (0.80000001192092896 * (1.0 - exp(- peak_0 / 0.80000001192092896)) / peak_0);
+    if(!needle_0)
+    {
+        lamp_0 = lamp_2 + SceneEnvironment_0.gDialTint_0.xyz * (SceneEnvironment_0.gDialParams_0.x * _S14 * (1.0 - dot(base_0.xyz, float3(0.29899999499320984, 0.58700001239776611, 0.11400000005960464))));
+    }
+    else
+    {
+        lamp_0 = lamp_2;
+    }
+    return float4(lamp_0 * SceneEnvironment_0.gDialTint_0.w, _S14);
+}
+
 float4 SelectArg_0(int arg_0, float4 current_0, float4 texel_2, float4 diffuse_2, float4 factor_0)
 {
     int source_0 = arg_0 & int(15);
@@ -482,16 +516,16 @@ float4 StageFromConstants_0(int index_3, float4 current_3, float4 texel_5, float
 {
     int4 op_1 = SceneMaterial_0.gStageOp_0[index_3];
     int4 arg_1 = SceneMaterial_0.gStageArg_0[index_3];
-    bool _S14;
+    bool _S16;
     if(SceneMaterial_0.gStageArg_0[index_3].w == int(2))
     {
-        _S14 = texel_5.w < 0.5;
+        _S16 = texel_5.w < 0.5;
     }
     else
     {
-        _S14 = false;
+        _S16 = false;
     }
-    if(_S14)
+    if(_S16)
     {
         discard;
     }
@@ -512,8 +546,8 @@ float4 StagesFromConstants_0(float4 diffuse_5, float4 t0_0, float4 t1_0, float4 
                 float4 current_7 = StageFromConstants_0(int(2), current_6, t2_0, diffuse_5);
                 if(SceneMaterial_0.gStageOp_0[int(3)].x > int(1))
                 {
-                    float4 _S15 = StageFromConstants_0(int(3), current_7, t3_0, diffuse_5);
-                    current_4 = _S15;
+                    float4 _S17 = StageFromConstants_0(int(3), current_7, t3_0, diffuse_5);
+                    current_4 = _S17;
                 }
                 else
                 {
@@ -555,7 +589,7 @@ struct GStages_0
 {
     float4 c1_0;
     float4 c0_0;
-    float4 base_0;
+    float4 base_1;
 };
 
 GStages_0 ShadeStages_0(GVSOut_0 i_1, float4 litDiffuse_1, bool lit_0)
@@ -566,7 +600,7 @@ GStages_0 ShadeStages_0(GVSOut_0 i_1, float4 litDiffuse_1, bool lit_0)
     float4 r1_0 = tex1_0.Sample(tex1Sampler_0, GSelectUv_0(i_1, SceneMaterial_0.gStageArg_0[int(1)].z) + BumpOffsetFromConstants_0(int(0), r0_0));
     float4 r2_0 = tex2_0.Sample(tex2Sampler_0, GSelectUv_0(i_1, SceneMaterial_0.gStageArg_0[int(2)].z) + BumpOffsetFromConstants_0(int(1), r1_0));
     float4 r3_0 = tex3_0.Sample(tex3Sampler_0, GSelectUv_0(i_1, SceneMaterial_0.gStageArg_0[int(3)].z) + BumpOffsetFromConstants_0(int(2), r2_0));
-    bool _S16;
+    bool _S18;
     float4 t0_1;
     if(SceneMaterial_0.gStageArg_0[int(0)].w == int(0))
     {
@@ -576,13 +610,13 @@ GStages_0 ShadeStages_0(GVSOut_0 i_1, float4 litDiffuse_1, bool lit_0)
     {
         if(views_0)
         {
-            _S16 = SceneMaterial_0.gStageOp_0[int(0)].x != int(22);
+            _S18 = SceneMaterial_0.gStageOp_0[int(0)].x != int(22);
         }
         else
         {
-            _S16 = false;
+            _S18 = false;
         }
-        t0_1 = WithoutEnvironment_0(GammaTexel_0(r0_0, _S16), int(0));
+        t0_1 = WithoutEnvironment_0(GammaTexel_0(r0_0, _S18), int(0));
     }
     float4 t1_1;
     if(SceneMaterial_0.gStageArg_0[int(1)].w == int(0))
@@ -593,13 +627,13 @@ GStages_0 ShadeStages_0(GVSOut_0 i_1, float4 litDiffuse_1, bool lit_0)
     {
         if(views_0)
         {
-            _S16 = SceneMaterial_0.gStageOp_0[int(1)].x != int(22);
+            _S18 = SceneMaterial_0.gStageOp_0[int(1)].x != int(22);
         }
         else
         {
-            _S16 = false;
+            _S18 = false;
         }
-        t1_1 = WithoutEnvironment_0(GammaTexel_0(r1_0, _S16), int(1));
+        t1_1 = WithoutEnvironment_0(GammaTexel_0(r1_0, _S18), int(1));
     }
     float4 t2_1;
     if(SceneMaterial_0.gStageArg_0[int(2)].w == int(0))
@@ -610,13 +644,13 @@ GStages_0 ShadeStages_0(GVSOut_0 i_1, float4 litDiffuse_1, bool lit_0)
     {
         if(views_0)
         {
-            _S16 = SceneMaterial_0.gStageOp_0[int(2)].x != int(22);
+            _S18 = SceneMaterial_0.gStageOp_0[int(2)].x != int(22);
         }
         else
         {
-            _S16 = false;
+            _S18 = false;
         }
-        t2_1 = WithoutEnvironment_0(GammaTexel_0(r2_0, _S16), int(2));
+        t2_1 = WithoutEnvironment_0(GammaTexel_0(r2_0, _S18), int(2));
     }
     float4 t3_1;
     if(SceneMaterial_0.gStageArg_0[int(3)].w == int(0))
@@ -627,44 +661,56 @@ GStages_0 ShadeStages_0(GVSOut_0 i_1, float4 litDiffuse_1, bool lit_0)
     {
         if(views_0)
         {
-            _S16 = SceneMaterial_0.gStageOp_0[int(3)].x != int(22);
+            _S18 = SceneMaterial_0.gStageOp_0[int(3)].x != int(22);
         }
         else
         {
-            _S16 = false;
+            _S18 = false;
         }
-        t3_1 = WithoutEnvironment_0(GammaTexel_0(r3_0, _S16), int(3));
+        t3_1 = WithoutEnvironment_0(GammaTexel_0(r3_0, _S18), int(3));
     }
-    GStages_0 s_1;
-    float4 _S17;
-    if(lit_0)
+    if(SceneMaterial_0.gStageArg_0[int(1)].w != int(0))
     {
-        _S17 = litDiffuse_1;
+        _S18 = (SceneMaterial_0.gMatFlags_0.w & int(256)) != int(0);
     }
     else
     {
-        _S17 = i_1.diffuse_1;
+        _S18 = false;
     }
-    float4 _S18 = StagesFromConstants_0(_S17, t0_1, t1_1, t2_1, t3_1);
-    s_1.c1_0 = _S18;
-    s_1.c0_0 = _S18;
-    s_1.base_0 = s_1.c1_0;
+    if(_S18)
+    {
+        t1_1 = DialLight_0(r1_0, t0_1);
+    }
+    GStages_0 s_1;
+    float4 _S19;
     if(lit_0)
     {
-        float4 _S19 = StagesFromConstants_0(float4(0.0, 0.0, 0.0, litDiffuse_1.w), t0_1, t1_1, t2_1, t3_1);
-        s_1.c0_0 = _S19;
-        float4 _S20 = StagesFromConstants_0(AmbientDiffuse_0(litDiffuse_1), t0_1, t1_1, t2_1, t3_1);
-        s_1.base_0 = _S20;
+        _S19 = litDiffuse_1;
+    }
+    else
+    {
+        _S19 = i_1.diffuse_1;
+    }
+    float4 _S20 = StagesFromConstants_0(_S19, t0_1, t1_1, t2_1, t3_1);
+    s_1.c1_0 = _S20;
+    s_1.c0_0 = _S20;
+    s_1.base_1 = s_1.c1_0;
+    if(lit_0)
+    {
+        float4 _S21 = StagesFromConstants_0(float4(0.0, 0.0, 0.0, litDiffuse_1.w), t0_1, t1_1, t2_1, t3_1);
+        s_1.c0_0 = _S21;
+        float4 _S22 = StagesFromConstants_0(AmbientDiffuse_0(litDiffuse_1), t0_1, t1_1, t2_1, t3_1);
+        s_1.base_1 = _S22;
     }
     if(SceneMaterial_0.gMatFlags_0.z != int(0))
     {
-        _S16 = s_1.c1_0.w <= SceneMaterial_0.gAlphaRef_0.x;
+        _S18 = s_1.c1_0.w <= SceneMaterial_0.gAlphaRef_0.x;
     }
     else
     {
-        _S16 = false;
+        _S18 = false;
     }
-    if(_S16)
+    if(_S18)
     {
         discard;
     }
@@ -690,63 +736,63 @@ float3 SrgbToLinear_0(float3 c_2)
     float3 a_0 = abs(c_2);
     float3 low_1 = a_0 / 12.92000007629394531;
     float3 high_1 = pow((a_0 + 0.05499999970197678) / 1.0549999475479126, (float3)2.40000009536743164);
-    float3 _S21 = float3(sign(c_2));
-    float _S22;
+    float3 _S23 = float3(sign(c_2));
+    float _S24;
     if(a_0.x <= 0.04044999927282333)
     {
-        _S22 = low_1.x;
+        _S24 = low_1.x;
     }
     else
     {
-        _S22 = high_1.x;
+        _S24 = high_1.x;
     }
-    float _S23;
+    float _S25;
     if(a_0.y <= 0.04044999927282333)
     {
-        _S23 = low_1.y;
+        _S25 = low_1.y;
     }
     else
     {
-        _S23 = high_1.y;
+        _S25 = high_1.y;
     }
-    float _S24;
+    float _S26;
     if(a_0.z <= 0.04044999927282333)
     {
-        _S24 = low_1.z;
+        _S26 = low_1.z;
     }
     else
     {
-        _S24 = high_1.z;
+        _S26 = high_1.z;
     }
-    return _S21 * float3(_S22, _S23, _S24);
+    return _S23 * float3(_S24, _S25, _S26);
 }
 
 float CascadeMeasure_0(int cascade_0, float3 pos_1)
 {
-    float _S25;
+    float _S27;
     if(DeferredShadows_0.gCascadeParams_0.w > 0.5)
     {
-        _S25 = length(pos_1 - DeferredShadows_0.gCascadeCenter_0[cascade_0].xyz);
+        _S27 = length(pos_1 - DeferredShadows_0.gCascadeCenter_0[cascade_0].xyz);
     }
     else
     {
-        _S25 = pos_1.z;
+        _S27 = pos_1.z;
     }
-    return _S25;
+    return _S27;
 }
 
 float CascadeKernelScale_0(int cascade_1)
 {
-    bool _S26;
+    bool _S28;
     if(DeferredShadows_0.gShadowFilter_0.z < 0.5)
     {
-        _S26 = true;
+        _S28 = true;
     }
     else
     {
-        _S26 = DeferredShadows_0.gCascadeTexel_0[cascade_1] <= 0.0;
+        _S28 = DeferredShadows_0.gCascadeTexel_0[cascade_1] <= 0.0;
     }
-    if(_S26)
+    if(_S28)
     {
         return 1.0;
     }
@@ -755,8 +801,8 @@ float CascadeKernelScale_0(int cascade_1)
 
 int ScaledPcfMode_0(int mode_0, float scale_0)
 {
-    int _S27 = mode_0 - int(3);
-    return int(3) + clamp(int(floor((float(int(3) + int(2) * _S27) * scale_0 - 1.0) * 0.5 + 0.5)), int(1), _S27 + int(1)) - int(1);
+    int _S29 = mode_0 - int(3);
+    return int(3) + clamp(int(floor((float(int(3) + int(2) * _S29) * scale_0 - 1.0) * 0.5 + 0.5)), int(1), _S29 + int(1)) - int(1);
 }
 
 float FilterReach_0(int mode_1, float radius_0)
@@ -765,28 +811,28 @@ float FilterReach_0(int mode_1, float radius_0)
     {
         return radius_0 * 0.5;
     }
-    bool _S28;
+    bool _S30;
     if(mode_1 == int(2))
     {
-        _S28 = true;
+        _S30 = true;
     }
     else
     {
-        _S28 = mode_1 == int(6);
+        _S30 = mode_1 == int(6);
     }
-    if(_S28)
+    if(_S30)
     {
         return radius_0;
     }
     if(mode_1 >= int(3))
     {
-        _S28 = mode_1 <= int(5);
+        _S30 = mode_1 <= int(5);
     }
     else
     {
-        _S28 = false;
+        _S30 = false;
     }
-    if(_S28)
+    if(_S30)
     {
         return float(mode_1 - int(3)) + 1.5;
     }
@@ -795,16 +841,16 @@ float FilterReach_0(int mode_1, float radius_0)
 
 float NormalBiasScale_0(float reach_0)
 {
-    float _S29;
+    float _S31;
     if(DeferredShadows_0.gShadowFilter_0.y > 0.5)
     {
-        _S29 = max(1.0, reach_0);
+        _S31 = max(1.0, reach_0);
     }
     else
     {
-        _S29 = 1.0;
+        _S31 = 1.0;
     }
-    return _S29;
+    return _S31;
 }
 
 float3 CascadeCoord_0(int cascade_2, float3 p_0)
@@ -834,18 +880,18 @@ bool CascadeLookup_0(int cascade_3, float3 pos_2, float3 normal_2, float offset_
 {
     int mode_3 = int(DeferredShadows_0.gCascadePcf_0.x + 0.5);
     float scale_1 = CascadeKernelScale_0(cascade_3);
-    bool _S30;
+    bool _S32;
     if(mode_3 >= int(3))
     {
-        _S30 = mode_3 <= int(5);
+        _S32 = mode_3 <= int(5);
     }
     else
     {
-        _S30 = false;
+        _S32 = false;
     }
     int mode_4;
     float scale_2;
-    if(_S30)
+    if(_S32)
     {
         mode_4 = ScaledPcfMode_0(mode_3, scale_1);
         scale_2 = 1.0;
@@ -860,17 +906,17 @@ bool CascadeLookup_0(int cascade_3, float3 pos_2, float3 normal_2, float offset_
     float texel_7 = DeferredShadows_0.gCascadeParams_0.z;
     float margin_0 = (reach_1 + 1.0) * texel_7;
     float edge_0 = texel_7 * 0.5;
-    float _S31 = 1.0 - edge_0;
-    float _S32 = float(cascade_3);
-    float _S33 = s_2.z;
-    lookup_0.taps_0.bounds_0 = float4(edge_0, edge_0, _S31, _S31);
-    lookup_0.taps_0.layer_0 = _S32;
-    lookup_0.taps_0.depth_0 = _S33;
+    float _S33 = 1.0 - edge_0;
+    float _S34 = float(cascade_3);
+    float _S35 = s_2.z;
+    lookup_0.taps_0.bounds_0 = float4(edge_0, edge_0, _S33, _S33);
+    lookup_0.taps_0.layer_0 = _S34;
+    lookup_0.taps_0.depth_0 = _S35;
     lookup_0.uv_1 = s_2.xy;
     lookup_0.texel_6 = texel_7 * scale_2;
     lookup_0.mode_2 = mode_4;
     lookup_0.radius_1 = DeferredShadows_0.gCascadePcf_0.y;
-    if(_S33 >= 1.0)
+    if(_S35 >= 1.0)
     {
         scale_2 = 1.0;
     }
@@ -879,40 +925,40 @@ bool CascadeLookup_0(int cascade_3, float3 pos_2, float3 normal_2, float offset_
         scale_2 = -1.0;
     }
     lookup_0.lit_1 = scale_2;
-    float _S34 = s_2.x;
-    if(_S34 < margin_0)
+    float _S36 = s_2.x;
+    if(_S36 < margin_0)
     {
-        _S30 = true;
+        _S32 = true;
     }
     else
     {
-        _S30 = s_2.y < margin_0;
+        _S32 = s_2.y < margin_0;
     }
-    if(_S30)
+    if(_S32)
     {
-        _S30 = true;
+        _S32 = true;
     }
     else
     {
-        _S30 = _S34 > 1.0 - margin_0;
+        _S32 = _S36 > 1.0 - margin_0;
     }
-    if(_S30)
+    if(_S32)
     {
-        _S30 = true;
+        _S32 = true;
     }
     else
     {
-        _S30 = s_2.y > 1.0 - margin_0;
+        _S32 = s_2.y > 1.0 - margin_0;
     }
-    return !_S30;
+    return !_S32;
 }
 
-bool CascadeLookups_0(DeferredLight_0 light_0, float3 pos_3, float3 normal_3, out ShadowLookup_0 first_0, out ShadowLookup_0 second_0, out float blend_0)
+bool CascadeLookups_0(DeferredLight_0 light_1, float3 pos_3, float3 normal_3, out ShadowLookup_0 first_0, out ShadowLookup_0 second_0, out float blend_0)
 {
-    int _S35 = int(DeferredShadows_0.gCascadeParams_0.x + 0.5);
+    int _S37 = int(DeferredShadows_0.gCascadeParams_0.x + 0.5);
     blend_0 = 0.0;
     int c_3 = int(0);
-    float _S36 = light_0.shadow_0.z;
+    float _S38 = light_1.shadow_0.z;
     for(;;)
     {
         if(c_3 < int(4))
@@ -922,23 +968,23 @@ bool CascadeLookups_0(DeferredLight_0 light_0, float3 pos_3, float3 normal_3, ou
         {
             break;
         }
-        if(c_3 >= _S35)
+        if(c_3 >= _S37)
         {
             break;
         }
         float split_0 = DeferredShadows_0.gCascadeSplit_0[c_3];
         float measure_0 = CascadeMeasure_0(c_3, pos_3);
-        bool _S37;
+        bool _S39;
         if(measure_0 > DeferredShadows_0.gCascadeSplit_0[c_3])
         {
-            _S37 = true;
+            _S39 = true;
         }
         else
         {
-            bool _S38 = CascadeLookup_0(c_3, pos_3, normal_3, _S36, first_0);
-            _S37 = !_S38;
+            bool _S40 = CascadeLookup_0(c_3, pos_3, normal_3, _S38, first_0);
+            _S39 = !_S40;
         }
-        if(_S37)
+        if(_S39)
         {
             c_3 = c_3 + int(1);
             continue;
@@ -965,14 +1011,14 @@ bool CascadeLookups_0(DeferredLight_0 light_0, float3 pos_3, float3 normal_3, ou
         blend_0 = start_0;
         if(start_0 > 0.0)
         {
-            if(c_3 + int(1) >= _S35)
+            if(c_3 + int(1) >= _S37)
             {
                 second_0.lit_1 = 1.0;
             }
             else
             {
-                bool _S39 = CascadeLookup_0(c_3 + int(1), pos_3, normal_3, _S36, second_0);
-                if(!_S39)
+                bool _S41 = CascadeLookup_0(c_3 + int(1), pos_3, normal_3, _S38, second_0);
+                if(!_S41)
                 {
                     blend_0 = 0.0;
                 }
@@ -997,33 +1043,33 @@ void PcfAxis_0(int size_0, float s_3, out float4 w_0, out float4 o_0)
 {
     if(size_0 == int(3))
     {
-        float _S40 = 2.0 * s_3;
-        float _S41 = 3.0 - _S40;
-        float _S42 = 1.0 + _S40;
-        w_0 = float4(_S41, _S42, 0.0, 0.0);
-        o_0 = float4((2.0 - s_3) / _S41 - 1.0, s_3 / _S42 + 1.0, 0.0, 0.0);
+        float _S42 = 2.0 * s_3;
+        float _S43 = 3.0 - _S42;
+        float _S44 = 1.0 + _S42;
+        w_0 = float4(_S43, _S44, 0.0, 0.0);
+        o_0 = float4((2.0 - s_3) / _S43 - 1.0, s_3 / _S44 + 1.0, 0.0, 0.0);
     }
     else
     {
         if(size_0 == int(5))
         {
-            float _S43 = 3.0 * s_3;
-            float _S44 = 4.0 - _S43;
-            float _S45 = 1.0 + _S43;
-            w_0 = float4(_S44, 7.0, _S45, 0.0);
-            o_0 = float4((3.0 - 2.0 * s_3) / _S44 - 2.0, (3.0 + s_3) / 7.0, s_3 / _S45 + 2.0, 0.0);
+            float _S45 = 3.0 * s_3;
+            float _S46 = 4.0 - _S45;
+            float _S47 = 1.0 + _S45;
+            w_0 = float4(_S46, 7.0, _S47, 0.0);
+            o_0 = float4((3.0 - 2.0 * s_3) / _S46 - 2.0, (3.0 + s_3) / 7.0, s_3 / _S47 + 2.0, 0.0);
         }
         else
         {
-            float _S46 = 5.0 * s_3;
-            float _S47 = _S46 - 6.0;
-            float _S48 = 11.0 * s_3;
-            float _S49 = _S48 - 28.0;
-            float _S50 = - (_S48 + 17.0);
-            float _S51 = - (_S46 + 1.0);
-            w_0 = float4(_S47, _S49, _S50, _S51);
-            float _S52 = 4.0 * s_3;
-            o_0 = float4((_S52 - 5.0) / _S47 - 3.0, (_S52 - 16.0) / _S49 - 1.0, - (7.0 * s_3 + 5.0) / _S50 + 1.0, - s_3 / _S51 + 3.0);
+            float _S48 = 5.0 * s_3;
+            float _S49 = _S48 - 6.0;
+            float _S50 = 11.0 * s_3;
+            float _S51 = _S50 - 28.0;
+            float _S52 = - (_S50 + 17.0);
+            float _S53 = - (_S48 + 1.0);
+            w_0 = float4(_S49, _S51, _S52, _S53);
+            float _S54 = 4.0 * s_3;
+            o_0 = float4((_S54 - 5.0) / _S49 - 3.0, (_S54 - 16.0) / _S51 - 1.0, - (7.0 * s_3 + 5.0) / _S52 + 1.0, - s_3 / _S53 + 3.0);
         }
     }
     return;
@@ -1031,17 +1077,17 @@ void PcfAxis_0(int size_0, float s_3, out float4 w_0, out float4 o_0)
 
 float FilterPcf_0(ShadowTaps_0 taps_1, float2 uv_3, float texel_8, int size_1)
 {
-    float2 _S53 = uv_3 / texel_8 + 0.5;
-    float2 base_1 = floor(_S53);
-    float2 s_4 = _S53 - base_1;
-    float2 _S54 = (base_1 - 0.5) * texel_8;
+    float2 _S55 = uv_3 / texel_8 + 0.5;
+    float2 base_2 = floor(_S55);
+    float2 s_4 = _S55 - base_2;
+    float2 _S56 = (base_2 - 0.5) * texel_8;
     float4 wu_0;
     float4 ou_0;
     PcfAxis_0(size_1, s_4.x, wu_0, ou_0);
     float4 wv_0;
     float4 ov_0;
     PcfAxis_0(size_1, s_4.y, wv_0, ov_0);
-    int _S55 = size_1 / int(2) + int(1);
+    int _S57 = size_1 / int(2) + int(1);
     int y_0 = int(0);
     float sum_0 = 0.0;
     float4 one_0 = float4(1.0, 1.0, 1.0, 1.0);
@@ -1054,7 +1100,7 @@ float FilterPcf_0(ShadowTaps_0 taps_1, float2 uv_3, float texel_8, int size_1)
         {
             break;
         }
-        if(y_0 >= _S55)
+        if(y_0 >= _S57)
         {
             break;
         }
@@ -1068,11 +1114,11 @@ float FilterPcf_0(ShadowTaps_0 taps_1, float2 uv_3, float texel_8, int size_1)
             {
                 break;
             }
-            if(x_0 >= _S55)
+            if(x_0 >= _S57)
             {
                 break;
             }
-            float sum_1 = sum_0 + wu_0[x_0] * wv_0[y_0] * ShadowTaps_Tap_0(taps_1, _S54 + float2(ou_0[x_0], ov_0[y_0]) * texel_8);
+            float sum_1 = sum_0 + wu_0[x_0] * wv_0[y_0] * ShadowTaps_Tap_0(taps_1, _S56 + float2(ou_0[x_0], ov_0[y_0]) * texel_8);
             x_0 = x_0 + int(1);
             sum_0 = sum_1;
         }
@@ -1088,10 +1134,10 @@ float InterleavedGradientNoise_0(float2 pixel_0)
 
 float FilterDisk_0(ShadowTaps_0 taps_2, float2 uv_4, float radius_2, int count_0, float2 pixel_1)
 {
-    float _S56 = 6.28318548202514648 * InterleavedGradientNoise_0(pixel_1);
+    float _S58 = 6.28318548202514648 * InterleavedGradientNoise_0(pixel_1);
     int i_3 = int(0);
     float sum_2 = 0.0;
-    float _S57 = float(count_0);
+    float _S59 = float(count_0);
     for(;;)
     {
         if(i_3 < int(32))
@@ -1105,12 +1151,12 @@ float FilterDisk_0(ShadowTaps_0 taps_2, float2 uv_4, float radius_2, int count_0
         {
             break;
         }
-        float angle_1 = float(i_3) * 2.3999631404876709 + _S56;
-        float sum_3 = sum_2 + ShadowTaps_Tap_0(taps_2, uv_4 + float2(cos(angle_1), sin(angle_1)) * (sqrt((float(i_3) + 0.5) / _S57) * radius_2));
+        float angle_1 = float(i_3) * 2.3999631404876709 + _S58;
+        float sum_3 = sum_2 + ShadowTaps_Tap_0(taps_2, uv_4 + float2(cos(angle_1), sin(angle_1)) * (sqrt((float(i_3) + 0.5) / _S59) * radius_2));
         i_3 = i_3 + int(1);
         sum_2 = sum_3;
     }
-    return sum_2 / _S57;
+    return sum_2 / _S59;
 }
 
 float FilterShadow_0(ShadowTaps_0 taps_3, float2 uv_5, float texel_9, int mode_5, float radius_3, float2 pixel_2)
@@ -1118,8 +1164,8 @@ float FilterShadow_0(ShadowTaps_0 taps_3, float2 uv_5, float texel_9, int mode_5
     if(mode_5 == int(1))
     {
         float h_0 = radius_3 * texel_9 * 0.5;
-        float _S58 = - h_0;
-        return (ShadowTaps_Tap_0(taps_3, uv_5 + float2(_S58, _S58)) + ShadowTaps_Tap_0(taps_3, uv_5 + float2(h_0, _S58)) + ShadowTaps_Tap_0(taps_3, uv_5 + float2(_S58, h_0)) + ShadowTaps_Tap_0(taps_3, uv_5 + float2(h_0, h_0))) * 0.25;
+        float _S60 = - h_0;
+        return (ShadowTaps_Tap_0(taps_3, uv_5 + float2(_S60, _S60)) + ShadowTaps_Tap_0(taps_3, uv_5 + float2(h_0, _S60)) + ShadowTaps_Tap_0(taps_3, uv_5 + float2(_S60, h_0)) + ShadowTaps_Tap_0(taps_3, uv_5 + float2(h_0, h_0))) * 0.25;
     }
     if(mode_5 == int(2))
     {
@@ -1152,16 +1198,16 @@ float FilterShadow_0(ShadowTaps_0 taps_3, float2 uv_5, float texel_9, int mode_5
         }
         return lit_2 * 0.1111111119389534;
     }
-    bool _S59;
+    bool _S61;
     if(mode_5 >= int(3))
     {
-        _S59 = mode_5 <= int(5);
+        _S61 = mode_5 <= int(5);
     }
     else
     {
-        _S59 = false;
+        _S61 = false;
     }
-    if(_S59)
+    if(_S61)
     {
         return FilterPcf_0(taps_3, uv_5, texel_9, int(3) + int(2) * (mode_5 - int(3)));
     }
@@ -1181,11 +1227,11 @@ float LookupLit_0(ShadowLookup_0 lookup_1, float2 pixel_3)
     return FilterShadow_0(lookup_1.taps_0, lookup_1.uv_1, lookup_1.texel_6, lookup_1.mode_2, lookup_1.radius_1, pixel_3);
 }
 
-float ShadowVisibility_0(DeferredLight_0 light_1, float3 pos_4, float3 normal_4, float2 pixel_4)
+float ShadowVisibility_0(DeferredLight_0 light_2, float3 pos_4, float3 normal_4, float2 pixel_4)
 {
-    int view_1 = int(light_1.shadow_0.x + 0.5) - int(1);
-    float _S60 = light_1.shadow_0.y;
-    if(_S60 <= 0.0)
+    int view_1 = int(light_2.shadow_0.x + 0.5) - int(1);
+    float _S62 = light_2.shadow_0.y;
+    if(_S62 <= 0.0)
     {
         return 1.0;
     }
@@ -1194,72 +1240,72 @@ float ShadowVisibility_0(DeferredLight_0 light_1, float3 pos_4, float3 normal_4,
     float blend_1 = 0.0;
     if(view_1 == int(16))
     {
-        bool _S61 = CascadeLookups_0(light_1, pos_4, normal_4, first_1, second_1, blend_1);
-        if(!_S61)
+        bool _S63 = CascadeLookups_0(light_2, pos_4, normal_4, first_1, second_1, blend_1);
+        if(!_S63)
         {
             return 1.0;
         }
     }
     else
     {
-        bool _S62;
+        bool _S64;
         if(view_1 < int(0))
         {
-            _S62 = true;
+            _S64 = true;
         }
         else
         {
-            _S62 = view_1 >= int(16);
+            _S64 = view_1 >= int(16);
         }
-        if(_S62)
+        if(_S64)
         {
             return 1.0;
         }
         int mode_6 = int(DeferredShadows_0.gShadowParams_0.y + 0.5);
-        float3 p_1 = pos_4 + normal_4 * (light_1.shadow_0.z * NormalBiasScale_0(FilterReach_0(mode_6, DeferredShadows_0.gShadowParams_0.z)) * length(light_1.position_1.xyz - pos_4));
+        float3 p_1 = pos_4 + normal_4 * (light_2.shadow_0.z * NormalBiasScale_0(FilterReach_0(mode_6, DeferredShadows_0.gShadowParams_0.z)) * length(light_2.position_1.xyz - pos_4));
         int row_1 = view_1 * int(4);
         float4 c_5 = p_1.x * DeferredShadows_0.gShadowMatrix_0[row_1] + p_1.y * DeferredShadows_0.gShadowMatrix_0[row_1 + int(1)] + p_1.z * DeferredShadows_0.gShadowMatrix_0[row_1 + int(2)] + DeferredShadows_0.gShadowMatrix_0[row_1 + int(3)];
-        float _S63 = c_5.w;
-        if(_S63 <= 0.0)
+        float _S65 = c_5.w;
+        if(_S65 <= 0.0)
         {
             return 1.0;
         }
-        float3 s_5 = c_5.xyz / _S63;
+        float3 s_5 = c_5.xyz / _S65;
         float4 rect_0 = DeferredShadows_0.gShadowRect_0[view_1];
-        float _S64 = s_5.z;
-        if(_S64 >= 1.0)
+        float _S66 = s_5.z;
+        if(_S66 >= 1.0)
         {
-            _S62 = true;
+            _S64 = true;
         }
         else
         {
-            _S62 = s_5.x < rect_0.x;
+            _S64 = s_5.x < rect_0.x;
         }
-        if(_S62)
+        if(_S64)
         {
-            _S62 = true;
+            _S64 = true;
         }
         else
         {
-            _S62 = s_5.y < rect_0.y;
+            _S64 = s_5.y < rect_0.y;
         }
-        if(_S62)
+        if(_S64)
         {
-            _S62 = true;
+            _S64 = true;
         }
         else
         {
-            _S62 = s_5.x > rect_0.z;
+            _S64 = s_5.x > rect_0.z;
         }
-        if(_S62)
+        if(_S64)
         {
-            _S62 = true;
+            _S64 = true;
         }
         else
         {
-            _S62 = s_5.y > rect_0.w;
+            _S64 = s_5.y > rect_0.w;
         }
-        if(_S62)
+        if(_S64)
         {
             return 1.0;
         }
@@ -1267,7 +1313,7 @@ float ShadowVisibility_0(DeferredLight_0 light_1, float3 pos_4, float3 normal_4,
         float edge_1 = texel_10 * 0.5;
         first_1.taps_0.bounds_0 = float4(rect_0.xy + edge_1, rect_0.zw - edge_1);
         first_1.taps_0.layer_0 = -1.0;
-        first_1.taps_0.depth_0 = _S64;
+        first_1.taps_0.depth_0 = _S66;
         first_1.uv_1 = s_5.xy;
         first_1.texel_6 = texel_10;
         first_1.mode_2 = mode_6;
@@ -1285,55 +1331,55 @@ float ShadowVisibility_0(DeferredLight_0 light_1, float3 pos_4, float3 normal_4,
     {
         lit_5 = lit_4;
     }
-    return lerp(1.0, lit_5, _S60);
+    return lerp(1.0, lit_5, _S62);
 }
 
-float BeamProfile_0(DeferredLight_0 light_2, float h_1, float v_0)
+float BeamProfile_0(DeferredLight_0 light_3, float h_1, float v_0)
 {
-    float cutoff_0 = light_2.beam_0.y + light_2.beam_0.w * saturate(h_1 / light_2.shape_0.z);
-    float edge_2 = light_2.spot_1.w;
-    float _S65 = light_2.spot_1.y;
-    float hot_0 = _S65 / max(abs(v_0 - light_2.spot_1.x), _S65);
-    return (1.0 - smoothstep(light_2.shape_0.x, light_2.beam_0.x, abs(h_1))) * (1.0 - smoothstep(cutoff_0 - edge_2, cutoff_0 + edge_2, v_0)) * (1.0 - smoothstep(light_2.shape_0.y, light_2.beam_0.z, - v_0)) * lerp(light_2.shape_0.w, 1.0, hot_0 * hot_0);
+    float cutoff_0 = light_3.beam_0.y + light_3.beam_0.w * saturate(h_1 / light_3.shape_0.z);
+    float edge_2 = light_3.spot_1.w;
+    float _S67 = light_3.spot_1.y;
+    float hot_0 = _S67 / max(abs(v_0 - light_3.spot_1.x), _S67);
+    return (1.0 - smoothstep(light_3.shape_0.x, light_3.beam_0.x, abs(h_1))) * (1.0 - smoothstep(cutoff_0 - edge_2, cutoff_0 + edge_2, v_0)) * (1.0 - smoothstep(light_3.shape_0.y, light_3.beam_0.z, - v_0)) * lerp(light_3.shape_0.w, 1.0, hot_0 * hot_0);
 }
 
-void AccumulateLight_0(DeferredLight_0 light_3, float3 pos_5, float3 normal_5, float3 toEye_0, float power_0, float visibility_0, float surfaceWrap_0, inout float3 diffuse_6, inout float3 specular_1)
+void AccumulateLight_0(DeferredLight_0 light_4, float3 pos_5, float3 normal_5, float3 toEye_0, float power_0, float visibility_0, float surfaceWrap_0, inout float3 diffuse_6, inout float3 specular_1)
 {
-    int type_0 = int(light_3.color_0.w);
+    int type_0 = int(light_4.color_0.w);
     float wrap_0;
     float strength_0;
     float3 toLight_0;
     if(type_0 == int(3))
     {
-        toLight_0 = - light_3.direction_1.xyz;
+        toLight_0 = - light_4.direction_1.xyz;
         wrap_0 = surfaceWrap_0;
         strength_0 = 1.0;
     }
     else
     {
-        float3 delta_0 = light_3.position_1.xyz - pos_5;
+        float3 delta_0 = light_4.position_1.xyz - pos_5;
         float dist_0 = max(length(delta_0), 9.99999997475242708e-07);
-        float _S66 = light_3.position_1.w;
-        if(dist_0 >= _S66)
+        float _S68 = light_4.position_1.w;
+        if(dist_0 >= _S68)
         {
             return;
         }
         float3 toLight_1 = delta_0 / dist_0;
-        float ratio_0 = dist_0 / _S66;
+        float ratio_0 = dist_0 / _S68;
         float window_0 = saturate(1.0 - ratio_0 * ratio_0 * ratio_0 * ratio_0);
-        float strength_1 = window_0 * window_0 / max(light_3.attenuation_1.x + light_3.attenuation_1.y * dist_0 + light_3.attenuation_1.z * dist_0 * dist_0, 9.99999997475242708e-07);
+        float strength_1 = window_0 * window_0 / max(light_4.attenuation_1.x + light_4.attenuation_1.y * dist_0 + light_4.attenuation_1.z * dist_0 * dist_0, 9.99999997475242708e-07);
         if(type_0 == int(2))
         {
-            float rho_0 = dot(- toLight_1, light_3.direction_1.xyz);
-            float _S67 = light_3.spot_1.y;
-            if(rho_0 <= _S67)
+            float rho_0 = dot(- toLight_1, light_4.direction_1.xyz);
+            float _S69 = light_4.spot_1.y;
+            if(rho_0 <= _S69)
             {
                 return;
             }
-            float _S68 = light_3.spot_1.x;
-            if(rho_0 < _S68)
+            float _S70 = light_4.spot_1.x;
+            if(rho_0 < _S70)
             {
-                strength_0 = strength_1 * pow(max((rho_0 - _S67) / max(_S68 - _S67, 9.99999997475242708e-07), 0.0), light_3.direction_1.w);
+                strength_0 = strength_1 * pow(max((rho_0 - _S69) / max(_S70 - _S69, 9.99999997475242708e-07), 0.0), light_4.direction_1.w);
             }
             else
             {
@@ -1345,17 +1391,17 @@ void AccumulateLight_0(DeferredLight_0 light_3, float3 pos_5, float3 normal_5, f
         {
             if(type_0 == int(4))
             {
-                float start_1 = light_3.attenuation_1.w;
-                float3 _S69 = - delta_0;
-                float3 _S70 = light_3.direction_1.xyz;
-                float along_0 = dot(_S69, _S70);
+                float start_1 = light_4.attenuation_1.w;
+                float3 _S71 = - delta_0;
+                float3 _S72 = light_4.direction_1.xyz;
+                float along_0 = dot(_S71, _S72);
                 if(along_0 <= start_1)
                 {
                     return;
                 }
-                float _S71 = max(surfaceWrap_0, light_3.direction_1.w);
-                float3 _S72 = light_3.up_0.xyz;
-                float3 right_0 = cross(_S70, _S72) * light_3.up_0.w;
+                float _S73 = max(surfaceWrap_0, light_4.direction_1.w);
+                float3 _S74 = light_4.up_0.xyz;
+                float3 right_0 = cross(_S72, _S74) * light_4.up_0.w;
                 float fade_1 = sqrt(start_1 * 0.5);
                 if(fade_1 > 0.0)
                 {
@@ -1365,8 +1411,8 @@ void AccumulateLight_0(DeferredLight_0 light_3, float3 pos_5, float3 normal_5, f
                 {
                     wrap_0 = 1.0;
                 }
-                float strength_2 = strength_1 * (BeamProfile_0(light_3, dot(_S69, right_0) / along_0, dot(_S69, _S72) / along_0) * wrap_0);
-                wrap_0 = _S71;
+                float strength_2 = strength_1 * (BeamProfile_0(light_4, dot(_S71, right_0) / along_0, dot(_S71, _S74) / along_0) * wrap_0);
+                wrap_0 = _S73;
                 strength_0 = strength_2;
             }
             else
@@ -1384,13 +1430,13 @@ void AccumulateLight_0(DeferredLight_0 light_3, float3 pos_5, float3 normal_5, f
     {
         return;
     }
-    float3 _S73 = light_3.color_0.xyz;
-    diffuse_6 = diffuse_6 + _S73 * lambert_0 * strength_3;
+    float3 _S75 = light_4.color_0.xyz;
+    diffuse_6 = diffuse_6 + _S75 * lambert_0 * strength_3;
     if(facing_0 <= 0.0)
     {
         return;
     }
-    specular_1 = specular_1 + _S73 * pow(max(dot(normal_5, normalize(toLight_0 + toEye_0)), 0.0), power_0) * strength_3;
+    specular_1 = specular_1 + _S75 * pow(max(dot(normal_5, normalize(toLight_0 + toEye_0)), 0.0), power_0) * strength_3;
     return;
 }
 
@@ -1408,22 +1454,22 @@ float4 HdrResult_0(GVSOut_0 i_4, GStages_0 s_6, float3 normal_6)
     if((flags_0 & int(2)) != int(0))
     {
         float strength_4;
-        float3 _S74 = SrgbToLinear_0(saturate(s_6.c0_0.xyz));
-        float3 _S75 = (float3)0.0;
-        float3 albedo_0 = max(color_1 - _S74, _S75);
-        float3 _S76 = i_4.view_0.xyz;
-        float3 _S77 = normalize(- _S76);
-        float _S78 = clamp(SceneMaterial_0.gMatParams_0.x, 1.0, 256.0);
-        float3 _S79 = float3(0.0, 0.0, 0.0);
-        float3 diffuse_7 = _S79;
-        float3 specular_2 = _S79;
+        float3 _S76 = SrgbToLinear_0(saturate(s_6.c0_0.xyz));
+        float3 _S77 = (float3)0.0;
+        float3 albedo_0 = max(color_1 - _S76, _S77);
+        float3 _S78 = i_4.view_0.xyz;
+        float3 _S79 = normalize(- _S78);
+        float _S80 = clamp(SceneMaterial_0.gMatParams_0.x, 1.0, 256.0);
+        float3 _S81 = float3(0.0, 0.0, 0.0);
+        float3 diffuse_7 = _S81;
+        float3 specular_2 = _S81;
         float sky_0 = 1.0;
         int k_0 = int(0);
-        bool _S80 = (flags_0 & int(4)) != int(0);
-        float3 base_2 = SrgbToLinear_0(saturate(s_6.base_0.xyz));
-        bool _S81 = (flags_0 & int(32)) != int(0);
-        float3 _S82 = (float3)1.0;
-        float2 _S83 = i_4.pos_0.xy;
+        bool _S82 = (flags_0 & int(4)) != int(0);
+        float3 base_3 = SrgbToLinear_0(saturate(s_6.base_1.xyz));
+        bool _S83 = (flags_0 & int(32)) != int(0);
+        float3 _S84 = (float3)1.0;
+        float2 _S85 = i_4.pos_0.xy;
         for(;;)
         {
             if(k_0 < int(10))
@@ -1437,24 +1483,24 @@ float4 HdrResult_0(GVSOut_0 i_4, GStages_0 s_6, float3 normal_6)
             {
                 break;
             }
-            DeferredLight_0 light_4 = SceneLights_0.gObjectLights_0[k_0];
-            float _S84 = SceneLights_0.gObjectLights_0[k_0].shadow_0.x;
-            if(_S84 > 0.5)
+            DeferredLight_0 light_5 = SceneLights_0.gObjectLights_0[k_0];
+            float _S86 = SceneLights_0.gObjectLights_0[k_0].shadow_0.x;
+            if(_S86 > 0.5)
             {
-                strength_4 = ShadowVisibility_0(light_4, _S76, normal_6, _S83);
+                strength_4 = ShadowVisibility_0(light_5, _S78, normal_6, _S85);
             }
             else
             {
                 strength_4 = 1.0;
             }
-            if(int(_S84 + 0.5) - int(1) == int(16))
+            if(int(_S86 + 0.5) - int(1) == int(16))
             {
                 sky_0 = strength_4;
             }
-            AccumulateLight_0(light_4, _S76, normal_6, _S77, _S78, strength_4, 0.0, diffuse_7, specular_2);
+            AccumulateLight_0(light_5, _S78, normal_6, _S79, _S80, strength_4, 0.0, diffuse_7, specular_2);
             k_0 = k_0 + int(1);
         }
-        if(_S80)
+        if(_S82)
         {
             strength_4 = saturate(SceneMaterial_0.gMatSpecular_0.x);
         }
@@ -1462,15 +1508,15 @@ float4 HdrResult_0(GVSOut_0 i_4, GStages_0 s_6, float3 normal_6)
         {
             strength_4 = 0.0;
         }
-        if(_S81)
+        if(_S83)
         {
-            color_2 = max(base_2 - _S74 * ((1.0 - sky_0) * SceneLights_0.gLateParams_0.y), _S75);
+            color_2 = max(base_3 - _S76 * ((1.0 - sky_0) * SceneLights_0.gLateParams_0.y), _S77);
         }
         else
         {
-            color_2 = base_2;
+            color_2 = base_3;
         }
-        color_2 = color_2 + albedo_0 * min(diffuse_7, _S82) + min(strength_4 * specular_2, _S82);
+        color_2 = color_2 + albedo_0 * min(diffuse_7, _S84) + min(strength_4 * specular_2, _S84);
     }
     else
     {
@@ -1482,7 +1528,7 @@ float4 HdrResult_0(GVSOut_0 i_4, GStages_0 s_6, float3 normal_6)
 float4 PSForwardHdr(GVSOut_0 i_5) : SV_TARGET
 {
     float3 normal_7 = FacingNormal_0(i_5.normal_1.xyz, i_5.view_0.xyz);
-    GStages_0 _S85 = ShadeStages_0(i_5, float4(SceneMaterial_0.gMatDiffuse_0.xyz, LitAlpha_0()), (SceneObject_0.gObjectFlags_0.x & int(2)) != int(0));
-    return HdrResult_0(i_5, _S85, normal_7);
+    GStages_0 _S87 = ShadeStages_0(i_5, float4(SceneMaterial_0.gMatDiffuse_0.xyz, LitAlpha_0()), (SceneObject_0.gObjectFlags_0.x & int(2)) != int(0));
+    return HdrResult_0(i_5, _S87, normal_7);
 }
 

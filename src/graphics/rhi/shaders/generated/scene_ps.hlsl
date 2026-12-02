@@ -76,6 +76,8 @@ struct SLANG_ParameterGroup_SceneEnvironment_0
     int4 gLightCount_0;
     Light_0  gLights_0[int(8)];
     float4 gCabDimming_0;
+    float4 gDialTint_0;
+    float4 gDialParams_0;
 };
 
 cbuffer SceneEnvironment_0 : register(b1)
@@ -165,6 +167,38 @@ float2 BumpOffsetFromConstants_0(int index_2, float4 texel_1)
         return float2(0.0, 0.0);
     }
     return BumpOffset_0(BumpMatrix_0(index_2), texel_1);
+}
+
+float4 DialLight_0(float4 light_0, float4 base_0)
+{
+    if((SceneMaterial_0.gMatFlags_0.w & int(256)) == int(0))
+    {
+        return light_0;
+    }
+    float _S5 = light_0.w;
+    bool needle_0 = _S5 > 0.5;
+    float3 _S6 = light_0.xyz;
+    float3 lamp_0;
+    if(needle_0)
+    {
+        lamp_0 = float3(SceneEnvironment_0.gDialParams_0.z, SceneEnvironment_0.gDialParams_0.z, SceneEnvironment_0.gDialParams_0.z);
+    }
+    else
+    {
+        lamp_0 = SceneEnvironment_0.gDialParams_0.y * SceneEnvironment_0.gDialTint_0.xyz;
+    }
+    float3 lamp_1 = _S6 * lamp_0;
+    float peak_0 = max(max(lamp_1.x, lamp_1.y), max(lamp_1.z, 0.00100000004749745));
+    float3 lamp_2 = lamp_1 * (0.80000001192092896 * (1.0 - exp(- peak_0 / 0.80000001192092896)) / peak_0);
+    if(!needle_0)
+    {
+        lamp_0 = lamp_2 + SceneEnvironment_0.gDialTint_0.xyz * (SceneEnvironment_0.gDialParams_0.x * _S5 * (1.0 - dot(base_0.xyz, float3(0.29899999499320984, 0.58700001239776611, 0.11400000005960464))));
+    }
+    else
+    {
+        lamp_0 = lamp_2;
+    }
+    return float4(lamp_0 * SceneEnvironment_0.gDialTint_0.w, _S5);
 }
 
 float4 SelectArg_0(int arg_0, float4 current_0, float4 texel_2, float4 diffuse_2, float4 factor_0)
@@ -268,16 +302,16 @@ float4 StageFromConstants_0(int index_3, float4 current_3, float4 texel_5, float
 {
     int4 op_1 = SceneMaterial_0.gStageOp_0[index_3];
     int4 arg_1 = SceneMaterial_0.gStageArg_0[index_3];
-    bool _S5;
+    bool _S7;
     if(SceneMaterial_0.gStageArg_0[index_3].w == int(2))
     {
-        _S5 = texel_5.w < 0.5;
+        _S7 = texel_5.w < 0.5;
     }
     else
     {
-        _S5 = false;
+        _S7 = false;
     }
-    if(_S5)
+    if(_S7)
     {
         discard;
     }
@@ -291,7 +325,7 @@ float4 PSMain(VSOut_0 i_1) : SV_TARGET
     float4 t0_0 = tex0_0.Sample(tex0Sampler_0, SelectUv_0(i_1, SceneMaterial_0.gStageArg_0[int(0)].z));
     float4 t1_0 = tex1_0.Sample(tex1Sampler_0, SelectUv_0(i_1, SceneMaterial_0.gStageArg_0[int(1)].z) + BumpOffsetFromConstants_0(int(0), t0_0));
     float4 t2_0 = tex2_0.Sample(tex2Sampler_0, SelectUv_0(i_1, SceneMaterial_0.gStageArg_0[int(2)].z) + BumpOffsetFromConstants_0(int(1), t1_0));
-    float4 _S6 = tex3_0.Sample(tex3Sampler_0, SelectUv_0(i_1, SceneMaterial_0.gStageArg_0[int(3)].z) + BumpOffsetFromConstants_0(int(2), t2_0));
+    float4 _S8 = tex3_0.Sample(tex3Sampler_0, SelectUv_0(i_1, SceneMaterial_0.gStageArg_0[int(3)].z) + BumpOffsetFromConstants_0(int(2), t2_0));
     float4 t0_1;
     if(SceneMaterial_0.gStageArg_0[int(0)].w == int(0))
     {
@@ -326,38 +360,42 @@ float4 PSMain(VSOut_0 i_1) : SV_TARGET
     }
     else
     {
-        t3_0 = _S6;
+        t3_0 = _S8;
+    }
+    if(SceneMaterial_0.gStageArg_0[int(1)].w != int(0))
+    {
+        t1_1 = DialLight_0(t1_1, t0_1);
     }
     if(SceneMaterial_0.gStageOp_0[int(0)].x > int(1))
     {
-        float4 _S7 = StageFromConstants_0(int(0), current_4, t0_1, i_1.diffuse_1);
-        current_4 = _S7;
+        float4 _S9 = StageFromConstants_0(int(0), current_4, t0_1, i_1.diffuse_1);
+        current_4 = _S9;
         if(SceneMaterial_0.gStageOp_0[int(1)].x > int(1))
         {
-            float4 _S8 = StageFromConstants_0(int(1), current_4, t1_1, i_1.diffuse_1);
-            current_4 = _S8;
+            float4 _S10 = StageFromConstants_0(int(1), current_4, t1_1, i_1.diffuse_1);
+            current_4 = _S10;
             if(SceneMaterial_0.gStageOp_0[int(2)].x > int(1))
             {
-                float4 _S9 = StageFromConstants_0(int(2), current_4, t2_1, i_1.diffuse_1);
-                current_4 = _S9;
+                float4 _S11 = StageFromConstants_0(int(2), current_4, t2_1, i_1.diffuse_1);
+                current_4 = _S11;
                 if(SceneMaterial_0.gStageOp_0[int(3)].x > int(1))
                 {
-                    float4 _S10 = StageFromConstants_0(int(3), current_4, t3_0, i_1.diffuse_1);
-                    current_4 = _S10;
+                    float4 _S12 = StageFromConstants_0(int(3), current_4, t3_0, i_1.diffuse_1);
+                    current_4 = _S12;
                 }
             }
         }
     }
-    bool _S11;
+    bool _S13;
     if(SceneMaterial_0.gMatFlags_0.z != int(0))
     {
-        _S11 = current_4.w <= SceneMaterial_0.gAlphaRef_0.x;
+        _S13 = current_4.w <= SceneMaterial_0.gAlphaRef_0.x;
     }
     else
     {
-        _S11 = false;
+        _S13 = false;
     }
-    if(_S11)
+    if(_S13)
     {
         discard;
     }

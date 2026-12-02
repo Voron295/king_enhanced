@@ -45,6 +45,8 @@ struct SLANG_ParameterGroup_SceneEnvironment_0
     int4 gLightCount_0;
     Light_0  gLights_0[int(8)];
     float4 gCabDimming_0;
+    float4 gDialTint_0;
+    float4 gDialParams_0;
 };
 
 cbuffer SceneEnvironment_0 : register(b1)

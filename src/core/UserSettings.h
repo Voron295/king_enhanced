@@ -16,6 +16,8 @@ struct GraphicsQualitySettings : config::Section<GraphicsQualitySettings, config
     CONFIG_FIELD(DisplaySettings::Lighting, lighting, DisplaySettings::Lighting::Deferred, {.label = "Освещение", .tooltip = "deferred - улучшенная графика, forward - классическая картинка. Действует со следующего запуска; на GLES всегда forward", .names = DisplaySettings::kLightingNames})
     // Кабина темнее мира за стеклом; false - свет кабины оригинала
     CONFIG_FIELD(bool, cabLight, true, {.label = "Свет кабины", .tooltip = "Кабина освещена слабее мира за стеклом. Выключено - кабина светится, как в оригинале"})
+    // Подсветка приборов при включённых фарах; false - тёмные приборы оригинала
+    CONFIG_FIELD(bool, dashBacklight, true, {.label = "Подсветка приборов", .tooltip = "При включённых фарах шкалы и цифры приборов в кабине подсвечены тёплым светом, а стрелки светятся чуть ярче своим цветом. Выключено - приборы без подсветки, как в оригинале"})
 };
 
 // Графика: группа graphics

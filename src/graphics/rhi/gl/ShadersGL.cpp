@@ -16,7 +16,7 @@ namespace {
 static_assert(sizeof(rhi::SceneViewConstants) == 128);
 static_assert(offsetof(rhi::SceneEnvironmentConstants, lights) == 64);
 static_assert(sizeof(rhi::LightConstants) == 112);
-static_assert(sizeof(rhi::SceneEnvironmentConstants) == 976);
+static_assert(sizeof(rhi::SceneEnvironmentConstants) == 1008);
 static_assert(offsetof(rhi::SceneMaterialConstants, stageOp) == 32);
 static_assert(offsetof(rhi::SceneMaterialConstants, diffuse) == 224);
 static_assert(sizeof(rhi::SceneMaterialConstants) == 480);

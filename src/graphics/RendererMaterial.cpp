@@ -9,6 +9,7 @@
 #include "graphics/RendererInternal.h"
 #include "graphics/Texture.h"
 #include "graphics/rhi/FrameCounters.h"
+#include "graphics/scene3d/DialMasks.h"
 #include "graphics/scene3d/Scene3D.h"
 
 #include <cmath>
@@ -166,6 +167,26 @@ MaterialDesc Renderer::BuildMaterialDesc(const Material* mat, int32 lightmapFlag
         }
         if (terminate && desc.mStageCount < scene3d::kMaxStages) {
             desc.mStages[desc.mStageCount++].mKind = StageKind::Disabled;
+        }
+        // Текстура света подсветки приборов - вторая стадия, на месте ограничителя после единственной стадии текстуры:
+        // шейдер обрабатывает свет только в стадии 1, у материала с отражением, картой смещений или другими слоями её нет
+        if (desc.mStageCount == 2 && desc.mStages[1].mKind == StageKind::Disabled && desc.mStages[0].mKind == StageKind::Texture && mat->mTexture) {
+            if (RenderSurface* const light = scene3d::DialMaskSurface(*mat->mTexture)) {
+                StageDesc& st  = desc.mStages[desc.mStageCount - 1];
+                st             = {};
+                st.mKind       = StageKind::Texture;
+                st.mTexture    = light;
+                st.mTexCoord   = desc.mStages[0].mTexCoord;
+                st.mColorOp    = TEXOP_ADD;
+                st.mColorArg1  = TEXARG_TEXTURE;
+                st.mColorArg2  = TEXARG_CURRENT;
+                st.mAlphaOp    = TEXOP_SELECTARG2;
+                st.mAlphaArg2  = TEXARG_CURRENT;
+                st.mClampU     = true;
+                st.mClampV     = true;
+                st.mLinear     = true;
+                desc.mDialMask = true;
+            }
         }
         desc.mBlendLayerOnly = desc.mBlendNeeded && !alphaBlend;
     }

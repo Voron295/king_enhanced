@@ -20,6 +20,9 @@ public:
     // Конец игры: сглаженное состояние забывается, следующая игра начинает со света мира
     void Reset() { *this = CabLight {}; }
 
+    // Сила солнца мира, сглаженная: 0 - нет, около 1 - ясный полдень, в грозу около 0.1
+    float GetSunLight() const { return mSunLight; }
+
 private:
     // Свет мира: фоновый свет погоды и половина солнца, яркость 0..1
     static float GetWorldLight(float held);
@@ -33,9 +36,10 @@ private:
     float mWorldLight {-1.0f};
     // Непогода, сглаженная по игровому времени
     float mBadWeather {};
-    // Доля открытого солнца и сила солнца (0..1), сглаженные
+    // Доля открытого солнца, сила солнца для тени (0..1) и для подсветки приборов, сглаженные
     float mSunVisible {1.0f};
     float mSun {};
+    float mSunLight {};
     std::array<bool, kShadeRays> mRayOpen {true, true, true, true, true};
     int mNextRay {};
     double mLastTime {-1.0};

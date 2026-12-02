@@ -13,6 +13,7 @@
 #include "graphics/rhi/FrameCounters.h"
 #include "graphics/scene3d/Scene3D.h"
 #include "math/Angles.h"
+#include "math/SmoothStep.h"
 #include "platform/Platform.h"
 
 #include <algorithm>
@@ -62,11 +63,6 @@ constexpr float kWaterNoCube = -1.0f;
 constexpr float kSsrBlurRoughness = 0.06f;
 // Шаг резкого прохода SSR в половинном разрешении: пикселей сцены на тексель
 constexpr uint32 kSsrHalfStep = 2;
-
-float SmoothStep(float edge0, float edge1, float x) {
-    const float t = std::clamp((x - edge0) / (edge1 - edge0), 0.0f, 1.0f);
-    return t * t * (3.0f - 2.0f * t);
-}
 
 // Профиль луча фары (BeamProfile шейдера) по смещению точки от вершины луча
 float BeamProfileAt(const rhi::DeferredLightConstants& light, const float* offset) {

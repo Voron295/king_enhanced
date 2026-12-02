@@ -242,6 +242,9 @@ public:
     // Затемнение вида из кабины: доля собственного света кабины (цвет вершин, эмиссия, фоновый
     // свет) и доля потолка освещённого цвета; 0, 0 - как в оригинале
     void SetCabDimming(float own, float ceiling);
+    // Подсветка приборов вида из кабины: tint - оттенок и сила (w = 0 - подсветки нет), params - слабое
+    // ровное свечение поля циферблата (x), усиление печати (y) и усиление стрелок (z); w - добивка до float4
+    void SetBacklight(const float (&tint)[4], const float (&params)[4]);
     // Развёртка окружения: полная матрица движка (12 чисел: right, front, up, pos)
     // и камера в пространстве объекта
     void SetEnvironmentTransform(const float* matrix, const float* camera);

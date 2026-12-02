@@ -60,6 +60,8 @@ const DisplayLabels kDisplayLabelsRussian = {
     "Свет",
     "Свет кабины",
     "Кабина освещена слабее мира за стеклом. Выключено - кабина светится, как в оригинале",
+    "Подсветка приборов",
+    "При включённых фарах шкалы и стрелки приборов в кабине подсвечены тёплым светом. Выключено - приборы без подсветки, как в оригинале",
 };
 
 const DisplayLabels kDisplayLabelsEnglish = {
@@ -114,6 +116,8 @@ const DisplayLabels kDisplayLabelsEnglish = {
     "Lighting",
     "Cab light",
     "The cab is lit less than the world outside. Off - the cab is lit as in the original",
+    "Dashboard backlight",
+    "With the headlights on, the cab gauges' scales and needles are lit with a warm light. Off - unlit gauges as in the original",
 };
 
 std::vector<std::string> MakeMonitorItems(const std::vector<platform::MonitorInfo>& monitors, const DisplayLabels& labels) {
@@ -380,7 +384,7 @@ float InterfaceOptionsWidth(const DisplayLabels& labels, float sliderWidth) {
 }
 
 float LightingOptionsWidth(const DisplayLabels& labels) {
-    return CheckboxWidth(labels.mCabLight);
+    return std::max(CheckboxWidth(labels.mCabLight), CheckboxWidth(labels.mDashBacklight));
 }
 
 bool DrawLightingOptions(const DisplayLabels& labels, LightingValues& values, float width, void (*text)(const char*)) {
@@ -399,6 +403,7 @@ bool DrawLightingOptions(const DisplayLabels& labels, LightingValues& values, fl
         ItemTooltip(tip);
     };
     row("##cabLight", values.cabLight, labels.mCabLight, labels.mCabLightTip);
+    row("##dashBacklight", values.dashBacklight, labels.mDashBacklight, labels.mDashBacklightTip);
     return changed;
 }
 

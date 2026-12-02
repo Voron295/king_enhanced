@@ -65,6 +65,8 @@ struct DisplayLabels {
     const char* mLightingTab;
     const char* mCabLight;
     const char* mCabLightTip;
+    const char* mDashBacklight;
+    const char* mDashBacklightTip;
 };
 
 extern const DisplayLabels kDisplayLabelsRussian;
@@ -122,7 +124,8 @@ float InterfaceOptionsWidth(const DisplayLabels& labels, float sliderWidth);
 // Вкладка "Свет" окна при запуске и окна настроек: пункты света кабины
 // (graphics.quality)
 struct LightingValues {
-    bool cabLight = true;
+    bool cabLight      = true;
+    bool dashBacklight = true;
 };
 
 // Колонка шириной width, как у DrawGameplayOptions. true - значение изменено

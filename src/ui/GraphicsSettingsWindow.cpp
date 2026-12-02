@@ -163,17 +163,18 @@ void InitState(WindowState& state, Place place, const DisplayLabels& labels) {
     if (!state.mMonitors.empty()) {
         FillModes(state, gDisplaySettings.frameSize, gDisplaySettings.width, gDisplaySettings.height);
     }
-    state.mWindowed          = gGraphicsDevice.IsWindowed();
-    state.mVsync             = gDisplaySettings.vsync;
-    state.mDeferred          = gGraphicsQuality.lighting == DisplaySettings::Lighting::Deferred;
-    state.mNoLod             = gDisplaySettings.noLod;
-    state.mShadowLevel       = GetShadowLevel();
-    state.mReflectionLevel   = GetReflectionLevel();
-    state.mSsr               = gReflectionUserSettings.ssr;
-    state.mPaint             = gReflectionUserSettings.paint;
-    state.mGameplay          = GameplayValues::Current();
-    state.mInterface         = ReadInterfaceValues(gHudSettings);
-    state.mLighting.cabLight = gGraphicsQuality.cabLight;
+    state.mWindowed               = gGraphicsDevice.IsWindowed();
+    state.mVsync                  = gDisplaySettings.vsync;
+    state.mDeferred               = gGraphicsQuality.lighting == DisplaySettings::Lighting::Deferred;
+    state.mNoLod                  = gDisplaySettings.noLod;
+    state.mShadowLevel            = GetShadowLevel();
+    state.mReflectionLevel        = GetReflectionLevel();
+    state.mSsr                    = gReflectionUserSettings.ssr;
+    state.mPaint                  = gReflectionUserSettings.paint;
+    state.mGameplay               = GameplayValues::Current();
+    state.mInterface              = ReadInterfaceValues(gHudSettings);
+    state.mLighting.cabLight      = gGraphicsQuality.cabLight;
+    state.mLighting.dashBacklight = gGraphicsQuality.dashBacklight;
     if (gMenuGraphics) {
         state.mDetail  = OriginalToPercent(gMenuGraphics->GetDetailLevel());
         state.mQuality = OriginalToPercent(gMenuGraphics->GetGraphicsQuality());
@@ -507,10 +508,11 @@ void ApplyGraphicsSettingsChanges() {
         ApplyDisplay();
     }
     if (pending.mDisplay || pending.mSaveDisplay) {
-        gDisplaySettings.vsync    = state.mVsync;
-        gDisplaySettings.noLod    = state.mNoLod;
-        gGraphicsQuality.lighting = state.mDeferred ? DisplaySettings::Lighting::Deferred : DisplaySettings::Lighting::Forward;
-        gGraphicsQuality.cabLight = state.mLighting.cabLight;
+        gDisplaySettings.vsync         = state.mVsync;
+        gDisplaySettings.noLod         = state.mNoLod;
+        gGraphicsQuality.lighting      = state.mDeferred ? DisplaySettings::Lighting::Deferred : DisplaySettings::Lighting::Forward;
+        gGraphicsQuality.cabLight      = state.mLighting.cabLight;
+        gGraphicsQuality.dashBacklight = state.mLighting.dashBacklight;
     }
     if (pending.mShadows) {
         ApplyShadowLevel(state.mShadowLevel);

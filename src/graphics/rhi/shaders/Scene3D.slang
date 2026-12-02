@@ -29,6 +29,10 @@ cbuffer SceneEnvironment : register(b1) {
     // Вид из кабины, вне его нули. x - на какую долю темнее собственный свет кабины (цвет
     // вершин, эмиссия и фоновый свет), y - на какую долю ниже 1 потолок освещённого цвета
     float4 gCabDimming;
+    // Подсветка приборов в виде из кабины: rgb - оттенок лампы, w - сила (0 - подсветки нет);
+    // x параметров - сила свечения поля циферблата, y - усиление цвета печати, z - усиление стрелок
+    float4 gDialTint;
+    float4 gDialParams;
 };
 
 cbuffer SceneMaterial : register(b2) {
@@ -489,6 +493,30 @@ float2 SelectUv(VSOut i, int index) {
     return uv;
 }
 
+// Подсветка приборов: материал со стадией света (цвет печати панели, умноженный на область циферблата, в альфе
+// сама область) прибавляет к цвету свет лампы: цвет печати с оттенком лампы, один множитель по самому яркому
+// каналу не даёт уйти в белое и оставляет оттенок, у тёмного поля - слабое ровное свечение по области;
+// стрелка (альфа выше 0.5) - свой цвет без оттенка лампы, усиление gDialParams.z
+static const int kDialMaterial   = 0x100;
+// Потолок канала лампы: ближе к 1 печать уходит в белое и теряет оттенок
+static const float kDialMaxChannel = 0.8;
+
+float4 DialLight(float4 light, float4 base) {
+    if ((gMatFlags.w & kDialMaterial) == 0) {
+        return light;
+    }
+    // Альфа текстуры света: область циферблата - до 0.5, стрелка - выше
+    bool needle = light.a > 0.5;
+    float3 lamp = light.rgb * (needle ? float3(gDialParams.z, gDialParams.z, gDialParams.z) : gDialParams.y * gDialTint.rgb);
+    float peak  = max(max(lamp.r, lamp.g), max(lamp.b, 0.001));
+    lamp *= kDialMaxChannel * (1.0 - exp(-peak / kDialMaxChannel)) / peak;
+    if (!needle) {
+        float luma = dot(base.rgb, float3(0.299, 0.587, 0.114));
+        lamp += gDialTint.rgb * (gDialParams.x * light.a * (1.0 - luma));
+    }
+    return float4(lamp * gDialTint.w, light.a);
+}
+
 // Сдвиг координат следующей стадии по карте смещений этой стадии
 float2 BumpOffset(float4 m, float4 texel) {
     float2 d = (texel.rg * 255.0 - 128.0) / 128.0;
@@ -545,6 +573,9 @@ float4 PSMain(VSOut i) : SV_Target {
     }
     if (gStageArg[3].w == 0) {
         t3 = white;
+    }
+    if (gStageArg[1].w != 0) {
+        t1 = DialLight(t1, t0);
     }
     if (gStageOp[0].x > 1) {
         current = StageFromConstants(0, current, t0, diffuse);
@@ -654,7 +685,7 @@ float4 PSVariant(VSOut i) : SV_Target {
                 full1 = tex1Full.Sample(uv);
                 t1    = Relaxed(full1);
             } else {
-                t1 = tex1.Sample(uv);
+                t1 = DialLight(tex1.Sample(uv), t0);
             }
         }
     }

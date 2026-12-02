@@ -86,26 +86,27 @@ void InitState(DialogState& state) {
     const bool valid                         = state.mInitial.monitor >= 0 && static_cast<size_t>(state.mInitial.monitor) < monitors.size();
     state.mMonitor                           = valid ? state.mInitial.monitor : 0;
     FillModes(state, state.mMonitor);
-    state.mWindowed          = state.mInitial.windowed;
-    state.mVsync             = state.mInitial.vsync;
-    state.mDeferred          = state.mInitial.deferredLighting;
-    state.mLevelItems        = MakeLevelItems(*state.mLabels);
-    state.mShadowLevel       = std::clamp(state.mInitial.shadowLevel, 0, 4);
-    state.mReflectionLevel   = std::clamp(state.mInitial.reflectionLevel, 0, 4);
-    state.mSsr               = state.mInitial.ssr;
-    state.mPaint             = state.mInitial.paintReflections;
-    state.mNoLod             = state.mInitial.noLod;
-    state.mLighting.cabLight = state.mInitial.cabLight;
-    state.mHide              = !state.mInitial.showDialog;
-    state.mGameplay          = state.mInitial.gameplay;
-    state.mInterface         = {
-                .topBarScale  = state.mInitial.topBarScale,
-                .sideScale    = state.mInitial.sideScale,
-                .bottomScale  = state.mInitial.bottomScale,
-                .mapLineScale = state.mInitial.mapLineScale,
-                .mapIconScale = state.mInitial.mapIconScale,
-                .mapSize      = state.mInitial.mapSize,
-                .minimapSize  = state.mInitial.minimapSize,
+    state.mWindowed               = state.mInitial.windowed;
+    state.mVsync                  = state.mInitial.vsync;
+    state.mDeferred               = state.mInitial.deferredLighting;
+    state.mLevelItems             = MakeLevelItems(*state.mLabels);
+    state.mShadowLevel            = std::clamp(state.mInitial.shadowLevel, 0, 4);
+    state.mReflectionLevel        = std::clamp(state.mInitial.reflectionLevel, 0, 4);
+    state.mSsr                    = state.mInitial.ssr;
+    state.mPaint                  = state.mInitial.paintReflections;
+    state.mNoLod                  = state.mInitial.noLod;
+    state.mLighting.cabLight      = state.mInitial.cabLight;
+    state.mLighting.dashBacklight = state.mInitial.dashBacklight;
+    state.mHide                   = !state.mInitial.showDialog;
+    state.mGameplay               = state.mInitial.gameplay;
+    state.mInterface              = {
+                     .topBarScale  = state.mInitial.topBarScale,
+                     .sideScale    = state.mInitial.sideScale,
+                     .bottomScale  = state.mInitial.bottomScale,
+                     .mapLineScale = state.mInitial.mapLineScale,
+                     .mapIconScale = state.mInitial.mapIconScale,
+                     .mapSize      = state.mInitial.mapSize,
+                     .minimapSize  = state.mInitial.minimapSize,
     };
 }
 
@@ -121,6 +122,7 @@ void ReadState(const DialogState& state, DisplayChoice& choice) {
     choice.noLod            = state.mNoLod;
     choice.gameplay         = state.mGameplay;
     choice.cabLight         = state.mLighting.cabLight;
+    choice.dashBacklight    = state.mLighting.dashBacklight;
     choice.topBarScale      = state.mInterface.topBarScale;
     choice.sideScale        = state.mInterface.sideScale;
     choice.bottomScale      = state.mInterface.bottomScale;

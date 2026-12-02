@@ -111,6 +111,8 @@ enum class ProgramId : uint8 {
 constexpr uint32 kSceneProgramCount = 15;
 constexpr uint32 kSceneStages       = 4;
 constexpr uint32 kSceneMaxLights    = 8;
+// Бит материала со стадией света подсветки приборов в flags[3]
+constexpr int32 kSceneMaterialDial = 0x100;
 
 struct LightConstants {
     float diffuse[4];
@@ -146,6 +148,8 @@ struct SceneEnvironmentConstants {
     int32 lightCount[4]; // [0]
     LightConstants lights[kSceneMaxLights];
     float cabDimming[4]; // вид из кабины: доли затемнения собственного света и потолка освещённого
+    float dialTint[4];   // подсветка приборов: оттенок, w - сила
+    float dialParams[4]; // подсветка приборов: сила свечения поля, усиление цвета печати, усиление стрелок; w - добивка до float4
 };
 
 struct SceneMaterialConstants {
@@ -161,7 +165,7 @@ struct SceneMaterialConstants {
     float params[4];  // степень блика, туман включён, 1 - прозрачность материала (статический меш)
     int32 sources[4]; // источники цвета: рассеянного, фонового, собственного, блика
     // Освещение включено, блик включён, альфа-тест, стадии с bump-матрицей от времени
-    // (бит на стадию: в stageBump амплитуда и частота поворота)
+    // (бит на стадию: в stageBump амплитуда и частота поворота; в flags[3] ещё бит kSceneMaterialDial)
     int32 flags[4];
     // Анимация наборов UV статического меша: режим (scene3d::UvAnimation), сдвиг
     // по u и v и скорость поворота, точка поворота и масштабы развёртки
