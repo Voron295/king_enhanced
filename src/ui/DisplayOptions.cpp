@@ -57,6 +57,13 @@ const DisplayLabels kDisplayLabelsRussian = {
     "Толщина дорог и рамки на карте. 100% - автоматически: на экранах выше 1200 точек линии растут вместе с экраном",
     "Иконки и подписи",
     "Размер иконок и подписей на карте. 100% - автоматически: на экранах выше 1200 точек они растут вместе с экраном",
+    "Свет",
+    "Свет кабины",
+    "Кабина освещена слабее мира за стеклом. Выключено - кабина светится, как в оригинале",
+    "Подсветка приборов",
+    "При включённых фарах шкалы и стрелки приборов в кабине подсвечены тёплым светом. Выключено - приборы без подсветки, как в оригинале",
+    "Свет мира в кабине",
+    "Солнце, луна, фонари и фары других машин освещают капот и кабину (улучшенная графика). Выключено - кабину освещает только её собственный свет",
 };
 
 const DisplayLabels kDisplayLabelsEnglish = {
@@ -108,6 +115,13 @@ const DisplayLabels kDisplayLabelsEnglish = {
     "Width of the roads and the frame on the map. 100% - automatic: on screens taller than 1200 pixels the lines grow with the screen",
     "Icons and labels",
     "Size of the icons and labels on the map. 100% - automatic: on screens taller than 1200 pixels they grow with the screen",
+    "Lighting",
+    "Cab light",
+    "The cab is lit less than the world outside. Off - the cab is lit as in the original",
+    "Dashboard backlight",
+    "With the headlights on, the cab gauges' scales and needles are lit with a warm light. Off - unlit gauges as in the original",
+    "World light in the cab",
+    "The sun, the moon, street lamps and other vehicles' headlights light the hood and the cab (enhanced graphics). Off - the cab is lit by its own light only",
 };
 
 std::vector<std::string> MakeMonitorItems(const std::vector<platform::MonitorInfo>& monitors, const DisplayLabels& labels) {
@@ -371,6 +385,33 @@ void WriteInterfaceValues(const InterfaceValues& values, HudSettings& settings) 
 
 float InterfaceOptionsWidth(const DisplayLabels& labels, float sliderWidth) {
     return InterfaceLabelsWidth(labels) + sliderWidth;
+}
+
+float LightingOptionsWidth(const DisplayLabels& labels) {
+    return std::max({CheckboxWidth(labels.mCabLight), CheckboxWidth(labels.mDashBacklight), CheckboxWidth(labels.mCabWorldLight)});
+}
+
+bool DrawLightingOptions(const DisplayLabels& labels, LightingValues& values, bool deferred, float width, void (*text)(const char*)) {
+    const float startX = ImGui::GetCursorPosX();
+    bool changed       = false;
+    // Подпись флажка рисует text: у текста флажка imgui тени нет
+    const auto row = [&](const char* id, bool& value, const char* label, const char* tip) {
+        ImGui::SetCursorPosX(startX);
+        if (ImGui::Checkbox(id, &value)) {
+            changed = true;
+        }
+        ItemTooltip(tip);
+        ImGui::SameLine(0.0f, ImGui::GetStyle().ItemInnerSpacing.x);
+        ImGui::AlignTextToFramePadding();
+        text(label);
+        ItemTooltip(tip);
+    };
+    row("##cabLight", values.cabLight, labels.mCabLight, labels.mCabLightTip);
+    row("##dashBacklight", values.dashBacklight, labels.mDashBacklight, labels.mDashBacklightTip);
+    if (deferred) {
+        row("##cabWorldLight", values.cabWorldLight, labels.mCabWorldLight, labels.mCabWorldLightTip);
+    }
+    return changed;
 }
 
 bool DrawInterfaceOptions(const DisplayLabels& labels, InterfaceValues& values, double sideScaleMax, double bottomScaleMax, float width, void (*text)(const char*)) {

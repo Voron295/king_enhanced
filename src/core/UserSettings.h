@@ -14,6 +14,12 @@
 // Качество картинки: группа graphics.quality
 struct GraphicsQualitySettings : config::Section<GraphicsQualitySettings, config::Scope::User> {
     CONFIG_FIELD(DisplaySettings::Lighting, lighting, DisplaySettings::Lighting::Deferred, {.label = "Освещение", .tooltip = "deferred - улучшенная графика, forward - классическая картинка. Действует со следующего запуска; на GLES всегда forward", .names = DisplaySettings::kLightingNames})
+    // Кабина темнее мира за стеклом; false - свет кабины оригинала
+    CONFIG_FIELD(bool, cabLight, true, {.label = "Свет кабины", .tooltip = "Кабина освещена слабее мира за стеклом. Выключено - кабина светится, как в оригинале"})
+    // Подсветка приборов при включённых фарах; false - тёмные приборы оригинала
+    CONFIG_FIELD(bool, dashBacklight, true, {.label = "Подсветка приборов", .tooltip = "При включённых фарах шкалы и цифры приборов в кабине подсвечены тёплым светом, а стрелки светятся чуть ярче своим цветом. Выключено - приборы без подсветки, как в оригинале"})
+    // Солнце, луна, лампы мира и фары машин освещают кабину при улучшенной графике
+    CONFIG_FIELD(bool, cabWorldLight, true, {.label = "Свет мира в кабине", .tooltip = "Солнце, луна, фонари и фары других машин освещают капот и кабину (улучшенная графика). Выключено - кабину освещает только её собственный свет"})
 };
 
 // Графика: группа graphics

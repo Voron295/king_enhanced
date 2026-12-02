@@ -532,6 +532,10 @@ GStages ShadeStages(GVSOut i, float4 litDiffuse, bool lit) {
     float4 t1    = gStageArg[1].w == 0 ? white : WithoutEnvironment(GammaTexel(r1, views && gStageOp[1].x != 22), 1);
     float4 t2    = gStageArg[2].w == 0 ? white : WithoutEnvironment(GammaTexel(r2, views && gStageOp[2].x != 22), 2);
     float4 t3    = gStageArg[3].w == 0 ? white : WithoutEnvironment(GammaTexel(r3, views && gStageOp[3].x != 22), 3);
+    // Стадия света подсветки приборов: свет лампы по правилам подсветки (вне вида кабины - ноль), не сырая текстура
+    if (gStageArg[1].w != 0 && (gMatFlags.w & kDialMaterial) != 0) {
+        t1 = DialLight(r1, t0);
+    }
 #if SCENE_SURFACE == SCENE_SURFACE_WATER
     float3 excess = float3(0.0, 0.0, 0.0);
     ApplyWaterTexel(i, r0, r1, r2, t1, t2, t3, excess);
@@ -710,6 +714,9 @@ GStages ShadeStagesVariant(GVSOut i, float4 litDiffuse, bool lit) {
     float4 t1 = WithoutEnvironment(GammaTexel(r1, views && S1_COLOR_OP != 22), 1);
     float4 t2 = WithoutEnvironment(GammaTexel(r2, views && S2_COLOR_OP != 22), 2);
     float4 t3 = WithoutEnvironment(GammaTexel(r3, views), 3);
+    if (STAGES > 1 && S1_TEX != 0 && S1_COLOR_OP != 22 && (gMatFlags.w & kDialMaterial) != 0) {
+        t1 = DialLight(r1, t0);
+    }
 #if SCENE_SURFACE == SCENE_SURFACE_WATER
     float3 excess = float3(0.0, 0.0, 0.0);
     ApplyWaterTexelVariant(i, geometric, r0, r1, r2, t1, t2, t3, excess);

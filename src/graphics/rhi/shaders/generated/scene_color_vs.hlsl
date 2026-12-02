@@ -32,6 +32,33 @@ cbuffer SceneMaterial_0 : register(b2)
 {
     SLANG_ParameterGroup_SceneMaterial_0 SceneMaterial_0;
 }
+struct Light_0
+{
+    float4 diffuse_0;
+    float4 specular_0;
+    float4 ambient_0;
+    float4 position_0;
+    float4 direction_0;
+    float4 attenuation_0;
+    float4 spot_0;
+};
+
+struct SLANG_ParameterGroup_SceneEnvironment_0
+{
+    float4 gAmbient_0;
+    float4 gFogColor_0;
+    float4 gFogRange_0;
+    int4 gLightCount_0;
+    Light_0  gLights_0[int(8)];
+    float4 gCabDimming_0;
+    float4 gDialTint_0;
+    float4 gDialParams_0;
+};
+
+cbuffer SceneEnvironment_0 : register(b1)
+{
+    SLANG_ParameterGroup_SceneEnvironment_0 SceneEnvironment_0;
+}
 struct _MatrixStorage_float4x4natural_0
 {
     float4  data_0[int(4)];
@@ -58,30 +85,6 @@ struct SLANG_ParameterGroup_SceneView_natural_0
 cbuffer SceneView_0 : register(b0)
 {
     SLANG_ParameterGroup_SceneView_natural_0 SceneView_0;
-}
-struct Light_0
-{
-    float4 diffuse_0;
-    float4 specular_0;
-    float4 ambient_0;
-    float4 position_0;
-    float4 direction_0;
-    float4 attenuation_0;
-    float4 spot_0;
-};
-
-struct SLANG_ParameterGroup_SceneEnvironment_0
-{
-    float4 gAmbient_0;
-    float4 gFogColor_0;
-    float4 gFogRange_0;
-    int4 gLightCount_0;
-    Light_0  gLights_0[int(8)];
-};
-
-cbuffer SceneEnvironment_0 : register(b1)
-{
-    SLANG_ParameterGroup_SceneEnvironment_0 SceneEnvironment_0;
 }
 float4x4 unpackStorage_0(_MatrixStorage_float4x4natural_0 _S1)
 {
@@ -114,6 +117,10 @@ VSOut_0 ColorVertex_0(float3 pos_1, float4 diffuse_2, bool fog_1)
 {
     VSOut_0 o_0;
     o_0.diffuse_1 = diffuse_2;
+    if(SceneEnvironment_0.gCabDimming_0.x != 0.0)
+    {
+        o_0.diffuse_1.xyz = o_0.diffuse_1.xyz * (1.0 - SceneEnvironment_0.gCabDimming_0.x);
+    }
     o_0.specular_1 = float4(0.0, 0.0, 0.0, 0.0);
     float2 _S2 = float2(0.0, 0.0);
     o_0.uv0_0 = _S2;

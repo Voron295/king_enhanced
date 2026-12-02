@@ -92,6 +92,9 @@ struct SLANG_ParameterGroup_SceneEnvironment_0
     float4 gFogRange_0;
     int4 gLightCount_0;
     Light_0  gLights_0[int(8)];
+    float4 gCabDimming_0;
+    float4 gDialTint_0;
+    float4 gDialParams_0;
 };
 
 cbuffer SceneEnvironment_0 : register(b1)
@@ -304,6 +307,38 @@ float4 WithoutEnvironment_0(float4 t_1, int stage_0)
     return _S12;
 }
 
+float4 DialLight_0(float4 light_0, float4 base_0)
+{
+    if((SceneMaterial_0.gMatFlags_0.w & int(256)) == int(0))
+    {
+        return light_0;
+    }
+    float _S13 = light_0.w;
+    bool needle_0 = _S13 > 0.5;
+    float3 _S14 = light_0.xyz;
+    float3 lamp_0;
+    if(needle_0)
+    {
+        lamp_0 = float3(SceneEnvironment_0.gDialParams_0.z, SceneEnvironment_0.gDialParams_0.z, SceneEnvironment_0.gDialParams_0.z);
+    }
+    else
+    {
+        lamp_0 = SceneEnvironment_0.gDialParams_0.y * SceneEnvironment_0.gDialTint_0.xyz;
+    }
+    float3 lamp_1 = _S14 * lamp_0;
+    float peak_0 = max(max(lamp_1.x, lamp_1.y), max(lamp_1.z, 0.00100000004749745));
+    float3 lamp_2 = lamp_1 * (0.80000001192092896 * (1.0 - exp(- peak_0 / 0.80000001192092896)) / peak_0);
+    if(!needle_0)
+    {
+        lamp_0 = lamp_2 + SceneEnvironment_0.gDialTint_0.xyz * (SceneEnvironment_0.gDialParams_0.x * _S13 * (1.0 - dot(base_0.xyz, float3(0.29899999499320984, 0.58700001239776611, 0.11400000005960464))));
+    }
+    else
+    {
+        lamp_0 = lamp_2;
+    }
+    return float4(lamp_0 * SceneEnvironment_0.gDialTint_0.w, _S13);
+}
+
 float4 SelectArg_0(int arg_0, float4 current_0, float4 texel_2, float4 diffuse_2, float4 factor_0)
 {
     int source_0 = arg_0 & int(15);
@@ -405,16 +440,16 @@ float4 StageFromConstants_0(int index_3, float4 current_3, float4 texel_5, float
 {
     int4 op_1 = SceneMaterial_0.gStageOp_0[index_3];
     int4 arg_1 = SceneMaterial_0.gStageArg_0[index_3];
-    bool _S13;
+    bool _S15;
     if(SceneMaterial_0.gStageArg_0[index_3].w == int(2))
     {
-        _S13 = texel_5.w < 0.5;
+        _S15 = texel_5.w < 0.5;
     }
     else
     {
-        _S13 = false;
+        _S15 = false;
     }
-    if(_S13)
+    if(_S15)
     {
         discard;
     }
@@ -435,8 +470,8 @@ float4 StagesFromConstants_0(float4 diffuse_5, float4 t0_0, float4 t1_0, float4 
                 float4 current_7 = StageFromConstants_0(int(2), current_6, t2_0, diffuse_5);
                 if(SceneMaterial_0.gStageOp_0[int(3)].x > int(1))
                 {
-                    float4 _S14 = StageFromConstants_0(int(3), current_7, t3_0, diffuse_5);
-                    current_4 = _S14;
+                    float4 _S16 = StageFromConstants_0(int(3), current_7, t3_0, diffuse_5);
+                    current_4 = _S16;
                 }
                 else
                 {
@@ -473,7 +508,7 @@ struct GStages_0
 {
     float4 c1_0;
     float4 c0_0;
-    float4 base_0;
+    float4 base_1;
 };
 
 GStages_0 ShadeStages_0(GVSOut_0 i_2, float4 litDiffuse_1, bool lit_0)
@@ -484,7 +519,7 @@ GStages_0 ShadeStages_0(GVSOut_0 i_2, float4 litDiffuse_1, bool lit_0)
     float4 r1_0 = tex1_0.Sample(tex1Sampler_0, GSelectUv_0(i_2, SceneMaterial_0.gStageArg_0[int(1)].z) + BumpOffsetFromConstants_0(int(0), r0_0));
     float4 r2_0 = tex2_0.Sample(tex2Sampler_0, GSelectUv_0(i_2, SceneMaterial_0.gStageArg_0[int(2)].z) + BumpOffsetFromConstants_0(int(1), r1_0));
     float4 r3_0 = tex3_0.Sample(tex3Sampler_0, GSelectUv_0(i_2, SceneMaterial_0.gStageArg_0[int(3)].z) + BumpOffsetFromConstants_0(int(2), r2_0));
-    bool _S15;
+    bool _S17;
     float4 t0_1;
     if(SceneMaterial_0.gStageArg_0[int(0)].w == int(0))
     {
@@ -494,13 +529,13 @@ GStages_0 ShadeStages_0(GVSOut_0 i_2, float4 litDiffuse_1, bool lit_0)
     {
         if(views_0)
         {
-            _S15 = SceneMaterial_0.gStageOp_0[int(0)].x != int(22);
+            _S17 = SceneMaterial_0.gStageOp_0[int(0)].x != int(22);
         }
         else
         {
-            _S15 = false;
+            _S17 = false;
         }
-        t0_1 = WithoutEnvironment_0(GammaTexel_0(r0_0, _S15), int(0));
+        t0_1 = WithoutEnvironment_0(GammaTexel_0(r0_0, _S17), int(0));
     }
     float4 t1_1;
     if(SceneMaterial_0.gStageArg_0[int(1)].w == int(0))
@@ -511,13 +546,13 @@ GStages_0 ShadeStages_0(GVSOut_0 i_2, float4 litDiffuse_1, bool lit_0)
     {
         if(views_0)
         {
-            _S15 = SceneMaterial_0.gStageOp_0[int(1)].x != int(22);
+            _S17 = SceneMaterial_0.gStageOp_0[int(1)].x != int(22);
         }
         else
         {
-            _S15 = false;
+            _S17 = false;
         }
-        t1_1 = WithoutEnvironment_0(GammaTexel_0(r1_0, _S15), int(1));
+        t1_1 = WithoutEnvironment_0(GammaTexel_0(r1_0, _S17), int(1));
     }
     float4 t2_1;
     if(SceneMaterial_0.gStageArg_0[int(2)].w == int(0))
@@ -528,13 +563,13 @@ GStages_0 ShadeStages_0(GVSOut_0 i_2, float4 litDiffuse_1, bool lit_0)
     {
         if(views_0)
         {
-            _S15 = SceneMaterial_0.gStageOp_0[int(2)].x != int(22);
+            _S17 = SceneMaterial_0.gStageOp_0[int(2)].x != int(22);
         }
         else
         {
-            _S15 = false;
+            _S17 = false;
         }
-        t2_1 = WithoutEnvironment_0(GammaTexel_0(r2_0, _S15), int(2));
+        t2_1 = WithoutEnvironment_0(GammaTexel_0(r2_0, _S17), int(2));
     }
     float4 t3_1;
     if(SceneMaterial_0.gStageArg_0[int(3)].w == int(0))
@@ -545,44 +580,56 @@ GStages_0 ShadeStages_0(GVSOut_0 i_2, float4 litDiffuse_1, bool lit_0)
     {
         if(views_0)
         {
-            _S15 = SceneMaterial_0.gStageOp_0[int(3)].x != int(22);
+            _S17 = SceneMaterial_0.gStageOp_0[int(3)].x != int(22);
         }
         else
         {
-            _S15 = false;
+            _S17 = false;
         }
-        t3_1 = WithoutEnvironment_0(GammaTexel_0(r3_0, _S15), int(3));
+        t3_1 = WithoutEnvironment_0(GammaTexel_0(r3_0, _S17), int(3));
     }
-    GStages_0 s_1;
-    float4 _S16;
-    if(lit_0)
+    if(SceneMaterial_0.gStageArg_0[int(1)].w != int(0))
     {
-        _S16 = litDiffuse_1;
+        _S17 = (SceneMaterial_0.gMatFlags_0.w & int(256)) != int(0);
     }
     else
     {
-        _S16 = i_2.diffuse_1;
+        _S17 = false;
     }
-    float4 _S17 = StagesFromConstants_0(_S16, t0_1, t1_1, t2_1, t3_1);
-    s_1.c1_0 = _S17;
-    s_1.c0_0 = _S17;
-    s_1.base_0 = s_1.c1_0;
+    if(_S17)
+    {
+        t1_1 = DialLight_0(r1_0, t0_1);
+    }
+    GStages_0 s_1;
+    float4 _S18;
     if(lit_0)
     {
-        float4 _S18 = StagesFromConstants_0(float4(0.0, 0.0, 0.0, litDiffuse_1.w), t0_1, t1_1, t2_1, t3_1);
-        s_1.c0_0 = _S18;
-        float4 _S19 = StagesFromConstants_0(AmbientDiffuse_0(litDiffuse_1), t0_1, t1_1, t2_1, t3_1);
-        s_1.base_0 = _S19;
+        _S18 = litDiffuse_1;
+    }
+    else
+    {
+        _S18 = i_2.diffuse_1;
+    }
+    float4 _S19 = StagesFromConstants_0(_S18, t0_1, t1_1, t2_1, t3_1);
+    s_1.c1_0 = _S19;
+    s_1.c0_0 = _S19;
+    s_1.base_1 = s_1.c1_0;
+    if(lit_0)
+    {
+        float4 _S20 = StagesFromConstants_0(float4(0.0, 0.0, 0.0, litDiffuse_1.w), t0_1, t1_1, t2_1, t3_1);
+        s_1.c0_0 = _S20;
+        float4 _S21 = StagesFromConstants_0(AmbientDiffuse_0(litDiffuse_1), t0_1, t1_1, t2_1, t3_1);
+        s_1.base_1 = _S21;
     }
     if(SceneMaterial_0.gMatFlags_0.z != int(0))
     {
-        _S15 = s_1.c1_0.w <= SceneMaterial_0.gAlphaRef_0.x;
+        _S17 = s_1.c1_0.w <= SceneMaterial_0.gAlphaRef_0.x;
     }
     else
     {
-        _S15 = false;
+        _S17 = false;
     }
-    if(_S15)
+    if(_S17)
     {
         discard;
     }
@@ -592,16 +639,16 @@ GStages_0 ShadeStages_0(GVSOut_0 i_2, float4 litDiffuse_1, bool lit_0)
 float3 FoliageNormal_0(float3 normal_1)
 {
     float len_0 = length(normal_1);
-    float3 _S20;
+    float3 _S22;
     if(len_0 > 9.99999997475242708e-07)
     {
-        _S20 = normal_1 / len_0;
+        _S22 = normal_1 / len_0;
     }
     else
     {
-        _S20 = float3(0.0, 0.0, -1.0);
+        _S22 = float3(0.0, 0.0, -1.0);
     }
-    return _S20;
+    return _S22;
 }
 
 float3 FacingNormal_0(float3 normal_2, float3 viewPos_0)
@@ -617,38 +664,38 @@ float3 FacingNormal_0(float3 normal_2, float3 viewPos_0)
         geometric_1 = geometric_0;
     }
     float len_1 = length(normal_2);
-    float3 _S21;
+    float3 _S23;
     if(len_1 > 9.99999997475242708e-07)
     {
-        _S21 = normal_2 / len_1;
+        _S23 = normal_2 / len_1;
     }
     else
     {
-        _S21 = float3(0.0, 0.0, -1.0);
+        _S23 = float3(0.0, 0.0, -1.0);
     }
-    if(dot(_S21, geometric_1) < -0.89999997615814209)
+    if(dot(_S23, geometric_1) < -0.89999997615814209)
     {
-        geometric_1 = - _S21;
+        geometric_1 = - _S23;
     }
     else
     {
-        geometric_1 = _S21;
+        geometric_1 = _S23;
     }
     return geometric_1;
 }
 
 float3 GNormal_0(GVSOut_0 i_3)
 {
-    float3 _S22;
+    float3 _S24;
     if(IsFoliage_0())
     {
-        _S22 = FoliageNormal_0(i_3.normal_0.xyz);
+        _S24 = FoliageNormal_0(i_3.normal_0.xyz);
     }
     else
     {
-        _S22 = FacingNormal_0(i_3.normal_0.xyz, i_3.view_0.xyz);
+        _S24 = FacingNormal_0(i_3.normal_0.xyz, i_3.view_0.xyz);
     }
-    return _S22;
+    return _S24;
 }
 
 float3 SrgbToLinear_0(float3 c_2)
@@ -656,35 +703,35 @@ float3 SrgbToLinear_0(float3 c_2)
     float3 a_0 = abs(c_2);
     float3 low_1 = a_0 / 12.92000007629394531;
     float3 high_1 = pow((a_0 + 0.05499999970197678) / 1.0549999475479126, (float3)2.40000009536743164);
-    float3 _S23 = float3(sign(c_2));
-    float _S24;
+    float3 _S25 = float3(sign(c_2));
+    float _S26;
     if(a_0.x <= 0.04044999927282333)
     {
-        _S24 = low_1.x;
+        _S26 = low_1.x;
     }
     else
     {
-        _S24 = high_1.x;
+        _S26 = high_1.x;
     }
-    float _S25;
+    float _S27;
     if(a_0.y <= 0.04044999927282333)
     {
-        _S25 = low_1.y;
+        _S27 = low_1.y;
     }
     else
     {
-        _S25 = high_1.y;
+        _S27 = high_1.y;
     }
-    float _S26;
+    float _S28;
     if(a_0.z <= 0.04044999927282333)
     {
-        _S26 = low_1.z;
+        _S28 = low_1.z;
     }
     else
     {
-        _S26 = high_1.z;
+        _S28 = high_1.z;
     }
-    return _S23 * float3(_S24, _S25, _S26);
+    return _S25 * float3(_S26, _S27, _S28);
 }
 
 float4 MulRow_0(float4 v_0, float4x4 m_3)
@@ -708,8 +755,8 @@ float3 ViewToWorldPosition_0(float3 view_1)
 
 float PuddleHash_0(float2 p_0)
 {
-    float _S27 = p_0.x;
-    float3 p3_0 = frac(float3(_S27, p_0.y, _S27) * 0.1031000018119812);
+    float _S29 = p_0.x;
+    float3 p3_0 = frac(float3(_S29, p_0.y, _S29) * 0.1031000018119812);
     float3 p3_1 = p3_0 + dot(p3_0, p3_0.yzx + 33.3300018310546875);
     return frac((p3_1.x + p3_1.y) * p3_1.z);
 }
@@ -719,8 +766,8 @@ float PuddleNoise_0(float2 p_1)
     float2 cell_0 = floor(p_1);
     float2 f_0 = p_1 - cell_0;
     float2 u_0 = f_0 * f_0 * (3.0 - 2.0 * f_0);
-    float _S28 = u_0.x;
-    return lerp(lerp(PuddleHash_0(cell_0), PuddleHash_0(cell_0 + float2(1.0, 0.0)), _S28), lerp(PuddleHash_0(cell_0 + float2(0.0, 1.0)), PuddleHash_0(cell_0 + float2(1.0, 1.0)), _S28), u_0.y);
+    float _S30 = u_0.x;
+    return lerp(lerp(PuddleHash_0(cell_0), PuddleHash_0(cell_0 + float2(1.0, 0.0)), _S30), lerp(PuddleHash_0(cell_0 + float2(0.0, 1.0)), PuddleHash_0(cell_0 + float2(1.0, 1.0)), _S30), u_0.y);
 }
 
 float PuddleMask_0(float2 world_0)
@@ -730,9 +777,9 @@ float PuddleMask_0(float2 world_0)
         return 0.0;
     }
     float2 p_2 = world_0 * ScenePuddles_0.gPuddleShape_0.x;
-    float _S29 = p_2.x;
-    float _S30 = p_2.y;
-    return saturate((lerp(PuddleNoise_0(p_2), PuddleNoise_0(float2(_S29 * 0.80000001192092896 - _S30 * 0.60000002384185791, _S29 * 0.60000002384185791 + _S30 * 0.80000001192092896) * 2.73000001907348633 + 17.29999923706054688), 0.34999999403953552) - ScenePuddles_0.gPuddleShape_0.y) * ScenePuddles_0.gPuddleShape_0.z);
+    float _S31 = p_2.x;
+    float _S32 = p_2.y;
+    return saturate((lerp(PuddleNoise_0(p_2), PuddleNoise_0(float2(_S31 * 0.80000001192092896 - _S32 * 0.60000002384185791, _S31 * 0.60000002384185791 + _S32 * 0.80000001192092896) * 2.73000001907348633 + 17.29999923706054688), 0.34999999403953552) - ScenePuddles_0.gPuddleShape_0.y) * ScenePuddles_0.gPuddleShape_0.z);
 }
 
 float2 RippleSlope_0(float2 p_3, float time_0, float seed_0)
@@ -744,35 +791,35 @@ float2 RippleSlope_0(float2 p_3, float time_0, float seed_0)
     float2 d_1 = p_3 - cell_1 - (0.30000001192092896 + 0.39999997615814209 * float2(h1_0, h2_0));
     float r_0 = length(d_1);
     float x_0 = (r_0 - phase_0 * 0.30000001192092896) / 0.05999999865889549;
-    bool _S31;
-    if(abs(x_0) >= 1.0)
-    {
-        _S31 = true;
-    }
-    else
-    {
-        _S31 = r_0 < 9.99999997475242708e-07;
-    }
-    if(_S31)
-    {
-        return float2(0.0, 0.0);
-    }
-    float _S32 = 1.0 - phase_0;
-    return d_1 / r_0 * (_S32 * _S32 * 0.5 * (cos(3.14159274101257324 * x_0) + cos(6.28318548202514648 * x_0)));
-}
-
-float3 PuddleNormal_0(float3 normal_3, float2 world_1, float puddle_0)
-{
     bool _S33;
-    if(ScenePuddles_0.gPuddleRipple_0.x <= 0.0)
+    if(abs(x_0) >= 1.0)
     {
         _S33 = true;
     }
     else
     {
-        _S33 = puddle_0 <= 0.0;
+        _S33 = r_0 < 9.99999997475242708e-07;
     }
     if(_S33)
+    {
+        return float2(0.0, 0.0);
+    }
+    float _S34 = 1.0 - phase_0;
+    return d_1 / r_0 * (_S34 * _S34 * 0.5 * (cos(3.14159274101257324 * x_0) + cos(6.28318548202514648 * x_0)));
+}
+
+float3 PuddleNormal_0(float3 normal_3, float2 world_1, float puddle_0)
+{
+    bool _S35;
+    if(ScenePuddles_0.gPuddleRipple_0.x <= 0.0)
+    {
+        _S35 = true;
+    }
+    else
+    {
+        _S35 = puddle_0 <= 0.0;
+    }
+    if(_S35)
     {
         return normal_3;
     }
@@ -783,70 +830,70 @@ float3 PuddleNormal_0(float3 normal_3, float2 world_1, float puddle_0)
 
 float2 EncodeOctahedron_0(float3 n_0)
 {
-    float3 _S34 = n_0 / (abs(n_0.x) + abs(n_0.y) + abs(n_0.z));
-    float2 _S35 = _S34.xy;
+    float3 _S36 = n_0 / (abs(n_0.x) + abs(n_0.y) + abs(n_0.z));
+    float2 _S37 = _S36.xy;
     float2 e_0;
-    if(_S34.z < 0.0)
+    if(_S36.z < 0.0)
     {
-        float2 _S36 = 1.0 - abs(_S34.yx);
-        float _S37;
-        if(_S34.x >= 0.0)
+        float2 _S38 = 1.0 - abs(_S36.yx);
+        float _S39;
+        if(_S36.x >= 0.0)
         {
-            _S37 = 1.0;
+            _S39 = 1.0;
         }
         else
         {
-            _S37 = -1.0;
+            _S39 = -1.0;
         }
-        float _S38;
-        if(_S34.y >= 0.0)
+        float _S40;
+        if(_S36.y >= 0.0)
         {
-            _S38 = 1.0;
+            _S40 = 1.0;
         }
         else
         {
-            _S38 = -1.0;
+            _S40 = -1.0;
         }
-        e_0 = _S36 * float2(_S37, _S38);
+        e_0 = _S38 * float2(_S39, _S40);
     }
     else
     {
-        e_0 = _S35;
+        e_0 = _S37;
     }
     return e_0 * 0.5 + 0.5;
 }
 
 float2 EncodeUpOctahedron_0(float3 n_1)
 {
-    float3 _S39 = n_1.xzy / (abs(n_1.x) + abs(n_1.y) + abs(n_1.z));
-    float2 _S40 = _S39.xy;
+    float3 _S41 = n_1.xzy / (abs(n_1.x) + abs(n_1.y) + abs(n_1.z));
+    float2 _S42 = _S41.xy;
     float2 e_1;
-    if(_S39.z < 0.0)
+    if(_S41.z < 0.0)
     {
-        float2 _S41 = 1.0 - abs(_S39.yx);
-        float _S42;
-        if(_S39.x >= 0.0)
+        float2 _S43 = 1.0 - abs(_S41.yx);
+        float _S44;
+        if(_S41.x >= 0.0)
         {
-            _S42 = 1.0;
+            _S44 = 1.0;
         }
         else
         {
-            _S42 = -1.0;
+            _S44 = -1.0;
         }
-        float _S43;
-        if(_S39.y >= 0.0)
+        float _S45;
+        if(_S41.y >= 0.0)
         {
-            _S43 = 1.0;
+            _S45 = 1.0;
         }
         else
         {
-            _S43 = -1.0;
+            _S45 = -1.0;
         }
-        e_1 = _S41 * float2(_S42, _S43);
+        e_1 = _S43 * float2(_S44, _S45);
     }
     else
     {
-        e_1 = _S40;
+        e_1 = _S42;
     }
     return e_1;
 }
@@ -870,7 +917,7 @@ struct GOut_0
     float4 albedo_0 : SV_Target0;
     float4 normal_4 : SV_Target1;
     float4 fog_1 : SV_Target2;
-    float4 light_0 : SV_Target3;
+    float4 light_1 : SV_Target3;
 };
 
 GOut_0 GResult_0(GVSOut_0 i_5, GStages_0 s_2, float3 normal_5, bool lit_1, bool specular_1)
@@ -885,19 +932,19 @@ GOut_0 GResult_0(GVSOut_0 i_5, GStages_0 s_2, float3 normal_5, bool lit_1, bool 
     {
         albedo_1 = float3(0.0, 0.0, 0.0);
     }
-    float _S44 = clamp(log2(max(SceneMaterial_0.gMatParams_0.x, 1.0)) / 8.0, 0.0, 1.0);
+    float _S46 = clamp(log2(max(SceneMaterial_0.gMatParams_0.x, 1.0)) / 8.0, 0.0, 1.0);
     bool wet_0 = IsWet_0();
-    bool _S45;
+    bool _S47;
     if(lit_1)
     {
-        _S45 = specular_1;
+        _S47 = specular_1;
     }
     else
     {
-        _S45 = false;
+        _S47 = false;
     }
     float strength_0;
-    if(_S45)
+    if(_S47)
     {
         strength_0 = saturate(SceneMaterial_0.gMatSpecular_0.x);
     }
@@ -909,19 +956,19 @@ GOut_0 GResult_0(GVSOut_0 i_5, GStages_0 s_2, float3 normal_5, bool lit_1, bool 
     float power_0;
     if(wet_0)
     {
-        float2 _S46 = ViewToWorldPosition_0(i_5.view_0.xyz).xy;
-        float puddle_1 = PuddleMask_0(_S46);
+        float2 _S48 = ViewToWorldPosition_0(i_5.view_0.xyz).xy;
+        float puddle_1 = PuddleMask_0(_S48);
         float3 albedo_3 = albedo_1 * lerp(1.0, ScenePuddles_0.gPuddleShape_0.w, puddle_1);
-        albedo_1 = PuddleNormal_0(normal_5, _S46, puddle_1);
+        albedo_1 = PuddleNormal_0(normal_5, _S48, puddle_1);
         power_0 = puddle_1;
         albedo_2 = albedo_3;
     }
     else
     {
-        float3 _S47 = albedo_1;
+        float3 _S49 = albedo_1;
         albedo_1 = normal_5;
-        power_0 = _S44;
-        albedo_2 = _S47;
+        power_0 = _S46;
+        albedo_2 = _S49;
     }
     if(wet_0)
     {
@@ -945,10 +992,10 @@ GOut_0 GResult_0(GVSOut_0 i_5, GStages_0 s_2, float3 normal_5, bool lit_1, bool 
     {
         kind_0 = int(0);
     }
-    float2 _S48 = EncodeOctahedron_0(albedo_1);
+    float2 _S50 = EncodeOctahedron_0(albedo_1);
     if(lit_1)
     {
-        int _S49 = kind_0 + (set_0 << int(2));
+        int _S51 = kind_0 + (set_0 << int(2));
         if(wet_0)
         {
             kind_0 = int(1024);
@@ -957,26 +1004,26 @@ GOut_0 GResult_0(GVSOut_0 i_5, GStages_0 s_2, float3 normal_5, bool lit_1, bool 
         {
             kind_0 = int(0);
         }
-        strength_0 = float(_S49 + kind_0);
+        strength_0 = float(_S51 + kind_0);
     }
     else
     {
         strength_0 = 0.0;
     }
-    o_0.normal_4 = float4(_S48, power_0, strength_0);
+    o_0.normal_4 = float4(_S50, power_0, strength_0);
     if(wet_0)
     {
         o_0.normal_4.xyz = float3(EncodeUpOctahedron_0(albedo_1), 2.0 + power_0);
     }
     o_0.fog_1 = float4(SceneEnvironment_0.gFogColor_0.xyz, ViewFog_0(i_5));
-    o_0.light_0 = float4(SrgbToLinear_0(saturate(s_2.base_0.xyz)), 1.0);
+    o_0.light_1 = float4(SrgbToLinear_0(saturate(s_2.base_1.xyz)), 1.0);
     return o_0;
 }
 
 GOut_0 PSGBuffer(GVSOut_0 i_6)
 {
     bool lit_2 = (SceneObject_0.gObjectFlags_0.x & int(2)) != int(0);
-    GStages_0 _S50 = ShadeStages_0(i_6, GLitDiffuse_0(i_6), lit_2);
-    return GResult_0(i_6, _S50, GNormal_0(i_6), lit_2, (SceneObject_0.gObjectFlags_0.x & int(4)) != int(0));
+    GStages_0 _S52 = ShadeStages_0(i_6, GLitDiffuse_0(i_6), lit_2);
+    return GResult_0(i_6, _S52, GNormal_0(i_6), lit_2, (SceneObject_0.gObjectFlags_0.x & int(4)) != int(0));
 }
 

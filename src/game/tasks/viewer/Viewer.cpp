@@ -305,6 +305,8 @@ void Viewer::SetupVehicleCab(Vehicle* veh) {
     int techId               = veh->mTechId;
     VehicleNodes& cab        = gVehicleNodes[techId];
     BlockContainer* keysRoot = cab.mCabNode;
+    // Лампы приборов (передача, автомат, стояночный тормоз, топливо, прицеп, одометр): ключи
+    // ищутся, но не читаются; блоков с такими именами в моделях нет
     if (keysRoot) {
         mGearKey     = BlockContainer::FindBlockByName(keysRoot, "GearKey");
         mAvtoKey     = BlockContainer::FindBlockByName(keysRoot, "AvtoKey");

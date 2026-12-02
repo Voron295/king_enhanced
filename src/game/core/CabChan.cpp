@@ -11,6 +11,8 @@
 #include "game/blocks/BlockSpace.h"
 #include "game/blocks/model/BlockModel7.h"
 #include "game/blocks/model/MeshVertex.h"
+#include "game/core/CabLight.h"
+#include "game/core/DashBacklight.h"
 #include "game/core/TheGame.h"
 #include "game/ovl/OvlBase.h"
 #include "game/tasks/viewer/Viewer.h"
@@ -154,7 +156,11 @@ void CabChan::RenderCabView() {
         mGlassElement->mFaceRuns[0] = mGlassRun;
     }
     gFrameRenderer.BeginView(FrameView::Cab);
+    gCabLight.Begin(*m_pTheGame, *gViewerInstance);
+    dashbacklight::Begin(*gViewerInstance, gCabLight.GetSunLight(), gTaskWeather ? gTaskWeather->mSunHeight : 0.0);
     SceneElement::ProcessRender();
+    dashbacklight::End();
+    gCabLight.End();
     gFrameRenderer.EndView();
     if (mGlassElement) {
         mGlassElement->mFaceRuns[0] = moduleRun;

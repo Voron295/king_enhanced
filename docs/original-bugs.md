@@ -473,6 +473,7 @@
 | `game/tasks/viewer/OrbitCamera.cpp` | OrbitCamera (нормализация mYaw) | `while (!(mYaw >= -pi))` с NaN-углом не завершается | Зависание при NaN в mYaw |
 | `game/tasks/viewer/Viewer.cpp` | Viewer::GetCabCameraLocal | Матрица только с yaw и её обратная считаются, но не читаются; наружу всегда mCabViewBasis | Лишние вычисления; задуманная поправка камеры кабины по углам не применяется |
 | `game/tasks/viewer/Viewer.cpp` | Viewer::Process (фаза B) | Трёхступенчатый каскад порога автоповтора: вторая и третья ступени в обоих исходах дают 0 | Порог фактически `dt < 0.06 ? 1 : 0`, промежуточные значения не работают |
+| `game/tasks/viewer/Viewer.cpp` | Viewer::SetupVehicleCab | Ключи ламп приборов `GearKey`, `AvtoKey`, `ParkKey`, `FuelLampKey`, `TrailerKey`, `KMeter0Key`..`KMeter4Key` ищутся, но не читаются; блоков с этими именами нет ни в `cabines.b3d`, ни в других моделях (остались текстуры `pribor.txr`, `fueloff.txr`, `fuelon.txr` и материалы `mat_lamp0` / `mat_lamp1` без граней) | Лампы приборов в кабине не горят: задумка вырезана вместе с геометрией, вернуть её можно только новыми моделями |
 | `game/tasks/viewer/Viewer.cpp` | Viewer::UpdateDeadUpVector | Путь P3 считает и нормирует ускорение машины в системе кузова, но результат выбрасывается | "Up"-вектор не учитывает ускорение (сам gDeadUpVector никто не читает) |
 | `game/tasks/viewer/ViewerSounds.cpp` | ViewerSounds::Init | Фолбэк mPss1 перевёрнут: подмена на "pss2Sound" при удачном поиске "pssSound" | mPss1 = pss2Sound, когда pssSound есть, и nullptr, когда его нет |
 

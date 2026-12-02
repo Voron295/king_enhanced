@@ -13,6 +13,7 @@
 #include "graphics/rhi/FrameCounters.h"
 #include "graphics/scene3d/Scene3D.h"
 #include "math/Angles.h"
+#include "math/SmoothStep.h"
 #include "platform/Platform.h"
 
 #include <algorithm>
@@ -63,10 +64,8 @@ constexpr float kSsrBlurRoughness = 0.06f;
 // Шаг резкого прохода SSR в половинном разрешении: пикселей сцены на тексель
 constexpr uint32 kSsrHalfStep = 2;
 
-float SmoothStep(float edge0, float edge1, float x) {
-    const float t = std::clamp((x - edge0) / (edge1 - edge0), 0.0f, 1.0f);
-    return t * t * (3.0f - 2.0f * t);
-}
+// Сфера кабины вокруг глаза, м: источник мира светит в кабину, если задевает её
+constexpr float kCabReach = 3.0f;
 
 // Профиль луча фары (BeamProfile шейдера) по смещению точки от вершины луча
 float BeamProfileAt(const rhi::DeferredLightConstants& light, const float* offset) {
@@ -206,6 +205,66 @@ void SetReflectionParams(float* paint, float* wet, float* puddle, float* stretch
     puddle[2]                   = kPuddleRoughness;
     puddle[3]                   = kPuddleReflection;
     stretch[0]                  = puddles ? s.wetStretch : 1.0f;
+}
+
+// Фара в осях вида внутри сферы кабины у глаза - своя
+bool IsOwnBeam(const rhi::DeferredLightConstants& view) {
+    const uint32 type = static_cast<uint32>(view.color[3]);
+    const float dist  = sqrtf(view.position[0] * view.position[0] + view.position[1] * view.position[1] + view.position[2] * view.position[2]);
+    return type == rhi::kDeferredLightBeam && dist < kCabReach;
+}
+
+// То, что отложенное освещение даёт источнику в глазу сверх затухания D3D7: окно спада у
+// дальности, профиль и набор силы луча. Вершинный свет кабины их не знает:
+// без этого встречная фара ниже отсечки светила бы капот и панель так, будто глаз в её ядре
+float EyeFactor(const rhi::DeferredLightConstants& view) {
+    const uint32 type = static_cast<uint32>(view.color[3]);
+    if (type == rhi::kDeferredLightDirectional) {
+        return 1.0f;
+    }
+    const float dist   = sqrtf(view.position[0] * view.position[0] + view.position[1] * view.position[1] + view.position[2] * view.position[2]);
+    const float ratio  = dist / view.position[3];
+    const float window = std::clamp(1.0f - ratio * ratio * ratio * ratio, 0.0f, 1.0f);
+    float factor       = window * window;
+    if (type != rhi::kDeferredLightBeam) {
+        return factor;
+    }
+    const float offset[3] = {-view.position[0], -view.position[1], -view.position[2]};
+    const float start     = view.attenuation[3];
+    const float along     = offset[0] * view.direction[0] + offset[1] * view.direction[1] + offset[2] * view.direction[2];
+    if (along <= start) {
+        return 0.0f;
+    }
+    const float fade = sqrtf(start * kBeamStartFadeScale);
+    factor *= fade > 0.0f ? SmoothStep(start, start + fade, along) : 1.0f;
+    return factor * BeamProfileAt(view, offset);
+}
+
+// Источник списка вида в осях вида - источник D3D7 вершинного света: цвет в гамме, блик
+// равен цвету, как у ламп оригинала; у луча - конус D3D7 по его краю
+void ToForwardLight(const rhi::DeferredLightConstants& view, float share, rhi::LightConstants& out) {
+    out = {};
+    for (uint32 i = 0; i < 3; ++i) {
+        out.diffuse[i]  = rhi::LinearToSrgb(view.color[i] * share);
+        out.specular[i] = out.diffuse[i];
+    }
+    memcpy(out.position, view.position, sizeof(out.position));
+    memcpy(out.direction, view.direction, sizeof(out.direction));
+    out.attenuation[0] = view.attenuation[0];
+    out.attenuation[1] = view.attenuation[1];
+    out.attenuation[2] = view.attenuation[2];
+    out.spot[0]        = view.spot[0];
+    out.spot[1]        = view.spot[1];
+    out.spot[2]        = 1.0f;
+    uint32 type        = static_cast<uint32>(view.color[3]);
+    if (type == rhi::kDeferredLightBeam) {
+        // Тангенсы полуширины луча - косинусы конуса
+        out.spot[0]      = 1.0f / sqrtf(1.0f + view.shape[0] * view.shape[0]);
+        out.spot[1]      = 1.0f / sqrtf(1.0f + view.beam[0] * view.beam[0]);
+        out.direction[3] = 1.0f;
+        type             = rhi::kDeferredLightSpot;
+    }
+    out.attenuation[3] = static_cast<float>(type);
 }
 
 } // namespace
@@ -646,6 +705,70 @@ bool DeferredRenderer::SelectObjectLights(const float* sphere, uint32 set, const
     }
     out.lightCount[0] = static_cast<int32>(count);
     return fits;
+}
+
+uint32 DeferredRenderer::SelectCabLights(const CabLightShares& shares, rhi::LightConstants* out, uint32 capacity) {
+    const scene3d::ViewBase& base = gScene3D.GetViewBase();
+    if (!base.mValid) {
+        return 0;
+    }
+    const float handedness = Handedness(base.mView);
+    const float eye[3]     = {};
+    uint32 count           = 0;
+    mCandidates.clear();
+    for (uint32 k = 0; k < mLights.size(); ++k) {
+        const rhi::DeferredLightConstants& light = mLights[k];
+        const uint32 type                        = static_cast<uint32>(light.color[3]);
+        rhi::DeferredLightConstants view;
+        ToView(base.mView, handedness, light, view);
+        if (type == rhi::kDeferredLightDirectional) {
+            if (count < capacity) {
+                ToForwardLight(view, shares.directional, out[count++]);
+            }
+            continue;
+        }
+        // Лампа поддерева светит только ему
+        if (light.spot[2] != 0.0f) {
+            continue;
+        }
+        const float dist = sqrtf(view.position[0] * view.position[0] + view.position[1] * view.position[1] + view.position[2] * view.position[2]);
+        const float near = std::max(dist - kCabReach, 0.0f);
+        if (near >= view.position[3]) {
+            continue;
+        }
+        if (type == rhi::kDeferredLightSpot || type == rhi::kDeferredLightBeam) {
+            if (!LightClusters::TouchesSphere(LightClusters::BoundsOf(view), eye, kCabReach)) {
+                continue;
+            }
+        }
+        float weight = LightWeight(view, near);
+        if (type == rhi::kDeferredLightBeam) {
+            const float offset[3] = {-view.position[0], -view.position[1], -view.position[2]};
+            weight *= std::max(BeamProfileAt(view, offset), kBeamWeightFloor);
+        }
+        // Свои фары светят в кабину долей и не вытесняют лампы мира
+        if (IsOwnBeam(view)) {
+            weight *= shares.ownBeam;
+        }
+        mCandidates.emplace_back(weight, k);
+    }
+    const size_t room = capacity - count;
+    if (mCandidates.size() > room) {
+        std::partial_sort(mCandidates.begin(), mCandidates.begin() + room, mCandidates.end(), [](const auto& a, const auto& b) { return a.first > b.first || (a.first == b.first && a.second < b.second); });
+        mCandidates.resize(room);
+    }
+    for (const auto& [weight, index] : mCandidates) {
+        rhi::DeferredLightConstants view;
+        ToView(base.mView, handedness, mLights[index], view);
+        const uint32 type = static_cast<uint32>(view.color[3]);
+        float share       = shares.ownBeam;
+        if (!IsOwnBeam(view)) {
+            const bool headlight = type == rhi::kDeferredLightBeam;
+            share                = EyeFactor(view) * (headlight ? shares.otherBeam : shares.lamp);
+        }
+        ToForwardLight(view, share, out[count++]);
+    }
+    return count;
 }
 
 void DeferredRenderer::DrawFullscreen(rhi::Pipeline pipeline, const rhi::Texture* textures, uint32 count, const rhi::Sampler* samplers) {

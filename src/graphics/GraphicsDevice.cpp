@@ -14,6 +14,7 @@
 #include "graphics/frame/ReflectionSettings.h"
 #include "graphics/frame/ShadowMaps.h"
 #include "graphics/rhi/RhiSelfTest.h"
+#include "graphics/scene3d/DialMasks.h"
 #include "graphics/scene3d/Scene3D.h"
 #include "platform/Platform.h"
 #include "platform/Window.h"
@@ -198,6 +199,7 @@ void GraphicsDevice::Shutdown() {
     }
     gCanvas.Shutdown();
     gScene3D.Shutdown();
+    scene3d::ResetDialMasks();
     gFrameRenderer.ClosePass();
     gSurfaces.Shutdown();
     gFrameRenderer.Shutdown();
