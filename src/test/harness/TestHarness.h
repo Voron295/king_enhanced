@@ -7,6 +7,7 @@
 #include <cstdio>
 #include <set>
 #include <string>
+#include <vector>
 
 // Прогон по сценарию: ввод из сценария, часы с фиксированным шагом, зерно
 // KingRand на каждый кадр, хеш итогового изображения и состояния игры в
@@ -25,6 +26,9 @@ public:
     VirtualClock& GetClock() { return mClock; }
 
     void OnPresent();
+    bool OnSimPass(uint32 tick, bool fixed);
+    void OnDrawnFrame(double alpha);
+    void OnFixedStepFrame() { mGameFrameRan = true; }
     void OnColorClear(const char* kind, int32 left, int32 top, int32 right, int32 bottom, uint32 color);
     bool OnWarpMouse(float x, float y);
 
@@ -33,6 +37,12 @@ private:
 
     void Start();
     bool IsStepNow(const ScenarioStep& step) const;
+    // Кадр сценария (1/30 с) -> кадр прогона при частоте mFps
+    uint32 ScaleFrame(uint32 frame) const;
+    // С фиксированным шагом шаги от начала игры привязаны к проходам расчёта, а не к кадрам
+    uint32 GetStepPass(const ScenarioStep& step) const;
+    uint64 HashState(uint32* players) const;
+    void LogSimPass(uint32 tick);
     uint32 GetGameFrame() const;
     void ParseSaveFrames(const char* list);
     void LogScene();
@@ -71,4 +81,18 @@ private:
     uint32 mNo3DSaved {};
     const void* mRoom {};
     const char* mPendingModule {};
+    // Частота кадров часов прогона (KING_HARNESS_FPS)
+    uint32 mFps {};
+    // Проходы расчёта: первый проход фиксированного шага, следующий проход, кадр, до
+    // которого проходы стоят (ввод сценария ещё идёт до игры), выполненные шаги сценария
+    bool mFirstPassSeen {};
+    uint32 mFirstPass {};
+    uint32 mNextPass {};
+    uint32 mHoldThroughFrame {};
+    // Кадр без расчёта игры (пауза, меню): шаги сценария идут по времени кадров
+    bool mGameFrameRan {};
+    double mIdleTime {};
+    uint32 mIdlePasses {};
+    std::vector<bool> mStepDone;
+    FILE* mSimLog {};
 };

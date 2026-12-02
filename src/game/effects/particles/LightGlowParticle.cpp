@@ -2,6 +2,7 @@
 
 #include "game/blocks/collision/ColPoint.h"
 #include "game/core/GameBase.h"
+#include "game/core/SimulationTuning.h"
 #include "game/core/TheGame.h"
 #include "game/effects/AEffects.h"
 #include "game/effects/EffectMaterials.h"
@@ -16,6 +17,7 @@
 
 #include <cmath>
 #include <new>
+#include <unordered_map>
 
 NodePool* gLightGlowPool = nullptr; // 0x6F6ADC
 
@@ -37,15 +39,27 @@ bool IsZeroOrNaN(float v) {
     return !(v < 0.0 || v > 0.0);
 }
 
+// Самый поздний тик, в котором ореол огня поставлен в очередь: ключ - номер пространства кузова и огонь.
+// У машины без пространства кузова (номер 0) ключа нет: её ореолы живут по возрасту
+std::unordered_map<uint64, uint32> gLatestGlowTick;
+
+uint64 GlowKey(const PoseInterpolation::Anchor& anchor, int32 lamp) {
+    return (static_cast<uint64>(anchor.mSerial) << 32) | static_cast<uint32>(lamp);
+}
+
 } // namespace
 
-LightGlowParticle::LightGlowParticle(const Vector3* pos, float size, int32 variant, Material** frames, int32 shiftLevel)
+LightGlowParticle::LightGlowParticle(const Vector3* pos, float size, int32 variant, Material** frames, int32 shiftLevel, const PoseInterpolation::Anchor& anchor, int32 lamp, uint32 tick)
     : ScaledParticle(gTheGamePtr, pos, 1.0f, 1.0f, frames, 1, 6.0f, 6.0f, 100) {
 
-    mVariant    = variant;
-    mEmitPos    = *pos;
-    mSize       = size;
-    mShiftLevel = shiftLevel;
+    mVariant      = variant;
+    mEmitPos      = *pos;
+    mAnchor       = anchor;
+    mLamp         = lamp;
+    mTick         = tick;
+    mBasePosition = *pos;
+    mSize         = size;
+    mShiftLevel   = shiftLevel;
     if (variant == 0) {
         mYawPhase = 0.0f;
         mYawSpin  = 1.0f;
@@ -72,9 +86,51 @@ LightGlowParticle::LightGlowParticle(const Vector3* pos, float size, int32 varia
     }
     const Vector3 toCam = (gTheGamePtr->mViewPos - dVector3(mEmitPos)).ToVector3();
     mPosition           = mEmitPos + toCam.Normalized() * shift;
+    mBasePosition       = mPosition;
+}
+
+bool LightGlowParticle::IsStale() const {
+    // Проходы кадра идут подряд, без отрисовки между ними: возраст считается от начала кадра,
+    // иначе на долгих кадрах (много проходов) все ореолы гасли бы до отрисовки
+    const int32 age = static_cast<int32>(static_cast<uint32>(gTheGamePtr->mTaskManager.mTickCount) - mTick) - gTheGamePtr->mFramePasses;
+    return age > gSimulationTuning.glowGraceTicks;
+}
+
+void LightGlowParticle::MarkLatest(const PoseInterpolation::Anchor& anchor, int32 lamp, uint32 tick) {
+    constexpr size_t kPruneSize = 4096;
+    if (anchor.mSerial == 0) {
+        return;
+    }
+    gLatestGlowTick[GlowKey(anchor, lamp)] = tick;
+    if (gLatestGlowTick.size() > kPruneSize) {
+        // Записи огней, которых давно не ставят: их ореолы уже погасли по возрасту
+        const uint32 now = static_cast<uint32>(gTheGamePtr->mTaskManager.mTickCount);
+        std::erase_if(gLatestGlowTick, [now](const auto& entry) {
+            const int32 age = static_cast<int32>(now - entry.second);
+            return age < 0 || age > gSimulationTuning.glowGraceTicks;
+        });
+    }
+}
+
+void LightGlowParticle::ClearLatest() {
+    gLatestGlowTick.clear();
+}
+
+bool LightGlowParticle::IsSuperseded() const {
+    if (mAnchor.mSerial == 0) {
+        return false;
+    }
+    const auto it = gLatestGlowTick.find(GlowKey(mAnchor, mLamp));
+    return it != gLatestGlowTick.end() && static_cast<int32>(it->second - mTick) > 0;
 }
 
 void LightGlowParticle::Update() {
+    if (gTheGamePtr->IsFixedStepActive()) {
+        if (IsStale() || IsSuperseded()) {
+            Kill();
+        }
+        return;
+    }
     if (mTickCounter) {
         Kill();
         return;
@@ -83,6 +139,10 @@ void LightGlowParticle::Update() {
 }
 
 int LightGlowParticle::Render(int renderFlags, Renderer* renderer) {
+    if (gTheGamePtr->IsFixedStepActive() && (mDead || IsStale() || IsSuperseded())) {
+        return 0;
+    }
+    mPosition                   = gPoseInterpolation.FollowPoint(mAnchor, mBasePosition);
     const EffectViewCamera view = GetEffectViewCamera(renderer);
     const Vector3 cam           = view.mPos;
 
@@ -139,7 +199,7 @@ int LightGlowParticle::Render(int renderFlags, Renderer* renderer) {
     return RenderParticle(renderFlags, renderer, &effect);
 }
 
-void EmitLightGlow(const Vector3* pos, const Vector3* dir, float size, const ColPoint* contact, int32 kind) {
+void EmitLightGlow(const Vector3* pos, const Vector3* dir, float size, const ColPoint* contact, int32 kind, const PoseInterpolation::Anchor& anchor, int32 lamp, uint32 tick) {
     const Vector3 toCam = (gTheGamePtr->mViewPos - dVector3(*pos)).ToVector3();
     const double dist   = toCam.Length();
 
@@ -165,9 +225,9 @@ void EmitLightGlow(const Vector3* pos, const Vector3* dir, float size, const Col
     const double facing = !(cosA >= 0.17f) ? cosA * 5.8823528f : 1.0;
     const float scale   = static_cast<float>(facing * sz * 0.85f);
 
-    auto emit = [pos](float spriteSize, int32 variant, Material** frames, int32 shiftLevel) {
+    auto emit = [pos, &anchor, lamp, tick](float spriteSize, int32 variant, Material** frames, int32 shiftLevel) {
         if (PoolNode* const node = PoolAlloc(0xBC, gLightGlowPool)) {
-            new (node) LightGlowParticle(pos, spriteSize, variant, frames, shiftLevel);
+            new (node) LightGlowParticle(pos, spriteSize, variant, frames, shiftLevel, anchor, lamp, tick);
         }
     };
 

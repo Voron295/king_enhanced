@@ -5,6 +5,9 @@
 #include "game/ai/Player.h"
 #include "game/blocks/BlockBase.h"
 #include "game/core/BackgroundModuleLoad.h"
+#include "game/core/PoseInterpolation.h"
+#include "game/core/SimulationSettings.h"
+#include "game/core/SimulationTuning.h"
 #include "game/core/TheGame.h"
 #include "game/tasks/viewer/Viewer.h"
 #include "game/vehicle/Vehicle.h"
@@ -38,6 +41,8 @@ constexpr uint32 kMagentaSaveEvery  = 25;
 constexpr uint32 kNo3DSavedMax      = 30;
 constexpr uint32 kSeedBase          = 12345u;
 constexpr int16 kDefaultFixedStepMs = 33;
+// Кадры сценария считаются в 1/30 с при любой частоте кадров прогона
+constexpr uint32 kScenarioFps = 30;
 // Метка ввода харнесса в поле which: настоящий ввод фильтр отбрасывает
 constexpr SDL_MouseID kHarnessMouse       = 0x52484D53u;
 constexpr SDL_KeyboardID kHarnessKeyboard = 0x52484B42u;
@@ -142,6 +147,18 @@ void TestHarness::Start() {
     mUiInFrame       = getenv("KING_HARNESS_UI") != nullptr;
     const char* step = getenv("KING_HARNESS_STEP");
     gFixedStepMs     = step ? static_cast<int16>(atoi(step)) : kDefaultFixedStepMs;
+    const char* fps  = getenv("KING_HARNESS_FPS");
+    mFps             = fps && atoi(fps) > 0 ? static_cast<uint32>(atoi(fps)) : kScenarioFps;
+    mClock.SetFrameRate(mFps);
+    if (const char* const replay = getenv("KING_HARNESS_DTFILE")) {
+        if (!mClock.LoadReplay(replay)) {
+            fprintf(mLog, "dtfile %s not found\n", replay);
+        }
+    }
+    mStepDone.assign(mScenario.GetSteps().size(), false);
+    if (getenv("KING_HARNESS_SIMLOG")) {
+        mSimLog = fopen((mOutDir + "/sim.log").c_str(), "w");
+    }
     SDL_SetEventFilter(DropRealInput, nullptr);
     // Курсор, который игра успела получить от настоящей мыши, уходит в угол окна
     PushMouse(SDL_EVENT_MOUSE_MOTION, 0.0f, 0.0f);
@@ -173,9 +190,77 @@ void TestHarness::ParseSaveFrames(const char* list) {
 
 bool TestHarness::IsStepNow(const ScenarioStep& step) const {
     if (step.mRelative) {
-        return mGameStart != 0 && step.mFrame + mGameStart == mFrame;
+        if (mFirstPassSeen) {
+            return GetStepPass(step) <= mNextPass;
+        }
+        return mGameStart != 0 && ScaleFrame(step.mFrame) + mGameStart == mFrame;
     }
-    return step.mFrame == mFrame;
+    return ScaleFrame(step.mFrame) == mFrame;
+}
+
+uint32 TestHarness::ScaleFrame(uint32 frame) const {
+    return static_cast<uint32>((static_cast<uint64>(frame) * mFps + kScenarioFps / 2) / kScenarioFps);
+}
+
+uint32 TestHarness::GetStepPass(const ScenarioStep& step) const {
+    const double seconds = static_cast<double>(step.mFrame) / kScenarioFps;
+    return mFirstPass + static_cast<uint32>(seconds / gSimulationTuning.StepSeconds() + 0.5);
+}
+
+// Проход ждёт шаг сценария, который пора выполнить: шаг выполняется в конце кадра, а его
+// ввод игра разбирает в следующем кадре, поэтому проходы стоят и в нём
+bool TestHarness::OnSimPass(uint32 tick, bool fixed) {
+    if (!fixed) {
+        LogSimPass(tick);
+        return true;
+    }
+    if (!mFirstPassSeen) {
+        mFirstPassSeen = true;
+        mFirstPass     = tick;
+    }
+    // Часы сценария - проходы расчёта плюс время пауз
+    const uint32 clock = tick + mIdlePasses;
+    mNextPass          = clock;
+    if (mFrame <= mHoldThroughFrame) {
+        return false;
+    }
+    const std::vector<ScenarioStep>& steps = mScenario.GetSteps();
+    for (size_t i = 0; i < steps.size(); ++i) {
+        if (steps[i].mRelative && !mStepDone[i] && GetStepPass(steps[i]) <= clock) {
+            return false;
+        }
+    }
+    KingSrand(kSeedBase + tick);
+    LogSimPass(tick);
+    mNextPass = clock + 1;
+    return true;
+}
+
+// Строка sim.log на проход: время игры, позиция машины игрока, хеш состояния
+void TestHarness::LogSimPass(uint32 tick) {
+    if (!mSimLog || !gTheGame) {
+        return;
+    }
+    Vector3 pos {};
+    if (gViewerInstance && gViewerInstance->mAttachedVehicle) {
+        pos = gViewerInstance->mAttachedVehicle->GetTaskPosMatrix().pos;
+    }
+    uint32 players    = 0;
+    const uint64 hash = HashState(&players);
+    fprintf(mSimLog, "p %u t %.5f pos %.4f %.4f %.4f rand %08x hash %016llx\n", tick, gTheGame->mTimePassed, pos.x, pos.y, pos.z, KingRandState(), static_cast<unsigned long long>(hash));
+}
+
+// Строка sim.log на кадр с фиксированным шагом: время часов, доля шага и позиция, в которой кадр нарисовал
+// машину игрока
+void TestHarness::OnDrawnFrame(double alpha) {
+    if (!mSimLog || !gTheGame || !mGameStart) {
+        return;
+    }
+    Vector3 pos {};
+    if (gViewerInstance && gViewerInstance->mAttachedVehicle) {
+        pos = gViewerInstance->mAttachedVehicle->GetDrawnPose().pos;
+    }
+    fprintf(mSimLog, "f %u clock %.5f alpha %.4f pos %.4f %.4f %.4f cam %.4f %.4f %.4f\n", mFrame - mGameStart, static_cast<double>(mClock.Read()) * 1e-9, alpha, pos.x, pos.y, pos.z, gCameraMatrix.pos.x, gCameraMatrix.pos.y, gCameraMatrix.pos.z);
 }
 
 uint32 TestHarness::GetGameFrame() const {
@@ -195,9 +280,14 @@ void TestHarness::OnPresent() {
     }
     if (mRealTime && mGameStart != 0) {
         LogStats();
-        for (const ScenarioStep& step : mScenario.GetSteps()) {
-            if (IsStepNow(step)) {
-                RunStep(step);
+        const std::vector<ScenarioStep>& steps = mScenario.GetSteps();
+        for (size_t i = 0; i < steps.size(); ++i) {
+            if (!mStepDone[i] && IsStepNow(steps[i])) {
+                if (steps[i].mRelative) {
+                    mStepDone[i]      = true;
+                    mHoldThroughFrame = mFrame;
+                }
+                RunStep(steps[i]);
             }
         }
         return;
@@ -208,6 +298,7 @@ void TestHarness::OnPresent() {
     }
     if (mGameStart == 0 && rhi::gFrameCounters.mDraws3D > 0) {
         mGameStart = mFrame;
+        mClock.StartReplay(mFrame);
         if (mLog) {
             fprintf(mLog, "game start at frame %u\n", mFrame);
         }
@@ -215,20 +306,44 @@ void TestHarness::OnPresent() {
             mClock.SwitchToRealTime();
         }
     }
+    // В паузе и меню проходов нет: время шагов сценария идёт по кадрам
+    if (mFirstPassSeen && !mGameFrameRan) {
+        mIdleTime += 1.0 / mFps;
+        for (; mIdleTime >= gSimulationTuning.StepSeconds(); mIdleTime -= gSimulationTuning.StepSeconds()) {
+            ++mIdlePasses;
+            ++mNextPass;
+        }
+    }
+    mGameFrameRan = false;
+
+    const std::vector<ScenarioStep>& steps = mScenario.GetSteps();
+    std::vector<size_t> due;
+    for (size_t i = 0; i < steps.size(); ++i) {
+        if (!mStepDone[i] && IsStepNow(steps[i])) {
+            due.push_back(i);
+        }
+    }
     const char* shotName = nullptr;
-    for (const ScenarioStep& step : mScenario.GetSteps()) {
-        if (step.mCommand == "shot" && IsStepNow(step)) {
-            shotName = step.mArg.c_str();
+    for (const size_t i : due) {
+        if (steps[i].mCommand == "shot") {
+            shotName = steps[i].mArg.c_str();
         }
     }
     LogScene();
     AnalyzeFrame(shotName);
     LogState();
-    KingSrand(kSeedBase + mFrame);
-    for (const ScenarioStep& step : mScenario.GetSteps()) {
-        if (IsStepNow(step)) {
-            RunStep(step);
+    // С фиксированным шагом зерно ставит каждый проход
+    if (!mFirstPassSeen) {
+        KingSrand(kSeedBase + mFrame);
+    }
+    for (const size_t i : due) {
+        // Шаг от начала игры выполняется один раз; после него проходы ждут кадр, пока его
+        // ввод дойдёт до игры
+        if (steps[i].mRelative) {
+            mStepDone[i]      = true;
+            mHoldThroughFrame = mFrame;
         }
+        RunStep(steps[i]);
     }
     mClears.Reset();
 }
@@ -288,7 +403,13 @@ void TestHarness::LogScene() {
         Vehicle* const vehicle = gViewerInstance->mAttachedVehicle;
         const Matrix pose      = vehicle->GetTaskPosMatrix();
         BlockBase* const block = vehicle->GetTaskBlock();
-        fprintf(mLog, "veh g%u block %s pos %.3f %.3f %.3f cam %.3f %.3f %.3f viewroom %s rtime %.1f\n", game, block ? block->mName : "-", pose.pos.x, pose.pos.y, pose.pos.z, gCameraMatrix.pos.x, gCameraMatrix.pos.y, gCameraMatrix.pos.z, gCurrentRoomName, gTheGame ? gTheGame->mReplayTimeMs : 0.0);
+        fprintf(mLog, "veh g%u block %s pos %.3f %.3f %.3f cam %.3f %.3f %.3f viewroom %s rtime %.1f", game, block ? block->mName : "-", pose.pos.x, pose.pos.y, pose.pos.z, gCameraMatrix.pos.x, gCameraMatrix.pos.y, gCameraMatrix.pos.z, gCurrentRoomName, gTheGame ? gTheGame->mReplayTimeMs : 0.0);
+        // С фиксированным шагом - камера нарисованного кадра, между двумя проходами
+        if (gTheGame && gTheGame->IsFixedStepActive()) {
+            const Vector3& drawn = gPoseInterpolation.GetDrawnCameraPos();
+            fprintf(mLog, " drawncam %.3f %.3f %.3f", drawn.x, drawn.y, drawn.z);
+        }
+        fputc('\n', mLog);
     }
 }
 
@@ -354,8 +475,13 @@ void TestHarness::LogState() {
     if (mGameStart == 0 || !mLog) {
         return;
     }
-    uint64 hash    = harness::kFnvBasis;
-    uint32 players = 0;
+    uint32 players    = 0;
+    const uint64 hash = HashState(&players);
+    fprintf(mLog, "state %u players %u rand %08x hash %016llx\n", mFrame - mGameStart, players, KingRandState(), static_cast<unsigned long long>(hash));
+}
+
+uint64 TestHarness::HashState(uint32* players) const {
+    uint64 hash = harness::kFnvBasis;
     for (AI_Player& player : gPlayersPool) {
         hash = harness::Fnv1a(&player.mMoney, sizeof(player.mMoney), hash);
         hash = harness::Fnv1a(&player.mPositionCoords, sizeof(player.mPositionCoords), hash);
@@ -363,9 +489,9 @@ void TestHarness::LogState() {
         hash = harness::Fnv1a(&player.mVrAt, sizeof(player.mVrAt), hash);
         hash = harness::Fnv1a(&player.mSpeed, sizeof(player.mSpeed), hash);
         hash = harness::Fnv1a(&player.mPosition, sizeof(player.mPosition), hash);
-        ++players;
+        ++*players;
     }
-    fprintf(mLog, "state %u players %u rand %08x hash %016llx\n", mFrame - mGameStart, players, KingRandState(), static_cast<unsigned long long>(hash));
+    return hash;
 }
 
 void TestHarness::RunStep(const ScenarioStep& step) {
@@ -411,6 +537,12 @@ void TestHarness::RunStep(const ScenarioStep& step) {
         const bool ok = gGraphicsDevice.ToggleFullscreen();
         if (mLog) {
             fprintf(mLog, "togglefs %d at %u\n", ok ? 1 : 0, mFrame);
+        }
+    } else if (command == "fixedstep") {
+        // Флажок фиксированного шага посреди прогона, как переключение на вкладке "Геймплей"
+        gSimulationSettings.fixedStep = atoi(arg) != 0;
+        if (mLog) {
+            fprintf(mLog, "fixedstep %d at %u\n", gSimulationSettings.fixedStep ? 1 : 0, mFrame);
         }
     } else if (command == "quit") {
         Quit();
@@ -462,6 +594,10 @@ void TestHarness::Quit() {
         fprintf(mLog, "magframes %u\nframe %u quit\n", mMagentaFrames, mFrame);
         fclose(mLog);
         mLog = nullptr;
+    }
+    if (mSimLog) {
+        fclose(mSimLog);
+        mSimLog = nullptr;
     }
     fflush(nullptr);
     _Exit(0);

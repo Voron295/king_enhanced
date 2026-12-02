@@ -24,6 +24,9 @@ public:
 
     // Покадровая работа задачи; задача сама себя перепланирует.
     virtual void Process() {}
+    // Задача - первая стадия отрисовки прохода: голова прохода
+    // останавливается перед ней
+    virtual bool IsDrawPoint() const { return false; }
     // 0x5D3330 - поставить разовый TaskNode (mode 2) в расписание.
     virtual void Activate(int delay);
     // 0x5D32B0 - поставить TaskNode деактивации (mode 1) в расписание.

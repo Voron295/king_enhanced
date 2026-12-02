@@ -24,7 +24,7 @@ public:
     // 0x5A02A0 - пылинки первого объёма фары, живость не проверяется
     int32 GetHitCount(const Vehicle* owner, int32 lightId) const;
     // 0x5A01B0 - перестроить объём фары или завести новый; при 50 объёмах ничего не делает
-    void Register(Vehicle* owner, const Vector3* pos, const Vector3* dir, int32 lightId, int32 kind);
+    void Register(Vehicle* owner, const Vector3* pos, const Vector3* dir, int32 lightId, int32 kind, const PoseInterpolation::Anchor& anchor);
     // Направление взгляда главного вида в мире по текущей матрице комнаты; false - у игры нет комнаты
     bool GetMainViewFront(TheGame* game, Vector3* front) const;
 

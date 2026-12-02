@@ -3,18 +3,18 @@
 #include "game/effects/AEffects.h"
 #include "game/effects/particles/LightNoiseParticle.h"
 
-LightNoiseEffect::LightNoiseEffect(Vehicle* owner, const Vector3* pos, const Vector3* dir, int32 lightId, int32 kind)
-    : mOwner(owner), mPos(*pos), mDir(*dir), mLightId(lightId), mLampKind(kind) {
+LightNoiseEffect::LightNoiseEffect(Vehicle* owner, const Vector3* pos, const Vector3* dir, int32 lightId, int32 kind, const PoseInterpolation::Anchor& anchor)
+    : mOwner(owner), mPos(*pos), mDir(*dir), mLightId(lightId), mLampKind(kind), mAnchor(anchor) {
     mKind = kDelayedNoise;
 }
 
-void LightNoiseEffect::Queue(Vehicle* owner, const Vector3* pos, const Vector3* dir, int32 lightId, int32 kind) {
+void LightNoiseEffect::Queue(Vehicle* owner, const Vector3* pos, const Vector3* dir, int32 lightId, int32 kind, const PoseInterpolation::Anchor& anchor) {
     if (!gTaskDelayEff) {
         return;
     }
-    Push(new LightNoiseEffect(owner, pos, dir, lightId, kind));
+    Push(new LightNoiseEffect(owner, pos, dir, lightId, kind, anchor));
 }
 
 void LightNoiseEffect::Execute() {
-    EmitLightNoise(mOwner, &mPos, &mDir, mLightId, mLampKind);
+    EmitLightNoise(mOwner, &mPos, &mDir, mLightId, mLampKind, mAnchor);
 }

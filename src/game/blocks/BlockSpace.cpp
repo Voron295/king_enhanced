@@ -1,7 +1,10 @@
 #include "BlockSpace.h"
 
+#include "game/core/PoseInterpolation.h"
 #include "game/vehicle/VehicleNodes.h" // PrintBlockNameType
 #include "io/GameFile.h"
+
+#include <atomic>
 
 BlockSpace* gRootBlockSpace = nullptr; // 0x696CC8
 
@@ -10,7 +13,17 @@ BlockSpace::BlockSpace()
 }
 
 BlockSpace::BlockSpace(const char* name)
-    : BlockContainer(name, BlockType::Space, 1) {
+    : BlockContainer(name, BlockType::Space, 1), mPoseSerial(NextPoseSerial()) {
+}
+
+// Пространства создаёт и загрузчик модулей
+uint32 BlockSpace::NextPoseSerial() {
+    static std::atomic<uint32> counter {1};
+    return counter++;
+}
+
+BlockSpace::~BlockSpace() {
+    gPoseInterpolation.OnSpaceDestroy(this, mPoseStamp);
 }
 
 // 0x5F2600
@@ -31,6 +44,9 @@ int BlockSpace::ReadFromFile(FILE* f, void* data1, void* data2) {
 
 // 0x5F2150 - принять матрицу по режиму. operator* и MultiplyInPlace суммируют в разном порядке - не сливать
 void BlockSpace::MultiplyMatrix(Matrix* m, int32 method) {
+    if (gPoseInterpolation.IsRecording()) {
+        gPoseInterpolation.OnSpaceChange(this, mMatrix, mPoseStamp);
+    }
     switch (method) {
         case kMatrixSet:
             mMatrix = *m;

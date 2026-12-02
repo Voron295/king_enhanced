@@ -2,6 +2,7 @@
 
 #include "core/UserSettings.h"
 #include "core/config/Registry.h"
+#include "game/core/SimulationTuning.h"
 #include "game/effects/DustSettings.h"
 #include "game/effects/TyreSmokeSettings.h"
 #include "game/tasks/viewer/CabViewSettings.h"
@@ -36,6 +37,7 @@ void RegisterSections() {
     Registry::AddDev("clods", gClodSettings);
     Registry::AddDev("abs", gAbsSettings);
     Registry::AddDev("tyreSmoke", gTyreSmokeSettings);
+    Registry::AddDev("simulation", gSimulationTuning);
 }
 
 } // namespace

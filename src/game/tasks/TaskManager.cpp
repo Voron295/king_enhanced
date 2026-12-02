@@ -67,6 +67,22 @@ int TaskManager::Tick() {
     return ++mTickCount;
 }
 
+void TaskManager::RunHead() {
+    while (mFrameQueue && mFrameQueue->mScheduledTick <= mTickCount && !(mFrameQueue->mTask && mFrameQueue->mTask->IsDrawPoint())) {
+        ProcessGameTask(mFrameQueue);
+    }
+}
+
+int TaskManager::RunTail() {
+    while (mFrameQueue && mFrameQueue->mScheduledTick <= mTickCount) {
+        ProcessGameTask(mFrameQueue);
+    }
+    while (mTimedQueue && mTimedQueue->mScheduledTick <= TimePassedMs()) {
+        ProcessGameTask(mTimedQueue);
+    }
+    return ++mTickCount;
+}
+
 // 0x5D3820 - выполнить один узел расписания по его режиму (mMode)
 void TaskManager::ProcessGameTask(TaskNode* node) {
     Task* task = node->mTask;

@@ -40,7 +40,7 @@ public:
     // 0x57C420 - тень по сетке высот. Число строк сетки выбирается по дальности от камеры
     // cameraPos до corners[0] (32/16/4), но не точнее, чем позволяет minQuality.
     // Неудачная постройка снимает элемент со стека
-    void RenderShadow(ColPoint* contacts, uint32 count, const Vector3* corners, uint32 minQuality, float extentZ, Material* material, GameModule* module, const Vector3& cameraPos);
+    void RenderShadow(ColPoint* contacts, uint32 count, const Vector3* corners, uint32 minQuality, float extentZ, Material* material, GameModule* module, const Vector3& cameraPos, const PoseInterpolation::Anchor& anchor);
     // 0x57C3E0 - тень сеткой BuildShadowMesh из 16 строк
     void RenderMeshShadow(ColPoint* contacts, uint32 count, const Vector3* corners, float extentZ, Material* material, GameModule* module);
 

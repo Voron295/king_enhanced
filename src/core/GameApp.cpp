@@ -16,6 +16,7 @@
 #include "game/ai/Player.h" // MappedFile / StateDumpFile - отладочный дамп кадра
 #include "game/blocks/BlockSpace.h"
 #include "game/core/CabChan.h"
+#include "game/core/PoseInterpolation.h"
 #include "game/core/ScreenElement.h"
 #include "game/core/TheGame.h"
 #include "game/items/VrItems.h"
@@ -448,7 +449,10 @@ void GameApp::DrawFrameOverlays() {
 }
 
 void GameApp::PollDeviceInput() {
-    ReleaseUnboundKeys(gKeyEntries); // 0x4E0F16
+    // С фиксированным шагом нажатие, которое не увидел ни один проход, ждёт прохода
+    if (!gTheGame || !gTheGame->TakeKeysAwaitPass()) {
+        ReleaseUnboundKeys(gKeyEntries); // 0x4E0F16
+    }
 
     // Отметка времени в сотых долях секунды
     const float now = static_cast<float>(GameTimeMs() * 0.01);
@@ -484,8 +488,8 @@ void GameApp::DrawFrame() {
         mRootScreen->SetupViewport();
         mRootScreen->ClearDevice(mClearMode);
         gClearTime = static_cast<float>(GameTimeMs() - frameStart);
-        // Перерисовка не двигает игру, и ввод игрока в ней не читается
-        if (!gTheGame || !gTheGame->mRedrawOnly) {
+        // Перерисовка не двигает игру, и ввод игрока в ней не читается; с фиксированным шагом ввод разбирает каждый проход расчёта
+        if (!gTheGame || !(gTheGame->mRedrawOnly || gTheGame->RunsFixedStepFrame())) {
             ProcessGamepad();
         }
 
@@ -509,12 +513,18 @@ void GameApp::DrawFrame() {
 
         mRootScreen->SetupViewport(); // второй раз
         Draw2D();
+        // Мир между проходами расчёта нарисован, расчёт продолжает с последнего прохода
+        gPoseInterpolation.Restore();
         gDebugSceneView.Present();
         // Пауза учтена: её длительность уже вычел GameBase
         mPauseDurationMs = 0.0;
     } else {
         // В паузе рисуется только 2D-накладка: без clear, ProcessGamepad и цикла элементов
         mRootScreen->SetupViewport();
+        // Проходов расчёта в паузе нет: накладка гасит события и подсказки сама
+        if (gTheGame) {
+            gTheGame->EndFixedStepFrame();
+        }
         Draw2D();
     }
     // Меню, открытые клавишами ниже, снимают фон с уже готового кадра

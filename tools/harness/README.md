@@ -65,6 +65,11 @@ python tools/harness/run.py --name rhitest_gl --script tools/harness/scenarios/m
 python tools/harness/run.py --name od_tour --script tools/harness/scenarios/tour.txt --magenta
 python tools/harness/magenta.py build-harness/runs/od_tour
 
+# фиксированный шаг расчёта на разной частоте кадров: --step 0 снимает отладочную заморозку
+# шага, --fps - частота кадров часов прогона, sim.log - строка на каждый проход расчёта;
+# при включённом simulation.fixedStep журналы sim.log на 30, 60, 144 и 240 кадрах совпадают
+python tools/harness/run.py --name fs_144 --script tools/harness/scenarios/tour.txt --step 0 --fps 144 --simlog
+
 # слой imgui (окно настроек графики, отладка) в кадре игры и в снимках; на GL он в снимке
 # перевёрнут по вертикали (кадр GL хранится снизу вверх), в окне - нет
 python tools/harness/run.py --name ui_menus --script tools/harness/scenarios/menus.txt --ui
@@ -113,6 +118,11 @@ python tools/harness/run.py --name ui_menus --script tools/harness/scenarios/men
 
 Строка: `[g]<кадр> <команда> [аргумент]`, `#` - комментарий. Кадр без `g` считается от
 запуска, с `g` - от первого кадра с трёхмерной сценой ("game start" в журнале).
+Кадры сценария считаются в 1/30 с при любом `--fps`. С фиксированным шагом расчёта (`--step 0` и
+`simulation.fixedStep`) шаги с `g` привязаны к проходам расчёта от первого прохода, а не к
+кадрам: проходы останавливаются перед проходом шага, шаг выполняется в конце кадра, и его
+ввод видит один и тот же проход при любой частоте кадров; в паузе и меню эти часы идут по
+времени кадров. Зерно `KingRand` тогда ставит каждый проход, а не кадр.
 
 | Команда | Что делает |
 |---|---|
@@ -122,6 +132,7 @@ python tools/harness/run.py --name ui_menus --script tools/harness/scenarios/men
 | `photo <имя>` | снимок средствами игры (`WritePhotoPng`, как F6) -> `photo_<имя>.png`, хеш этого PNG в журнал |
 | `thumb <имя>` | 16-битная копия кадра паузы (миниатюра сохранения) -> `thumb_<имя>.png`, хеш в журнал |
 | `togglefs` | переключение окно / полный экран |
+| `fixedstep <0\|1>` | флажок фиксированного шага посреди прогона |
 | `gbview <маска>` | просмотр G-буфера: биты `rhi::GBufferView` (0xC000 - куб окружения и зеркальный шар), 0 - выключен |
 | `tod <часы>`, `wtarget <0..1>`, `wangle <рад>` | время суток, цель и фаза погоды |
 | `replaystate` | режим воспроизведения записи (вместе с `--replay`) |
@@ -142,6 +153,12 @@ python tools/harness/run.py --name ui_menus --script tools/harness/scenarios/men
 - `stats g<..> ...` - строки статистики рендера при `--stats 1`;
 - `summary`, `frame <n> quit` - итог.
 
+С `--simlog` рядом пишется `sim.log`: перед каждым проходом расчёта строка `p <проход> t <время
+игры> pos <машина игрока> rand <KingRand> hash <хеш, как в state>`, а на каждый кадр с постоянным
+шагом - строка `f <кадр от начала игры> clock <часы> alpha <доля шага> pos <машина, как её нарисовал кадр> cam <камера>`.
+С `--dtfile <файл>` часы от первого кадра игры идут по длинам кадров из файла (секунды, по одной в строке): так
+повторяется неровный ход настоящей игры, а число проходов и состояние мира остаются теми же.
+
 Снимки: `shot`, `photo`, `thumb` из сценария, `f<g>.png` для `--save-frames "a-b,c"`,
 `no3d_g<g>.png` - кадры игры без трёхмерной сцены (мигание комнаты), `mag_<кадр>.png`
 с `--magenta`.
@@ -151,6 +168,7 @@ python tools/harness/run.py --name ui_menus --script tools/harness/scenarios/men
 `truck.ini`), необязательные `KING_HARNESS_CONFIG` (каталог настроек вместо `config`; без неё -
 `<KING_HARNESS_OUT>/config`), `KING_HARNESS_REPLAY`, `KING_HARNESS_MAGENTA`,
 `KING_HARNESS_SAVEFRAMES`, `KING_HARNESS_STEP` (шаг кадра в мс, 33),
+`KING_HARNESS_FPS` (частота кадров часов, 30), `KING_HARNESS_SIMLOG`,
 `KING_HARNESS_HEAPFILL`, `KING_HARNESS_HEAPFILL_RANGE`.
 
 ## Что сравнивать

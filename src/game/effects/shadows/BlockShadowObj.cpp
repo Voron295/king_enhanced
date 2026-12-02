@@ -58,13 +58,14 @@ ShadowStack& BlockShadowObj::CurrentStack() {
 
 // 0x57C420 - NaN-дальность и дальность меньше порога дают более подробную сетку.
 // Дальше 150 сетка снова kShadowCoarse
-void BlockShadowObj::RenderShadow(ColPoint* contacts, uint32 count, const Vector3* corners, uint32 minQuality, float extentZ, Material* material, GameModule* module, const Vector3& cameraPos) {
+void BlockShadowObj::RenderShadow(ColPoint* contacts, uint32 count, const Vector3* corners, uint32 minQuality, float extentZ, Material* material, GameModule* module, const Vector3& cameraPos, const PoseInterpolation::Anchor& anchor) {
     ShadowStack& stack          = CurrentStack();
     ShadowStackItem* const item = stack.AddShadow();
     if (!item) {
         return;
     }
     item->mModule = module;
+    item->mAnchor = anchor;
 
     const Vector3 toCorner = corners[0] - cameraPos;
     const float distance   = (float)toCorner.Length();

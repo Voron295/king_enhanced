@@ -138,7 +138,7 @@ int BlockReflection::Render(int renderFlags, Renderer* renderer) {
 }
 
 // 0x4C8B30 - records - привязки "у фары"/"у дальнего конца", tri - три вершины треугольника
-int BlockReflection::AddReflection(ColPoint* records, uint32 recordCount, ReflectionVertex* tri) {
+int BlockReflection::AddReflection(ColPoint* records, uint32 recordCount, ReflectionVertex* tri, const PoseInterpolation::Anchor& anchor) {
     if (mReflections.size() >= kMaxReflections) {
         WriteDebugWarning("Reflection stack overflow", 0);
         return 0;
@@ -164,6 +164,7 @@ int BlockReflection::AddReflection(ColPoint* records, uint32 recordCount, Reflec
     auto item       = std::make_unique<ReflectionItem>();
     const int built = item->Build(records, recordCount, tri, level);
     if (built != 0) {
+        item->mAnchor = anchor;
         mReflections.push_back(std::move(item));
     }
     return built;
@@ -174,7 +175,7 @@ int BlockReflection::AddReflection(ColPoint* records, uint32 recordCount, Reflec
 // округляются до float покомпонентно. Гейт "фара смотрит в камеру" сравнивает
 // неокруглённое скалярное произведение, а делится округлённое. Цвет - усечение к нулю,
 // альфа в старшем байте. hint разыменовывается без проверки на null
-void DrawWetRoadLightReflection(const Vector3* lampPos, float vBase, float width, const Vector3* lampDir, int32 texColumn, BlockContainer* root, const ColPoint* hint) {
+void DrawWetRoadLightReflection(const Vector3* lampPos, float vBase, float width, const Vector3* lampDir, int32 texColumn, BlockContainer* root, const ColPoint* hint, const PoseInterpolation::Anchor& anchor) {
     if (root == nullptr) {
         return;
     }
@@ -340,7 +341,7 @@ void DrawWetRoadLightReflection(const Vector3* lampPos, float vBase, float width
 
     tri[2].Set(corner2, color, uLeft, kOneF, kZeroF, vFar);
 
-    gBlockReflection->AddReflection(&records[0], 2, &tri[0]);
+    gBlockReflection->AddReflection(&records[0], 2, &tri[0], anchor);
 
     // Второй треугольник
     corner0 = top + nearOffset;
@@ -351,5 +352,5 @@ void DrawWetRoadLightReflection(const Vector3* lampPos, float vBase, float width
     tri[1].Set(corner1, color, uRight, kOneF, kOneF, vFar);
     tri[2].Set(corner2, color, uLeft, kOneF, kZeroF, vFar);
 
-    gBlockReflection->AddReflection(&records[0], 2, &tri[0]);
+    gBlockReflection->AddReflection(&records[0], 2, &tri[0], anchor);
 }

@@ -203,10 +203,10 @@ int MenuInGameGas::RenderMenu(GfxSurface* data) {
         DrawMenuText(pGraphicsData, gSideBarOffsetX + 155, gSideBarOffsetY + 724, gMatrix1Font, text, 0, 0);
     }
 
-    // Анимация налива: льём по mGlobalRate*10 за кадр, пока не выбран заказанный
+    // Анимация налива: льём 10 единиц в секунду по времени кадра, пока не выбран заказанный
     // объём.
     if (mRefuelAmount > 0.0) {
-        const double delta = gTheGame->mGlobalRate * 10.0;
+        const double delta = gTheGame->GetDrawRate() * 10.0;
         mRefuelAmount -= delta;
         mFuelPumped += delta;
 

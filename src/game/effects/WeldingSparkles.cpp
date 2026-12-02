@@ -83,8 +83,12 @@ int WeldingSparklesResourceCallback(int renderFlags, Renderer* renderer, BlockGe
     const float dirY = values[4];
     const float dirZ = values[5];
 
-    // Одна искра за кадр и только в ~40% кадров; сравнение строгое
-    if (static_cast<double>(VisualRand()) * kKingRandScale > kSparkChance) {
+    // Одна искра за тик мира и только в ~40% тиков; сравнение строгое. С фиксированным шагом отрисовка
+    // идёт по кадру, поэтому попыток столько, сколько проходов в кадре
+    for (int32 attempt = 0; attempt < gMenuControls->GetTheGame()->GetDrawSpawnCount(); ++attempt) {
+        if (static_cast<double>(VisualRand()) * kKingRandScale <= kSparkChance) {
+            continue;
+        }
         // Разгон округляется до float до умножения на случайную долю
         const float spreadX = dirX * kSparkSpread;
         const float spreadY = dirY * kSparkSpread;
