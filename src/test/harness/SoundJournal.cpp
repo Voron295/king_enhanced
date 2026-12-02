@@ -5,6 +5,7 @@
 #include "audio/SoundGlobals.h"
 #include "audio/SoundVoice.h"
 #include "game/core/TheGame.h"
+#include "game/world/Enclosure.h"
 #include "platform/AudioDevice.h"
 #include "test/harness/HarnessHooks.h"
 
@@ -162,6 +163,14 @@ void LogSoundNote(const char* format, ...) {
     vfprintf(file, format, args);
     va_end(args);
     fputc('\n', file);
+}
+
+void LogSoundSpace(bool sampled, const Vector3& pos, const Enclosure& raw, float tunnel, float open) {
+    static FILE* const file = IsActive() ? fopen(MapOutputFile("space.log").c_str(), "w") : nullptr;
+    if (!file) {
+        return;
+    }
+    fprintf(file, "s %.3f %d pos %.1f %.1f %.1f cover %.2f h %.1f left %.2f right %.2f wall %.1f raw %.2f/%.2f mix %.3f/%.3f\n", GameTime(), sampled ? 1 : 0, pos.x, pos.y, pos.z, raw.cover, raw.roofHeight, raw.left, raw.right, raw.wallDistance, raw.tunnel, raw.open, tunnel, open);
 }
 
 } // namespace harness

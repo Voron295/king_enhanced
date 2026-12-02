@@ -7,6 +7,10 @@
 
 #include <cmath>
 
+#ifdef KING_TEST_HARNESS
+#include "test/harness/SoundJournal.h"
+#endif
+
 namespace {
 
 // 22-26 лучей через коллизию - 10 раз в секунду; допуск - на сумму шагов кадра
@@ -35,6 +39,9 @@ void ListenerSpace::Update(Vehicle* vehicle, double frameDt) {
     mTunnel += (mRaw.tunnel - mTunnel) * blend;
     mOpen += (mRaw.open - mOpen) * blend;
     platform::AudioDevice::SetSpaceMix(mTunnel, mOpen);
+#ifdef KING_TEST_HARNESS
+    harness::LogSoundSpace(sample, pose.pos, mRaw, mTunnel, mOpen);
+#endif
 }
 
 void ListenerSpace::Reset() {
