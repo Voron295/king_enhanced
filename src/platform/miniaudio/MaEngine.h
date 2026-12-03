@@ -50,6 +50,12 @@ public:
         return mMasterCb;
     }
 
+    // Шина звуков, которые отражают стены вокруг слушателя: на выходе движка они звучат
+    // вместе с отражениями места (SetSpaceMix)
+    ma_node* GetSpaceBus();
+    // Доли тоннеля и полуоткрытого места, 0..1; обе 0 - звук без отражений
+    void SetSpaceMix(float tunnel, float open);
+
     // Настройки контекста устройств: на iOS - категория AVAudioSession
     static ma_context_config ContextConfig();
 
@@ -58,12 +64,15 @@ public:
     static void SetSuspended(bool suspended);
 
 private:
-    MaEngine() = default;
+    struct SpaceBus;
+
+    MaEngine();
     // Под блокировкой реестра движков.
     void ApplyVolumeLocked();
 
     ma_engine mEngine {};
     int32 mMasterCb = 0;
+    std::unique_ptr<SpaceBus> mSpaceBus;
 };
 
 } // namespace platform

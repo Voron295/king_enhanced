@@ -1,12 +1,114 @@
 #include "BlockSound.h"
 
+#include "audio/AudioSettings.h"
 #include "audio/Sound.h"
 #include "game/world/NamedResourceStorage.h"
 #include "io/GameFile.h"
 #include "math/EngineAxes.h"
 #include "math/Matrix.h"
 
+#include <algorithm>
 #include <cmath>
+#include <memory>
+#include <vector>
+
+namespace {
+
+// Голос блока у одной машины: копия звука блока (тот же файл и петля) и уровни последнего кадра
+struct OwnedVoice {
+    const BlockSound* block;
+    const void* owner;
+    std::unique_ptr<Sound> sound;
+    bool levelled;
+    float volL;
+    float volR;
+    int mix;
+    // Доля громкости при затухании: 1 - машина обновила голос в этом кадре
+    float fade;
+};
+
+// Слоты голосов (gResSounds, 32) общие с двигателями, ударами и погодой: голоса машин берут не
+// больше этой доли, остальные слоты остаются им
+constexpr size_t kMaxOwnedVoices = 4;
+
+std::vector<OwnedVoice> gOwnedVoices;
+const void* gSoundOwner = nullptr;
+
+float Loudness(float volL, float volR) {
+    return std::max(volL, volR);
+}
+
+void LevelOwnedVoice(const BlockSound* block, Sound* source, float volL, float volR, int mix) {
+    OwnedVoice* voice = nullptr;
+    for (OwnedVoice& v : gOwnedVoices) {
+        if (v.block == block && v.owner == gSoundOwner) {
+            voice = &v;
+            break;
+        }
+    }
+    if (!voice) {
+        if (gOwnedVoices.size() >= kMaxOwnedVoices) {
+            // Новая машина занимает место самой тихой, если громче неё; иначе её не слышно
+            size_t weakest = 0;
+            for (size_t i = 1; i < gOwnedVoices.size(); ++i) {
+                if (Loudness(gOwnedVoices[i].volL, gOwnedVoices[i].volR) * gOwnedVoices[i].fade < Loudness(gOwnedVoices[weakest].volL, gOwnedVoices[weakest].volR) * gOwnedVoices[weakest].fade) {
+                    weakest = i;
+                }
+            }
+            const OwnedVoice& quiet = gOwnedVoices[weakest];
+            if (Loudness(volL, volR) <= Loudness(quiet.volL, quiet.volR) * quiet.fade) {
+                return;
+            }
+            gOwnedVoices[weakest].sound->StopVoice();
+            gOwnedVoices.erase(gOwnedVoices.begin() + static_cast<std::ptrdiff_t>(weakest));
+        }
+        gOwnedVoices.push_back({block, gSoundOwner, std::make_unique<Sound>(source->mName, source->m_dFileId, source->mFlags), false, 0.0f, 0.0f, 0, 1.0f});
+        voice = &gOwnedVoices.back();
+    }
+    voice->sound->UpdateSoundVoice(volL, volR, mix);
+    voice->levelled = true;
+    voice->volL     = volL;
+    voice->volR     = volR;
+    voice->mix      = mix;
+    voice->fade     = 1.0f;
+}
+
+} // namespace
+
+const void* BlockSound::SetSoundOwner(const void* owner) {
+    const void* const previous = gSoundOwner;
+    gSoundOwner                = owner;
+    return previous;
+}
+
+void BlockSound::FlushOwnedVoices(double frameDt) {
+    const double fadeTime = gAudioSettings.sirenFade;
+    const float fadeStep  = fadeTime > 0.0 ? static_cast<float>(frameDt / fadeTime) : 1.0f;
+    for (size_t i = 0; i < gOwnedVoices.size();) {
+        OwnedVoice& voice = gOwnedVoices[i];
+        if (voice.levelled) {
+            voice.levelled = false;
+            ++i;
+            continue;
+        }
+        // Линейное затухание на месте, где машина звучала последний раз
+        voice.fade -= fadeStep;
+        if (voice.fade > 0.0f) {
+            voice.sound->UpdateSoundVoice(voice.volL * voice.fade, voice.volR * voice.fade, voice.mix);
+            ++i;
+            continue;
+        }
+        voice.sound->StopVoice();
+        gOwnedVoices.erase(gOwnedVoices.begin() + static_cast<std::ptrdiff_t>(i));
+    }
+}
+
+void BlockSound::ClearOwnedVoices() {
+    for (OwnedVoice& voice : gOwnedVoices) {
+        voice.sound->StopVoice();
+    }
+    gOwnedVoices.clear();
+}
 
 BlockSound::BlockSound(const char* name)
     : BlockBase(name, BlockType::Sound) {
@@ -167,7 +269,11 @@ int BlockSound::PreRender(int renderFlags, Matrix* nodeMatrix, Matrix* viewMatri
 
     if (mSound) {
         int mix = (int)((double)(volL + volR) * mFrequency * 0.5);
-        UpdateSoundVoice(mSound, volL, volR, mix);
+        if (gSoundOwner && gAudioSettings.sirenPerCar) {
+            LevelOwnedVoice(this, static_cast<Sound*>(mSound), volL, volR, mix);
+        } else {
+            UpdateSoundVoice(mSound, volL, volR, mix);
+        }
     }
     return 1;
 }

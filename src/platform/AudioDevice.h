@@ -41,8 +41,18 @@ public:
     // запускаются заново
     static void SetSuspended(bool suspended);
 
-    // nullptr - без открытого устройства или при отказе бэкенда.
-    static std::unique_ptr<AudioVoice> CreateVoice(const PcmFormat& format, const void* pcm, uint32 bytes);
+    // nullptr - без открытого устройства или при отказе бэкенда. reflected - звук отражают
+    // стены вокруг слушателя (SetSpaceMix)
+    static std::unique_ptr<AudioVoice> CreateVoice(const PcmFormat& format, const void* pcm, uint32 bytes, bool reflected);
+    // Доли тоннеля и полуоткрытого места вокруг слушателя (улица, выемка, проезд под
+    // мостом), 0..1; обе 0 - звук без отражений
+    static void SetSpaceMix(float tunnel, float open);
+#ifdef KING_TEST_HARNESS
+    // Запись харнесса: частота стерео-смеси эффектов; 0 - записи нет
+    static uint32 CaptureSampleRate();
+    // Следующие count кадров смеси, float стерео
+    static void ReadCapture(float* frames, uint32 count);
+#endif
 
     // Работает и без Open: тогда бэкенд поднимает своё устройство на время
     // жизни потока. queueBytes - ёмкость очереди Push.

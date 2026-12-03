@@ -1,5 +1,6 @@
 #include "Sound.h"
 
+#include "AudioSettings.h"
 #include "SoundChannel.h"
 #include "SoundDevice.h"
 #include "SoundFile.h"
@@ -211,13 +212,14 @@ static bool ComputePositionalVolumes(const Vector3& dir, double range, double& v
 }
 
 // 0x5FD5B0
-void Sound::PlayPositionalHorn(Vector3 dir, double range, double vol, int mix) {
+bool Sound::PlayPositionalHorn(Vector3 dir, double range, double vol, int mix) {
     double volL;
     double volR;
     if (!ComputePositionalVolumes(dir, range, volL, volR)) {
-        return;
+        return false;
     }
     UpdateSoundVoice((float)(volL * vol), (float)(volR * vol), mix);
+    return true;
 }
 
 // 0x5FD830
@@ -294,6 +296,18 @@ void ComputeStereoVolumes(float radius, float volume, const Vector3* rel, float*
     float level        = static_cast<float>(volume * scale);
     if (level > 1.0f) {
         level = 1.0f;
+    }
+    // Не число в положении - панорама оригинала ниже, она уводит звук в крайнее положение
+    if (gAudioSettings.softPan && std::isfinite(rel->x) && std::isfinite(rel->y)) {
+        // Громкое ухо - уровень по расстоянию, дальнее тише по синусу угла от оси взгляда (спереди
+        // и сзади одинаково): -10 дБ ровно сбоку
+        const double kFarEarAtSide = 0.31622776601683794; // -10 дБ
+        const double flat          = std::sqrt(static_cast<double>(rel->x) * rel->x + static_cast<double>(rel->y) * rel->y);
+        const double side          = flat > 0.0 ? std::fabs(rel->x) / flat : 0.0;
+        const float farEar         = static_cast<float>(level * (1.0 - (1.0 - kFarEarAtSide) * side));
+        *outLeft                   = rel->x > 0.0 ? farEar : level;
+        *outRight                  = rel->x > 0.0 ? level : farEar;
+        return;
     }
     float pan;
     // При NaN панорама уходит в крайнее положение

@@ -148,6 +148,8 @@ def run(args):
         env['KING_HARNESS_HEAPFILL'] = str(args.heap_fill)
     if args.realtime:
         env['KING_HARNESS_REALTIME'] = '1'
+    if args.wav:
+        env['KING_HARNESS_WAV'] = '1'
     for item in args.env or []:
         name, _, value = item.partition('=')
         env[name] = value
@@ -200,6 +202,7 @@ def make_parser():
     p.add_argument('--cmdlog', default=0, type=int, help='commandLogFrames в dev/render.json')
     p.add_argument('--lighting', default='forward', choices=('forward', 'deferred'), help='graphics.quality.lighting в settings.json')
     p.add_argument('--rhitest', action='store_true', help='rhiTest в dev/render.json: самотест RHI при создании устройства, итог - в king_debug.log прогона')
+    p.add_argument('--wav', action='store_true', help='запись смеси звуков эффектов в sound.wav (без устройства вывода, по часам прогона)')
     p.add_argument('--realtime', action='store_true', help='замер: с начала игры настоящее время, без хешей и снимков, строки stats в журнал (вместе с --stats 1)')
     p.add_argument('--persistent', type=int, help='persistentBuffers в dev/render.json (2 - кольца и на настольном GL); без ключа - как в файлах --dev')
     p.add_argument('--env', action='append', metavar='NAME=VALUE', help='дополнительная переменная окружения игры')

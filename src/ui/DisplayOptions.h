@@ -62,6 +62,7 @@ struct DisplayLabels {
     const char* mMapLineScaleTip;
     const char* mMapIconScale;
     const char* mMapIconScaleTip;
+    const char* mAudioTab;
 };
 
 extern const DisplayLabels kDisplayLabelsRussian;
@@ -96,6 +97,11 @@ bool DisplayCombo(const char* id, const std::vector<std::string>& items, int32& 
 bool DrawGameplayOptions(const DisplayLabels& labels, GameplayValues& values, float width, void (*text)(const char*));
 // Ширина, которой хватает вкладке "Геймплей" при ширине ползунков sliderWidth
 float GameplayOptionsWidth(const DisplayLabels& labels, float sliderWidth);
+
+// Вкладка "Звук": строки AudioRows() в значениях GameplayValues. Колонка шириной width, text
+// рисует подпись; true - значение изменено
+bool DrawAudioOptions(const DisplayLabels& labels, GameplayValues& values, float width, void (*text)(const char*));
+float AudioOptionsWidth(const DisplayLabels& labels, float sliderWidth);
 
 // Вкладка "Интерфейс" окна при запуске и окна настроек (HudSettings)
 struct InterfaceValues {

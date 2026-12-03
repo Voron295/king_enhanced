@@ -1,5 +1,8 @@
 #include "game/vehicle/carv/Car_V.h"
 
+#include "audio/AudioDevSettings.h"
+#include "audio/AudioSettings.h"
+#include "audio/Doppler.h"
 #include "audio/Sound.h"
 #include "core/GameClock.h"
 #include "core/KingRand.h"
@@ -29,11 +32,13 @@
 #include "ui/menu/MenuControls.h"
 #include "ui/menu/MenuHost.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <unordered_map>
 
 // 0x4D2810. techId % 1000 берёт и вызывающий, операция идемпотентна. Порядок
 // обязателен у записи cab-флага, вызова SetInputFlags и затем KingRand: он двигает
@@ -518,6 +523,61 @@ double LaneDecision(Vehicle* veh, int lane, double halfLane, double sideMarginSc
     return nearest;
 }
 
+// Гудок общий на класс машин: хвост одной машины не перебивает гудок другой, которая упирается сейчас
+namespace {
+struct HornClaim {
+    const Car_V* mCar;
+    double mTime;
+};
+std::unordered_map<const Sound*, HornClaim> sHornClaims;
+// Последние секунды хвоста гудок затихает до нуля
+const double kHornFadeTime = 0.2;
+// Дальность гудка и канал микширования оригинала
+const double kHornRange = 20.0;
+const int kHornMix      = 2;
+} // namespace
+
+void Car_V::ResetHornClaims() {
+    sHornClaims.clear();
+}
+
+void Car_V::UpdateHorn(bool held) {
+    const double now  = gTheGame->mTimePassed;
+    const double tail = gAudioSettings.hornTail;
+    if (held) {
+        mHornHeldAt   = now;
+        mHornSounding = true;
+    } else if (mHornSounding && (tail <= 0.0 || now < mHornHeldAt || now - mHornHeldAt >= tail)) {
+        mHornSounding = false;
+    }
+    if (!mHornSounding) {
+        return;
+    }
+    Sound* const horn = mOwnerVehicle->GetHornSound();
+    HornClaim& claim  = sHornClaims[horn];
+    if (!held && claim.mCar != this && now >= claim.mTime && now - claim.mTime < gAudioDevSettings.hornClaimWindow) {
+        return;
+    }
+    double level = 1.0;
+    if (!held) {
+        level = std::min(1.0, (tail - (now - mHornHeldAt)) / std::min(kHornFadeTime, tail));
+    }
+    // Наша позиция в пространстве машины камеры
+    Vehicle* const player = gViewerInstance->mAttachedVehicle;
+    const Matrix camInv   = player->GetTaskPosMatrix().GetInverse();
+    const Vector3 local   = camInv.TransformPoint(mMatrix.pos);
+    // Заявку держит только слышимая машина: далёкая, молчащая, не глушит хвост близкой
+    if (!horn->PlayPositionalHorn(local, kHornRange, level, kHornMix)) {
+        return;
+    }
+    claim = {this, now};
+    // Высота гудка по скорости удаления от машины камеры; новый голос стартует на частоте файла
+    if (gAudioSettings.doppler) {
+        const Vector3 velocity = camInv.TransformDir(mOwnerVehicle->mVelocity - player->mVelocity);
+        horn->SetFrequencyScale(static_cast<float>(DopplerPitch(DopplerAway(local, velocity))));
+    }
+}
+
 // 0x4D63C0 - лимитер дистанции до трафика и гудок
 double Car_V::TrafficAheadLimiter(int lane, double halfLane, double sideMarginScaled, uint8 roadFlags, float lateralOffset) {
     mAiStepCount      = (int)((halfLane + sideMarginScaled) / (mShadowStep * 0.5));
@@ -525,10 +585,9 @@ double Car_V::TrafficAheadLimiter(int lane, double halfLane, double sideMarginSc
     // Возврат LaneDecision не нужен
     LaneDecision(mOwnerVehicle, lane, halfLane, sideMarginScaled, mShadowStep, roadFlags, mAiStopDistance, mCurrentPlanarSpeed, mAiAgainstRoad, mAiObeysTraffic, &followDist, &mAiLaneFlags, &mAiTrafficMask, &mAiLaneSlot, lateralOffset);
     if ((mAiLaneFlags & kAiBlocked) != 0 && !(mAiStopDistance >= 0.0)) { // "упёрся" и нет follow-опоры -> гудок
-        // Наша позиция в пространстве машины камеры
-        const Matrix camPose = gViewerInstance->mAttachedVehicle->GetTaskPosMatrix();
-        const Vector3 local  = camPose.GetInverse().TransformPoint(mMatrix.pos);
-        mOwnerVehicle->GetHornSound()->PlayPositionalHorn(local, 20.0, 1.0, 2);
+        UpdateHorn(true);
+    } else {
+        UpdateHorn(false);
     }
     return followDist;
 }

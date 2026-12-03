@@ -346,6 +346,17 @@ void DrawContents(float width) {
             }
             ImGui::EndTabItem();
         }
+        if (ImGui::BeginTabItem(labels.mAudioTab)) {
+            if (DrawAudioOptions(labels, state.mGameplay, width, DrawShadowText)) {
+                sPending.mGameplay     = true;
+                state.mGameplayUnsaved = true;
+            }
+            if (state.mGameplayUnsaved && !ImGui::IsAnyItemActive()) {
+                sPending.mSaveGameplay = true;
+                state.mGameplayUnsaved = false;
+            }
+            ImGui::EndTabItem();
+        }
         if (ImGui::BeginTabItem(labels.mInterfaceTab)) {
             // Предел по кадру известен только в заезде
             const bool inPause          = state.mPlace == Place::Pause;

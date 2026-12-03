@@ -1,7 +1,10 @@
 #include "platform/miniaudio/MaEngine.h"
 
+#include "platform/miniaudio/SpaceReverb.h"
+
 #include <SDL3/SDL_platform.h>
 #include <algorithm>
+#include <atomic>
 #include <mutex>
 #include <vector>
 
@@ -32,6 +35,37 @@ ma_context* DeviceContext() {
 
 } // namespace
 
+struct MaEngine::SpaceBus {
+    // Узел графа: miniaudio передаёт адрес base, первого поля
+    struct Node {
+        ma_node_base base;
+        SpaceBus* owner;
+    };
+
+    explicit SpaceBus(uint32 sampleRate)
+        : reverb(sampleRate) {}
+
+    Node node {};
+    bool ready = false;
+    SpaceReverb reverb;
+    std::atomic<float> levels[SpaceReverb::kSpaceCount] {};
+
+    static const ma_node_vtable kVtable;
+
+    static void Process(ma_node* node, const float** framesIn, ma_uint32* frameCountIn, float** framesOut, ma_uint32* frameCountOut) {
+        (void)frameCountIn;
+        SpaceBus* const bus = static_cast<Node*>(node)->owner;
+        float levelsNow[SpaceReverb::kSpaceCount];
+        for (int32 i = 0; i < SpaceReverb::kSpaceCount; ++i) {
+            levelsNow[i] = bus->levels[i].load(std::memory_order_relaxed);
+        }
+        bus->reverb.Process(framesIn[0], framesOut[0], *frameCountOut, levelsNow);
+    }
+};
+
+// Хвост отражений звучит и после конца всех звуков шины
+const ma_node_vtable MaEngine::SpaceBus::kVtable = {&MaEngine::SpaceBus::Process, nullptr, 1, 1, MA_NODE_FLAG_CONTINUOUS_PROCESSING};
+
 // Ambient смешивается с чужим звуком и молчит в беззвучном режиме, как у игр
 ma_context_config MaEngine::ContextConfig() {
     ma_context_config config         = ma_context_config_init();
@@ -58,11 +92,25 @@ std::shared_ptr<MaEngine> MaEngine::Create(uint32 offlineSampleRate) {
         engine.reset();
         return nullptr;
     }
+    engine->mSpaceBus           = std::make_unique<SpaceBus>(ma_engine_get_sample_rate(&engine->mEngine));
+    const ma_uint32 busChannels = config.channels;
+    ma_node_config busConfig    = ma_node_config_init();
+    busConfig.vtable            = &SpaceBus::kVtable;
+    busConfig.pInputChannels    = &busChannels;
+    busConfig.pOutputChannels   = &busChannels;
+    SpaceBus* const bus         = engine->mSpaceBus.get();
+    bus->node.owner             = bus;
+    bus->ready                  = ma_node_init(ma_engine_get_node_graph(&engine->mEngine), &busConfig, nullptr, &bus->node.base) == MA_SUCCESS;
+    if (bus->ready) {
+        ma_node_attach_output_bus(&bus->node.base, 0, ma_engine_get_endpoint(&engine->mEngine), 0);
+    }
     std::lock_guard<std::mutex> guard(gEnginesLock);
     gEngines.push_back(engine.get());
     engine->ApplyVolumeLocked();
     return engine;
 }
+
+MaEngine::MaEngine() = default;
 
 MaEngine::~MaEngine() {
     {
@@ -74,7 +122,26 @@ MaEngine::~MaEngine() {
         }
         gEngines.erase(it);
     }
+    if (mSpaceBus && mSpaceBus->ready) {
+        ma_node_uninit(&mSpaceBus->node.base, nullptr);
+    }
     ma_engine_uninit(&mEngine);
+}
+
+// Без узла шины звук идёт прямо на выход
+ma_node* MaEngine::GetSpaceBus() {
+    if (mSpaceBus && mSpaceBus->ready) {
+        return &mSpaceBus->node.base;
+    }
+    return ma_engine_get_endpoint(&mEngine);
+}
+
+void MaEngine::SetSpaceMix(float tunnel, float open) {
+    if (!mSpaceBus) {
+        return;
+    }
+    mSpaceBus->levels[SpaceReverb::kTunnel].store((std::clamp)(tunnel, 0.0f, 1.0f), std::memory_order_relaxed);
+    mSpaceBus->levels[SpaceReverb::kOpen].store((std::clamp)(open, 0.0f, 1.0f), std::memory_order_relaxed);
 }
 
 void MaEngine::SetMasterCentibels(int32 cb) {
@@ -110,6 +177,10 @@ void MaEngine::ApplyVolumeLocked() {
 #ifdef KING_TEST_HARNESS
     // Прогон харнесса беззвучен: звук играет как обычно, глушится только вывод
     muted = muted || harness::IsActive();
+    // Движок без устройства пишет запись прогона: её не глушит ни харнесс, ни фокус окна
+    if (harness::IsActive() && !ma_engine_get_device(&mEngine)) {
+        muted = false;
+    }
 #endif
     ma_engine_set_volume(&mEngine, muted ? 0.0f : CentibelsToGain(mMasterCb));
 }

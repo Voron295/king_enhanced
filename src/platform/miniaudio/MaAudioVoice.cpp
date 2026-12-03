@@ -16,7 +16,7 @@ const uint32 kFrequencyMax = 100000;
 MaAudioVoice::MaAudioVoice(std::shared_ptr<MaEngine> engine)
     : mEngine(std::move(engine)) {}
 
-std::unique_ptr<MaAudioVoice> MaAudioVoice::Create(std::shared_ptr<MaEngine> engine, const PcmFormat& format, const void* pcm, uint32 bytes) {
+std::unique_ptr<MaAudioVoice> MaAudioVoice::Create(std::shared_ptr<MaEngine> engine, const PcmFormat& format, const void* pcm, uint32 bytes, bool reflected) {
     if (format.mBitsPerSample != 8 && format.mBitsPerSample != 16) {
         return nullptr;
     }
@@ -61,6 +61,9 @@ std::unique_ptr<MaAudioVoice> MaAudioVoice::Create(std::shared_ptr<MaEngine> eng
     }
     voice->mSoundReady = true;
     ma_sound_set_pan_mode(&voice->mSound, ma_pan_mode_balance);
+    if (reflected) {
+        ma_node_attach_output_bus(&voice->mSound, 0, voice->mEngine->GetSpaceBus(), 0);
+    }
     return voice;
 }
 

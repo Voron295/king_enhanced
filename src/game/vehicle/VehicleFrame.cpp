@@ -274,6 +274,7 @@ void Vehicle::RunFromNetState() {
     mDashOdometer           = net.mOdometer;
     mDashTotalWear          = net.mTotalWear;
     mDashEngineState        = net.mEngineState;
+    mDashSnapshotValid      = true;
     mDashGear               = net.mGearIndex;
     mDashGearboxDamageLevel = net.mGearboxDamageLevel;
     mDashSkidIntensity      = net.mSkidIntensity;

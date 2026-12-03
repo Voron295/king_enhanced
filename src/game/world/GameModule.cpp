@@ -29,6 +29,9 @@
 #include "io/FilePath.h"
 #include "io/GameFile.h"
 #include "io/StreamManager.h"
+#ifdef KING_TEST_HARNESS
+#include "test/harness/SoundJournal.h"
+#endif
 
 #include <algorithm>
 #include <cmath>
@@ -942,6 +945,12 @@ const char* GameModule::LoadRes(const char* subFolder, FILE* File, int flags, co
                             fseek(File, size + pos, 0);
                         } else {
                             snd = SoundFile::LoadExt(name, idx, noload);
+                        }
+                        if (snd) {
+                            snd->mReflected = SoundFile::IsReflectedFile(name);
+#ifdef KING_TEST_HARNESS
+                            harness::LogSoundNote("class %s %s", name, snd->mReflected ? "reflected" : "direct");
+#endif
                         }
                         ++idx;
                         gNamedResourceStorage.AddResource(name, snd);

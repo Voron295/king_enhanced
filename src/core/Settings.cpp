@@ -1,5 +1,6 @@
 #include "core/Settings.h"
 
+#include "audio/AudioDevSettings.h"
 #include "core/UserSettings.h"
 #include "core/config/Registry.h"
 #include "game/effects/DustSettings.h"
@@ -36,6 +37,7 @@ void RegisterSections() {
     Registry::AddDev("clods", gClodSettings);
     Registry::AddDev("abs", gAbsSettings);
     Registry::AddDev("tyreSmoke", gTyreSmokeSettings);
+    Registry::AddDev("audio", gAudioDevSettings);
 }
 
 } // namespace

@@ -39,8 +39,8 @@ public:
 
     // 0x5FD5B0 - позиционный гудок: молчит при |dir| >= range*5; панорама - gWorldRight,
     // повёрнутый на +-pi/8, канал = clamp[0,1]((dot+1)*0.475 + 0.05) / (|dir|/max(range,1) + 1),
-    // затем *vol -> UpdateSoundVoice(volL, volR, mix).
-    void PlayPositionalHorn(Vector3 dir, double range, double vol, int mix);
+    // затем *vol -> UpdateSoundVoice(volL, volR, mix). false - гудок не слышен, голос не тронут.
+    bool PlayPositionalHorn(Vector3 dir, double range, double vol, int mix);
 
     // 0x5FD830 - те же громкости каналов, что у PlayPositionalHorn, но разовый запуск через Play.
     void PlayPositional(Vector3 dir, double range, double vol);

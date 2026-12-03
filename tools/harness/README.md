@@ -142,6 +142,23 @@ python tools/harness/run.py --name ui_menus --script tools/harness/scenarios/men
 - `stats g<..> ...` - строки статистики рендера при `--stats 1`;
 - `summary`, `frame <n> quit` - итог.
 
+Звук пишется отдельно, в `sound.log` (в сравнение не входит, время - игровое, с):
+`f <t>` - кадр, за ним `v <слот> <имя> <файл> <громкость L> <R> <частота, Гц>` на каждый
+звучащий голос; `start` - новый голос (с длиной образца), `cut` - голос снят, пока ещё
+играет (сколько прозвучало и длина образца); `note` - строки из кода игры (`note <t> class <файл> reflected|direct` - класс каждого звукового файла при загрузке модуля: идёт ли он в шину отражений). Голоса играют в
+настоящем времени, поэтому конец образца в игровом времени зависит от скорости прогона.
+
+С `--wav` устройство вывода не открывается: смесь звуков эффектов и роликов (без музыки)
+забирается по часам прогона и пишется в `sound.wav` (float, стерео, 48000 Гц) с первого
+кадра, в котором идёт игровое время; строка `note <t> wav start` в `sound.log` - игровое
+время его начала. Звук тогда идёт по часам прогона, а не в настоящем времени, и два прогона одного сценария
+дают одну и ту же запись.
+
+Место слушателя при включённых отражениях (`audio.reverb`) - в `space.log`, строка на кадр:
+`s <t> <проба 1/0> pos <x y z>`, доли лучей крыши и стен (`cover`, `left`, `right`), высота
+крыши и расстояние до стен, оценка пробы `raw <тоннель>/<полуоткрыто>` и сглаженные доли
+отражений `mix`.
+
 Снимки: `shot`, `photo`, `thumb` из сценария, `f<g>.png` для `--save-frames "a-b,c"`,
 `no3d_g<g>.png` - кадры игры без трёхмерной сцены (мигание комнаты), `mag_<кадр>.png`
 с `--magenta`.
@@ -151,7 +168,7 @@ python tools/harness/run.py --name ui_menus --script tools/harness/scenarios/men
 `truck.ini`), необязательные `KING_HARNESS_CONFIG` (каталог настроек вместо `config`; без неё -
 `<KING_HARNESS_OUT>/config`), `KING_HARNESS_REPLAY`, `KING_HARNESS_MAGENTA`,
 `KING_HARNESS_SAVEFRAMES`, `KING_HARNESS_STEP` (шаг кадра в мс, 33),
-`KING_HARNESS_HEAPFILL`, `KING_HARNESS_HEAPFILL_RANGE`.
+`KING_HARNESS_HEAPFILL`, `KING_HARNESS_HEAPFILL_RANGE`, `KING_HARNESS_WAV`.
 
 ## Что сравнивать
 

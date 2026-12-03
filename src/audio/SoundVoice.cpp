@@ -1,11 +1,17 @@
 #include "SoundVoice.h"
 
 #include "SoundChannel.h"
+#include "SoundFile.h"
+#include "audio/AudioSettings.h"
 #include "audio/SoundGlobals.h"
 #include "platform/AudioDevice.h"
 
 #include <cmath>
 #include <cstring>
+
+#ifdef KING_TEST_HARNESS
+#include "test/harness/SoundJournal.h"
+#endif
 
 static SoundVoice* gVoiceHead = nullptr; // 0x724154 - голова списка (к хвосту через mNext)
 static SoundVoice* gVoiceTail = nullptr; // 0x724158 - хвост
@@ -159,7 +165,9 @@ int SoundVoice::ApplyPriority() {
 // будет переспрошен на следующем тике.
 int SoundVoice::RealStart() {
     const SoundChannel& ch = gChannelTable[mFileId];
-    mOutput                = platform::AudioDevice::CreateVoice(ch.mFormat, mWaveData, mDataSize);
+    const SoundFile* file  = (mFileId >= 0 && mFileId < gSoundFilesCount) ? gSoundFiles[mFileId] : nullptr;
+    const bool reflected   = gAudioSettings.reverb && file && file->mReflected;
+    mOutput                = platform::AudioDevice::CreateVoice(ch.mFormat, mWaveData, mDataSize, reflected);
     if (!mOutput) {
         return 0;
     }
@@ -306,6 +314,11 @@ static void StopBySlot(int slot) {
     if (!v) {
         return;
     }
+#ifdef KING_TEST_HARNESS
+    if (v->IsPlaying()) {
+        harness::LogSoundCut(slot);
+    }
+#endif
     EnterCS();
     v->mLoop = 0;
     v->ReleaseBuffer();
@@ -387,8 +400,12 @@ int SoundVoice_Start(int fileId, int slot, float volL, float volR, int priority,
         delete existing;
     }
 
-    SoundVoice* v = new SoundVoice(fileId, slot, volL, volR, (int16)priority, static_cast<uint8>(loop));
-    return v->Play();
+    SoundVoice* v    = new SoundVoice(fileId, slot, volL, volR, (int16)priority, static_cast<uint8>(loop));
+    const int result = v->Play();
+#ifdef KING_TEST_HARNESS
+    harness::LogSoundStart(slot);
+#endif
+    return result;
 }
 
 // 0x604F70 - обновить параметры играющего голоса.

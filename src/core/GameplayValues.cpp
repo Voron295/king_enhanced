@@ -1,5 +1,6 @@
 #include "core/GameplayValues.h"
 
+#include "audio/AudioSettings.h"
 #include "game/ai/CareerSettings.h"
 #include "game/effects/EffectsUserSettings.h"
 #include "game/tasks/viewer/CameraSettings.h"
@@ -31,6 +32,17 @@ constexpr auto kRows = std::to_array<GameplayRow>({
     FlagRow(&GameplayValues::tyreSmoke, [] { return &gEffectsUserSettings.tyreSmoke; }, "Дым из-под шин при заносе и буксовании", "Шины дымят, когда колесо скользит по асфальту: в заносе, при развороте на месте, при пробуксовке и блокировке. Выключено - как в оригинале: дым только у передних колёс при нажатом на ходу тормозе, скользят они или нет", "Tyre smoke in slides and wheelspin", "Tyres smoke when a wheel slides on asphalt: in a slide, a donut, wheelspin or a locked wheel. Off - as in the original: smoke only at the front wheels while braking on the move, sliding or not"),
 });
 
+constexpr auto kAudioRows = std::to_array<GameplayRow>({
+    FlagRow(&GameplayValues::softPan, [] { return &gAudioSettings.softPan; }, "Мягкая панорама", "Звук сбоку слышен обоими ушами, дальним - тише (на 10 дБ, когда звук ровно сбоку), и плавно переходит из стороны в сторону. Выключено - как в оригинале: всё, что дальше 45 градусов от направления взгляда, звучит только в одном ухе", "Soft panning", "A sound from the side is heard by both ears, the far one quieter (10 dB when the sound is straight to the side), and moves smoothly from side to side. Off - as in the original: anything more than 45 degrees off the view direction plays in one ear only"),
+    FlagRow(&GameplayValues::doppler, [] { return &gAudioSettings.doppler; }, "Эффект Доплера", "Двигатели и гудки проезжающих машин звучат выше, пока машина приближается, и ниже, когда она удаляется. Выключено - как в оригинале: высота звука не меняется", "Doppler effect", "Engines and horns of passing vehicles sound higher while the vehicle approaches and lower as it moves away. Off - as in the original: the pitch does not change"),
+    FlagRow(&GameplayValues::engineLoad, [] { return &gAudioSettings.engineLoad; }, "Двигатели чужих машин по нагрузке", "Чужая машина на холостых звучит тише и ниже, под нагрузкой - громче и выше. Выключено - как в оригинале: каждая чужая машина звучит на полной громкости и одной высоте, стоящая в пробке тоже", "Other cars' engines follow load", "A car idling sounds quieter and lower, under load louder and higher. Off - as in the original: every other car sounds at full volume and one pitch, even one standing in a jam"),
+    FlagRow(&GameplayValues::sirenPerCar, [] { return &gAudioSettings.sirenPerCar; }, "Сирена у каждой полицейской машины", "Каждая полицейская машина с включённой сиреной слышна со своего места. Выключено - как в оригинале: у машин одной модели одна сирена на всех, и слышна только та машина, что нарисована последней", "A siren for every police car", "Every police car with its siren on is heard from where it is. Off - as in the original: cars of one model share one siren, and only the car drawn last is heard"),
+    FlagRow(&GameplayValues::reverb, [] { return &gAudioSettings.reverb; }, "Эхо в тоннелях и на улицах", "В тоннеле двигатель, гудок и удары звучат с долгим эхом, на улице между домами, в выемке и под мостом - с коротким. Голоса по рации, приборы кабины и погода эха не дают. Выключено - как в оригинале: звук везде одинаковый", "Echo in tunnels and streets", "In a tunnel the engine, horn and crashes ring with a long echo; between houses, in a cutting and under a bridge with a short one. Radio voices, cab and weather sounds have no echo. Off - as in the original: everything sounds the same everywhere"),
+    NumberRow(&GameplayValues::ambience, [] { return &gAudioSettings.ambience; }, 0.0f, 1.0f, "Гроза, дождь, ветер, море", "Доля громкости грома, дождя, ветра и прибоя: 0.5 - вдвое тише (на 6 дБ), двигатели в грозу и у моря слышны. 1 - как в оригинале: гром и прибой заглушают всё", "Storm, rain, wind, sea", "Share of the thunder, rain, wind and surf volume: 0.5 - half as loud (6 dB), engines can be heard in a storm and by the sea. 1 - as in the original: thunder and surf drown everything"),
+    NumberRow(&GameplayValues::sirenFade, [] { return &gAudioSettings.sirenFade; }, 0.0f, static_cast<float>(AudioSettings::kMaxSirenFade), "Затихание сирены, с", "За сколько секунд затихает сирена, когда полицейская машина её выключает или пропадает из виду. 0 - как в оригинале: сирена обрывается сразу", "Siren fade, s", "How many seconds a siren takes to die away when the police car switches it off or drops out of view. 0 - as in the original: the siren stops at once"),
+    NumberRow(&GameplayValues::hornTail, [] { return &gAudioSettings.hornTail; }, 0.0f, static_cast<float>(AudioSettings::kMaxHornTail), "Гудок после затора, с", "Сколько секунд чужая машина продолжает сигналить после того, как путь перед ней освободился; последние 0.2 с гудок затихает. 0 - как в оригинале: гудок обрывается в тот же миг", "Horn after a jam, s", "How many seconds another vehicle keeps honking after the way ahead of it has cleared; the last 0.2 s the horn dies away. 0 - as in the original: the horn stops at once"),
+});
+
 // Кнопки сброса камеры стоят под первыми двумя ползунками и сбрасывают именно их
 static_assert(kRows[0].number == &GameplayValues::chaseSmoothing && kRows[1].number == &GameplayValues::chaseRotateSpeed && kRows[2].flag);
 
@@ -40,24 +52,32 @@ std::span<const GameplayRow> GameplayRows() {
     return kRows;
 }
 
+std::span<const GameplayRow> AudioRows() {
+    return kAudioRows;
+}
+
 GameplayValues GameplayValues::Current() {
     GameplayValues values;
-    for (const GameplayRow& row : kRows) {
-        if (row.number) {
-            values.*row.number = *row.liveNumber();
-        } else {
-            values.*row.flag = *row.liveFlag();
+    for (const auto rows : {GameplayRows(), AudioRows()}) {
+        for (const GameplayRow& row : rows) {
+            if (row.number) {
+                values.*row.number = *row.liveNumber();
+            } else {
+                values.*row.flag = *row.liveFlag();
+            }
         }
     }
     return values;
 }
 
 void GameplayValues::Apply() const {
-    for (const GameplayRow& row : kRows) {
-        if (row.number) {
-            *row.liveNumber() = this->*row.number;
-        } else {
-            *row.liveFlag() = this->*row.flag;
+    for (const auto rows : {GameplayRows(), AudioRows()}) {
+        for (const GameplayRow& row : rows) {
+            if (row.number) {
+                *row.liveNumber() = this->*row.number;
+            } else {
+                *row.liveFlag() = this->*row.flag;
+            }
         }
     }
 }

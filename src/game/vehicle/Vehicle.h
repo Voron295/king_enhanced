@@ -244,6 +244,14 @@ public:
     float mDashThrottle {}; // 0x51F8 - <- NetVehIn::mThrottle (RunFromNetState)
     // Накопленный угол колёс машины, которую ведёт другая станция
     float mSlaveWheelSpin = 0.0f;
+    // Снимок приборов (mDash*) записан: SnapshotCarVHud у своей машины, RunFromNetState у сетевой.
+    // Без него обороты, газ и состояние двигателя - значения по умолчанию, а не данные машины
+    bool mDashSnapshotValid {};
+    // Сглаженные уровень и множитель частоты голоса двигателя этой машины, когда её слышат
+    // чужой машиной (Viewer::UpdateExtCarLevel), и кадр последнего обновления
+    float mEngineVoiceLevel {1.0f};
+    float mEngineVoicePitch {1.0f};
+    int32 mEngineVoiceTick {};
     float mDashFuel {1.0f}; // 0x51FC
     // 0x5200 - износ 0..1
     float mDashTotalWear {};        // 0x5200

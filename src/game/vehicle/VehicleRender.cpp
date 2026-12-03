@@ -9,6 +9,7 @@
 #include "game/blocks/BlockLamp.h"
 #include "game/blocks/BlockRef.h"
 #include "game/blocks/BlockRoom.h"
+#include "game/blocks/BlockSound.h"
 #include "game/blocks/BlockSpace.h"
 #include "game/blocks/collision/ColPoint.h"
 #include "game/core/TheGame.h"
@@ -338,6 +339,13 @@ void Vehicle::UpdateLampKeys() {
 
 // 0x546FC0
 int Vehicle::Render(int renderFlags, Renderer* renderer) {
+    // Звуковые блоки модели (сирена полиции) звучат голосом этой машины
+    struct SoundOwnerScope {
+        const void* mPrevious;
+        explicit SoundOwnerScope(const void* owner)
+            : mPrevious(BlockSound::SetSoundOwner(owner)) {}
+        ~SoundOwnerScope() { BlockSound::SetSoundOwner(mPrevious); }
+    } soundOwner(this);
     if (BlockAnmObj::mSpace) {
         Matrix spaceMatrix;
         Matrix* const relative = BlockAnmObj::mSpace->GetMatrix(spaceMatrix);
