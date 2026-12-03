@@ -135,6 +135,16 @@ void Viewer::PlayEngineEvents(Vehicle* veh, const Vector3& enginePos) {
     }
 }
 
+// Доля оборотов двигателя от красной черты тахометра
+static double EngineRpmRatio(const Vehicle* veh) {
+    return (double)veh->mDashRpm / veh->mDashRedlineRpm;
+}
+
+// Двигатель машины заглушен по снимку приборов; без снимка состояние неизвестно, не "выключен"
+static bool IsEngineOff(const Vehicle* car) {
+    return car->mDashSnapshotValid && car->mDashEngineState == CarVBase::kEngineOff;
+}
+
 // Соседние машины из контактных слотов бокса: вертолёт отдельным звуком, две
 // ближайшие чужие машины (не прицепы) - звуком extcar, каждая своим голосом.
 void Viewer::PlayNeighbourSounds(Vehicle* veh) {
@@ -160,6 +170,10 @@ void Viewer::PlayNeighbourSounds(Vehicle* veh) {
         if (!v || v->mCarClass == kTechClassSemiTrailers || v->mCarClass == kTechClassTrailers || v == heli) {
             continue;
         }
+        // Заглушенная машина молчит: голос достаётся следующей
+        if (gAudioSettings.engineLoad && IsEngineOff(v)) {
+            continue;
+        }
         if (!car1) {
             car1 = v;
         } else {
@@ -175,16 +189,17 @@ void Viewer::PlayNeighbourSounds(Vehicle* veh) {
     if (!car1) {
         mExtCarVoiceOwners[0] = nullptr;
         mExtCarVoiceOwners[1] = nullptr;
+        ReleaseExtCarVoices();
         return;
     }
 
-    // Вес машины - гейт её голоса; громкость голоса всегда 1.0, спад - по расстоянию до машины
+    // Вес машины - гейт её голоса; спад громкости - по расстоянию до машины
     const double kMinWeight = 0.001;
     auto weightAt           = [](Vehicle* v, const Vector3& p) {
         return 16.0 / p.LengthSq() * v->GetTask()->mBoxMass * 0.00025;
     };
     struct Voiced {
-        const Vehicle* car;
+        Vehicle* car;
         Vector3 pos;
     };
     Voiced voiced[2] {};
@@ -213,7 +228,7 @@ void Viewer::PlayNeighbourSounds(Vehicle* veh) {
             if (!placed[i] && voiced[i].car == mExtCarVoiceOwners[k]) {
                 owners[k] = voiced[i].car;
                 placed[i] = true;
-                UpdateSoundEffectAt(voices[k], 5.0f, 1.0f, &voiced[i].pos);
+                UpdateSoundEffectAt(voices[k], 5.0f, UpdateExtCarLevel(k, voiced[i].car), &voiced[i].pos);
                 UpdateExtCarPitch(k, veh, voiced[i].car, voiced[i].pos, false);
             }
         }
@@ -223,12 +238,72 @@ void Viewer::PlayNeighbourSounds(Vehicle* veh) {
         if (!placed[i] && !owners[k]) {
             owners[k] = voiced[i].car;
             placed[i] = true;
-            UpdateSoundEffectAt(voices[k], 5.0f, 1.0f, &voiced[i].pos);
+            UpdateSoundEffectAt(voices[k], 5.0f, UpdateExtCarLevel(k, voiced[i].car), &voiced[i].pos);
             UpdateExtCarPitch(k, veh, voiced[i].car, voiced[i].pos, true);
         }
     }
     mExtCarVoiceOwners[0] = owners[0];
     mExtCarVoiceOwners[1] = owners[1];
+    ReleaseExtCarVoices();
+}
+
+// Голос без машины возвращается на частоту оригинала: без голоса чужой машины тот же Sound играет
+// вертолёт, и он не должен остаться на высоте последней машины
+void Viewer::ReleaseExtCarVoices() {
+    for (int32 k = 0; k < 2; ++k) {
+        Sound* const voice = k == 0 ? gViewerSounds.mExtCar : gViewerSounds.mExtCarSecond.get();
+        if (!mExtCarVoiceOwners[k] && voice && mExtCarVoiceFreq[k] != 1.0f) {
+            voice->SetFrequencyScale(1.0f);
+        }
+        if (!mExtCarVoiceOwners[k]) {
+            mExtCarVoiceFreq[k]   = 1.0f;
+            mExtCarVoicePitch[k]  = 1.0f;
+            mExtCarEnginePitch[k] = 1.0f;
+        }
+    }
+}
+
+// Целевые уровень и множитель частоты голоса двигателя чужой машины: нагрузка = доля оборотов от
+// красной черты и газ из снимка приборов (свои, сетевые и из повтора); без снимка - по скорости
+static void ExtCarEngineTarget(const Vehicle* car, double& level, double& pitch) {
+    const EngineVoiceSettings& cfg = gAudioDevSettings.engineVoice;
+    const double cap               = cfg.rpmCap;
+    double rpmShare;
+    double throttle;
+    if (car->mDashSnapshotValid) {
+        const double rpm = EngineRpmRatio(car);
+        rpmShare         = rpm > 0.0 ? std::min(rpm, cap) / cap : 0.0;
+        throttle         = std::clamp(static_cast<double>(car->mDashThrottle), 0.0, 1.0);
+    } else {
+        rpmShare = std::min(static_cast<double>(car->mVelocity.Length()) / cfg.noDataSpeed, cap) / cap;
+        throttle = rpmShare;
+    }
+    const double load = cfg.rpmShare * rpmShare + (1.0 - cfg.rpmShare) * throttle;
+    level             = std::min(1.0, cfg.levelBase + load);
+    pitch             = cfg.pitchBase + cfg.pitchRange * rpmShare;
+}
+
+float Viewer::UpdateExtCarLevel(int32 k, Vehicle* car) {
+    if (!gAudioSettings.engineLoad) {
+        mExtCarEnginePitch[k] = 1.0f;
+        return 1.0f;
+    }
+    double level;
+    double pitch;
+    ExtCarEngineTarget(car, level, pitch);
+    const int32 tick = gTheGame->mTaskManager.mTickCount;
+    // Сглаживание у машины; не звучавшая в прошлом кадре начинает с цели
+    if (tick - car->mEngineVoiceTick > 1) {
+        car->mEngineVoiceLevel = static_cast<float>(level);
+        car->mEngineVoicePitch = static_cast<float>(pitch);
+    } else if (tick != car->mEngineVoiceTick) {
+        const double blend = std::min(1.0, mGameInstance->mGlobalRate / gAudioDevSettings.engineVoice.smoothing);
+        car->mEngineVoiceLevel += static_cast<float>((level - car->mEngineVoiceLevel) * blend);
+        car->mEngineVoicePitch += static_cast<float>((pitch - car->mEngineVoicePitch) * blend);
+    }
+    car->mEngineVoiceTick = tick;
+    mExtCarEnginePitch[k] = car->mEngineVoicePitch;
+    return car->mEngineVoiceLevel;
 }
 
 void Viewer::UpdateExtCarPitch(int32 k, Vehicle* veh, const Vehicle* car, const Vector3& pos, bool fresh) {
@@ -237,22 +312,25 @@ void Viewer::UpdateExtCarPitch(int32 k, Vehicle* veh, const Vehicle* car, const 
         return;
     }
     if (!gAudioSettings.doppler) {
-        // Без эффекта голос на частоте оригинала и частота не трогается
-        if (mExtCarVoicePitch[k] != 1.0f) {
-            voice->SetFrequencyScale(1.0f);
-            mExtCarVoicePitch[k] = 1.0f;
+        mExtCarVoicePitch[k] = 1.0f;
+    } else {
+        const Vector3 velocity = mCameraWorldMatrixInv.TransformDir(car->mVelocity - veh->mVelocity);
+        const double target    = DopplerPitch(DopplerAway(pos, velocity));
+        double pitch           = target;
+        if (!fresh) {
+            const double blend = std::min(1.0, mGameInstance->mGlobalRate / gAudioDevSettings.dopplerSmoothing);
+            pitch              = mExtCarVoicePitch[k] + (target - mExtCarVoicePitch[k]) * blend;
         }
-        return;
+        mExtCarVoicePitch[k] = static_cast<float>(pitch);
     }
-    const Vector3 velocity = mCameraWorldMatrixInv.TransformDir(car->mVelocity - veh->mVelocity);
-    const double target    = DopplerPitch(DopplerAway(pos, velocity));
-    double pitch           = target;
-    if (!fresh) {
-        const double blend = std::min(1.0, mGameInstance->mGlobalRate / gAudioDevSettings.dopplerSmoothing);
-        pitch              = mExtCarVoicePitch[k] + (target - mExtCarVoicePitch[k]) * blend;
+    const float total = mExtCarVoicePitch[k] * mExtCarEnginePitch[k];
+    // Без обоих эффектов голос на частоте оригинала и частота не трогается; с эффектами задаётся
+    // каждый кадр, чтобы заново начатый голос не остался на частоте образца
+    const bool effects = gAudioSettings.doppler || gAudioSettings.engineLoad;
+    if (effects || total != mExtCarVoiceFreq[k]) {
+        voice->SetFrequencyScale(total);
+        mExtCarVoiceFreq[k] = total;
     }
-    mExtCarVoicePitch[k] = static_cast<float>(pitch);
-    voice->SetFrequencyScale(mExtCarVoicePitch[k]);
 }
 
 // mDashEngineState - состояние двигателя (запуск, работает, глушится).
@@ -300,7 +378,7 @@ void Viewer::UpdateEngineSounds(Vehicle* veh, const Vector3& enginePos, float fr
         return;
     }
 
-    const float rpm       = (float)((double)veh->mDashRpm / veh->mDashRedlineRpm);
+    const float rpm       = (float)EngineRpmRatio(veh);
     float load            = (float)((double)veh->mDashThrottle + rpm);
     const double idleLow  = (veh->mDashThrottle * 0.4 + 0.2) * fade;
     const float idleLowF  = (float)(rpm * 0.2 + 0.8);

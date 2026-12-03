@@ -128,6 +128,10 @@ public:
     const Vehicle* mExtCarVoiceOwners[2] {};
     // Сглаженный множитель частоты этих голосов от эффекта Доплера
     float mExtCarVoicePitch[2] {1.0f, 1.0f};
+    // Множитель частоты этих голосов по нагрузке двигателя их машин (Vehicle::mEngineVoicePitch)
+    float mExtCarEnginePitch[2] {1.0f, 1.0f};
+    // Множитель частоты, выставленный голосам в последний раз
+    float mExtCarVoiceFreq[2] {1.0f, 1.0f};
     Vehicle* mAttachedVehicle {}; // 0x268 - привязанная машина игрока
     Vehicle* mDebugCopter {};     // 0x270 - чей вертолёт (+0x5464) слушает отладочные 7/8/9
     // 0x274..0x28C - плоские панели SW-HUD вида из кабины (DrawSoftwareHud):
@@ -314,7 +318,11 @@ private:
     void UpdateAntiRadar(Vehicle* veh);
     void PlayEngineEvents(Vehicle* veh, const Vector3& enginePos);
     void PlayNeighbourSounds(Vehicle* veh);
-    // Высота голоса k чужого двигателя по скорости сближения машины car с машиной игрока veh;
+    // Уровень голоса k чужого двигателя по нагрузке двигателя машины car; сглаживание хранит сама машина
+    float UpdateExtCarLevel(int32 k, Vehicle* car);
+    // Голосам без машины - частота оригинала
+    void ReleaseExtCarVoices();
+    // Высота голоса k чужого двигателя по скорости сближения машины car с машиной игрока veh (Доплер) и по нагрузке двигателя;
     // pos - точка car в системе слушателя, fresh - голос только что перешёл к car
     void UpdateExtCarPitch(int32 k, Vehicle* veh, const Vehicle* car, const Vector3& pos, bool fresh);
     void UpdateEngineSounds(Vehicle* veh, const Vector3& enginePos, float frameDt);

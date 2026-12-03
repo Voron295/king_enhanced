@@ -24,6 +24,18 @@ struct EnclosureSettings : config::Section<EnclosureSettings> {
     CONFIG_FIELD(float, longRoof, 15.0f, {.min = 5.0, .max = 30.0, .label = "Длинная крыша, м", .tooltip = "Крыша и на таком расстоянии впереди и позади - крытый проезд, тоннель и без стен в досягаемости", .format = "%.1f"})
 };
 
+// Голос двигателя чужой машины по нагрузке: уровень и высота. Нагрузка = доля оборотов от красной
+// черты тахометра (не выше rpmCap) и газ; без снимка приборов - по скорости машины
+struct EngineVoiceSettings : config::Section<EngineVoiceSettings> {
+    CONFIG_FIELD(float, levelBase, 0.5f, {.min = 0.0, .max = 1.0, .label = "Уровень на холостых, множитель", .tooltip = "Множитель уровня голоса при нулевой нагрузке; с нагрузкой растёт до 1 (1 - уровень оригинала)", .format = "%.2f"})
+    CONFIG_FIELD(float, rpmShare, 0.6f, {.min = 0.0, .max = 1.0, .label = "Доля оборотов в нагрузке, 0..1", .tooltip = "Какую долю нагрузки дают обороты; остаток - газ", .format = "%.2f"})
+    CONFIG_FIELD(float, rpmCap, 1.5f, {.min = 1.0, .max = 3.0, .label = "Предел оборотов, доля красной черты", .tooltip = "Обороты выше этой доли красной черты тахометра не добавляют ни нагрузки, ни высоты", .format = "%.2f"})
+    CONFIG_FIELD(float, pitchBase, 0.75f, {.min = 0.25, .max = 1.0, .label = "Высота на холостых, множитель частоты", .tooltip = "Множитель частоты голоса на нулевых оборотах (1 - частота оригинала)", .format = "%.2f"})
+    CONFIG_FIELD(float, pitchRange, 0.5f, {.min = 0.0, .max = 1.0, .label = "Подъём высоты, множитель частоты", .tooltip = "На сколько растёт множитель частоты от нулевых оборотов до предела", .format = "%.2f"})
+    CONFIG_FIELD(float, noDataSpeed, 20.0f, {.min = 5.0, .max = 60.0, .label = "Скорость полной нагрузки без данных, м/с", .tooltip = "Машина без снимка приборов: нагрузка по скорости, эта скорость - предел оборотов", .format = "%.1f"})
+    CONFIG_FIELD(float, smoothing, 0.15f, {.min = 0.01, .max = 2.0, .label = "Сглаживание, с", .tooltip = "Постоянная времени сглаживания уровня и высоты", .format = "%.2f"})
+};
+
 // Звук: файл config/dev/audio.json
 struct AudioDevSettings : config::Section<AudioDevSettings> {
     CONFIG_FIELD(EnclosureSettings, enclosure, {}, {.label = "Место по лучам"})
@@ -32,6 +44,7 @@ struct AudioDevSettings : config::Section<AudioDevSettings> {
     CONFIG_FIELD(float, tapEnergy, 3.16f, {.min = 1.0, .max = 10.0, .label = "Энергия ранних отражений", .tooltip = "Общая энергия пяти отводов ранних отражений относительно входа", .format = "%.2f"})
     CONFIG_FIELD(float, spaceSmoothing, 0.15f, {.min = 0.01, .max = 2.0, .label = "Сглаживание мест, с", .tooltip = "Постоянная времени сглаживания долей отражений", .format = "%.2f"})
     CONFIG_FIELD(float, dopplerSmoothing, 0.1f, {.min = 0.01, .max = 2.0, .label = "Сглаживание Доплера, с", .tooltip = "Постоянная времени сглаживания высоты голоса чужой машины", .format = "%.2f"})
+    CONFIG_FIELD(EngineVoiceSettings, engineVoice, {}, {.label = "Двигатель чужой машины"})
     CONFIG_FIELD(float, hornClaimWindow, 0.25f, {.min = 0.05, .max = 2.0, .label = "Окно заявки гудка, с", .tooltip = "Сколько секунд заявка машины на общий гудок класса считается живой", .format = "%.2f"})
 
     static SpacePresetSettings DefaultOpen() {

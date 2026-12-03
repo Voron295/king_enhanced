@@ -17,6 +17,7 @@ struct GameplayValues {
     bool tyreSmoke          = true;
     bool softPan            = true;
     bool doppler            = false;
+    bool engineLoad         = true;
     double ambience         = 0.5;
     bool sirenPerCar        = true;
     double sirenFade        = 1.0;

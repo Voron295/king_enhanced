@@ -320,6 +320,7 @@ void Vehicle::SnapshotCarVHud() {
     mBreakdownEvent               = mCarData->mBreakdownEvent;
     mNetVehIn.mBreakdownEvent     = mCarData->mBreakdownEvent;
     mDashEngineState              = mCarData->mCurrentEngineState;
+    mDashSnapshotValid            = true;
     mNetVehIn.mEngineState        = mCarData->mCurrentEngineState;
     mIsAutoGearbox                = mCarData->mIsAutoGearbox;
     mNetVehIn.mIsAutoGearbox      = mCarData->mIsAutoGearbox;
