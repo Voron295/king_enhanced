@@ -261,7 +261,7 @@ int TrashBoxLoadTB(VrStateObj* rec, int flags) {
     obj->SetV(&vr.mVelocity, nullptr);
     obj->SetIW(&vr.mAngularVelocity, nullptr);
     if (vr.mActivate) {
-        obj->Activate(1);
+        obj->Start();
     }
     rec->mSpawned = obj;
     return 1;

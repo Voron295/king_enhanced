@@ -8,7 +8,7 @@ class ThatSortNode;
 class TwinNode;
 
 // Покадровый сборщик двойников: StaticGlowResourceCallback занимает свободные узлы
-// и отдаёт их "__ThatSortNode" блоками текущего вида; Process в конце тика освобождает узлы.
+// и отдаёт их "__ThatSortNode" блоками текущего вида; OnPreLate в конце тика освобождает узлы.
 // Объекты между кадрами не пересоздаются, только перезаполняются
 class TaskTwinsCollector : public Task {
 public:
@@ -20,7 +20,7 @@ public:
     ~TaskTwinsCollector() override; // 0x4C4DB0
 
     // 0x4C4D40
-    void Process() override;
+    void OnPreLate() override;
     // Освободить узлы двойников вида
     void Clear();
 

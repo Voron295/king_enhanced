@@ -8,7 +8,7 @@
 #include <cstdlib>
 
 TaskDrop::TaskDrop(TheGame* game, int* counter, GfxSurface* surface, Mask* glass2Mask, int x, int y)
-    : Task(11, "drop") {
+    : Task("drop", TaskPhase::kPreForeground) {
     mSurface    = surface;
     mY          = y;
     mTheGame    = game;
@@ -16,7 +16,7 @@ TaskDrop::TaskDrop(TheGame* game, int* counter, GfxSurface* surface, Mask* glass
     mX          = x;
     game->mTaskManager.Add(this);
     mGlass2Mask = glass2Mask;
-    Task::Activate(1);
+    Task::Start();
 }
 
 namespace {
@@ -31,10 +31,9 @@ constexpr double kDropFallSpeed  = 50.0;
 // (rand%8 - 4)); рисует трек из 3 splat'ов на 1/3, 2/3, 3/3 движения этого шага. Шаг идёт
 // по своим часам (mStepTime), а дробная часть падения переходит в следующий шаг (mFallCarry),
 // поэтому скорость падения не зависит от fps.
-void TaskDrop::Process() {
+void TaskDrop::OnPreForeground() {
     mStepTime += mTheGame->mGlobalRate;
     if (mStepTime < kDropStepPeriod) {
-        Task::AddNodeToManager(1);
         return;
     }
     mFallCarry += mStepTime * kDropFallSpeed;
@@ -61,8 +60,6 @@ void TaskDrop::Process() {
     if (surf->mHeight <= mY || mX <= 0 || mX >= surf->mWidth) {
         // Декрементируется указатель, а не счётчик: owner.mActiveDropCount при смерти капли не убывает.
         --mCounterPtr;
-        Task::CreateNode(1); // деактивация -> деструктор
-    } else {
-        Task::AddNodeToManager(1);
+        Task::Destroy();
     }
 }

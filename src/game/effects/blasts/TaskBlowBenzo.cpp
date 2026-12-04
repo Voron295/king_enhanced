@@ -18,7 +18,7 @@ const Vector3 kRightPump  = {8.0f, 1.0f, 1.0f};
 } // namespace
 
 TaskBlowBenzo::TaskBlowBenzo(TheGame* game, const Matrix* pose, int32 pump, BenzoPumpCallback callback, ItemBenzo* benzo)
-    : Task(0, "BlowProcessBenzo") {
+    : Task("BlowProcessBenzo", TaskPhase::kLate) {
     mGame = game;
     game->mTaskManager.Add(this);
     mPose         = *pose;
@@ -65,10 +65,10 @@ TaskBlowBenzo::TaskBlowBenzo(TheGame* game, const Matrix* pose, int32 pump, Benz
         }
     }
     mEndTime = static_cast<float>(mMaxBlowTime + 2.0);
-    Task::Activate(1);
+    Task::Start();
 }
 
-void TaskBlowBenzo::Process() {
+void TaskBlowBenzo::OnLate() {
     mElapsed = static_cast<float>(mGame->mGlobalRate + mElapsed);
     for (int32 i = 0; i < 3; ++i) {
         if (!(mElapsed > mBlowTimes[i])) {
@@ -90,7 +90,7 @@ void TaskBlowBenzo::Process() {
         blow->mCallback         = mCallback;
         blow->mBenzoVrIndex     = mBenzoVrIndex;
         blow->mPumpId           = mPumpIds[i];
-        blow->Activate(1);
+        blow->Start();
         const Matrix toWorld  = mGame->GetViewMatrix().GetInverse();
         const Vector3 blowPos = mPose.TransformPoint(mOffsets[i]);
         // Звук выбирается и при пустом слоте
@@ -100,9 +100,7 @@ void TaskBlowBenzo::Process() {
         }
     }
     if (mElapsed > mEndTime) {
-        CreateNode(1);
-    } else {
-        AddNodeToManager(1);
+        Destroy();
     }
 }
 

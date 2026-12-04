@@ -299,7 +299,7 @@ static void InitPaletteKeyColors(GraphicsPalette* palette) {
 
 // 0x597260 - FOV-множители текущей комнаты: X = 2.0 при Viewer::mCameraMode != 0, иначе ini EFFECTS/xpyramid
 // (1.6, читается один раз); Y = 3/4 от X; затем X расширяется под форму кадра. Второй вызыватель -
-// TaskTvCameraMonitor::Process. В кабине те же множители получает комната кабины
+// TaskTvCameraMonitor::OnEffects. В кабине те же множители получает комната кабины
 void UpdateRoomViewScale(TheGame* game) {
     if (gViewerInstance->mCameraMode != Viewer::kCameraCab) {
         game->mCurrentRoom->SetViewScaleX(2.0f);
@@ -372,7 +372,7 @@ static void SpawnWeatherAndSceneTasks(TheGame* game) {
     weather->mWipers = gTaskWipers;
     gTaskWipers->SetWipersOn(gSaveStatWipersOn);
     if (gTaskWipers) {
-        gTaskWipers->Activate(1);
+        gTaskWipers->Start();
         gTaskWipers->SetFlags(0);
     }
 
@@ -395,7 +395,7 @@ static void SpawnWeatherAndSceneTasks(TheGame* game) {
     }
 
     TaskAnmKey* const anmKey = new TaskAnmKey(game, "Faza8Key", 8, 1.0);
-    anmKey->Activate(1);
+    anmKey->Start();
 
     gMirrorObj.GetMirrors()->mIniParams->mFarPlane = 200.0;
     game->mIniParams->mFarPlane                    = 1000.0;
@@ -623,7 +623,7 @@ static int ProcessReplayGameMessage(int msgId, char* data, int size) {
             mine->ItemBase::GetMatrix(&pose);
             // Имя звука - пустая строка
             Task* const blast = new TaskEffectAnim(gMenuControls->GetTheGame(), static_cast<BlockAnmObj*>(mine)->GetRoot(), pose.pos, 2.0, "mineExplose", gPoolFreeListsText, 3, 0.1);
-            blast->Activate(1);
+            blast->Start();
             return 0;
         }
         case kNetMsgPinState:
@@ -978,12 +978,12 @@ bool TheGame::UpdateForegroundStage() {
             item->RunAfterSRMIEvents();
         }
         // Гнущиеся придорожные объекты, ушедшие от камеры дальше sqrt(100000)
-        // либо от точки спавна дальше 500, снимаются слотом 7 (CreateNode).
+        // либо от точки спавна дальше 500, удаляются на следующем кадре.
         if (item->mShapeKind == MovingItem::kShapeBox && static_cast<MovingBox*>(item)->mBoxKind == MovingBox::kBoxKindTree) {
             TreeBox* const tree = static_cast<TreeBox*>(item);
             // NaN не снимает
             if ((gCameraPos - tree->GetPosMatrix().pos).LengthSq() > 100000.0f || (tree->mSpawnPose.pos - tree->GetPosMatrix().pos).LengthSq() > 250000.0f) {
-                tree->CreateNode(1);
+                tree->Destroy();
                 break;
             }
         }
@@ -1156,7 +1156,7 @@ static TaskTrafficLight* SpawnWorldObjectByName(TheGame* game, char* moduleName,
         if (game == gTheGame) {
             gViewerInstance->mTaskTrafficLight->mStartsRace = 1;
         }
-        gViewerInstance->mTaskTrafficLight->Start();
+        gViewerInstance->mTaskTrafficLight->StartSequence();
         return gViewerInstance->mTaskTrafficLight;
     }
 
@@ -1756,7 +1756,7 @@ static void ResetSharpFrameStats() {
     memset(sSharpFrameStats, 0, sizeof(sSharpFrameStats));
 }
 
-// 0x4E0C00 (слот 45) - стадия кадра 400. gGameTimeBias = mTimePassed - GameTimeMs()*0.001; результат никто не читает
+// 0x4E0C00 (слот 45) - начало кадра. gGameTimeBias = mTimePassed - GameTimeMs()*0.001; результат никто не читает
 int TheGame::BeginFrame() {
     GameBase::BeginFrame();
     AdvanceReplay();
@@ -1788,7 +1788,7 @@ void TheGame::InitInternalTasks() {
     // Невиртуальный вызов базы
     GameBase::InitInternalTasks();
 
-    Viewer* viewer  = new Viewer(99, this, &gGameApp);
+    Viewer* viewer  = new Viewer(this, &gGameApp);
     gViewerInstance = viewer;
     viewer->mFlags |= 0x80;
 
@@ -1977,7 +1977,7 @@ void InitHudAndSpawnTasks(TheGame* game, const char* iniPath) {
 
     TaskInfo* const taskInfo = new TaskInfo();
     game->mTaskManager.Add(taskInfo);
-    taskInfo->Task::Activate(1); // прямой вызов, не диспатч
+    taskInfo->Task::Start();
     gTaskInfo = taskInfo;
 
     TaskPager* const taskPager = new TaskPager(game);
@@ -1987,8 +1987,7 @@ void InitHudAndSpawnTasks(TheGame* game, const char* iniPath) {
     TaskTrfLights* const taskTrfLights =
         new TaskTrfLights(game, "TrafficLightKey0", "TrafficLightKey1");
     gTaskTrafficLights = taskTrfLights;
-    // Активация через vtable, не прямым вызовом
-    taskTrfLights->Activate(1);
+    taskTrfLights->Start();
 
     SpawnWeatherAndSceneTasks(game);
     ApplyHudFlagMask(0x372);

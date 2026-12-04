@@ -15,7 +15,7 @@ class TheGame;
 // из четырёх ctor'ов (два хозяйских, два гостевых).
 // Три vtable: Task-сторона 0x64EC88 (59 слотов), блочная 0x64EC3C (19),
 // ListItem-сторона 0x64EC38 (1); от таблиц MovingBox отличаются слотами 0, 5
-// (Process), 41 (ApplyImpulse), 49 (ReceiveNetMessage) и блочным 12 (Render).
+// (OnPhysics), 41 (ApplyImpulse), 49 (ReceiveNetMessage) и блочным 12 (Render).
 // Наследники: TrashBoxWear (износ, тот же размер 0x2550) и TreeBox (гнущийся, 0x2580).
 class TrashBox : public MovingBox {
 public:
@@ -50,7 +50,7 @@ public:
     void InitFromTechData(int32 techId, int32 subNum);
 
     // Слот 5, 0x52B900
-    void Process() override;
+    void OnPhysics() override;
 
     // Слот 41, 0x52BCA0 - приём импульса удара: износ зон по кривой разрушения и
     // вылет осколков через aeffects.
@@ -64,6 +64,6 @@ public:
     int Render(int renderFlags, Renderer* renderer) override;
 
 protected:
-    // Тело Process ящика и дерева; строки - теги диагностики TestAM.
+    // Тело OnPhysics ящика и дерева; строки - теги диагностики TestAM.
     void RunBoxStep(const char* tagEnter, const char* tagStep, const char* tagExit);
 };

@@ -18,7 +18,7 @@ public:
     double mAlarmTime {};    // 0x170 - момент срабатывания (mTimePassed игры), пишет HandleGameplayEvent
     char mKeyName[0x20] {};  // 0x178 <- RadarSpawnRecord::mKeyName (strcpy)
     int32 mState {};         // 0x198 - kRadarAlarm ставит HandleGameplayEvent
-    // Последнее разосланное состояние: Process шлёт idle в реплей и сеть один раз за переход
+    // Последнее разосланное состояние: OnWorld шлёт idle в реплей и сеть один раз за переход
     int32 mSentState {kRadarIdle};
 
     ItemRadar(TheGame* game, BlockBase* container, BlockBase* anmObj);
@@ -27,7 +27,7 @@ public:
     ~ItemRadar() override;
 
     // Слот 5, 0x5737A0 - через 3 с после срабатывания сбросить радар.
-    void Process() override;
+    void OnWorld() override;
     // Блочный слот 12, 0x573770.
     int Render(int renderFlags, Renderer* renderer) override;
 };

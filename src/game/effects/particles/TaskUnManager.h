@@ -14,13 +14,13 @@ public:
     NodePool* mPools[kMaxPools] {};
     uint32 mPoolCount {};
 
-    // 0x579500 - постановка в расписание
-    TaskUnManager(TheGame* game, int32 taskId);
+    // 0x579500 - регистрация в TaskManager игры
+    explicit TaskUnManager(TheGame* game);
     // 0x5795E0 - разрушить и освободить все зарегистрированные пулы
     ~TaskUnManager() override;
 
     // 0x579670 - двухфазный драйвер всех частиц кадра
-    void Process() override;
+    void OnPostRoom() override;
 
     // 0x579590 - зарегистрировать пул
     void AddPool(NodePool* pool);

@@ -159,7 +159,7 @@ int Vehicle_Run(Vehicle* veh, uint32* flags) {
         VehicleEnterNearMode(veh, playerId, flags, 1);
     }
 
-    // Вызывающие - Process у Truck/PassCar/Tractor: прицепа здесь быть не может
+    // Вызывающие - OnPhysics у Truck/PassCar/Tractor: прицепа здесь быть не может
     Car_V* carData           = static_cast<Car_V*>(veh->mCarData);
     carData->mAiObeysTraffic = ((*flags & AI_Player::kFlagCompetitor) == 0);
 
@@ -315,7 +315,8 @@ int32 IsSaddleSegmentClear(Vehicle* veh, const Vector3& from, const Vector3& to,
 int32 Vehicle::UpdateEnvStatusFlags(int32* outFlags) {
     MovingBox* const box = GetTask();
     if ((gVehicleEnvFlags & kVehicleEnvProcessing) == 0) {
-        box->AddNodeToManager(1);
+        // Для полуприцепа, которого ведёт тягач, это пробуждение чужой задачи
+        box->Resume();
         return 0;
     }
     if (box->mIsGuest != 0) {
@@ -894,7 +895,7 @@ void Vehicle::UpdateLightsAndState() {
     CollectImpactEvents();
     const int32 hour  = static_cast<int32>(gTaskWeather->mDayTime);
     mIsMarkerLightsOn = (hour > 22 || hour < 5) ? 1 : 0;
-    box->MovingItem::Process();
+    box->MovingItem::OnPhysics();
     if (gVehicleEnvFlags & kVehicleEnvReturnToLastPose) {
         ReturnToLastPose();
     }

@@ -8,11 +8,11 @@ class TheGame;
 // текущего периода игрового времени, умноженная на число кадров.
 class TaskAnmKey : public Task {
 public:
-    // 0x5A3D80. Id задачи - 0; Activate зовёт вызыватель.
+    // 0x5A3D80. Start зовёт вызыватель.
     TaskAnmKey(TheGame* game, const char* key, int32 frameCount, double period);
 
     // 0x5A3E10
-    void Process() override;
+    void OnLate() override;
 
 private:
     TheGame* mTheGame;    // 0x20

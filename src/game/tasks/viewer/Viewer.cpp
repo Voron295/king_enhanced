@@ -64,8 +64,8 @@ static float gSmokeEmitWindow = 1.0f; // 0x678784
 static Vector3 gDeadUpVector = {0.0f, 0.0f, 9.80000019f};
 
 // 0x531240
-Viewer::Viewer(int taskid, TheGame* game, GameApp* gameApp)
-    : Task(taskid, "_Viewer") {
+Viewer::Viewer(TheGame* game, GameApp* gameApp)
+    : Task("_Viewer", TaskPhase::kCamera) {
     mThrottleAxisFilter.Init(FilterKernelRamp, 1.0f, nullptr, 0);
     mSteerAxisFilter.Init(FilterKernelParabola, 0.2f, nullptr, 0);
     mSteerDriftFilter.Init(FilterKernelSqrt, 1.0f, nullptr, 0);
@@ -134,7 +134,7 @@ Viewer::Viewer(int taskid, TheGame* game, GameApp* gameApp)
 }
 
 // 0x5323E0 - инициализация приборной панели: HUD-маски по видеорежиму (msk\ / m16\ / без
-// префикса), камера и проекция в HUD-глобалы, шрифт панели, viewport, постановка в расписание.
+// префикса), камера и проекция в HUD-глобалы, шрифт панели, viewport, запуск задачи.
 void Viewer::Init() {
     mCameraWorldMatrix    = kIdentityMatrix;
     mCabViewBasis         = kIdentityMatrix;
@@ -220,7 +220,7 @@ void Viewer::Init() {
     gGearDownFrame = 0;
     gGearDownTime  = static_cast<float>(mGameInstance->mTimePassed);
 
-    Activate(1);
+    Start();
 }
 
 // 0x5322E0 - прямоугольник viewport'а приборки по размеру окна и смещениям (индекс
@@ -771,12 +771,11 @@ static void EmitVehicleSmokePlume(Vehicle* veh, const Vector3* dir) {
 // 0x536310 - главный покадровый шаг камеры. Фазы: A валидация -> B темп кадра -> C боковой
 // обзор -> D переключение вида -> E настройки и saddle-подрыв -> F снимок -> G поза камеры
 // (интерьер либо погоня) -> H публикация -> I точка обзора и дорога -> J HUD, свет, звук ->
-// K debug -> L перепланирование.
-void Viewer::Process() {
+// K debug.
+void Viewer::OnCamera() {
     // ---- A - привязанная машина ещё в глобальном списке? ----
     mAttachedVehicle = FindVehicleInList(mAttachedVehicle);
     if (!mAttachedVehicle) {
-        AddNodeToManager(1);
         return;
     }
 
@@ -1051,8 +1050,6 @@ void Viewer::Process() {
         // TODO: debug-накладки не реализованы.
     }
 
-    // ---- L - самоперепланирование задачи ----
-    AddNodeToManager(1);
     if (gPrintDynamics || gPrintTimeStatistics || gPrintJoy) {
         FlushWarnLog();
     }

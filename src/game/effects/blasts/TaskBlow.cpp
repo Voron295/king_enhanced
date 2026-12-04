@@ -30,7 +30,7 @@ float RandomFireLifetime() {
 } // namespace
 
 TaskBlow::TaskBlow(TheGame* game, const Vector3* pos)
-    : Task(0x69, "_Blow") {
+    : Task("_Blow", TaskPhase::kPostPhysics) {
     mPos  = *pos;
     mGame = game;
     for (int32 i = 10; i != 0; --i) {
@@ -39,7 +39,7 @@ TaskBlow::TaskBlow(TheGame* game, const Vector3* pos)
         PickFireRay(dir, offset);
         const Vector3 firePos = offset + mPos;
         const float lifetime  = RandomFireLifetime();
-        (new TaskFire(mGame, &firePos, &dir, lifetime))->Activate(1);
+        (new TaskFire(mGame, &firePos, &dir, lifetime))->Start();
         if (VisualRand() * static_cast<double>(kKingRandScale) > 0.7f) {
             Vector3 debrisVelocity = (offset * 5.0f + gWorldUp) * 12.0f;
             Vector3 normal         = dir.Normalized();
@@ -54,22 +54,20 @@ TaskBlow::TaskBlow(TheGame* game, const Vector3* pos)
     mGame->mTaskManager.Add(this);
 }
 
-void TaskBlow::Process() {
+void TaskBlow::OnPostPhysics() {
     mElapsed = static_cast<float>(mGame->mGlobalRate + mElapsed);
     Vector3 dir;
     Vector3 offset;
     PickFireRay(dir, offset);
     const Vector3 firePos = offset + mPos;
     const float lifetime  = RandomFireLifetime();
-    (new TaskFire(mGame, &firePos, &dir, lifetime))->Activate(1);
+    (new TaskFire(mGame, &firePos, &dir, lifetime))->Start();
     if (mElapsed > 0.3f) {
-        CreateNode(1);
-    } else {
-        AddNodeToManager(1);
+        Destroy();
     }
 }
 
 void InitTaskBlow(Vector3* pos, int32 unused) {
     (void)unused;
-    (new TaskBlow(gTheGamePtr, pos))->Activate(1);
+    (new TaskBlow(gTheGamePtr, pos))->Start();
 }

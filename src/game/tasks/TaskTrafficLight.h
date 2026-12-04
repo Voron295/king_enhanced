@@ -28,7 +28,7 @@ public:
         kLightGreen  = 3,
     };
     int32 mLightState {kLightOff}; // 0x24
-    // Зелёный уже отыгран (звук и старт заезда - ровно один раз). Сбрасывает Start().
+    // Зелёный уже отыгран (звук и старт заезда - ровно один раз). Сбрасывает StartSequence().
     int32 mGreenSoundPlayed {}; // 0x28
     // Лампы: [0] "RedSvetKey", [1] и [2] - оба "GreenSvetKey": жёлтой лампы нет, поэтому
     // SetLightState(kLightYellow) зажигает зелёный (i = 1) и тут же гасит его (i = 2) -
@@ -36,7 +36,7 @@ public:
     BlockBase* mLightBlocks[3] {}; // 0x2C
     // Времена фаз (игровые секунды). Индекс = номер фазы: mPhase ждёт
     // mPhaseTime[mPhase], а мигание фазы N отсчитывается от mPhaseTime[N-1].
-    // Start() кладёт сюда now+2 / now+4 / now+6; [3] заполняется только на
+    // StartSequence() кладёт сюда now+2 / now+4 / now+6; [3] заполняется только на
     // переходе фазы 2 -> 3 (до этого не читается)
     float mPhaseTime[4] {}; // 0x38
     // Фаза последовательности: 0 -> 2 -> 3 -> 4; значение 1 не присваивается никем.
@@ -56,10 +56,10 @@ public:
 
     // 0x53E440 - запустить отсчёт: разложить времена фаз от текущего игрового времени и
     // активировать задачу. Зовёт кнопка "старт" (MenuInGameConnect)
-    void Start();
+    void StartSequence();
 
     // 0x53E4C0
-    void Process() override;
+    void OnWorld() override;
 
 private:
     // 0x53E1E0 - разрешить блоки и звук по именам и выставить красный. Зовётся только из

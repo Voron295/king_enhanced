@@ -32,8 +32,8 @@ public:
     // 0x573690 - записать состояние в реестр модулей (0x4C байт).
     ~ItemBenzo() override;
 
-    // Слот 5, 0x573660 - только перепланировать себя.
-    void Process() override;
+    // Слот 5, 0x573660 - пустой обработчик.
+    void OnWorld() override {}
     // Блочный слот 8, 0x5735C0 - выставить списки узлов по маске и отдать
     // колбэку только себя.
     int TraverseTree(BlockVisitCallback callback, void* data) override;

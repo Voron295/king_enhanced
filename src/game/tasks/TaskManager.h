@@ -1,48 +1,48 @@
 #pragma once
-#include "game/core/Pool.h"
 #include "game/tasks/Task.h"
-#include "game/tasks/TaskNode.h"
 
-extern Pool<TaskNode> gTaskNodePool;
+#include <vector>
 
+// Планировщик задач кадра. Владеет добавленными задачами. Задачи одной фазы исполняются по
+// убыванию Task::SetOrder, при равном порядке - в порядке добавления.
 class TaskManager {
 public:
-    int mTickCount;        // 0x00 - счётчик кадров/тиков (тайм-база планировщика); читается движком света
-    Task* mOwnedTasks;     // 0x04 - список владения всеми живыми Task (add/detach/dtor)
-    TaskNode* mTimedQueue; // 0x08 - очередь расписания по времени (ключ = мс, TimePassedMs)
-    TaskNode* mFrameQueue; // 0x0C - очередь расписания по кадрам (ключ = mTickCount)
-    int mTaskDumpEnabled;  // 0x14 - DEBUG-флаг дампа задач в state.dump
-    double* mTimePassed;   // 0x18 - указатель на время кадра в секундах (*1000 = мс)
+    int mTickCount {}; // 0x00 - номер кадра сессии
 
-    // 0x5D33C0 - разрушить все 3 списка задач. Идемпотентно; зовётся и в конце игровой сессии,
-    // чтобы следующий заезд стартовал с пустым расписанием.
-    void Clear();
     ~TaskManager();
 
-    // --- per-frame драйвер задач ---
-    // 0x5D37B0 - прогнать готовые задачи очередей, ++mTickCount; возвращает новый mTickCount.
-    int Tick();
-    // 0x5D3820 - выполнить один узел расписания по его режиму (TaskNode::mMode).
-    void ProcessGameTask(TaskNode* node);
-    // 0x5D39C0 - снять узел из очереди расписания (продвигает голову mFrameQueue/mTimedQueue).
-    void RemoveTaskNode(TaskNode* node);
-    // 0x5D3510 - снять задачу полностью: из расписания + из списка владения + обнулить back-ptr.
-    void RemoveTaskFully(Task* task);
-    // 0x5D36F0 - снять из расписания все узлы, ссылающиеся на задачу.
-    void DetachTask(Task* task);
-    // 0x5D3780 - сколько узлов расписания ссылаются на задачу.
-    int HasTask(Task* task);
+    // 0x5D33C0 - удалить все задачи и обнулить номер кадра. Идемпотентно
+    void Clear();
+    // 0x5D34D0
+    void Add(Task* task);
+    // 0x5D3510 - снять задачу, не удаляя её
+    void Remove(Task* task);
 
-    // --- enqueue ---
-    // 0x5D35C0 - вставить узел в mFrameQueue: по mScheduledTick (возр.), при равенстве по mTaskId
-    // (убыв.); дубль (task+tick+mode) разрушается.
-    void AppendTaskNode(TaskNode* node);
-    // 0x5D34D0 - добавить задачу в список владения mOwnedTasks.
-    Task* Add(Task* task);
-    // 0x5D3590 - дамп очереди mFrameQueue в лог (error-путь исчерпания пула узлов).
-    void PrintTasks();
+    // Обработчики одной фазы у всех активных задач. Задачи, чей срок удаления подошёл,
+    // удаляются здесь же, в свой черёд
+    void RunPhase(uint32 phase);
+    // 0x5D37B0 - конец кадра; возвращает новый номер кадра
+    int EndTick();
+
+    bool IsRunning(const Task* task) const { return mCurrent == task; }
+    void DestroyNow(Task* task);
+    // Переставить задачу в списках фаз после смены её порядка
+    void Reposition(Task* task);
 
 private:
-    // 0x5D3800 - прошедшее время в мс (ключ очереди mTimedQueue) из *mTimePassed.
-    int TimePassedMs();
+    // Решение на кадр принимается при первом обращении к задаче в этом кадре
+    bool PrepareTask(Task* task);
+    void FlushDestroyQueue();
+    void ClearPhaseSlots(Task* task);
+    void PlacePending();
+
+    std::vector<Task*> mTasks;
+    std::vector<Task*> mPhaseTasks[TaskPhase::kCount];
+    std::vector<Task*> mDestroyQueue;
+    // Задачи, ждущие места в списках фаз: пока список обходится, вставлять в него нельзя
+    std::vector<Task*> mPending;
+    Task* mCurrent {};
+    bool mIterating {};
+    // Снятые задачи оставляют в списках пустые ячейки: списки уплотняются в конце кадра
+    bool mHasHoles {};
 };

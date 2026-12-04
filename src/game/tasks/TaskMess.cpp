@@ -79,13 +79,13 @@ std::string BindKeyHints(const char* text) {
     return out;
 }
 
-// 0x56AE80. Планирование (TaskManager::Add + Activate) - внутри конструктора.
+// 0x56AE80. Планирование (TaskManager::Add + Start) - внутри конструктора.
 TaskMess::TaskMess(TheGame* game)
-    : Task(11, "mess") {
+    : Task("mess", TaskPhase::kPreForeground) {
     mTheGame = game;
 
     game->mTaskManager.Add(this);
-    Task::Activate(1);
+    Task::Start();
 
     mMessTopTexture = NamedResourceStorage::GetByName<Texture>(
         GetDepthModeForRes() == kResDepth15 ? "m_15\\MessTop.txr" : "m_16\\MessTop.txr");
@@ -102,7 +102,7 @@ TaskMess::~TaskMess() {
 }
 
 // 0x56B980. Время берётся прямо из gTheGame->mTimePassed, без debug-заморозки GetGameTickCount.
-void TaskMess::Process() {
+void TaskMess::OnPreForeground() {
     if (mRunCount < 2) {
         mShowStartMs = gTheGame->mTimePassed * 1000.0;
     }
@@ -117,8 +117,6 @@ void TaskMess::Process() {
             mMessageState = kMessNone;
         }
     }
-
-    Task::AddNodeToManager(1);
 }
 
 // 0x56AF70. Отказ, если текущее сообщение kMessRaceResult или если новое состояние не выше

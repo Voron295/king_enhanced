@@ -60,7 +60,7 @@ int NetSyncNode::Deliver(const void* src, uint32 srcSize) {
     }
 
     if (mKind == kKindItem) {
-        static_cast<NetItem*>(mTarget)->CreateNode(0);
+        static_cast<NetItem*>(mTarget)->DestroyNow();
         mTarget = nullptr;
         return 1;
     }

@@ -5,7 +5,7 @@ class Sound;
 
 // 0x64FE60 - задача дворников и дождя на лобовом стекле (vtable), верхний уровень иерархии
 // TaskWipersBase -> TaskWipersGlass -> TaskWipers. Добавляет тумблер дворников и их звук;
-// Process решает видимость дворников и рефракции по виду камеры и погоде.
+// OnPostForeground решает видимость дворников и рефракции по виду камеры и погоде.
 class TaskWipers : public TaskWipersGlass {
 public:
     // 0x56D4F0. Блоки ищутся при вычислении аргументов базы - до конструирования Task, от
@@ -14,8 +14,8 @@ public:
     ~TaskWipers() override;
 
     // 0x5767C0 - видимость дворников и рефракции, тумблер (клавиша 38, реплей), скорость машины,
-    // затем TaskWipersGlass::Process.
-    void Process() override;
+    // затем TaskWipersGlass::OnPostForeground.
+    void OnPostForeground() override;
 
     void SetWipersOn(int32 on) { mWipersOn = on; }
     int32 GetWipersOn() const { return mWipersOn; }

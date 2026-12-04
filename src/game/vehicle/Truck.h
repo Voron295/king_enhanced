@@ -11,7 +11,7 @@ public:
     ~Truck() override;
 
     // 0x4D10C0 - сверяет mPlayerId с концом gPlayersPool и уходит в Vehicle_Run.
-    void Process() override;
+    void OnPhysics() override;
     // 0x4D0F70 - сверяет режим сессии (мультиплеер, гонка типа 2), режим реплея и род водителя и
     // либо уходит в базовое тело, либо вписывает блок машины в блок-приёмник. Тело общее с
     // PassCar и Tractor.

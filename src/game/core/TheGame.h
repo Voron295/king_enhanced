@@ -51,11 +51,11 @@ public:
     // Ветер деревьев и список фонарей подсветки деревьев
     void PrepareFrame() override;
 
-    // 0x4E0C00 (слот 45) - стадия кадра 400: база GameBase::BeginFrame, gGameTimeBias (не читается) и сброс
+    // 0x4E0C00 (слот 45) - начало кадра: база GameBase::BeginFrame, gGameTimeBias (не читается) и сброс
     // четырёх групп счётчиков статистики. Возврат 0
     int BeginFrame() override;
 
-    // 0x4E0BF0 (слот 46) - стадия кадра 0: GameBase::EndFrame, своей работы у уровня нет
+    // 0x4E0BF0 (слот 46) - конец кадра: GameBase::EndFrame, своей работы у уровня нет
     void EndFrame() override;
 
     // 0x4E0830 (слот 30) - база L1 (внутренние render-задачи), затем Viewer текущей сессии (флаги 0x80/0x40/0x1,

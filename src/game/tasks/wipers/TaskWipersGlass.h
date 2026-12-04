@@ -7,17 +7,17 @@ class BlockContainer;
 
 // 0x651548 - средний уровень задачи дворников (vtable): материал и маски капель "glass",
 // поверхность капель, текстура рефракции mRefractTexture (сцена сквозь мокрое стекло - захват
-// back-буфера в Process) и поворот блоков дворников.
+// back-буфера в OnPostForeground) и поворот блоков дворников.
 class TaskWipersGlass : public TaskWipersBase {
 public:
-    // 0x5A60E0. Task-id 9 задаёт этот уровень
+    // 0x5A60E0
     TaskWipersGlass(TheGame* game, BlockBase* rainNode, BlockContainer* glassKey, const char* glass, BlockBase* wiper, BlockSpace* wiperSpace, BlockBase* wiper1, BlockSpace* wiper1Space, BlockBase* wiper2, BlockSpace* wiper2Space);
     // 0x5A6320. mDropTexture разыменовывается без проверки
     ~TaskWipersGlass() override;
 
-    // 0x5A63A0 - видимость rain_node, TaskWipersBase::Process, поворот дворников и под флагом 8
-    // рефракция с заливкой текстур.
-    void Process() override;
+    // 0x5A63A0 - видимость rain_node, TaskWipersBase::OnPostForeground, поворот дворников и под
+    // флагом 8 рефракция с заливкой текстур.
+    void OnPostForeground() override;
 
 protected:
     BlockBase* mRainNode;      // 0xC0 - "rain_node"

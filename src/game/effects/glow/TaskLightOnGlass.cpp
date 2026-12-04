@@ -35,7 +35,7 @@ static double ClampAndPow32(double value) {
 
 // 0x5A6810
 TaskLightOnGlass::TaskLightOnGlass(TheGame* game, double sunYaw, double sunPitch, const char* prefix, int32 count, int32 flags)
-    : Task(31, "lightonglass2") {
+    : Task("lightonglass2", TaskPhase::kPreBackground) {
     char name[64];
 
     mSunYaw      = sunYaw;
@@ -112,11 +112,10 @@ void TaskLightOnGlass::RestoreAfterEnvFace() {
 }
 
 // 0x5A6A50
-void TaskLightOnGlass::Process() {
+void TaskLightOnGlass::OnPreBackground() {
     if ((mFlags & kFlagForceHidden) != 0) {
         mGlareBlock0->SetFlag(BlockFlag::Hidden);
         mGlareBlock1->SetFlag(BlockFlag::Hidden);
-        AddNodeToManager(1);
         return;
     }
     mGlareBlock0->ClearFlag(BlockFlag::Hidden);
@@ -238,5 +237,4 @@ void TaskLightOnGlass::Process() {
 
     // Яркость пересчитывается из неклампованного значения второй раз
     mIntensity = ClampAndPow32(lit);
-    AddNodeToManager(1);
 }

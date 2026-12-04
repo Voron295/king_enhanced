@@ -40,7 +40,7 @@ inline const uint32 kVehicleVmtOffsets[4] = {0x000, 0x010, 0x110, 0x188};
 //   +0x010 MovingBox   -> Task-сторона
 //   +0x110 MovingBox   -> блочная ветка ItemNode : ..., BlockAnmObj
 //   +0x188 MovingBox   -> MovingItem : ..., SelfListItem
-// Подобъектов SelfListItem (а значит ListItem) и DoubleLinkedNode по два: машина вписана в
+// Подобъектов SelfListItem (а значит ListItem) два: машина вписана в
 // список машин gVehicleListHead через VehicleBase и в реестр боксов gMovingBoxRegistry через
 // MovingBox. Поэтому mPrev/mNext/mHeadPtr, Reset/Unlink/PutOnHead/PutOnTail и приведение
 // Vehicle* -> ListItem* без квалификации неоднозначны: брать их через VehicleBase:: (список
@@ -60,7 +60,7 @@ public:
     int mNumWheelSlots {};           // 0x28B8 - полное число колёсных слотов; по нему крутятся все колёсные циклы
     int mNumWheels {};               // 0x28BC - число "настоящих" колёс; слоты [mNumWheels, mNumWheelSlots) - доборные
     VehicleWearWeights mWearWeights; // 0x28C0
-    int32 mVisibleInFrame {};        // 0x2954 - 1 = сфера блока прошла frustum в Render; Process по нему рисует тень и блики и гасит в 0
+    int32 mVisibleInFrame {};        // 0x2954 - 1 = сфера блока прошла frustum в Render; OnPhysics по нему рисует тень и блики и гасит в 0
     double mDrawnTime {-1.0};        // время игры последней отрисовки машины в кадре; по нему дымят шины (TyreSmoke)
     float mSuspTravelMax[8] {};      // 0x2958 - ход подвески колеса; доборные слоты копируют значение последнего настоящего колеса
     // Колёсные точки: сырые копии techData.mAuxWheelRs[i] и они же, переведённые матрицей
@@ -227,7 +227,7 @@ public:
     int mWantedState {kWantedNone}; // 0x51D0
     // 0x51D4 - номер записи реестра у вертолёта (id % 1000); у остальных машин -1000.
     int mCopterSlot {-1000};         // 0x51D4
-    float mRadarSignal {};           // 0x51D8 - пишет PassCar::Process
+    float mRadarSignal {};           // 0x51D8 - пишет PassCar::OnPhysics
     void (*mCallback51DC)(int32) {}; // 0x51DC - callback (dtor зовёт с 0); attach - DetachViewerVehicleCb, детач - nullptr
 
     // --- Состояние для приборов и звука, 0x51E0..0x522F. ---
@@ -566,7 +566,7 @@ public:
     // --- Переопределения виртуалов MovingBox ---
 
     // Task-сторона
-    void Process() override;                                     // 0x556A00
+    void OnPhysics() override;                                   // 0x556A00
     int TraceMoveSegment(ColPoint* ctx) override;                // 0x54C660
     int MakeNewPos() override;                                   // 0x54A310
     int32 SetPoseSafe(void* room, Matrix* pose) override;        // 0x54C860

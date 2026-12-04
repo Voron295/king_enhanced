@@ -6,14 +6,14 @@
 #include "math/EngineAxes.h"
 
 TaskTankNotify::TaskTankNotify(TheGame* game, TankBlowCallback callback, Vehicle* vehicle, float delay)
-    : Task(0, "TankNotify") {
+    : Task("TankNotify", TaskPhase::kLate) {
     mElapsed  = 0.0f;
     mDelay    = delay;
     mCallback = callback;
     mGame     = game;
     mVehicle  = vehicle;
     mGame->mTaskManager.Add(this);
-    Task::Activate(1);
+    Task::Start();
 }
 
 TaskTankNotify::~TaskTankNotify() {
@@ -22,13 +22,11 @@ TaskTankNotify::~TaskTankNotify() {
     }
 }
 
-void TaskTankNotify::Process() {
+void TaskTankNotify::OnLate() {
     // Сравнивается неокруглённая сумма
     const double elapsed = mGame->mGlobalRate + mElapsed;
     mElapsed             = static_cast<float>(elapsed);
     if (elapsed > mDelay) {
-        CreateNode(1);
-    } else {
-        AddNodeToManager(1);
+        Destroy();
     }
 }

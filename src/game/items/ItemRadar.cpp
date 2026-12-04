@@ -13,7 +13,7 @@
 #include <cstring>
 
 ItemRadar::ItemRadar(TheGame* game, BlockBase* container, BlockBase* anmObj)
-    : ItemNode(game, container, anmObj, 100, 2.0f, 0, gIdentityMatrix, 1) {
+    : ItemNode(game, container, anmObj, TaskPhase::kWorld, 2.0f, 0, gIdentityMatrix, 1) {
 }
 
 // 0x573820
@@ -28,7 +28,7 @@ ItemRadar::~ItemRadar() {
 }
 
 // 0x5737A0. Сброс при !(mAlarmTime + 3.0 >= mTimePassed), то есть и при NaN.
-void ItemRadar::Process() {
+void ItemRadar::OnWorld() {
     if (!(mAlarmTime + 3.0 >= gTheGame->mTimePassed)) {
         mState = kRadarIdle;
         if (mSentState != kRadarIdle) {
@@ -37,7 +37,6 @@ void ItemRadar::Process() {
             SendItemStateMessage(mVrIndex, mState);
         }
     }
-    AddNodeToManager(1);
 }
 
 // 0x573770

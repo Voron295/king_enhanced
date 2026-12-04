@@ -27,7 +27,7 @@ public:
         kStateClockStopped = 0x10000 // часы стоят (мультиплеер до старта)
     };
 
-    // 0x20..0x4F пишет Process перед вызовом SetEnv
+    // 0x20..0x4F пишет OnWorld перед вызовом SetEnv
     double mSunHeightEnv {}; // 0x20 - копия mSunHeight, ключ цветовых таблиц
     double mSunHeight {};    // 0x30 - sin(mDayFraction * 6.2831852 - 1.5707963) + 0.5: -0.5 в 02:00 .. 1.5 в 14:00
     double mCloudiness {};   // 0x38 - GetCloudiness(0.0), > 0.7 - дождь
@@ -93,7 +93,7 @@ public:
     ~TaskWeatherAndTime() override;
 
     // 0x5A9D40
-    void Process() override;
+    void OnWorld() override;
 
     // 0x5A88E0 - стартовые время суток и погода; только weatherStart умножается на 6.2831852
     void SetTimeAndWeather(double timeStart, double weatherStart, double timeRate, double weatherRate);

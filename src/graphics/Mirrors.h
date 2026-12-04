@@ -41,5 +41,5 @@ public:
 };
 
 // 0x6F6A64 - верхнее зеркало включено; переключает клавиша kActionTv в
-// TaskTvCameraMonitor::Process.
+// TaskTvCameraMonitor::OnEffects.
 inline int32 gTopMirrorOn = 0;

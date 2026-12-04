@@ -27,19 +27,20 @@ Truck::~Truck() {
     VehiclePreDestructUnregister(this);
 }
 
-// 0x4D10C0 - Vehicle::Process квалифицирован: неквалифицированный вызов ушёл бы через vtable
+// 0x4D10C0 - Vehicle::OnPhysics квалифицирован: неквалифицированный вызов ушёл бы через vtable
 // обратно сюда - бесконечная рекурсия
-void Truck::Process() {
+void Truck::OnPhysics() {
     // Сперва 0, затем (если машина за игроком) его флаги
     uint32 flags = 0;
     if (mPlayerId != gPlayersPool.end()) {
         flags = GetPlayerFlags(mPlayerId);
     }
     if (Vehicle_Run(this, &flags) == 0) {
+        Suspend();
         return;
     }
     RunTrace("_Vehicle::run lorry\n");
-    Vehicle::Process();
+    Vehicle::OnPhysics();
     RunTrace("_Vehicle::run end\n");
     VehicleUpdateGuiltAndPosition(this, &flags);
 }

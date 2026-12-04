@@ -17,10 +17,10 @@ class Vehicle;
 // лицензии, скорость, передача, обороты, топливо, износ, стрелка направления) плюс всплывающая
 // панель пейджера с текстом задания.
 // Конвейер сообщений (три отдельных индекса):
-//   очередь mMessageQueue[4] - пишет PushMessage по mQueueWriteIndex, читает Process по
+//   очередь mMessageQueue[4] - пишет PushMessage по mQueueWriteIndex, читает OnPreForeground по
 //       mQueueReadIndex;
 //   mCurrentMessage - строка, которую сейчас "печатает" пейджер;
-//   история mShownMessages[4] - Process кладёт туда добитую строку по mShownWriteIndex,
+//   история mShownMessages[4] - OnPreForeground кладёт туда добитую строку по mShownWriteIndex,
 //       RecallLastMessage достаёт её по mHistoryReadIndex.
 class TaskPager : public Task {
 public:
@@ -38,14 +38,14 @@ public:
     int32 mShowingCounter {}; // 0x4AC
     // Индекс записи очереди, пишет только PushMessage.
     int32 mQueueWriteIndex {}; // 0x4B0
-    // Индекс чтения очереди (Process)
+    // Индекс чтения очереди (OnPreForeground)
     int32 mQueueReadIndex {}; // 0x4B4
-    // Индекс записи истории (Process)
+    // Индекс записи истории (OnPreForeground)
     int32 mShownWriteIndex {}; // 0x4B8
     // Индекс чтения истории; пишет только RecallLastMessage (он же взводит mRecallShown).
     int32 mHistoryReadIndex {}; // 0x4BC
     // Показывать панель пейджера с mCurrentMessage при закрытом пейджере (режим "перечитать").
-    // Единицу ставит только RecallLastMessage; Process гасит её по таймауту 10 с и при новой строке.
+    // Единицу ставит только RecallLastMessage; OnPreForeground гасит её по таймауту 10 с и при новой строке.
     int32 mRecallShown {}; // 0x4C0
 
     // Копия Sprite::gDefaultStateDataTmp4 с полем 0 = 5; читателей нет.
@@ -79,13 +79,13 @@ public:
     void DrawBarSideFill(GfxSurface* surface, const HudSpace& space, int32 tabloRight);
 
     // 0x56AA00
-    void Process() override;
+    void OnPreForeground() override;
 
     // 0x569A40 - вся 2D-отрисовка HUD заезда и панели пейджера.
     void Draw();
 
     // 0x56A990 - перечитать строку истории по mHistoryReadIndex и показать её при закрытом
-    // пейджере. Вызыватель - клавиша kActionPagerNext в TaskTvCameraMonitor::Process.
+    // пейджере. Вызыватель - клавиша kActionPagerNext в TaskTvCameraMonitor::OnEffects.
     void RecallLastMessage();
 
     // 0x569940 - поставить строку в очередь входящих.

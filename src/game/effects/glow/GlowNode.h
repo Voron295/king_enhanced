@@ -7,7 +7,7 @@ class BlockGenerator;
 
 // 0x64C828 - элемент пула динамического свечения. Живёт один кадр: PoolAdd/PoolAddEx
 // снимают Hidden и заполняют поля, Render рисует каждым видом кадра, не меняя узел,
-// Hidden ставит AEffectsBeginFrame. Пул на 100 узлов, курсор обнуляет TaskTwinsCollector::Process
+// Hidden ставит AEffectsBeginFrame. Пул на 100 узлов, курсор обнуляет TaskTwinsCollector::OnPreLate
 class GlowNode : public BlockGlow {
 public:
     // Вид свечения: 0 - корона с вращающимися UV, 1 - блик со сдвигом по углу обзора.
@@ -54,7 +54,7 @@ public:
     static int32 PoolAddEx(int32 kind, const Vector3* pos, float phaseBase, float nearDist, float farDist, float sizeNear, float sizeFar, Material* material, float pullNear, float pullFar, float phaseMul);
 };
 
-// 0x69626C - курсор пула свечения; обнуляет его каждый кадр TaskTwinsCollector::Process
+// 0x69626C - курсор пула свечения; обнуляет его каждый кадр TaskTwinsCollector::OnPreLate
 extern int32 gGlowPoolCursor;
 
 // "$$DynamicGlow" - параметры свечения в b3d внутри ShapeParams. Запись пакованная

@@ -303,6 +303,9 @@ private:
     // Блок член-инициализации 0x194..0xCC4, общий для обоих конструкторов.
     void InitMembers();
 
+    // Номер из AllocMovingPriority, деструктор возвращает его в пул
+    int32 mMovingPriority {};
+
 protected:
     // 0x58E790 ("testAM") - ассерт ортонормальности: каждая ось мирового базиса
     // прогоняется через четыре матрицы - аргумент m, mPrevPosMatrix, mPosMatrixA и
@@ -422,11 +425,11 @@ public:
     // [9 ItemBase] [10,11 ItemNode] [12..55 здесь].
 
     // Слот 5, 0x580D50. Пер-кадровый тик предмета: при взведённой паре
-    // mSleepRequested/mContactFlags только объявляет о себе слотом 51 и уходит, иначе
+    // mSleepRequested/mContactFlags объявляет о себе слотом 51 и засыпает, иначе
     // зануляет mDeltaVelocity/mDeltaAngularVelocity/mContactFlags, дёргает слот 19 и
-    // перепланирует задачу. Хвост под gPrintSlave - диагностика "run" + две матрицы в
+    // держит задачу активной. Хвост под gPrintSlave - диагностика "run" + две матрицы в
     // warn-лог.
-    void Process() override;
+    void OnPhysics() override;
 
     // Блочный слот 12, 0x57D500. Хвост под gConfBolvanShow > 1 - отладочный прицел (ini
     // "bolvan_show" даёт 0/1, значения 2/3 ставит Viewer::ProcessPlayerInput с клавиатуры).
@@ -435,7 +438,7 @@ public:
     // Слот 12, 0x57E0C0. Запрос коллизии отрезком "поза прошлого кадра -> поза текущая"
     // по блоку прошлого кадра (mPrevBlock): ColPoint с радиусом mRadius и обратной
     // ссылкой на себя, слот 13 блока с colFlags = kColQueryGeometry | kColQuerySweep; по
-    // битам результата либо переактивирует задачу (слот 7), либо возвращает точку и
+    // битам результата либо ставит задачу на удаление, либо возвращает точку и
     // нормаль из системы попавшего блока в систему запроса.
     virtual int TraceMoveSegment(ColPoint* ctx);
     // Слот 13, 0x57DF30. Снимок "предыдущего" состояния кадра: mPosMatrixA,
@@ -446,7 +449,7 @@ public:
     // Check_V_len(&mVelocity, ..., 150.0f). Возврат не используется.
     virtual int MakeNewPos();
     // Слот 15, 0x580F70. Досадить предмет в комнату по отрезку: mBodyMatrixInv *
-    // mPosMatrixA -> FindRoomForSegment, при промахе слот 7, затем слот 16. Возврат
+    // mPosMatrixA -> FindRoomForSegment, при промахе Destroy, затем слот 16. Возврат
     // пробрасывает SetPoseSafe.
     virtual int PlaceInRoom();
     // Слот 16, 0x580F00 ("set_place#1"). Принять новую матрицу места: TestAM, дальше
@@ -518,7 +521,7 @@ public:
     virtual int StepContinues();
     // Слот 33, 0x583FE0. Завершение шага: при исчерпанном бюджете под-шагов поза
     // откатывается на mPrevPosMatrix и *out = 1; иначе FindRoomForSegment -> mBlockA
-    // (при промахе слот 7), mSpeed = |V| и поза = mStepPose. Далее mPosMatrixInv =
+    // (при промахе Destroy), mSpeed = |V| и поза = mStepPose. Далее mPosMatrixInv =
     // обратная, mAngularVelocity = (mPosMatrixInv * mAngularMomentum) / mInertia с двумя
     // клампами длины (> 35 -> ровно 20; > 5 -> 5 + половина избытка), при сработавшем
     // клампе - пересбор mAngularMomentum, затем слот 38, зануление

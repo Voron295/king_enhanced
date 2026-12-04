@@ -33,8 +33,8 @@ BlockBase* ParentChainRoot(BlockBase* block) {
 // 0x5A40A0
 // Init вызывается до обнуления mGeometrySpace/mPosPtr, поэтому после ctor'а оба
 // поля пусты; осмысленные значения в них кладёт повторный Init из ItemNode.
-ItemBase::ItemBase(TheGame* game, int32 taskId, BlockBase* attachBlock, float field28, int32 /*unused*/)
-    : TaskTouch(game, taskId, attachBlock) {
+ItemBase::ItemBase(TheGame* game, uint32 phases, BlockBase* attachBlock, float field28, int32 /*unused*/)
+    : TaskTouch(game, phases, attachBlock) {
     mCollisionRadius = field28;
 
     Init(attachBlock);

@@ -881,7 +881,7 @@ void Vehicle::ApplyLoad(float loadMass, const Vector3* loadCenter) {
     BlockRoom* room            = ResolveRoomForBoxSegment(root, &task->mPosMatrixA.pos, &pose.pos);
     if (!room) {
         room = static_cast<BlockRoom*>(root);
-        task->CreateNode(1); // переактивация задачи
+        task->Destroy();
     }
     DistributePose(room, &pose);
 
@@ -1688,9 +1688,11 @@ void Vehicle::RecordFrameHistory() {
     }
 }
 
-// 0x556A00 - Process голого Vehicle; наследники зовут его квалифицированно
-void Vehicle::Process() {
+// 0x556A00 - тик голого Vehicle; наследники зовут его квалифицированно. Сцепленный
+// полуприцеп засыпает: его ведёт тягач
+void Vehicle::OnPhysics() {
     if (mIsUncoupled == 0) {
+        Suspend();
         return;
     }
     MovingBox* const task = GetTask();
@@ -1718,7 +1720,7 @@ void Vehicle::Process() {
                 }
             }
         }
-        MovingItem::Process();
+        MovingItem::OnPhysics();
     } else {
         UpdateEnvAndLights();
         if (mCarData != nullptr) {
@@ -1768,10 +1770,10 @@ int Vehicle::TraceMoveSegment(ColPoint* ctx) {
         // Комната прошлого кадра
         result = GetTask()->mPrevBlock->ProcessColPoint(kColQueryGeometry | kColQuerySweep, q);
 
-        // Комната найдена, но mRoomBlock пуст: машина подставляет корень сама и будит свою задачу
+        // Комната найдена, но mRoomBlock пуст: машина подставляет корень сама и ставит свою задачу на удаление
         if ((result & kColHitRoom) != 0 && q.mRoomBlock == nullptr) {
             q.mRoomBlock = static_cast<BlockRoom*>(GetTask()->mPrevBlock);
-            GetTask()->CreateNode(1);
+            GetTask()->Destroy();
         }
     }
 
@@ -1925,14 +1927,14 @@ void TriggerMine(int32 vrId) {
         RecordMineState(mine->mVrIndex, ItemTrap::kTrapArmed);
         mine->mState = ItemTrap::kTrapTriggered;
         RecordMineState(mine->mVrIndex, ItemTrap::kTrapTriggered);
-        mine->Activate(1);
+        mine->Start();
     }
     // Позиция предмета: та же развилка mGeometrySpace / mPosPtr, что у GetMatrix
     Matrix pose;
     mine->ItemBase::GetMatrix(&pose);
     // Взрыв запускается и у уже сработавшей мины - каждый кадр с mMineHitId
     Task* const blast = new TaskEffectAnim(gMenuControls->GetTheGame(), static_cast<BlockAnmObj*>(mine)->GetRoot(), pose.pos, 2.0, "mineExplose", "mineSound", 3, 0.1);
-    blast->Activate(1);
+    blast->Start();
 }
 
 // 0x5480C0 - средние точка и нормаль контакта по первым count колёсам; 0 - ни одного контакта

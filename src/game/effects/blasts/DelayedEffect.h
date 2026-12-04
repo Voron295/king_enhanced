@@ -1,7 +1,7 @@
 #pragma once
 #include "core/common.h"
 
-// Записи очереди отложенных эффектов TaskDelayEff: Process исполняет каждую запись
+// Записи очереди отложенных эффектов TaskDelayEff: OnRoom исполняет каждую запись
 // и удаляет её через указатель на базу
 class DelayedEffect {
 public:

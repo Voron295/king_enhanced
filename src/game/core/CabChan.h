@@ -166,11 +166,11 @@ public:
 extern CabChan* gCabChan;
 
 // 0x696D30 - накопленный угол бокового обзора кабины (радианы). Пишет только CabChan::UpdateViewAngle,
-// читают GetCabCameraBasis, UpdateCabView и Viewer::Process
+// читают GetCabCameraBasis, UpdateCabView и Viewer::OnCamera
 extern float gCabViewAngle;
 
-// 0x696D34 - флаг "боковой обзор надо сбросить": ставит Viewer::Process при переключении вида, снимает
-// CabChan::UpdateViewAngle, когда |gFloat6D1BB8| падает ниже 0.01. Обнуляют Viewer::Process и Viewer::AttachVehicle
+// 0x696D34 - флаг "боковой обзор надо сбросить": ставит Viewer::OnCamera при переключении вида, снимает
+// CabChan::UpdateViewAngle, когда |gFloat6D1BB8| падает ниже 0.01. Обнуляют Viewer::OnCamera и Viewer::AttachVehicle
 extern int gCabViewAngleReset;
 // 0x6D1BB8 - величина, по которой снимается gCabViewAngleReset. Назначение не установлено; единственный
 // писатель - Viewer::AttachVehicle

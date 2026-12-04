@@ -52,7 +52,7 @@ public:
 
     TheGame* mGame;
     int32 mCapacity {1000};        // ёмкость пула частиц
-    float mSpawnInterval {0.001f}; // период спавна; перезаписывает TaskDrops::Process
+    float mSpawnInterval {0.001f}; // период спавна; перезаписывает TaskDrops::OnEffects
     float mSpawnAccum {};          // остаток времени до следующего спавна
     // Читателя нет
     uint32 mUnused14 {};

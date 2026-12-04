@@ -869,7 +869,7 @@ void GameApp::ProcessFrame() {
         ResetGameInterfacesAndVars();
     }
     if (gMenuControls->GetRecordPlayState() && gTheGame->mSessionEndPending) {
-        gTheGame->mTaskManager.Clear();
+        gTheGame->ClearTasks();
         gViewerInstance = nullptr;
         OpenRecordReplayFile();
     }

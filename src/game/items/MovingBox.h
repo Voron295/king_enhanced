@@ -34,9 +34,8 @@ struct ColPlane {
 // Vehicle переопределяет слоты 0, 5, 12, 14, 35, 36, 37, 38, 39, 41, 49, 58,
 // придорожный бокс - 0, 5, 41, 49: там виртуальный и квалифицированный вызовы дают
 // разные тела.
-// DoubleLinkedNode наследуется дважды - по Task-ветке (+0x00) и по блочной
-// (+0x100), поэтому обращение к mPrev/mNext/Remove/mName и приведение к
-// DoubleLinkedNode* без указания ветви неоднозначны. Третье звено - ListItem
+// Поле mName есть и у Task-ветки (+0x00), и у блочной (+0x100), поэтому обращение к нему
+// без указания ветви неоднозначно. Третье звено - ListItem
 // (+0x17C) реестра движущихся предметов: к нему через static_cast<SelfListItem*>(this).
 class MovingBox : public MovingItem {
 public:
@@ -316,7 +315,7 @@ public:
 
     // Слот 56, 0x5907B0. Посадка бокса в точку контакта: гейт по mColPlaneCount, при
     // flag != 0 строит ориентацию (cross + asin + InitMatrix), затем слот 18, поиск
-    // комнаты по отрезку (при промахе слот 7) и слот 35.
+    // комнаты по отрезку (при промахе Destroy) и слот 35.
     virtual void PlaceOnContact(Vector3* pos, Vector3* dir, int32 flag);
     // Слот 57, 0x58BA30 - обнулить пару массива износа.
     virtual void ClearWearRecords();

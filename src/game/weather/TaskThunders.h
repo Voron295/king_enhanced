@@ -31,5 +31,5 @@ public:
     ~TaskThunders() override;
 
     // 0x5A5380
-    void Process() override;
+    void OnWorld() override;
 };

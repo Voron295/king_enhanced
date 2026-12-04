@@ -22,5 +22,5 @@ public:
     ~TaskBenzoNotify() override;
 
     // 0x4DC890
-    void Process() override;
+    void OnLate() override;
 };

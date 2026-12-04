@@ -44,12 +44,12 @@ static const double kVisRadiusSq = 13000000.0;
 
 // 0x60E080
 MarineNode::MarineNode(TheGame* game)
-    : BlockGenerator("MarineNode"), Task(0, "MarineNode") {
+    : BlockGenerator("MarineNode"), Task("MarineNode", TaskPhase::kLate) {
     gMarineTheGame = game;
     mTheGame       = game;
 
     game->mTaskManager.Add(this);
-    Task::Activate(1);
+    Task::Start();
 
     mMasterMode = 0;
     mSimGate    = 0;
@@ -197,12 +197,10 @@ void MarineNode::StepFrame(double dt) {
 }
 
 // 0x60E5A0
-void MarineNode::Process() {
+void MarineNode::OnLate() {
     if (static_cast<uint32>(mWarmup) >= 20u) {
-        // После прогрева задача не останавливается: каждый тик заново пишет флаг и
-        // перепланирует себя. От этого зависят нагрузка на планировщик и порядок TaskNode
+        // После прогрева задача не останавливается: каждый тик заново пишет флаг
         mSimGate = 1;
-        AddNodeToManager(1);
         return;
     }
 
@@ -214,7 +212,6 @@ void MarineNode::Process() {
     mMesh->SetMeshDirs(&pos, &dir);
 
     ++mWarmup;
-    AddNodeToManager(1);
 }
 
 // 0x60EA20 - полоса горизонта: вертикальный билборд поперёк взгляда на 98.5%
@@ -302,7 +299,7 @@ void MarineNode::DrawHorizonQuad(const Vector3* camPos, const Vector3* flatDir, 
     gScene3D.DrawDynamic(material, draw);
 }
 
-// 0x60E9E0 - материалы воды пришли из TaskTvCameraMonitor::Process (массив из
+// 0x60E9E0 - материалы воды пришли из TaskTvCameraMonitor::OnEffects (массив из
 // одного "mat_sea0"). mMesh не проверяется: вызов после teardown упадёт
 MaterialSequence* MarineNode::ArmWaterDraw(uint32 count, Material* const* materials) {
     mWaterArmed = 1;

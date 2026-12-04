@@ -5,7 +5,7 @@
 class Texture;
 
 // 0x64FE80 - служебная задача HUD "Info" (vtable). Планирование (TaskManager::Add +
-// Activate(1)) делает вызыватель.
+// Start) делает вызыватель.
 class TaskInfo : public Task {
 public:
     // Заявка на правую панель HUD на один кадр: код события триггер-объёма
@@ -27,8 +27,8 @@ public:
     TaskInfo();
     ~TaskInfo() override;
 
-    // 0x56CD10 - только перевзвод; панель рисует DrawRightSideHud
-    void Process() override;
+    // 0x56CD10 - пустой обработчик; панель рисует DrawRightSideHud
+    void OnPostForeground() override;
 
     // 0x56BC10 - правая информационная панель заезда.
     void DrawRightSideHud();

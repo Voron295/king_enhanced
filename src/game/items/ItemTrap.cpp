@@ -14,7 +14,7 @@
 #include <cstring>
 
 ItemTrap::ItemTrap(TheGame* game, BlockBase* container, BlockBase* anmObj)
-    : ItemNode(game, container, anmObj, 100, 2.0f, 0, gIdentityMatrix, 1) {
+    : ItemNode(game, container, anmObj, TaskPhase::kWorld, 2.0f, 0, gIdentityMatrix, 1) {
 }
 
 // 0x573BA0 (мина), 0x5739E0 (шипы)

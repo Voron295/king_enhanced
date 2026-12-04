@@ -580,9 +580,9 @@ static void RefreshEnvironmentAfterMove() {
 }
 
 TaskTvCameraMonitor::TaskTvCameraMonitor()
-    : Task(0x62, "tvcameramonitor") {}
+    : Task("tvcameramonitor", TaskPhase::kEffects) {}
 
-void TaskTvCameraMonitor::Process() {
+void TaskTvCameraMonitor::OnEffects() {
     ClampReplaySpeed();
     if (mRunCount <= 3) {
         gSeaSound = NamedResourceStorage::GetByName<Sound>("seaSound");
@@ -607,6 +607,4 @@ void TaskTvCameraMonitor::Process() {
     }
     UpdateSeaSoundAndRain();
     RefreshEnvironmentAfterMove();
-
-    AddNodeToManager(1);
 }

@@ -26,7 +26,7 @@ static const char* gTvSpotRoomNames[36] = {}; // 0x6F6840
 static int32 gTvSpotCount               = 0;  // 0x6F6A68
 
 TaskTvCamera::TaskTvCamera()
-    : Task(0x63, "tvcamera") {}
+    : Task("tvcamera", TaskPhase::kCamera) {}
 
 TaskTvCamera::~TaskTvCamera() {
     gMirrorObj.ForgetTaskTvCamera(this);
@@ -53,8 +53,8 @@ void TaskTvCamera::Attach(BlockRoom* room, const Matrix* pose) {
 
 void TaskTvCamera::Restart() {
     mOrbitAngle = 0.0f;
-    if (!IsScheduled()) {
-        Activate(1);
+    if (!IsActive()) {
+        Start();
     }
 }
 
@@ -269,9 +269,8 @@ Matrix TaskTvCamera::AimAtVehicle(const Matrix& from) const {
     return Matrix::RotationX(-tilt) * Matrix::RotationZ(turn) * from;
 }
 
-void TaskTvCamera::Process() {
+void TaskTvCamera::OnCamera() {
     if (!gMirrorObj.GetVehicle()) {
-        AddNodeToManager(1);
         return;
     }
     gMirrorObj.GetVehicle()->GetTask()->GetMatrix(&mVehicleMatrix);
@@ -331,7 +330,6 @@ void TaskTvCamera::Process() {
         mCameraMatrix = pose;
     }
     mPose = mCameraMatrix;
-    AddNodeToManager(1);
     gMirrorObj.SetRoomBlock(mCurrentRoom, &mCameraMatrix);
 }
 

@@ -11,14 +11,13 @@
 
 namespace {
 
-const int32 kTaskId        = 100;
 const int32 kClodsPerSpray = 10;
 const double kSpeedScale   = 1.0 / 7.0;
 
 } // namespace
 
 TaskParticleSystem::TaskParticleSystem(TheGame* game, const char* materialName, BlockContainer* parent)
-    : Task(kTaskId, "particlesystemtask"), BlockEffectGroup(gPoolFreeListsText) {
+    : Task("particlesystemtask", TaskPhase::kWorld), BlockEffectGroup(gPoolFreeListsText) {
     BlockContainer* const container = parent ? parent : game->mForegroundObject;
     if (container) {
         container->AddBlock(0, this);
@@ -35,8 +34,9 @@ TaskParticleSystem::~TaskParticleSystem() {
     Task::RemoveFromManager();
 }
 
-void TaskParticleSystem::Process() {
+void TaskParticleSystem::OnWorld() {
     if (!mSpray) {
+        Suspend();
         return;
     }
     mSpray->Update(mTheGame->mGlobalRate);
@@ -44,10 +44,8 @@ void TaskParticleSystem::Process() {
     if (!(mSpray->GetLife() > 0.0)) {
         delete mSpray;
         mSpray = nullptr;
-        CreateNode(1);
-        return;
+        Destroy();
     }
-    AddNodeToManager(1);
 }
 
 int TaskParticleSystem::Render(int renderFlags, Renderer* renderer) {
@@ -76,5 +74,5 @@ void TaskParticleSystem::Create(Vector3 pos, Vector3 dir, double speed, int32 va
     const uint32 greyPalette[2]  = {0xFF1E1E1E, 0xFF646464};
     const uint32 olivePalette[2] = {0xFF1E1E1E, 0xFF323C1E};
     task->mSpray                 = new ParticleSpray(kClodsPerSpray, pos, dir, speed * kSpeedScale, variant ? olivePalette : greyPalette, 2, 0);
-    task->Activate(1);
+    task->Start();
 }

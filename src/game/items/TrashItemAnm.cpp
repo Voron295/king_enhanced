@@ -68,7 +68,7 @@ void TrashItemAnm::InitSpawn(TrashSpawnCallback callback) {
     mSound = NamedResourceStorage::GetByName<Sound>("ovation1Sound");
 }
 
-void TrashItemAnm::Process() {
+void TrashItemAnm::OnPhysics() {
     if (mSpawnState == kSpawnReturnPending) {
         mSpawnState = kSpawnReturned;
         SetPoseSafe(mSpawnRoom, &mSpawnPose);
@@ -80,7 +80,7 @@ void TrashItemAnm::Process() {
         BlockRef::SetActiveList(mEffect, 0);
         mEffect = nullptr;
     }
-    TrashItem::Process();
+    TrashItem::OnPhysics();
     if (mHadContact != 0 && mSpawnState == kSpawnReturned) {
         mSpawnState = kSpawnNone;
     }

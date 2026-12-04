@@ -24,7 +24,7 @@
 
 // Жизненный цикл
 
-// 0x55EA70 - конструктор полуприцепа. SetupMassData и Task::Activate вызываются
+// 0x55EA70 - конструктор полуприцепа. SetupMassData и Task::Start вызываются
 // квалифицированно - базовые тела, без виртуального диспатча.
 Trailer::Trailer(TheGame* game, CarVBase* cv, PlayerId playerId)
     : Vehicle(game, cv, playerId, 0) {
@@ -36,7 +36,7 @@ Trailer::Trailer(TheGame* game, CarVBase* cv, PlayerId playerId)
     mCarData->mCabState.mBrakeInput = 1.0f;
     Vehicle::SetupMassData();
 
-    GetTask()->Task::Activate(1);
+    GetTask()->Task::Start();
 }
 
 // 0x55ED20 - снять сцепку со стороны полуприцепа.
@@ -169,12 +169,12 @@ void Trailer::ApplyHitDamage(Vector3* /*a1*/, Vector3* a2) {
 
 // Task-сторона
 
-// 0x55EDC0 - два стора в Car_V и базовое тело Vehicle::Process. Квалификация
+// 0x55EDC0 - два стора в Car_V и базовое тело Vehicle::OnPhysics. Квалификация
 // обязательна: без неё вызов ушёл бы обратно сюда - бесконечная рекурсия.
-void Trailer::Process() {
+void Trailer::OnPhysics() {
     mCarData->mCabState.mBrakeKey   = 1;
     mCarData->mCabState.mBrakeInput = 1.0f;
-    Vehicle::Process();
+    Vehicle::OnPhysics();
 }
 // Task-слоты 36/37/38 - чистые форвардеры в базовые тела.
 void Trailer::SetV(const Vector3* v, const char* context) {

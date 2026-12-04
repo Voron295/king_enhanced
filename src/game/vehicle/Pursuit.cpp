@@ -110,7 +110,7 @@ void FireBullet(BlockBase* room, const Vector3* from, const Vector3* to, MovingB
         PlaySoundEffectAt(static_cast<Sound*>(gHitGroundSound), 2.0f, 1.0f, &hitRel);
         if (!veh) {
             BlockBase* const dustRoom = (hit & kColHitRoom) != 0 ? static_cast<BlockBase*>(col.mRoomBlock) : room;
-            CreateBulletDust(dustRoom, col.mHitPoint)->Activate(1);
+            CreateBulletDust(dustRoom, col.mHitPoint)->Start();
         }
     }
     const Vector3 shotRel = view.TransformPoint(*from);

@@ -25,7 +25,7 @@
 // Грузит материал капель и его 2 маски по имени, выбирает текстуру рефракции из модуля
 // glassKey, выделяет offscreen-поверхность капель. Материал на null не проверяется.
 TaskWipersGlass::TaskWipersGlass(TheGame* game, BlockBase* rainNode, BlockContainer* glassKey, const char* glass, BlockBase* wiper, BlockSpace* wiperSpace, BlockBase* wiper1, BlockSpace* wiper1Space, BlockBase* wiper2, BlockSpace* wiper2Space)
-    : TaskWipersBase(game, 9, wiper, wiperSpace, wiper1, wiper1Space, wiper2, wiper2Space) {
+    : TaskWipersBase(game, wiper, wiperSpace, wiper1, wiper1Space, wiper2, wiper2Space) {
     if (!glassKey) {
         WriteDebugWarning("Key for the frontal glass is absent", 0);
     }
@@ -103,14 +103,14 @@ TaskWipersGlass::~TaskWipersGlass() {
 
 // Под kWipersGlassView текстура рефракции получает уменьшенную искажённую копию
 // прошлого кадра, текстура капель перезаливается из памяти
-void TaskWipersGlass::Process() {
+void TaskWipersGlass::OnPostForeground() {
     // Видимость блока дождя rain_node
     if ((mFlags & kWipersRainNode) && mRainNode && (mFlags & kWipersRain)) {
         mRainNode->flags &= ~1u;
     } else if (mRainNode) {
         mRainNode->flags |= 1u;
     }
-    TaskWipersBase::Process();
+    TaskWipersBase::OnPostForeground();
 
     // Поворот 3 wiper-space матриц на (mWiperAngle - pi/2)
     float ang  = static_cast<float>(mWiperAngle - 1.5707963);
@@ -146,5 +146,4 @@ void TaskWipersGlass::Process() {
     } else {
         BlockRef::SetActiveList(mGlassKey, 0);
     }
-    Task::AddNodeToManager(1);
 }

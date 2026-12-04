@@ -46,7 +46,7 @@ TaskWipers::TaskWipers(TheGame* game)
 // 0x6F6958 - копия mFlags за кадр; читателей в образе нет.
 static int32 gTaskWipersFlags = 0;
 
-void TaskWipers::Process() {
+void TaskWipers::OnPostForeground() {
     const bool inCab      = gViewerInstance->mCameraMode == Viewer::kCameraCab;
     const bool noSideView = gViewerInstance->mSideView == 0;
 
@@ -115,7 +115,7 @@ void TaskWipers::Process() {
         mVehicleSpeed = veh->GetTask()->mVelocity.Length();
     }
 
-    TaskWipersGlass::Process();
+    TaskWipersGlass::OnPostForeground();
 
     Matrix pose;
     if (Vehicle* const veh = gViewerInstance->mAttachedVehicle) {

@@ -162,7 +162,7 @@ void TrashBox::InitFromTechData(int32 techId, int32 subNum) {
     MakeOut1();
 }
 
-void TrashBox::Process() {
+void TrashBox::OnPhysics() {
     RunBoxStep("_TrashBox::run#1", "_TrashBox::run#2", "_TrashBox::run#3");
 }
 
@@ -190,7 +190,7 @@ void TrashBox::RunBoxStep(const char* tagEnter, const char* tagStep, const char*
     mHadContact         = (mHadContact != 0 || mContactFlags != 0) ? 1 : 0;
     mSyncedContactFlags = mContactFlags;
     TestAM(&mPosMatrixA, tagStep, 0);
-    MovingItem::Process();
+    MovingItem::OnPhysics();
     TestAM(&mPosMatrixA, tagExit, 0);
 }
 

@@ -20,12 +20,12 @@ public:
     BlockBase* mLightBlock0; // 0x28 - ключ key0 ("TrafficLightKey0")
     BlockBase* mLightBlock1; // 0x2C - ключ key1 ("TrafficLightKey1")
 
-    // 0x4CE210. Id задачи - 0.
+    // 0x4CE210
     TaskTrfLights(TheGame* game, const char* key0, const char* key1);
     ~TaskTrfLights() override;
 
     // 0x4CE2B0
-    void Process() override;
+    void OnLate() override;
 };
 
 // 0x696358 - живой экземпляр; ставит его InitHudAndSpawnTasks.

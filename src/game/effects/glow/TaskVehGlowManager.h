@@ -12,12 +12,12 @@ class TaskVehGlowManager : public Task {
 public:
     static constexpr uint32 kMaxVolumes = 50;
 
-    // 0x59FF80 - сам встаёт в TaskManager игры и активируется
+    // 0x59FF80 - сам встаёт в TaskManager игры и запускается
     explicit TaskVehGlowManager(TheGame* game);
     // 0x5A0040
     ~TaskVehGlowManager() override;
     // 0x5A0060 - уплотняет обновлённые за кадр объёмы в начало массива
-    void Process() override;
+    void OnFrameStart() override;
 
     // 0x5A0160 - объём фары, обновлённый в этом кадре
     VehLightVolume* FindLive(const Vehicle* owner, int32 lightId);
@@ -30,7 +30,7 @@ public:
 
 private:
     VehLightVolume mVolumes[kMaxVolumes];
-    VehLightVolume* mLive[kMaxVolumes] {}; // рабочий массив Process
+    VehLightVolume* mLive[kMaxVolumes] {}; // рабочий массив OnFrameStart
     uint32 mCount {};
 };
 

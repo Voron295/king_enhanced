@@ -596,7 +596,7 @@ int32 Tractor::CoupleSemiTrailer(Vehicle* tractorVeh, Vehicle* trailerVeh, int32
             static_cast<BlockContainer*>(trailerTask->GetBlock()), &trailerPose.pos, &newPose.pos);
         if (room == nullptr) {
             room = trailerTask->GetBlock();
-            trailerTask->CreateNode(1);
+            trailerTask->Destroy();
         }
         trailer->DistributePoseNoCarData(room, &newPose);
         trailerTask->SetIW(&gZeroVector, nullptr);
@@ -846,8 +846,8 @@ void Tractor::PlaceAtPose(void* room, const Matrix* pose, int32 mode) {
         static_cast<BlockContainer*>(trailerTask->GetBlock()), &trailerPose.pos, &newPose.pos);
     if (!room2) {
         room2 = trailerTask->GetBlock();
-        // В ветке ошибки CreateNode зовётся у задачи тягача, хотя комната бралась у полуприцепа
-        task->CreateNode(1);
+        // В ветке ошибки на удаление встаёт задача тягача, хотя комната бралась у полуприцепа
+        task->Destroy();
     }
     trailer->DistributePoseNoCarData(room2, &newPose);
 }
@@ -1076,9 +1076,9 @@ void Tractor::RunTractorTick() {
     MovingBox* const task = GetTask();
 
     // --- полуприцепа нет - обычный тик машины ---
-    // Vehicle::Process квалифицирован, иначе рекурсия
+    // Vehicle::OnPhysics квалифицирован, иначе рекурсия
     if (mTrailer == nullptr) {
-        Vehicle::Process();
+        Vehicle::OnPhysics();
         mNetVehIn.mFlags &= ~NetVehIn::kFlagHasTrailerCoupled;
         return;
     }
@@ -1285,13 +1285,14 @@ void Tractor::SetWMP(const Vector3* w, const char* context) {
 // --- Task-слоты 5/10 и блочный 12 ---
 
 // 0x4D2710 - Task-слот 5 тягача
-void Tractor::Process() {
+void Tractor::OnPhysics() {
     // Сперва 0, затем (если машина за игроком) его флаги
     uint32 flags = 0;
     if (mPlayerId != gPlayersPool.end()) {
         flags = GetPlayerFlags(mPlayerId);
     }
     if (Vehicle_Run(this, &flags) == 0) {
+        Suspend();
         return;
     }
     RunTrace("_Vehicle::run tractor\n");
@@ -1722,14 +1723,14 @@ void Tractor::CommitCoupledSubstepPose(Matrix* tractorPose, Matrix* trailerPose)
     BlockBase* roomS = ResolveRoomForBoxSegment(
         static_cast<BlockContainer*>(S->mCarData->mPoseRoot), &bodyPose.pos, &trailerPose->pos);
 
-    // Сперва полуприцеп, потом тягач; mPoseRoot читается до вызова слота 7
+    // Сперва полуприцеп, потом тягач
     if (roomS == nullptr) {
         roomS = S->mCarData->mPoseRoot;
-        S->CreateNode(1); // слот 7 Task-стороны, виртуально
+        S->Destroy();
     }
     if (roomT == nullptr) {
         roomT = mCarData->mPoseRoot;
-        CreateNode(1);
+        Destroy();
     }
 
     // Тягач

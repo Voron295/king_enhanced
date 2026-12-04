@@ -16,8 +16,8 @@ const int32 kAssertCode    = 0x88762711;
 TaskUnManager* gTaskUnManager = nullptr; // 0x6F4BF8
 
 // 0x579500
-TaskUnManager::TaskUnManager(TheGame* game, int32 taskId)
-    : Task(taskId, "UnManager") {
+TaskUnManager::TaskUnManager(TheGame* game)
+    : Task("UnManager", TaskPhase::kPostRoom) {
     game->mTaskManager.Add(this);
 }
 
@@ -46,7 +46,7 @@ void TaskUnManager::AddPool(NodePool* pool) {
 // узлы вставляются в голову, поэтому внешняя петля прогоняет и новые узлы до прежней головы -
 // частица, рождённая в Update, обновляется в том же кадре. Фаза 2: после всех Update - снос
 // помеченных узлов (dtor наследника и PoolFree)
-void TaskUnManager::Process() {
+void TaskUnManager::OnPostRoom() {
     for (uint32 i = 0; i < mPoolCount; ++i) {
         NodePool* pool     = mPools[i];
         PoolNode* sentinel = nullptr;
@@ -73,6 +73,4 @@ void TaskUnManager::Process() {
             cur = next;
         }
     }
-
-    AddNodeToManager(1); // перепланирование на следующий кадр
 }

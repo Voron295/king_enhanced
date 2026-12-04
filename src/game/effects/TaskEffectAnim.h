@@ -12,7 +12,7 @@ public:
     TaskEffectAnim(TheGame* game, BlockBase* host, Vector3 pos, double size, const char* materialName, const char* soundName, int32 gridSize, double frameDuration);
 
     // 0x5A4FA0
-    void Process() override;
+    void OnWorld() override;
 
 private:
     Sound* mSound;  // звук эффекта из NamedResourceStorage (может быть 0)

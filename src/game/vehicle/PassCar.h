@@ -15,7 +15,7 @@ public:
     BlockBase* mRedSpace;    // блок "clredspace", ищется от нулевого корня
     // Идёт погоня полицейской машины; PreRender копирует его в Vehicle::mIsSirenOn
     int32 mPursuitActive {};
-    // Время погони: Process копит mGlobalRate
+    // Время погони: OnPhysics копит mGlobalRate
     double mPursuitTime {};
 
     // 0x4D11F0
@@ -25,7 +25,7 @@ public:
 
     // 0x4D1410 - per-frame тик легковушки: штраф за превышение, погоня полиции
     // (mRole == 5) и мафии (== 6)
-    void Process() override;
+    void OnPhysics() override;
     // 0x4D0F70 - общее тело с Truck и Tractor
     void AttachToContainer(void* a1, const char* moduleName) override;
 

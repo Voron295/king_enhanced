@@ -183,7 +183,7 @@ int Copter_load(VrStateObj* obj, int flags) {
     if (veh) {
         veh->mCopterSlot = slot;
         veh->mVrIndex    = id;
-        veh->GetTask()->Activate(1);
+        veh->GetTask()->Start();
 
         if (rec.mNetControlled == 0) {
             copter->ResetFlightState();

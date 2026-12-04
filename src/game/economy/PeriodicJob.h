@@ -5,7 +5,7 @@
 #include <list>
 
 // Планировщик периодических job'ов AI-мира. Цепочка вызова:
-//   TaskManager -> TaskDoXCycle::Process
+//   TaskManager -> TaskDoXCycle::OnLate
 //               -> updateWorld            (взводит mPending, тикает мир)
 //               -> JobScheduler::RunDueJob
 //

@@ -100,7 +100,7 @@ public:
     float mDriftNoiseAmplitude[4] {};     // 0xB8
     float mViewerTangent {};              // 0xC8 - tan(FOV) наблюдателя
     Vector3 mCameraPos;                   // 0xCC - позиция камеры (Init: = mCameraMatrix.pos)
-    // 0xD8 - направление "вперёд" привязанной машины в мировых осях: Process кладёт сюда
+    // 0xD8 - направление "вперёд" привязанной машины в мировых осях: OnCamera кладёт сюда
     // gWorldFront, повёрнутый базисом позы машины. Init/AttachVehicle заливают gWorldRight {1,0,0}.
     Vector3 mVehicleFrontWorld;
     // 0xE4 - имя комнаты машины.
@@ -230,10 +230,10 @@ public:
     Matrix GetEyeMatrix() const;
 
     // 0x531240
-    Viewer(int taskid, TheGame* game, GameApp* gameApp);
+    Viewer(TheGame* game, GameApp* gameApp);
 
     // 0x5323E0 - инициализация приборной панели: HUD-маски (цифры, rpm, руль, передачи), камера
-    // и проекция в HUD-глобалы, шрифт, viewport, Activate. Зовётся сразу после конструктора.
+    // и проекция в HUD-глобалы, шрифт, viewport, Start. Зовётся сразу после конструктора.
     void Init();
 
     // 0x5322E0 - расчёт HUD-viewport (по размеру окна и полям смещений) и вызов
@@ -285,9 +285,9 @@ public:
 
     // 0x536310 - покадровая камера: валидация машины, боковой обзор и переключение вида,
     // saddle-таймер подрыва, поза камеры (интерьер / погоня), публикация gCameraMatrix*,
-    // точка обзора -> мир и дорожные параметры, HUD и звуки, перепланирование. Debug-накладки
-    // под флагами prn_* не реализованы.
-    void Process() override;
+    // точка обзора -> мир и дорожные параметры, HUD и звуки. Debug-накладки под флагами prn_*
+    // не реализованы.
+    void OnCamera() override;
 
     // 0x53D4E0 - показания приборов привязанной машины (скорость, одометр, обороты, передача,
     // топливо, лампы): крутит стрелки 3D-приборов.

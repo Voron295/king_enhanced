@@ -91,7 +91,7 @@ static T* FindKeyBlock(char* tmpKey, const char* prefix, const char* suffix) {
 
 // 0x5A73B0
 TaskWeatherAndTime::TaskWeatherAndTime(TheGame* game, const char* sun, const char* moon, const char* rain, const char* fon, const char* sky)
-    : Task(100, "weatherandtime") {
+    : Task("weatherandtime", TaskPhase::kWorld) {
     // Шестой аргумент не читается
     (void)fon;
 
@@ -150,15 +150,15 @@ TaskWeatherAndTime::TaskWeatherAndTime(TheGame* game, const char* sun, const cha
     mWeatherRate  = 1.0;
 
     mTheGame->mTaskManager.Add(this);
-    Task::Activate(1);
+    Task::Start();
 
     // Блик солнца на стекле.
     mLightOnGlass = new TaskLightOnGlass(mTheGame, kSunGlareYaw, kSunGlarePitch, sun, 8, 8);
-    mLightOnGlass->Activate(1);
+    mLightOnGlass->Start();
 
     // Грозовой таймер: 10 с между вспышками, громкость 0.3.
     mThunders = new TaskThunders(mTheGame, "flash", "thunderSound", 10.0, 0.3);
-    mThunders->Activate(1);
+    mThunders->Start();
     // Грозы запрещены сразу, разрешает их профиль погоды
     mThunders->mFlags |= TaskThunders::kFlagDisabled;
 
@@ -224,7 +224,7 @@ static bool IsWindGust(const TheGame* game) {
     return static_cast<int32>(game->mTimePassed * 0.5) % 3 == 0;
 }
 
-void TaskWeatherAndTime::Process() {
+void TaskWeatherAndTime::OnWorld() {
     const double hours = mDayTime - 2.0;
     mDayFraction       = hours;
     if (!(hours >= 0.0)) {
@@ -367,7 +367,6 @@ void TaskWeatherAndTime::Process() {
     } else if (mRainKey) {
         BlockRef::SetActiveList(mRainKey, 0);
     }
-    AddNodeToManager(1);
 }
 
 // 0x5A8920

@@ -8,9 +8,9 @@
 TaskTrfLights* gTaskTrafficLights = nullptr; // 0x696358
 
 // 0x4CE210. Оба блока ищутся по имени через gNamedResourceStorage, а не по дереву.
-// Конструктор только регистрирует задачу; Activate(1) зовёт вызыватель.
+// Конструктор только регистрирует задачу; Start зовёт вызыватель.
 TaskTrfLights::TaskTrfLights(TheGame* game, const char* key0, const char* key1)
-    : Task(0, "TRFLights") {
+    : Task("TRFLights", TaskPhase::kLate) {
     mTheGame = game;
 
     mLightBlock0 = BlockContainer::FindBlockByName(nullptr, key0);
@@ -34,7 +34,7 @@ TaskTrfLights::~TaskTrfLights() {
 //   6..9  : block0 <- 3         block1 <- 0          state 1
 //   10    : block0 <- 3+(blink) block1 <- blink      state 1   (мигание)
 //   11    : block0 <- 5         block1 <- 2          state 0
-void TaskTrfLights::Process() {
+void TaskTrfLights::OnLate() {
     double time = mTheGame->mTimePassed;
     if (gMenuControls->GetRecordPlayState() == kReplayPlayback) {
         // В реплее время обязано приходить из записи, иначе воспроизведение недетерминировано.
@@ -71,6 +71,4 @@ void TaskTrfLights::Process() {
         BlockRef::SetActiveList(mLightBlock0, 5);
         BlockRef::SetActiveList(mLightBlock1, 2);
     }
-
-    Task::AddNodeToManager(1);
 }

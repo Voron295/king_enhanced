@@ -27,11 +27,11 @@ public:
     ~TaskTvCamera() override;
 
     // 0x596F10
-    void Process() override;
+    void OnCamera() override;
 
     // 0x5967E0 - привязать камеру к комнате и позе.
     void Attach(BlockRoom* room, const Matrix* pose);
-    // 0x595C00 - снять паузу, сбросить угол облёта и поставить задачу в расписание.
+    // 0x595C00 - снять паузу, сбросить угол облёта и запустить задачу.
     void Restart();
     // 0x595E40 - поставить камеру по заготовке id вокруг машины игрока.
     void SelectPreset(int32 id);

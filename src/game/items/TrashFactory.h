@@ -20,7 +20,7 @@ struct TrashVrRecord {
     int32 mAoNumberTech;      // +0x00 - "класс+номер" техники
     int32 mSubNum;            // +0x04
     int32 mGuest;             // +0x08 - NetItem::mIsGuest (1 = состояние извне)
-    int32 mActivate;          // +0x0C - MovingItem::mIsAwake (загрузчик по нему зовёт Activate)
+    int32 mActivate;          // +0x0C - MovingItem::mIsAwake (загрузчик по нему зовёт Start)
     int32 mNetId;             // +0x10 - ветка без бокса пишет 0, а загрузчик отдаёт поле гостю как netId
     Vector3 mVelocity;        // +0x14
     Vector3 mAngularVelocity; // +0x20

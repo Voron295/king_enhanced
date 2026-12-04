@@ -23,7 +23,7 @@
 // 0x696268 - пул из 100 узлов
 GlowNode* gBlockGlowPool = nullptr;
 
-// 0x69626C - курсор пула; обнуляет каждый кадр TaskTwinsCollector::Process,
+// 0x69626C - курсор пула; обнуляет каждый кадр TaskTwinsCollector::OnPreLate,
 // поэтому за 100 он не уходит
 int32 gGlowPoolCursor = 0;
 

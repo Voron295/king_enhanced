@@ -59,8 +59,8 @@ void DrawWiperDropPixel(GfxSurface* surface, int x, int y, Mask* mask) {
 
 // mWiperOrigin*/mWiperLen* по умолчанию 200/100/30/97, наследник перезаписывает
 // их на 64/234/61/190.
-TaskWipersBase::TaskWipersBase(TheGame* game, int32 taskId, BlockBase* wiper, BlockSpace* wiperSpace, BlockBase* wiper1, BlockSpace* wiper1Space, BlockBase* wiper2, BlockSpace* wiper2Space)
-    : Task(taskId, "wipers") {
+TaskWipersBase::TaskWipersBase(TheGame* game, BlockBase* wiper, BlockSpace* wiperSpace, BlockBase* wiper1, BlockSpace* wiper1Space, BlockBase* wiper2, BlockSpace* wiper2Space)
+    : Task("wipers", TaskPhase::kPostForeground) {
     mWiper       = wiper;
     mWiperSpace  = wiperSpace;
     mWiper1      = wiper1;
@@ -91,7 +91,7 @@ void TaskWipersBase::DrawWiperStroke(double angle) {
     DrawLine(mDropSurface, x1, y1, x2, y2, SurfaceColor::Pixel(0));
 }
 
-void TaskWipersBase::Process() {
+void TaskWipersBase::OnPostForeground() {
     double prevAngle = mWiperAngle;
     int flags        = mFlags;
 
@@ -116,9 +116,9 @@ void TaskWipersBase::Process() {
         mSweepStarted = 1;
     }
 
-    // Гейт: пока задача активна без капель - только перепланировать (деактивация).
+    // Задача снимается, когда капли кончились
     if ((flags & kWipersDeactivate) && mActiveDropCount == 0) {
-        Task::CreateNode(1);
+        Task::Destroy();
         return;
     }
     if (!(mGlass2Mask && mGlass1Mask && mDropSurface && mDropTexture)) {

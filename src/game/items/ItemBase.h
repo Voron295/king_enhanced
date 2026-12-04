@@ -43,7 +43,7 @@ public:
     // 0x5A40A0
     // attachBlock у единственного вызывателя - nullptr, поэтому AttachBlock и Init
     // внутри ctor'а ничего не делают. Пятый аргумент не используется.
-    ItemBase(TheGame* game, int32 taskId, BlockBase* attachBlock, float field28, int32 unused);
+    ItemBase(TheGame* game, uint32 phases, BlockBase* attachBlock, float field28, int32 unused);
 
     // 0x5A41D0 - привязать блок и снять с него мировую матрицу: пространство
     // геометрии по типу блока, корень цепочки родителей, матрица (BlockSpace::GetMatrix

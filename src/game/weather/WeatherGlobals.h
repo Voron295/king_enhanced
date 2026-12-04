@@ -37,7 +37,7 @@ inline double gTimeRate = 0.01; // 0x6F3320
 // ini EFFECTS/wtemp - не затирается
 inline double gWeatherRate = 0.01; // 0x6F3328
 
-// Флаги "камера в высотном коридоре осадков": их взводят сами Process'ы, а читает кластер
+// Флаги "камера в высотном коридоре осадков": их взводят обработчики TaskSnow и TaskRain, а читает кластер
 // TaskDrops. Коридоры разные: у снега 470..580, у дождя 0..475
 inline int32 gSnowAltitudeOk = 1; // 0x6716FC
 inline int32 gRainAltitudeOk = 1; // 0x6716F8

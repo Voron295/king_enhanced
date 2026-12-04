@@ -15,9 +15,9 @@ public:
     // 0x24 - игра (Car_V::Run берёт отсюда dt кадра mGlobalRate)
     GameBase* mGame;
 
-    // 0x5A3E60 - Task::Task(taskId, "touch"), привязка блока и регистрация задачи в
+    // 0x5A3E60 - Task::Task("touch", phases), привязка блока и регистрация задачи в
     // TaskManager игры.
-    TaskTouch(GameBase* game, int32 taskId, BlockBase* block);
+    TaskTouch(GameBase* game, uint32 phases, BlockBase* block);
 
     // 0x5A3ED0 - привязать блок и прописать в него обратную ссылку на задачу ("user
     // data столкновения", которое блок кладёт в ColPoint при попадании - по нему

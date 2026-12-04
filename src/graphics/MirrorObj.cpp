@@ -103,7 +103,7 @@ void MirrorObj::Disable(int32 mode) {
     mMode = 0;
     mMirrors->SetActive();
     if (mTaskTvCamera && mTaskTvCamera->mTaskManager) {
-        mTaskTvCamera->mTaskManager->DetachTask(mTaskTvCamera);
+        mTaskTvCamera->Suspend();
     }
 }
 
@@ -309,8 +309,8 @@ void MirrorObj::Reinstall() {
     SetEnabled(1);
 }
 
-// 0x5979B0. Создаёт две задачи и кладёт их в расписание игры: TaskTvCamera (в mTaskTvCamera) и
-// TaskTvCameraMonitor (никуда не сохраняется, живёт только в расписании).
+// 0x5979B0. Создаёт две задачи и отдаёт их планировщику игры: TaskTvCamera (в mTaskTvCamera) и
+// TaskTvCameraMonitor (никуда не сохраняется, ею владеет только планировщик).
 void MirrorObj::Rebuild() {
     TaskTvCamera* const camera = new TaskTvCamera();
     mTaskTvCamera              = camera;
@@ -320,5 +320,5 @@ void MirrorObj::Rebuild() {
 
     TaskTvCameraMonitor* const monitor = new TaskTvCameraMonitor();
     mTheGame->mTaskManager.Add(monitor);
-    monitor->Activate(1);
+    monitor->Start();
 }

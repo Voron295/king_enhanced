@@ -14,7 +14,7 @@ public:
     Vector3 mSavedAngVelocity;
 
     // 0x55EA70 - конструктор: mIsUncoupled = 1, КПП в нейтраль, тормоз, Vehicle::SetupMassData,
-    // затем Task::Activate(1).
+    // затем Task::Start.
     Trailer(TheGame* game, CarVBase* cv, PlayerId playerId);
 
     // 0x4D0C40 - деструктор: запись состояния полуприцепа в реестр модулей, затем расцепка тягача.
@@ -41,8 +41,8 @@ public:
     // частное уходит ущербом игроку тягача. a1 не читается.
     void ApplyHitDamage(Vector3* a1, Vector3* a2) override;
 
-    // 0x55EDC0 - перед общим тиком машины взводит два поля Car_V, затем Vehicle::Process.
-    void Process() override;
+    // 0x55EDC0 - перед общим тиком машины взводит два поля Car_V, затем Vehicle::OnPhysics.
+    void OnPhysics() override;
     // Те же тела, что у тягача: чистые форвардеры в базовые.
     void SetV(const Vector3* v, const char* context) override;
     void SetIW(const Vector3* w, const char* context) override;

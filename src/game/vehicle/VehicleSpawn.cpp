@@ -72,7 +72,7 @@ static int SpawnVehicleWithoutPhysics(VrStateObj* obj, VehicleStateRecord* desc)
     veh->mVrIndex      = obj->mId;
     veh->SetVrSlot(obj->mId % 1000);
     veh->SetCarClassSlot(desc->mTechAndClass / 1000);
-    veh->GetTask()->Activate(1);
+    veh->GetTask()->Start();
 
     // Машина игрока запоминается только в режиме проигрывания реплея.
     if (gMenuControls->GetRecordPlayState() > kRecordOn && desc->mSpawnKind) {
@@ -161,7 +161,7 @@ static void SpawnSemiTrailerWithoutPhysics(VrStateObj* obj, VehicleStateRecord* 
     veh->mVrIndex      = obj->mId;
     veh->SetVrSlot(obj->mId % 1000);
     veh->SetCarClassSlot(desc->mTechAndClass / 1000);
-    veh->GetTask()->Activate(1);
+    veh->GetTask()->Start();
 
     obj->mSpawned = veh;
 }
@@ -213,7 +213,7 @@ static int SpawnMineRecord(VrStateObj* obj) {
     item->mKeyBlock          = FindKeyBlock("AnmObj0001", "MineKey");
     item->mIsOutsidePlayback = desc->mIsOutsidePlayback;
 
-    // Общий хвост мины и шипов - БЕЗ Task::Activate.
+    // Общий хвост мины и шипов - БЕЗ Task::Start.
     item->mVrIndex = obj->mId;
     obj->mSpawned  = item;
     return 1;
@@ -252,8 +252,8 @@ static int SpawnRadarRecord(VrStateObj* obj) {
     strcpy(item->mKeyName, desc->mKeyName);
     item->mKeyBlock = FindKeyBlock("AnmObj0003", "RadarKey");
 
-    // Общий хвост радара и канистры - С Task::Activate, в отличие от мины и шипов.
-    item->Activate(1);
+    // Общий хвост радара и канистры - С Task::Start, в отличие от мины и шипов.
+    item->Start();
     item->mVrIndex = obj->mId;
     obj->mSpawned  = item;
     return 1;
@@ -276,7 +276,7 @@ static int SpawnBenzoRecord(VrStateObj* obj) {
     item->mKey1Block = FindKeyBlock("AnmObj0004", "Benzo1Key");
     item->mKey2Block = FindKeyBlock("AnmObj0004", "Benzo2Key");
 
-    item->Activate(1);
+    item->Start();
     item->mVrIndex = obj->mId;
     obj->mSpawned  = item;
     return 1;

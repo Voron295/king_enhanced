@@ -513,7 +513,7 @@ int32 OnPresentCargo(const ShapeParams* pkt) {
             LogError("Incorrect vrPresentId", nullptr);
         }
         if (obj && obj->mSpawned) {
-            static_cast<MovingItem*>(obj->mSpawned)->CreateNode(0);
+            static_cast<MovingItem*>(obj->mSpawned)->DestroyNow();
             registry.BindAndSyncObj(nullptr, obj, 0);
             registry.RemoveById(obj->mId);
         }
@@ -616,7 +616,7 @@ int32 OnDisqualify(const ShapeParams* pkt) {
     }
     if (pkt->mParam == 0) {
         if (gByte68D188) {
-            gViewerInstance->mTaskTrafficLight->Start();
+            gViewerInstance->mTaskTrafficLight->StartSequence();
         }
         return 1;
     }

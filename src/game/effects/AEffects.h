@@ -43,7 +43,7 @@ class SoundRef;
 extern SoundRef* gAEffectsSounds[10];
 
 // 0x6F33E0 - эффекты заморожены: TaskDrops пропускает все Update и публикации,
-// но сброс счётчиков вершин и перевзвод задачи идут как обычно
+// но сброс счётчиков вершин идёт как обычно
 extern int32 gEffectsFrozen;
 
 // 0x4B96D0 - старт сессии. Возврат - имя первой неразрешённой ссылки от ProcessLink либо nullptr

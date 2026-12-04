@@ -42,8 +42,12 @@ const float kColMissDepth = -1000.0f;
 const float kWheelPointSupportCos = 0.7f;
 
 // Реестр движущихся объектов: счётчик приоритета и битовая карта занятых слотов.
-int32 gMovingPriority      = 100; // 0x67D10C
-uint8 gMovingSlotUsed[308] = {};  // 0x6F6404
+const int32 kMovingPriorityFirst = 100;
+const int32 kMovingSlotCount     = 300;
+// Номер приоритета, до которого счётчик не должен дорасти
+const int32 kMovingPriorityLimit = 400;
+int32 gMovingPriority            = kMovingPriorityFirst; // 0x67D10C
+uint8 gMovingSlotUsed[308]       = {};                   // 0x6F6404
 // 0x6F6640 - флаг отладки: обнуляется в InitNetIds и нигде не взводится, поэтому
 // гейтимая им диагностика слота 17 не исполняется.
 int32 gMovingNetMsgCounter = 0;
@@ -51,23 +55,23 @@ int32 gMovingNetMsgCounter = 0;
 int32 gDword6F6588 = 0;
 
 // 0x57C9B0 - выдать идентификатор движущегося объекта: инкремент счётчика, затем
-// поиск первого свободного слота из 0x12C; нашёлся - пометить и вернуть idx + 0x64,
+// поиск первого свободного слота; нашёлся - пометить и вернуть его номер,
 // иначе вернуть текущий счётчик.
 int32 AllocMovingPriority() {
     gMovingPriority = gMovingPriority + 1;
-    for (int32 i = 0; i < 0x12C; ++i) {
+    for (int32 i = 0; i < kMovingSlotCount; ++i) {
         if (gMovingSlotUsed[i] == 0) {
             gMovingSlotUsed[i] = 1;
-            gMovingPriority    = i + 0x64;
+            gMovingPriority    = i + kMovingPriorityFirst;
             return gMovingPriority;
         }
     }
     return gMovingPriority;
 }
 
-// 0x57C9F0 - освободить слот приоритета по идентификатору (id = idx + 0x64).
+// 0x57C9F0 - освободить слот приоритета по идентификатору.
 void ReleaseMovingPriority(int32 id) {
-    gMovingSlotUsed[id - 0x64] = 0;
+    gMovingSlotUsed[id - kMovingPriorityFirst] = 0;
 }
 
 } // namespace
@@ -137,8 +141,8 @@ int32 CollectBoxPointContactsAll(MovingItem* self, Matrix* stepMatrix, ContactCo
             room   = ResolveRoomForBoxSegment(static_cast<BlockContainer*>(root), &pose.pos, &top);
         }
         if (room == nullptr) {
-            room = static_cast<BlockContainer*>(root); // читается до CreateNode
-            box->CreateNode(1);                        // слот 7
+            room = static_cast<BlockContainer*>(root); // читается до Destroy
+            box->Destroy();
         }
 
         // Колёсная точка машины на подвеске не опирается на поверхность под шиной:
@@ -477,11 +481,11 @@ void MovingItem::InitNetIds(int16 netIdBase) {
 
 // 0x57CA00
 void MovingItem::ResetRegistry() {
-    for (int32 i = 0; i < 0x12C; ++i) {
+    for (int32 i = 0; i < kMovingSlotCount; ++i) {
         gMovingSlotUsed[i] = 0;
     }
     gMovingBoxRegistry = nullptr;
-    gMovingPriority    = 0x64;
+    gMovingPriority    = kMovingPriorityFirst;
 }
 
 // Блок предмета переходит в комнату нового модуля при размещении, а комнаты физики догоняют
@@ -545,6 +549,7 @@ MovingItem::MovingItem(TheGame* game, BlockBase* poseRoot, BlockContainer* carNo
               &pose.pos,
               &boxMatrix.pos),
           carNode,
+          TaskPhase::kPhysics,
           AllocMovingPriority(),
           nodeRadius,
           unusedArg,
@@ -552,6 +557,9 @@ MovingItem::MovingItem(TheGame* game, BlockBase* poseRoot, BlockContainer* carNo
           name,
           mode),
       SelfListItem(&gMovingBoxRegistry) {
+    // AllocMovingPriority оставляет выданный номер в счётчике
+    mMovingPriority = gMovingPriority;
+    SetOrder(mMovingPriority);
     InitMembers();
 
     // InitPhysics зовёт виртуалы (слоты 55, 13, 19), и к этому моменту в объекте должна
@@ -584,6 +592,7 @@ MovingItem::MovingItem(TheGame* game, BlockBase* poseRoot, BlockContainer* carNo
               &pose.pos,
               &boxMatrix.pos),
           carNode,
+          TaskPhase::kPhysics,
           AllocMovingPriority(),
           nodeRadius,
           unusedArg,
@@ -591,6 +600,8 @@ MovingItem::MovingItem(TheGame* game, BlockBase* poseRoot, BlockContainer* carNo
           netId,
           mode),
       SelfListItem(&gMovingBoxRegistry) {
+    mMovingPriority = gMovingPriority;
+    SetOrder(mMovingPriority);
     InitMembers();
 
     // InitPhysics по-прежнему видит таблицу уровня MovingItem.
@@ -761,8 +772,7 @@ MovingBox::~MovingBox() {
 
 // 0x57D410
 MovingItem::~MovingItem() {
-    // Идентификатор движущегося объекта хранится в Task::mTaskId.
-    ReleaseMovingPriority(mTaskId);
+    ReleaseMovingPriority(mMovingPriority);
 
     // Снос зарегистрированных узлов: сперва расцепить, потом виртуальный deleting dtor.
     for (int32 i = 0; i < mRegNodeCount; ++i) {
@@ -911,7 +921,7 @@ void MovingItem::SetMassAndInertia(float mass, float ix, float iy, float iz) {
 // идёт последним делом обоих конструкторов MovingItem. Точка "позиция позы + 1000
 // вдоль gWorldUp" считается дважды, в две разные тройки полей.
 void MovingItem::InitPhysics(float nodeRadius, const Matrix* boxMatrix, const Matrix* pose, BlockBase* poseRoot) {
-    if (gMovingPriority >= 400) { // BEGIN_PRIOR
+    if (gMovingPriority >= kMovingPriorityLimit) {
         WriteLogError("Moving_Priority>=BEGIN_PRIOR");
     }
 
@@ -1488,9 +1498,8 @@ int MovingBox::PrepareStep(int32 dtBits, int32* flags) {
         mRoomTransitionName);
     mBlockA               = room;
     if (room == nullptr) {
-        // mBlockA пишется до вызова слота 7.
         mBlockA = mPrevBlock;
-        CreateNode(1); // слот 7
+        Destroy();
     }
 
     MakeOut1();
@@ -1804,7 +1813,7 @@ int MovingBox::Render(int renderFlags, Renderer* renderer) {
 // вдоль dir так, чтобы её центр лежал на плоскости контакта; при flag != 0
 // ориентация перестраивается - "вперёд" мира в системе позы, ось dir x W, углы через
 // asin. Дальше слот 18 по контакту, комната по отрезку "прежняя позиция -> новая"
-// (промах - слот 7) и слот 35.
+// (промах - Destroy) и слот 35.
 void MovingBox::PlaceOnContact(Vector3* pos, Vector3* dir, int32 flag) {
     if (mColPlaneCount == 0) {
         return;
@@ -1843,8 +1852,8 @@ void MovingBox::PlaceOnContact(Vector3* pos, Vector3* dir, int32 flag) {
         &fitted.pos,
         mRoomTransitionName);
     if (room == nullptr) {
-        room = mBlockA;         // читается до вызова слота 7
-        CreateNode(1);          // слот 7
+        room = mBlockA;
+        Destroy();
     }
     SetPoseSafe(room, &fitted); // слот 35
 }
@@ -2243,7 +2252,7 @@ void MovingBox::TrySetPointWalkMode(int32 mode) {
             &pose.pos);
         if (room == nullptr) {
             room = mBlockA;
-            CreateNode(1);
+            Destroy();
         }
         SetPoseSafe(room, &pose);
     }

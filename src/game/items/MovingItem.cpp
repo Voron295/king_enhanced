@@ -1,6 +1,6 @@
 #include "game/items/MovingItem.h"
 
-#include "core/GameApp.h"      // gPrintSlave - гейт диагностики Process
+#include "core/GameApp.h"      // gPrintSlave - гейт диагностики OnPhysics
 #include "core/GameClock.h"
 #include "core/GameHeap.h"     // gPoolFreeLists - emptyString в set_V
 #include "core/Log.h"          // WriteLogError, WriteWarnLog
@@ -17,11 +17,12 @@
 #include "game/items/ItemWallCollision.h"
 #include "game/items/MovingBox.h"                      // ResolveRoomForBoxSegment
 #include "game/items/VrItems.h"
-#include "game/tasks/viewer/Viewer.h"                  // gViewerInstance - гейт диагностики set_V
+#include "game/tasks/TaskManager.h"
+#include "game/tasks/viewer/Viewer.h"    // gViewerInstance - гейт диагностики set_V
 #include "game/vehicle/Vehicle.h"
-#include "game/vehicle/VehicleGlobals.h"               // gViewProvider - адресат рассылок
+#include "game/vehicle/VehicleGlobals.h" // gViewProvider - адресат рассылок
 #include "game/vehicle/VehicleList.h"
-#include "game/vehicle/carv/Car_V.h"                   // Check_V / Check_V_len (валидаторы длины)
+#include "game/vehicle/carv/Car_V.h"     // Check_V / Check_V_len (валидаторы длины)
 #include "game/vrstate/ModuleRegistry.h"
 #include "game/vrstate/VrStateObj.h"
 #include "game/world/CollisionQuery.h" // FindRoomForSegment
@@ -261,13 +262,17 @@ void MovingItem::TestAM(const Matrix* m, const char* context, int32 stepIndex) {
 }
 
 // 0x580D50 (слот 5) - пер-кадровый тик предмета.
-void MovingItem::Process() {
+void MovingItem::OnPhysics() {
     if (mSleepRequested != 0 && mContactFlags != 0) {
-        // Шаг уже отработан и событие взведено: предмет только объявляет о себе в сеть и
-        // уходит - задача себя не перепланирует.
+        // Шаг уже отработан и событие взведено: предмет объявляет о себе в сеть и засыпает.
+        // Тягач зовёт тик и для полуприцепа: чужую задачу он не усыпляет, иначе та
+        // пропустила бы свой ещё не наступивший черёд в этом кадре.
         mIsAwake = 0;
         if (mIsGuest == 0) {
             SendNetSleep(); // слот 51
+        }
+        if (mTaskManager && mTaskManager->IsRunning(this)) {
+            Suspend();
         }
         return;
     }
@@ -279,7 +284,8 @@ void MovingItem::Process() {
 
     mSleepRequested = 0;
     mIsAwake        = 1;
-    AddNodeToManager(1);
+    // Для полуприцепа, которого ведёт тягач, это пробуждение чужой задачи
+    Resume();
 
     if (gPrintSlave == 0) {
         return;
@@ -360,7 +366,7 @@ int MovingItem::TraceMoveSegment(ColPoint* ctx) {
 
     // Комната найдена; mRoomBlock проверяется после бита.
     if ((result & kColHitRoom) != 0 && col->mRoomBlock == nullptr) {
-        CreateNode(1); // слот 7
+        Destroy();
     }
 
     // Геометрическое попадание: точку и нормаль надо вернуть из системы попавшего блока
@@ -410,9 +416,8 @@ int MovingItem::PlaceInRoom() {
         &local.pos,
         mRoomTransitionName);
     if (room == nullptr) {
-        // Комната читается из mBlockA до вызова слота 7.
         room = mBlockA;
-        CreateNode(1); // слот 7 - переактивация задачи
+        Destroy();
     }
     return SetPlace(&local, room);
 }
@@ -1055,7 +1060,7 @@ int MovingItemResolveSegmentContact(MovingItem* self, Matrix* stepMatrix, float*
             &from);
     if (room == nullptr) {
         room = self->GetBlock();
-        self->CreateNode(1); // слот 7
+        self->Destroy();
     }
 
     int32 resultCode;
@@ -1725,7 +1730,7 @@ void MovingItem::MoveItem23(int32 flags, float dt) {
         &mPosMatrixAlt.pos);
     if (mBlockAlt == nullptr) {
         mBlockAlt = mSubStepStartBlock;
-        CreateNode(1); // слот 7
+        Destroy();
     }
 
     // Гашение скоростей на (1-dt).
@@ -1948,7 +1953,7 @@ void MovingItem::FinishStep(int32* out) {
         mBlockA         = room;
         if (room == nullptr) {
             mBlockA = mPrevBlock;
-            CreateNode(1); // слот 7
+            Destroy();
         }
         mSpeed      = static_cast<float>(mVelocity.Length());
         mPosMatrixA = mStepPose;
@@ -2369,7 +2374,8 @@ void MovingItem::SlaveRun() {
 
     SavePrevState();
     MakeOut1();
-    AddNodeToManager(1);
+    // Для полуприцепа, которого ведёт тягач, это пробуждение чужой задачи
+    Resume();
     if (gPrintSlave != 0) {
         static_cast<BlockAnmObj*>(mAttachBlock)->mSpace->CopyMatrix(&spaceMatrix);
         LogSlavePose("slave_run#2", modelName, spaceMatrix, mPosMatrixA.pos);
@@ -2390,7 +2396,7 @@ void MovingItem::ReceiveHit(ColPoint* col, MovingItem* other, float force, Matri
 
     if (mIsAwake == 0) {
         // Предмет спал: разбудить задачу и объявить об этом в сеть.
-        AddNodeToManager(1);
+        Resume();
         mIsAwake = 1;
         SendNetWake(); // слот 52
 
@@ -2437,7 +2443,7 @@ void MovingItem::ReceiveHit(ColPoint* col, MovingItem* other, float force, Matri
 // упорядоченном "v > 0.5", NaN проходит мимо клампа.
 void MovingItem::ReceiveHitLocal(ColPoint* col, MovingItem* other, float force) {
     if (mIsAwake == 0) {
-        AddNodeToManager(1);
+        Resume();
         mIsAwake = 1;
         SendNetWake(); // слот 52
 
@@ -2667,7 +2673,7 @@ void MovingItem::OnNetSleep() {
         return;
     }
     mIsAwake = 1;
-    AddNodeToManager(1);
+    Resume();
 }
 
 // Второй слот того же тела.
@@ -2676,7 +2682,7 @@ void MovingItem::OnNetWake() {
         return;
     }
     mIsAwake = 1;
-    AddNodeToManager(1);
+    Resume();
 }
 
 // 0x5828E0 (слот 55). Кэш: пока квадрат расстояния до прошлой точки контакта

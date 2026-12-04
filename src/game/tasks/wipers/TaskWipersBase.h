@@ -14,10 +14,10 @@ class GfxSurface;
 class TaskWipersBase : public Task {
 public:
     // 0x5A5710
-    TaskWipersBase(TheGame* game, int32 taskId, BlockBase* wiper, BlockSpace* wiperSpace, BlockBase* wiper1, BlockSpace* wiper1Space, BlockBase* wiper2, BlockSpace* wiper2Space);
+    TaskWipersBase(TheGame* game, BlockBase* wiper, BlockSpace* wiperSpace, BlockBase* wiper1, BlockSpace* wiper1Space, BlockBase* wiper2, BlockSpace* wiper2Space);
 
     // 0x5A5860 - ход дворника, спавн капель, затухание, мазки.
-    void Process() override;
+    void OnPostForeground() override;
 
     // Биты mFlags
     enum : int32 {
@@ -71,7 +71,7 @@ private:
 
 // Тумблер HQ-дворников: гейтит рефракцию сцены и альфа-блендинг капель.
 extern int32 gRainDetailMode;
-// Скорость машины для дрейфа капель; пишет TaskWipersBase::Process, читает TaskDrop::Process.
+// Скорость машины для дрейфа капель; пишет TaskWipersBase::OnPostForeground, читает TaskDrop::OnPreForeground.
 extern float gWiperSpeed;
 // 0x5A56A0
 void SetRainDetailMode(int32 mode);

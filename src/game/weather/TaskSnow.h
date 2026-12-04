@@ -21,5 +21,5 @@ public:
     ~TaskSnow() override;
 
     // 0x4BEB70
-    void Process() override;
+    void OnEffects() override;
 };

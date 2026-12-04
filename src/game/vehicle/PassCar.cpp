@@ -99,10 +99,11 @@ static_assert(std::is_same<decltype(Vehicle::mRadarSignal), float>::value,
     "Vehicle::mRadarSignal - float (`fstp dword [veh+51D8h]` @0x4D15CA)");
 
 // 0x4D1410
-void PassCar::Process() {
+void PassCar::OnPhysics() {
     Car_V* const cv = static_cast<Car_V*>(mCarData);
     uint32 flags    = 0;
     if (Vehicle_Run(this, &flags) == 0) {
+        Suspend();
         return;
     }
 
@@ -281,7 +282,7 @@ void PassCar::Process() {
     }
 
     RunTrace("_Vehicle::run car\n");
-    Vehicle::Process();
+    Vehicle::OnPhysics();
     RunTrace("_Vehicle::run end\n");
     VehicleUpdateGuiltAndPosition(this, &flags);
 }

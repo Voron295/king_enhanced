@@ -34,7 +34,7 @@ public:
     TaskBlowBenzo(TheGame* game, const Matrix* pose, int32 pump, BenzoPumpCallback callback, ItemBenzo* benzo);
 
     // 0x4DD690
-    void Process() override;
+    void OnLate() override;
 };
 
 // 0x4BA220 - взрыв колонки pump заправки benzo в позе pose

@@ -12,14 +12,13 @@ ItemMine::ItemMine(TheGame* game, BlockBase* container, BlockBase* anmObj)
 
 // 0x573B00. Тик продолжается только при mTriggerTime + 1.0 > mTimePassed,
 // иначе (и при NaN) - состояние 3.
-void ItemMine::Process() {
+void ItemMine::OnWorld() {
     if (mRunCount == 0) {
         mTriggerTime = gTheGame->mTimePassed;
     }
-    if (mTriggerTime + 1.0 > gTheGame->mTimePassed) {
-        AddNodeToManager(1);
-    } else {
+    if (!(mTriggerTime + 1.0 > gTheGame->mTimePassed)) {
         mState = kTrapSpent;
+        Suspend();
     }
     RecordMineState(mVrIndex, kTrapTriggered);
     RecordMineState(mVrIndex, mState);

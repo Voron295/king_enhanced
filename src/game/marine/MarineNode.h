@@ -16,8 +16,7 @@ using MarineHorizonVertex = EffectVertex;
 
 // Блок моря ("MarineNode", тип 24 = Generator), синглтон gMarineNode. Создаётся
 // всегда при загрузке уровня и тикает всегда; вода и горизонт включаются по
-// сегменту. Обе базы наследуются от DoubleLinkedNode, поэтому mPrev/mNext/Remove/
-// InsertAfter неоднозначны и требуют квалификации (BlockBase::Remove и т.п.)
+// сегменту.
 class MarineNode : public BlockGenerator, public Task {
 public:
     // Фасад над ROAM-мешем
@@ -26,7 +25,7 @@ public:
     // 0 - горизонт затухает и вода не рисуется вовсе, 1 - море активно
     // (ставят OnEnterSea/OnExitSea)
     int32 mMasterMode;
-    // Пока 0, Render рисует только горизонт. Взводит Process после 20 тиков
+    // Пока 0, Render рисует только горизонт. Взводит OnLate после 20 тиков
     // прогрева, а при старте уровня сразу в море - OnEnterSea
     int32 mSimGate;
     int32 mWaterArmed;   // взводит ArmWaterDraw (материалы воды пришли)
@@ -52,13 +51,13 @@ public:
     // Сфера видимости моря ближе range от точки
     bool IsInRange(const Vector3& pos, double range) const;
     // 0x60E5A0
-    void Process() override;
+    void OnLate() override;
 
     // 0x60EA20 - полоса горизонта
     void DrawHorizonQuad(const Vector3* camPos, const Vector3* flatDir, Renderer* renderer);
     void GetSeaView(Vector3* camPos, Vector3* flatDir) const;
 
-    // Активация моря; всех четверых зовёт TaskTvCameraMonitor::Process
+    // Активация моря; всех четверых зовёт TaskTvCameraMonitor::OnEffects
 
     // 0x60E9E0 - материалы воды пришли: взвести mWaterArmed и передать их мешу
     MaterialSequence* ArmWaterDraw(uint32 count, Material* const* materials);

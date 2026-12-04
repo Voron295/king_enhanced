@@ -1,13 +1,12 @@
 #include "game/tasks/Task.h"
 
-#include "core/Log.h"
-#include "game/core/Pool.h"
 #include "game/tasks/TaskManager.h"
-#include "game/tasks/TaskNode.h"
+
+#include <cstring>
 
 // 0x5D3140
-Task::Task(int taskId, const char* name)
-    : mTaskId(taskId) {
+Task::Task(const char* name, uint32 phases)
+    : mPhases(phases) {
     if (name) {
         mName = static_cast<char*>(::operator new(strlen(name) + 1));
         strcpy(mName, name);
@@ -22,40 +21,63 @@ Task::~Task() {
     }
 }
 
-// При исчерпании пула new даёт nullptr, и AppendTaskNode его пропускает.
-void Task::ScheduleNode(int delay, int mode) {
+// 0x5D3330
+void Task::Start() {
     if (!mTaskManager) {
         return;
     }
-    TaskNode* node = new TaskNode(this, delay, mode);
-    if (!node) {
-        mTaskManager->PrintTasks();
-        LogError("Not enough blocks in user-defined heap for Task's activation");
-    }
-    mTaskManager->AppendTaskNode(node);
+    Resume();
+    mRestartTick = mTaskManager->mTickCount + 1;
 }
 
-void Task::AddNodeToManager(int delay) {
-    ScheduleNode(delay, 0);
-} // 0x5D3250
-void Task::CreateNode(int delay) {
-    ScheduleNode(delay, 1);
-} // 0x5D32B0
-void Task::Activate(int delay) {
-    ScheduleNode(delay, 2);
-} // 0x5D3330
+// 0x5D3250
+void Task::Resume() {
+    if (!mTaskManager) {
+        return;
+    }
+    const int next = mTaskManager->mTickCount + 1;
+    mWakeTick      = next;
+    if (mNextRunTick > next) {
+        mNextRunTick = next;
+    }
+}
+
+void Task::Suspend() {
+    if (!mTaskManager) {
+        return;
+    }
+    const bool wakePending = mTaskManager->IsRunning(this) && mWakeTick > mTaskManager->mTickCount;
+    mNextRunTick           = wakePending ? mWakeTick : kNever;
+}
+
+// 0x5D32B0
+void Task::Destroy() {
+    if (!mTaskManager) {
+        return;
+    }
+    const int next = mTaskManager->mTickCount + 1;
+    if (mDestroyTick > next) {
+        mDestroyTick = next;
+    }
+}
+
+void Task::DestroyNow() {
+    if (mTaskManager) {
+        mTaskManager->DestroyNow(this);
+    }
+}
+
+void Task::SetOrder(int32 order) {
+    mOrder = order;
+    if (mTaskManager) {
+        mTaskManager->Reposition(this);
+    }
+}
 
 // 0x5D3310
 void Task::RemoveFromManager() {
     if (mTaskManager) {
-        mTaskManager->RemoveTaskFully(this);
+        mTaskManager->Remove(this);
     }
     mTaskManager = nullptr;
-}
-
-int Task::IsScheduled() {
-    if (!mTaskManager) {
-        return 0;
-    }
-    return mTaskManager->HasTask(this);
 }

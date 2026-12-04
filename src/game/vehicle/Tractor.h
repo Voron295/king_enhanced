@@ -134,7 +134,7 @@ public:
     // Переопределения Task-стороны (подобъект MovingBox).
 
     // 0x4D2710
-    void Process() override;
+    void OnPhysics() override;
     // Общие с Trailer форвардеры в базовые тела.
     void SetV(const Vector3* v, const char* context) override;
     void SetIW(const Vector3* w, const char* context) override;

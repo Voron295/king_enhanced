@@ -17,13 +17,13 @@ const int32 kTwinCapacity = 100;
 } // namespace
 
 TaskTwinsCollector::TaskTwinsCollector(TheGame* game, ThatSortNode* sortNode)
-    : Task(1, "TwinsCollector0") {
+    : Task("TwinsCollector0", TaskPhase::kPreLate) {
     mSortNode       = sortNode;
     mItems          = new TwinNode[kTwinCapacity];
     mCount          = 0;
     gGlowPoolCursor = 0;
     game->mTaskManager.Add(this);
-    Task::Activate(1);
+    Task::Start();
 }
 
 // 0x4C4DB0
@@ -41,10 +41,9 @@ void TaskTwinsCollector::Clear() {
     gGlowPoolCursor = 0;
 }
 
-// 0x4C4D40 - конец тика: освободить узлы двойников, обнулить счётчики и перевзвести задачу
-void TaskTwinsCollector::Process() {
+// 0x4C4D40 - конец тика: освободить узлы двойников и обнулить счётчики
+void TaskTwinsCollector::OnPreLate() {
     Clear();
-    AddNodeToManager(1);
 }
 
 // 0x4C4AB0

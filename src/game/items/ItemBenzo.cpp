@@ -13,7 +13,7 @@
 #include <cstring>
 
 ItemBenzo::ItemBenzo(TheGame* game, BlockBase* container, BlockBase* anmObj)
-    : ItemNode(game, container, anmObj, 100, 2.0f, 0, gIdentityMatrix, 1) {
+    : ItemNode(game, container, anmObj, TaskPhase::kWorld, 2.0f, 0, gIdentityMatrix, 1) {
 }
 
 ItemBenzo* ItemBenzo::FromVrIndex(int32 vrIndex) {
@@ -31,11 +31,6 @@ ItemBenzo::~ItemBenzo() {
     strncpy(rec.mKeyName, mKeyName, 31);
     rec.mIsOutsidePlayback = gMenuControls->GetRecordPlayState() <= kRecordOn ? 1 : 0;
     mGame->mModuleRegistry.SetObjData(mRecordId, block->mModule->mModuleName, sizeof(rec), &rec);
-}
-
-// 0x573660
-void ItemBenzo::Process() {
-    AddNodeToManager(1);
 }
 
 void ItemBenzo::ApplyBlownMask() {

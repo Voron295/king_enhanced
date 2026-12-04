@@ -22,13 +22,13 @@ static double gSemitrailerDropMs = 0.0;
 // переносится в следующий кадр.
 static double gPagerAnimCarryMs = 0.0;
 
-// 0x5696F0. Планирование (TaskManager::Add + Activate) - внутри конструктора.
+// 0x5696F0. Планирование (TaskManager::Add + Start) - внутри конструктора.
 TaskPager::TaskPager(TheGame* game)
-    : Task(11, "pager") {
+    : Task("pager", TaskPhase::kPreForeground) {
     mTheGame = game;
 
     game->mTaskManager.Add(this);
-    Task::Activate(1);
+    Task::Start();
 
     mSpriteData            = Sprite::gDefaultStateDataTmp4;
     mSpriteData.mFillColor = 5;
@@ -95,7 +95,7 @@ void TaskPager::RecallLastMessage() {
 }
 
 // 0x56AA00. Остатки % 4 у обоих индексов знаковые, порог закрытия 1100 - знаковое сравнение.
-void TaskPager::Process() {
+void TaskPager::OnPreForeground() {
     // --- 1. Автомат "полуприцеп отцепился" -------------------------------
     Vehicle* const vehicle = gViewerInstance->mAttachedVehicle;
     // Гейт означает "мы за рулём тягача"
@@ -180,6 +180,4 @@ void TaskPager::Process() {
         mShownWriteIndex %= 4;
         mCurrentMessage[0] = 0;
     }
-
-    Task::AddNodeToManager(1);
 }

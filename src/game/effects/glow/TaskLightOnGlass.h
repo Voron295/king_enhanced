@@ -37,7 +37,7 @@ public:
     TaskLightOnGlass(TheGame* game, double sunYaw, double sunPitch, const char* prefix, int32 count, int32 flags);
 
     // 0x5A6A50
-    void Process() override;
+    void OnPreBackground() override;
 
     // Биты lockMask у SetAngles запрещают запись угла
     enum : uint8 {

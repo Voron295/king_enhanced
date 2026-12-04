@@ -18,12 +18,12 @@
 
 #include <new>
 
-// 0x4BEF40. taskId 0x62 - тот же, что у TaskSnow
+// 0x4BEF40
 TaskRain::TaskRain(TheGame* game, Material* material)
-    : Task(0x62, "CRain") {
+    : Task("CRain", TaskPhase::kEffects) {
     mTheGame = game;
     game->mTaskManager.Add(this);
-    Task::Activate(1);
+    Task::Start();
 
     // Материал на null не проверяется.
     material->mTransparency = 1.0f;
@@ -65,10 +65,9 @@ TaskRain::~TaskRain() {
 }
 
 // 0x4BF0B0
-void TaskRain::Process() {
+void TaskRain::OnEffects() {
     if (!mEnabled) {
         mBlock->ResetVertexCount();
-        AddNodeToManager(1);
         return;
     }
     // Гейт по блоку-ссылке: пока "rain_key" указывает на пустой список,
@@ -76,7 +75,6 @@ void TaskRain::Process() {
     // идёт всегда
     if (mBlock->mGateBlock && BlockRef::GetActiveList(mBlock->mGateBlock) == 0) {
         mBlock->ResetVertexCount();
-        AddNodeToManager(1);
         return;
     }
 
@@ -137,9 +135,6 @@ void TaskRain::Process() {
     mEmitter->SetEmitPos(&emitPos);
     mEmitter->Tick(dt);
     mEmitter->BuildRainGeometry(mBlock);
-
-    // Один вызов за тик (у TaskSnow их два)
-    AddNodeToManager(1);
 
     const float fps = 1.0f / dt;
     if (fps <= 5.0f) {

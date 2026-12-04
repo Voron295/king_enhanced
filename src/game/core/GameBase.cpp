@@ -18,11 +18,15 @@
 #include "game/effects/glow/TaskTwinsCollector.h"
 #include "game/items/TaskTouch.h"
 #include "game/ovl/OvlRoom.h"
-#include "game/tasks/EngineTask.h"
 #include "game/tasks/Task.h"
+#include "game/vehicle/Vehicle.h"
+#include "game/world/CascadeShadows.h"
+#include "game/world/EnvProbeViews.h"
 #include "game/world/GameModule.h"
 #include "game/world/NamedResourceStorage.h"
+#include "game/world/OffscreenLamps.h"
 #include "game/world/Room.h"
+#include "game/world/ShadowViews.h"
 #include "graphics/DisplayState.h" // gD3DTexSize
 #include "graphics/GameRenderer.h"
 #include "graphics/GfxSurface.h"
@@ -68,9 +72,8 @@ static char* DupConfigString(const char* text, size_t extra) {
 GameBase::GameBase(Rect* rect)
     : SceneElement(gGameApp.mRootScreen, rect, static_cast<TheGame*>(this)), mTaskManager() {
     mModuleRegistry.Init();
-    mConfigFileName          = DupConfigString(gGameApp.mConfigFileName, 1);
-    mIniParams               = &mIniParamsData;
-    mTaskManager.mTimePassed = &mTimePassed;
+    mConfigFileName = DupConfigString(gGameApp.mConfigFileName, 1);
+    mIniParams      = &mIniParamsData;
 
     GameApp* const app = &gGameApp;
     if (app->mDrawFlags & GfxSurface::kStereoBuffers) {
@@ -83,8 +86,7 @@ GameBase::GameBase(Rect* rect)
     int32 value = 0;
     GetPrivateProfileInt2("ENV", "taskdump", 0, &value, mConfigFileName);
     if (value) {
-        gConsoleEnabled               = 1;
-        mTaskManager.mTaskDumpEnabled = 1;
+        gConsoleEnabled = 1;
         gStateDumpFile.Open("state.dump", 0x80000);
     }
     GetPrivateProfileInt2("ENV", "debugtime", 0, &value, mConfigFileName);
@@ -247,7 +249,7 @@ void GameBase::ProcessRender() {
         ClearDevice(0);
     }
 
-    mTaskManager.Tick();
+    RunFrameTasks();
     gFrameRenderer.EndView();
 
     // Запись таймингов профайлера
@@ -311,7 +313,7 @@ int GameBase::Draw(void* controllerData) {
 // TheGame::EndLevel зовёт это тело прямым вызовом
 int GameBase::EndLevel() {
     mModuleRegistry.Destroy();
-    mTaskManager.Clear();
+    ClearTasks();
     return 0;
 }
 
@@ -580,33 +582,91 @@ Matrix GameBase::GetViewMatrix() {
     return Matrix::RotationY(rotZ) * Matrix::RotationX(-rotY) * Matrix::RotationZ(rotX) * Matrix::Translation(posX, posY, posZ);
 }
 
-// Создать EngineTask(taskId), поставить в менеджер владения и активировать
-static void SpawnInternalTask(GameBase* game, int taskId) {
-    EngineTask* t = new EngineTask(game, taskId);
-    game->mTaskManager.Add(t); // ставит t->mTaskManager = &mTaskManager
-    t->Activate(0);            // mode-2 узел в расписание
-}
-
-// 0x5DE010 (слот 30) - регистрирует генератор деревьев $$TreeGenerator1 (TreeRender) и создаёт внутренние
-// render-задачи. $$TreeGenerator и $$SeaGenerator не регистрируются: в игре они не используются
+// 0x5DE010 (слот 30) - регистрирует генератор деревьев $$TreeGenerator1 (TreeRender).
+// $$TreeGenerator и $$SeaGenerator не регистрируются: в игре они не используются
 void GameBase::InitInternalTasks() {
     gNamedResourceStorage.AddResource("$$TreeGenerator1",
         reinterpret_cast<void*>(&TreeRender::TreeGeneratorCallback1));
     gNamedResourceStorage.ProcessLink();
+    mFrameStagesActive = true;
+}
 
-    SpawnInternalTask(this, 400);
-    SpawnInternalTask(this, 0);
-    SpawnInternalTask(this, 20); // TASKINTERNAL_RENDER
-    SpawnInternalTask(this, 30);
-    SpawnInternalTask(this, 10);
-    if (gRenderStateFlags & kRenderStereo) {
-        SpawnInternalTask(this, 21);
-        SpawnInternalTask(this, 31);
-        SpawnInternalTask(this, 11);
+void GameBase::ClearTasks() {
+    mTaskManager.Clear();
+    mFrameStagesActive = false;
+}
+
+void GameBase::DrawRoomStage() {
+    gEnvProbeViews.BeginFrame();
+    gFrameRenderer.BeginLitScene();
+    gShadowViews.BeginFrame();
+    Vehicle::SubmitDeferredLights();
+    RenderRoom();
+    gOffscreenLamps.Submit(mGameModules, mRenderer);
+    gShadowViews.Render(this);
+    gCascadeShadows.Render(this);
+    gEnvProbeViews.Render(this);
+}
+
+void GameBase::RunBackgroundStage() {
+    const ClockTrackScope clock(platform::ClockTrack::Render);
+    mStereoEye = 0;
+    UpdateBackgroundStage();
+    RenderBackground();
+}
+
+void GameBase::RunRoomStage() {
+    const ClockTrackScope clock(platform::ClockTrack::Render);
+    mStereoEye = 0;
+    PrepareFrame();
+    DrawRoomStage();
+}
+
+void GameBase::RunForegroundStage() {
+    const ClockTrackScope clock(platform::ClockTrack::Render);
+    mStereoEye = 0;
+    RenderForeground();
+    if (UpdateForegroundStage()) {
+        DrawForegroundOverlay();
     }
-    if (mIsViewUpdateTaskEnabled) {
-        SpawnInternalTask(this, 40);
+}
+
+// Кадр сессии: фазы задач вперемежку со стадиями движка
+void GameBase::RunFrameTasks() {
+    const bool stages = mFrameStagesActive;
+    if (stages) {
+        BeginFrame();
     }
+    mTaskManager.RunPhase(TaskPhase::kFrameStart);
+    mTaskManager.RunPhase(TaskPhase::kPhysics);
+    mTaskManager.RunPhase(TaskPhase::kPostPhysics);
+    mTaskManager.RunPhase(TaskPhase::kWorld);
+    mTaskManager.RunPhase(TaskPhase::kCamera);
+    mTaskManager.RunPhase(TaskPhase::kEffects);
+    if (stages && mIsViewUpdateTaskEnabled) {
+        UpdateView();
+    }
+
+    mTaskManager.RunPhase(TaskPhase::kPreBackground);
+    if (stages) {
+        RunBackgroundStage();
+        RunRoomStage();
+    }
+    mTaskManager.RunPhase(TaskPhase::kRoom);
+    mTaskManager.RunPhase(TaskPhase::kPostRoom);
+
+    mTaskManager.RunPhase(TaskPhase::kPreForeground);
+    if (stages) {
+        RunForegroundStage();
+    }
+    mTaskManager.RunPhase(TaskPhase::kPostForeground);
+
+    mTaskManager.RunPhase(TaskPhase::kPreLate);
+    mTaskManager.RunPhase(TaskPhase::kLate);
+    if (stages) {
+        EndFrame();
+    }
+    mTaskManager.EndTick();
 }
 
 // 0x5E0260 (слот 31) - поза корневого пространства комнаты из mCurrentRoomMatrix, FOV-множители комнаты,
@@ -695,7 +755,7 @@ void GameBase::OnSessionEnd() {
     }
 
     mViewInputFlags = 0;
-    mTaskManager.Clear();
+    ClearTasks();
 
     // Хвост - перезапуск сессии виртуальными слотами
     PreLoadGame();       // слот 31
@@ -963,7 +1023,7 @@ int GameBase::DrawPauseScreen() {
     return 0;
 }
 
-// 0x5DECB0 (слот 43) - сопровождение вида, стадия кадрового конвейера (EngineTask id 40): поза вида
+// 0x5DECB0 (слот 43) - сопровождение вида, стадия кадра после фазы эффектов: поза вида
 // кладётся в корневое пространство комнаты, отрезок "позиция пространства -> позиция вида" пробивается
 // заметаемой сферой радиуса mViewCollisionRadius, при попадании камера либо отталкивается вдоль нормали
 // (до 10 итераций), либо отдаётся слоту 39; в конце обновляются mViewPos, mStreamingPos, комната наблюдателя
@@ -1301,7 +1361,7 @@ void GameBase::RedrawFrame() {
     RenderBackground();
     ReleaseDrawUploadedCopies();
     TreeRender::ResetLamps();
-    EngineTask::DrawRoomStage(this);
+    DrawRoomStage();
     RenderForeground();
     // Обход комнаты собрал двойников свечений заново: следующий кадр нарисовал бы их дважды
     if (gAEffectsGame && gTaskTwinsCollector) {

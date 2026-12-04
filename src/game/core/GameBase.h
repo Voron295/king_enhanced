@@ -86,6 +86,9 @@ public:
     TaskManager mTaskManager;
     // Кадр рисует текущее состояние без задач: время и мир не шагают (новый снимок под паузой)
     bool mRedrawOnly {};
+    // Стадии кадра исполняются только у поднятой сессии: между сносом задач и
+    // InitInternalTasks объектов, которые они читают, уже нет
+    bool mFrameStagesActive {};
     uint32 mRenderFlags {};    // биты kRender*, публикуется в gRenderStateFlags
     int mSessionEndPending {}; // GameBase::Process при простое фоновой загрузки -> слот 35 OnSessionEnd
     // Гейт коллизии вида со сценой; TheGame::PreLoadGame сбрасывает в 0. При нуле слот 43 делает один проход
@@ -95,7 +98,7 @@ public:
     // Выход из игры запрошен: ставят PauseMenuCommand (код 4) и сообщение реплея 0x3B8, обрабатывает
     // GameApp::ProcessFrame
     int mExitToMenuPending {};
-    int mIsViewUpdateTaskEnabled {1}; // флаг задачи taskinternal id 40
+    int mIsViewUpdateTaskEnabled {1}; // стадия UpdateView в кадре
     double mXPyramid {0.8};           // RENDER/xpyramid
     double mYPyramid {0.6};           // RENDER/ypyramid
     double mStereoSeparation {};      // ENV/stereo: разнос глаз
@@ -133,27 +136,29 @@ public:
     int Draw(void* controllerData) override;
 
     // 0x5E16C0 (слот 12) - тело одного кадра: сброс таймингов -> Clear/BeginScene -> первокадровая настройка ->
-    // драйвер задач (mTaskManager.Tick) -> EndScene -> запись таймингов -> конец сессии
+    // фазы задач и стадии движка -> EndScene -> запись таймингов -> конец сессии
     void ProcessRender() override;
+    // Удалить все задачи сессии и остановить стадии кадра
+    void ClearTasks();
 
     // 0x5DF660 (слот 25) - рендер текущей комнаты под матрицей вида. Живой путь - прямой вызов из
     // TheGame::RenderRoom
     void* RenderRoom() override;
-    // 0x5DFA00 (слот 26) - фон и скайдом с замером gBackgroundTime. Зовёт стадия 30 после UpdateBackgroundStage
+    // 0x5DFA00 (слот 26) - фон и скайдом с замером gBackgroundTime. Зовёт стадия фона после UpdateBackgroundStage
     void* RenderBackground() override;
     // 0x5DFF30 (слот 27) - передний план под обратной матрицей позы и база SceneElement с замером
-    // gForegroundTime. Зовёт стадия 10 перед UpdateForegroundStage
+    // gForegroundTime. Зовёт стадия переднего плана перед UpdateForegroundStage
     void* RenderForeground() override;
 
-    // Логика стадий тика вокруг отрисовки фона и переднего плана (EngineTask 30/31
-    // и 10/11). Стадия 30: UpdateBackgroundStage -> RenderBackground. Стадия 10:
+    // Логика стадий кадра вокруг отрисовки фона и переднего плана. Стадия фона:
+    // UpdateBackgroundStage -> RenderBackground. Стадия переднего плана:
     // RenderForeground -> UpdateForegroundStage -> DrawForegroundOverlay, если
     // UpdateForegroundStage вернул true.
     // База: заявка фоновой подгрузки модуля мира по форме-маркеру у mStreamingPos
     virtual void UpdateBackgroundStage();
     virtual bool UpdateForegroundStage();
     virtual void DrawForegroundOverlay();
-    // Подготовка кадра перед первым видом (стадия 20 до RenderRoom): всё, что шагает
+    // Подготовка кадра перед первым видом (стадия комнаты до RenderRoom): всё, что шагает
     // раз за кадр. Кабина и зеркала рисуют её результат без своего шага
     virtual void PrepareFrame();
 
@@ -230,6 +235,13 @@ public:
 private:
     // Кадр при mRedrawOnly
     void RedrawFrame();
+    void RunFrameTasks();
+    // Стадии движка
+    void RunBackgroundStage();
+    void RunRoomStage();
+    void RunForegroundStage();
+    // Отрисовка комнаты: главный вид со светом, тенями и отражениями
+    void DrawRoomStage();
     // Отрисовочные половины BeginFrame и EndFrame
     int BeginFrameRender();
     void EndFrameRender();

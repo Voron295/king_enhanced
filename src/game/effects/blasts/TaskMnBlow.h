@@ -24,5 +24,5 @@ public:
     TaskMnBlow(TheGame* game, const Vector3* pos);
 
     // 0x4DA860
-    void Process() override;
+    void OnLate() override;
 };

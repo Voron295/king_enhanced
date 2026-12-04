@@ -23,7 +23,7 @@ TreeBox::TreeBox(TheGame* game, BlockBase* poseRoot, BlockContainer* carNode, co
     mBoxKind   = kBoxKindTree;
 }
 
-void TreeBox::Process() {
+void TreeBox::OnPhysics() {
     RunBoxStep("_FTree::run#1", "_FTree::run#2", "_FTree::run#3");
 }
 
@@ -62,7 +62,7 @@ TreeBox* CreateHostTreeBox(BlockContainer* room, const Matrix* pose, BlockContai
     // poseRoot и carNode - разные аргументы фабрики (room и treeBox).
     TreeBox* box = new TreeBox(gViewProvider, room, treeBox, pose, techId, 0, 0, 0, 1.0f, 0);
 
-    box->Activate(1);
+    box->Start();
 
     // --- вертикальный зонд [pos + 10*up -> pos - 10*up] по комнате ------------
     // X считается одной цепочкой в double, Y и Z сперва роняются во float.

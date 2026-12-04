@@ -7,8 +7,6 @@ class TheGame;
 // Предмет со своим блоком сцены (0x178): Task-сторона на +0, подобъект
 // BlockAnmObj на +0x100 с собственным BlockSpace. ItemBase конструируется первой.
 // Две vtable: Task-сторона 0x651358 (12 слотов) и блочная 0x65130C (19 слотов).
-// Обе базы наследуют DoubleLinkedNode, поэтому подобъектов узла два, и обращение
-// к mPrev/mNext или приведение к DoubleLinkedNode* без указания ветви неоднозначно.
 class ItemNode : public ItemBase, public BlockAnmObj {
 public:
     // 0x158 - индекс объекта в ModuleRegistry сетевой/vr-синхронизации. ctor ставит -1;
@@ -20,16 +18,16 @@ public:
     // BlockSpace, вписывание блока в дерево сцены и Init.
     // mode - режим привязки: 1 = "по объекту" (поза берётся у BlockSpace узла,
     // контейнером становится корень его дерева), иначе прямая привязка к контейнеру.
-    ItemNode(TheGame* game, BlockBase* container, BlockBase* anmObj, int32 taskId, float nodeRadius, int32 a7, Matrix pose, int32 mode);
+    ItemNode(TheGame* game, BlockBase* container, BlockBase* anmObj, uint32 phases, float nodeRadius, int32 a7, Matrix pose, int32 mode);
 
     // Слот 10, 0x5A4680. По mVrIndex (>= 0) достаёт запись из ModuleRegistry игры и
-    // связывает её с объектом a1 по имени модуля, затем уходит в Task::CreateNode.
+    // связывает её с объектом a1 по имени модуля, затем уходит в Task::DestroyNow.
     virtual void AttachToContainer(void* a1, const char* moduleName);
 
     // Слот 11, 0x5C0670 - заглушка "вернуть 0"; наследники его не переопределяют.
     virtual int Ret0Stub11();
 
     // 0x5A4770 - Remove() у привязанного блока, снос собственного BlockSpace и снятие
-    // задачи с расписания.
+    // задачи из планировщика.
     ~ItemNode() override;
 };
