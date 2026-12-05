@@ -127,7 +127,7 @@ bool IsDeviceKeyPressed(const JoyState& state, const JoyDeviceCaps* caps, int32 
 }
 
 // Кнопки устройства -> gKeyEntries. Нажатие пишется в таблицу клавиш только на фронте; отпускание
-// отложено на 0.3 с после последнего кадра удержания и только у записи, задействованной в привязках
+// отложено на 0.03 с после последнего кадра удержания и только у записи, задействованной в привязках
 void UpdateDeviceKeys(const JoyState& state, float now) {
     const JoyDeviceCaps* const caps = gJoyDeviceCaps;
     for (int32 i = 0; i < input::kDeviceKeyCount; ++i) {
@@ -450,7 +450,7 @@ void GameApp::DrawFrameOverlays() {
 void GameApp::PollDeviceInput() {
     ReleaseUnboundKeys(gKeyEntries); // 0x4E0F16
 
-    // Отметка времени в сотых долях секунды
+    // Отметка времени в десятых долях секунды
     const float now = static_cast<float>(GameTimeMs() * 0.01);
 
     gTouchControls.Update();
@@ -479,15 +479,17 @@ void GameApp::DrawFrame() {
     }
 
     if (mGamePause == 0) {
-        // Обычный кадр
-        gFrameRenderer.BeginGameFrame();
-        mRootScreen->SetupViewport();
-        mRootScreen->ClearDevice(mClearMode);
-        gClearTime = static_cast<float>(GameTimeMs() - frameStart);
+        // Обычный кадр: расчёт всех экранов, затем отрисовка
         // Перерисовка не двигает игру, и ввод игрока в ней не читается
         if (!gTheGame || !gTheGame->mRedrawOnly) {
             ProcessGamepad();
         }
+        UpdateScreenElements();
+
+        gFrameRenderer.BeginGameFrame();
+        mRootScreen->SetupViewport();
+        mRootScreen->ClearDevice(mClearMode);
+        gClearTime = static_cast<float>(GameTimeMs() - frameStart);
 
         if (gConsoleEnabled) {
             gStateDumpFile.WriteString("BEGIN EXECUTE\n");
@@ -558,6 +560,14 @@ void GameApp::DrawFrame() {
     }
 }
 
+void GameApp::UpdateScreenElements() {
+    for (ScreenElement* e = mScreenListHead; e; e = static_cast<ScreenElement*>(e->mNext)) {
+        if ((e->bFlags & ScreenElement::kScreenVisible) && e != mRootScreen) {
+            e->Update();
+        }
+    }
+}
+
 void GameApp::RenderScreenElements(bool sceneViews) {
     bool overlaySeen = false;
     for (ScreenElement* e = mScreenListHead; e;
@@ -576,7 +586,7 @@ void GameApp::RenderScreenElements(bool sceneViews) {
         const double elemStart = GameTimeMs();
         e->SetupViewport();
         e->setupTime = GameTimeMs() - elemStart;
-        e->ProcessRender();
+        e->Render();
         // Между двумя выборками таймера нет работы, поэтому unkTime - шум около нуля
         const double afterRender = GameTimeMs();
         const double now         = GameTimeMs();

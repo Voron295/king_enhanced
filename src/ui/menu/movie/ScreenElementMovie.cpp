@@ -66,7 +66,7 @@ static void FillFrame(int32 width, int32 height) {
 // экран перед этим заливается чёрным.
 // Выход из ролика: режимы 0/1 (меню) - вернуть 800x600 и меню, 2/3/4 -
 // экран итогов в фазе 0/2/5, 5 - возврат в игру, 6 - интро новой игры.
-void ScreenElementMovie::ProcessRender() {
+void ScreenElementMovie::Render() {
     if (mPlayer.mFrameIndex < 7) {
         int32 x      = 0;
         int32 y      = 0;

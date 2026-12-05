@@ -221,16 +221,16 @@ GameBase::~GameBase() {
     delete mMenuFont;
 }
 
-// 0x5E16C0 (слот 12) - тело одного кадра
-void GameBase::ProcessRender() {
+// Расчёт и подготовка кадра. Номер кадра планировщика двигает отрисовка: она читает его
+// тем же, каким его видел расчёт
+void GameBase::Update() {
     if (mRedrawOnly) {
-        RedrawFrame();
         return;
     }
-    // Сброс аккумуляторов таймингов кадра
-    gSceneTimeAcc      = 0.0;
-    gFacesTimeAcc      = 0.0;
-    gRasterTimeAcc     = 0.0;
+    // Прошлый кадр остался без отрисовки: экран скрыли посреди кадра
+    if (mFrameUpdated) {
+        mTaskManager.EndTick();
+    }
     mExitToMenuPending = 0;
 
     // Отложенная установка времени кадра
@@ -238,6 +238,25 @@ void GameBase::ProcessRender() {
         mTimePassed     = mPendingTimePassed;
         mPendingTimeSet = 0;
     }
+
+    mFrameStages = mFrameStagesActive;
+    UpdateFrame(mFrameStages);
+    PrepareFrame(mFrameStages);
+    mFrameUpdated = true;
+}
+
+// 0x5E16C0 (слот 12) - отрисовка кадра и его конец
+void GameBase::Render() {
+    // Без расчёта в этом кадре рисуется прежнее состояние
+    if (mRedrawOnly || !mFrameUpdated) {
+        RedrawFrame();
+        return;
+    }
+    mFrameUpdated = false;
+    // Сброс аккумуляторов таймингов кадра
+    gSceneTimeAcc  = 0.0;
+    gFacesTimeAcc  = 0.0;
+    gRasterTimeAcc = 0.0;
 
     gFrameRenderer.BeginView(FrameView::Main);
     pGraphicsData->ClearGraphicsBuffers();
@@ -249,10 +268,7 @@ void GameBase::ProcessRender() {
         ClearDevice(0);
     }
 
-    const bool stages = mFrameStagesActive;
-    UpdateFrame(stages);
-    PrepareFrame(stages);
-    if (stages) {
+    if (mFrameStages) {
         RenderFrame(mForegroundOverlay);
         EndFrame();
     }

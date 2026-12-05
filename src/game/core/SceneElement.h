@@ -59,10 +59,10 @@ public:
     // 0x5D8C90 (слот 16) - тайминги кадра и счётчики граней шрифтом меню под debug-флагами 0x30000000
     int DrawProfilerStats(ScreenElement* target, int y) override;
 
-    // 0x5DA000 (слот 12) - тело кадра оверлея или меню, упрощённый ProcessRender без задач и первокадровой
+    // 0x5DA000 (слот 12) - тело кадра оверлея или меню, упрощённый Render без задач и первокадровой
     // настройки: Clear + BeginScene -> BeginRenderPass -> RenderBackground/Room/Foreground -> EndRenderPass -> EndScene
     // -> тайминги. GameBase/TheGame переопределяют слот 12 своим телом кадра игры
-    void ProcessRender() override;
+    void Render() override;
     bool IsSceneView() const override { return true; }
 
     // 0x5D9210 - первый загруженный модуль с таким именем (mModuleName) либо nullptr

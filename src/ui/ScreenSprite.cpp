@@ -83,7 +83,7 @@ void ScreenSprite::InitGraphicsData(int width, int height, int depth, int flags)
 }
 
 // 0x5D8B10. Кадр экрана - RenderMenu дерева спрайтов в собственную поверхность
-void ScreenSprite::ProcessRender() {
+void ScreenSprite::Render() {
     if (mParent) {
         const HudSpace space = GetSideHudSpace();
         const DrawTransformScope transform(space.mScale, space.mOriginX, space.mOriginY, space.mClipTop);

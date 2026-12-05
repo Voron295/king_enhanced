@@ -185,6 +185,6 @@ void CompleteRaceFrameResize() {
         pause->ScreenElement::Preload();
         // Экраны этого кадра уже нарисованы без меню: без него кадр мелькнул бы при показе
         pause->SetupViewport();
-        pause->ProcessRender();
+        pause->Render();
     }
 }

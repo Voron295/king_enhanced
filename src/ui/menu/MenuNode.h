@@ -63,7 +63,7 @@ private:
     void DrawCenteredString(int stringId, int left, int y);
 };
 
-// Глобальные узлы сетевого меню; все шесть создаёт MainMenu::ProcessRender при
+// Глобальные узлы сетевого меню; все шесть создаёт MainMenu::Render при
 // первом кадре меню.
 extern MenuNode* gStartMenuNode;         // id 0, сообщения и ошибки
 extern MenuNode* gMenuNode1;             // id 1, ждать или отмена

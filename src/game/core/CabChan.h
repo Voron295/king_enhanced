@@ -124,7 +124,7 @@ public:
     // приборной панели
     void Init(TheGame* game);
 
-    void ProcessRender() override;
+    void Render() override;
     // Состояние кабины к кадру: прямоугольники, вне кабины - сброс тряски, урон,
     // кластер кабины. false - вид не из кабины, рисовать нечего
     bool UpdateCabState();
@@ -142,7 +142,7 @@ public:
     void UpdateWideScreen(float previousFactor);
 
     // 0x4DE2B0 - перезагрузить CPU-данные кластера кабины при смене класса кабины. Зовут InitCabSpaces
-    // и ProcessRender как ReinitCabCluster(veh->mCarClassSlot + 1)
+    // и Render как ReinitCabCluster(veh->mCarClassSlot + 1)
     void ReinitCabCluster(int32 cabClassSlot);
 
     // 0x4DDE90 - сброс call-cab узла: удалить BlockSpace узла и сам BlockAnmObj, включить элемент (SetActive).

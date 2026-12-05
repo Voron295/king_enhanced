@@ -10,7 +10,7 @@ public:
     GfxSurface* pGraphicsData {};
     enum : int32 {
         kScreenPresent = 0x1, // ClearDevice и SwapBuffers работают с поверхностью
-        kScreenVisible = 0x2, // ProcessRender в кадре и попадание мыши
+        kScreenVisible = 0x2, // Render в кадре и попадание мыши
         kScreenShown   = kScreenPresent | kScreenVisible,
         kScreenCursor  = 0x4, // поверх кадра рисуется курсор элемента
         // Список модулей SceneElement чужой: деструктор только забывает его
@@ -47,7 +47,9 @@ public:
     virtual void InitGraphicsData(int width, int height, int depth, int flags);
     // слот 11: подокно корневой поверхности по rect, затем слот 15
     virtual void InitGraphicsRect(Rect rect);
-    virtual void ProcessRender();
+    // Расчёт кадра экрана: кадр приложения зовёт его у всех видимых экранов до отрисовки
+    virtual void Update() {}
+    virtual void Render();
     virtual int ProcessEvents(void* controllerData);
     // слот 14: вход оконного события (ControllerData*); база отдаёт его в слот 13
     virtual int Draw(void* controllerData);

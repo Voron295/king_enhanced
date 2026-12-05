@@ -1123,7 +1123,7 @@ char* SceneElement::LoadModuleAndProcessLink(char* subFolder, const char* module
 }
 
 // 0x5DA000 (слот 12) - тело кадра одиночного оверлея или меню: фон, комната, передний план
-void SceneElement::ProcessRender() {
+void SceneElement::Render() {
     if (!mCurrentRoom) {
         return;
     }

@@ -91,6 +91,9 @@ public:
     bool mFrameStagesActive {};
     // Рисовать ли оверлей переднего плана в этом кадре: ответ UpdateForegroundStage
     bool mForegroundOverlay {};
+    // Расчёт этого кадра прошёл и ждёт отрисовки; исполнял ли он стадии движка
+    bool mFrameUpdated {};
+    bool mFrameStages {};
     uint32 mRenderFlags {};    // биты kRender*, публикуется в gRenderStateFlags
     int mSessionEndPending {}; // GameBase::Process при простое фоновой загрузки -> слот 35 OnSessionEnd
     // Гейт коллизии вида со сценой; TheGame::PreLoadGame сбрасывает в 0. При нуле слот 43 делает один проход
@@ -139,7 +142,8 @@ public:
 
     // 0x5E16C0 (слот 12) - тело одного кадра: сброс таймингов -> Clear/BeginScene -> первокадровая настройка ->
     // фазы задач и стадии движка -> EndScene -> запись таймингов -> конец сессии
-    void ProcessRender() override;
+    void Update() override;
+    void Render() override;
     // Удалить все задачи сессии и остановить стадии кадра
     void ClearTasks();
 

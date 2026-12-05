@@ -75,7 +75,7 @@ int CabChan::EndLevel() {
 
 // 0x4DF380 - кадр кабины (слот 12, vtable 0x64D5EC). Ненулевой Viewer::mCameraMode - вид не из кабины:
 // модель кабины прячется, накопители тряски и три фильтра гасятся. Иначе кабина рисуется под подменённым ambient'ом
-void CabChan::ProcessRender() {
+void CabChan::Render() {
     if (UpdateCabState()) {
         RenderCabView();
     }
@@ -154,7 +154,7 @@ void CabChan::RenderCabView() {
         mGlassElement->mFaceRuns[0] = mGlassRun;
     }
     gFrameRenderer.BeginView(FrameView::Cab);
-    SceneElement::ProcessRender();
+    SceneElement::Render();
     gFrameRenderer.EndView();
     if (mGlassElement) {
         mGlassElement->mFaceRuns[0] = moduleRun;

@@ -129,8 +129,8 @@ public:
     // 0x5DD3D0 - кадр на пустой очереди сообщений
     int OnIdle(int32 idleCount);
 
-    // 0x5E1FB0 - драйвер кадра. Порядок фаз строгий: clear -> ProcessGamepad -> цикл ProcessRender
-    // по экранным элементам -> Draw2D -> насос ввода -> курсор -> swap -> разбор кольца отложенного
+    // 0x5E1FB0 - драйвер кадра. Порядок фаз строгий: ProcessGamepad -> Update экранов -> clear ->
+    // Render экранов -> Draw2D -> насос ввода -> курсор -> swap -> разбор кольца отложенного
     // удаления -> ReinitGraphics
     void DrawFrame();
 
@@ -146,6 +146,7 @@ public:
     void DrawFrameOverlays();
     void PollDeviceInput();
     // Экранные элементы кадра; sceneViews - только трёхмерные виды, иначе остальные
+    void UpdateScreenElements();
     void RenderScreenElements(bool sceneViews);
     // Насос событий ввода: экраны, пауза, снимки
     void ProcessInputEvents();
@@ -205,7 +206,7 @@ void SetupSinTableAndOthers(TheGame* game);
 // кадра идут под ним
 extern int32 gConsoleEnabled;
 // 0x696B28 / 0x696930 - по кнопкам устройства (input::DeviceKeyCode): "кнопка
-// удерживается" и время её нажатия; Draw2D отпускает кнопку через 0.3 с
+// удерживается" и время её нажатия; Draw2D отпускает кнопку через 0.03 с
 extern int32 gPadButtonHeld[input::kDeviceKeyCount];
 extern float gPadButtonPressTime[input::kDeviceKeyCount];
 

@@ -132,7 +132,7 @@ int SetMenuActiveCallback(SpriteContainer*, Sprite* sprite) {
 }
 
 // 0x675D44 - "меню ещё не инициализировано": одноразовый инициализатор первого
-// кадра главного меню, сбрасывает его ProcessRender.
+// кадра главного меню, сбрасывает его Render.
 static int gMenuNeedsInit = 1;
 // 0x675D40 - показывать интро-ролик. Писателей нет, ветка else не исполняется.
 static int gShowIntroMovie = 1;
@@ -400,12 +400,12 @@ void ValidateLastDriverProfile() {
 // узлов сетевого меню и экран-проигрыватель, проигрывает интро-ролик Kotr.avi и
 // возвращает режим 800x600x8. Дальше - обычная отрисовка: фон главного меню +
 // база ScreenSprite.
-void MainMenu::ProcessRender() {
+void MainMenu::Render() {
     if (!gMenuNeedsInit) {
         if (!m_pCurrentActiveMenu) {
             DrawTexture2(pGraphicsData, 0, 0, back_main_txr);
         }
-        ScreenSprite::ProcessRender();
+        ScreenSprite::Render();
         return;
     }
 

@@ -5,7 +5,7 @@
 // 0x64EB58 - экранный элемент-проигрыватель роликов: интро главного меню
 // "\Kotr.avi", демо-ролик "\KotrDemo.avi" (кнопка 106), заставка новой игры
 // "\KotrNewgame.avi" (режим 6) и внутриигровой "\trirr.bne" (режим 2).
-// Синглтон gScreenMovie создаёт MainMenu::ProcessRender на первом кадре меню.
+// Синглтон gScreenMovie создаёт MainMenu::Render на первом кадре меню.
 class ScreenElementMovie : public ScreenElement {
 public:
     MoviePlayer mPlayer;
@@ -15,7 +15,7 @@ public:
 
     // 0x528C20 - кадр ролика, пока mFrameIndex < 7; на 7 - закрыть плеер,
     // вернуть видеорежим и уйти на экран по режиму ролика.
-    void ProcessRender() override;
+    void Render() override;
 
     // 0x528FA0 - любой WM_CHAR прерывает ролик, кроме Enter в демо (MoviePlayer::kModeDemo).
     int ProcessEvents(void* controllerData) override;
@@ -28,8 +28,8 @@ public:
     void Play(const char* path, int mode);
 };
 
-// Единственный экран-проигрыватель. Создаёт MainMenu::ProcessRender,
-// читают PlayMovie и ветка else того же ProcessRender.
+// Единственный экран-проигрыватель. Создаёт MainMenu::Render,
+// читают PlayMovie и ветка else того же Render.
 extern ScreenElementMovie* gScreenMovie;
 
 // 0x527970 - запустить ролик. Каталог роликов берётся из ini ([INSTALL] movie, по

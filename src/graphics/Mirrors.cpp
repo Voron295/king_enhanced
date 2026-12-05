@@ -36,7 +36,7 @@ int Mirrors::ProcessEvents(void* controllerData) {
     return 1;
 }
 
-void Mirrors::ProcessRender() {
+void Mirrors::Render() {
     // При взгляде прямо, качение кабины меняет знак отклонения frontX в функции PrepareView(),
     // из-за чего постоянно переключается отрисовка то правого, то левого зеркала, и возникает мерцание.
     // Поэтому при малых углах поворота салонной камеры не производим расчёт и отрисовку зеркал.
@@ -273,7 +273,7 @@ int32 Mirrors::RenderView(FrameView view, const MirrorFrame& frame) {
         // Шагает только главный вид кадра
         mRenderer->mGlobalRate = 0.0;
         mRenderer->SetPassKind(Renderer::PassKind::Mirror);
-        SceneElement::ProcessRender();
+        SceneElement::Render();
         if (rainNode && rainHidden) {
             rainNode->SetFlag(BlockFlag::Hidden);
         }

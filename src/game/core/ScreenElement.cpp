@@ -127,7 +127,7 @@ void ScreenElement::InitGraphicsRect(Rect rect) {
     SetupViewport();
 }
 
-void ScreenElement::ProcessRender() {
+void ScreenElement::Render() {
 }
 
 int ScreenElement::ProcessEvents(void* controllerData) {
