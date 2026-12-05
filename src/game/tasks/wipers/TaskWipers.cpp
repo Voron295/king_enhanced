@@ -47,6 +47,29 @@ TaskWipers::TaskWipers(TheGame* game)
 static int32 gTaskWipersFlags = 0;
 
 void TaskWipers::OnLate() {
+    // При записи реплея состояние уходит пакетом 0x3C0 и до, и после переключения.
+    auto sendWipersOn = [this]() {
+        InetMessage msg;
+        uint8 payload[2] = {};
+        payload[0]       = static_cast<uint8>(mWipersOn);
+        msg.AddDataBlock(kNetMsgWipers, payload, 2);
+        gTheGame->SendMsgToAllPlayers(&msg);
+    };
+    if (GetActionKeyState(kActionWiper)) {
+        if (gMenuControls->GetRecordPlayState() == kRecordOn) {
+            sendWipersOn();
+        }
+        mWipersOn ^= 1;
+        if (gMenuControls->GetRecordPlayState() == kRecordOn) {
+            sendWipersOn();
+        }
+    }
+    if (gMenuControls->GetRecordPlayState() > kRecordOn) {
+        mWipersOn = gReplayWipersOn;
+    }
+}
+
+void TaskWipers::OnPrepareFrame() {
     const bool inCab      = gViewerInstance->mCameraMode == Viewer::kCameraCab;
     const bool noSideView = gViewerInstance->mSideView == 0;
 
@@ -77,27 +100,6 @@ void TaskWipers::OnLate() {
         }
     }
 
-    // При записи реплея состояние уходит пакетом 0x3C0 и до, и после переключения.
-    auto sendWipersOn = [this]() {
-        InetMessage msg;
-        uint8 payload[2] = {};
-        payload[0]       = static_cast<uint8>(mWipersOn);
-        msg.AddDataBlock(kNetMsgWipers, payload, 2);
-        gTheGame->SendMsgToAllPlayers(&msg);
-    };
-    if (GetActionKeyState(kActionWiper)) {
-        if (gMenuControls->GetRecordPlayState() == kRecordOn) {
-            sendWipersOn();
-        }
-        mWipersOn ^= 1;
-        if (gMenuControls->GetRecordPlayState() == kRecordOn) {
-            sendWipersOn();
-        }
-    }
-    if (gMenuControls->GetRecordPlayState() > kRecordOn) {
-        mWipersOn = gReplayWipersOn;
-    }
-
     if (mSweepStarted) {
         if (mWipersOn) {
             mFlags &= ~kWipersSweep;
@@ -115,7 +117,7 @@ void TaskWipers::OnLate() {
         mVehicleSpeed = veh->GetTask()->mVelocity.Length();
     }
 
-    TaskWipersGlass::OnLate();
+    TaskWipersGlass::OnPrepareFrame();
 
     Matrix pose;
     if (Vehicle* const veh = gViewerInstance->mAttachedVehicle) {

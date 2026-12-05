@@ -1438,7 +1438,7 @@ int CarVBase::WheelSurfaceResponse(ColPoint* hit, int wheelIdx) {
                     if (mCabState.mIsPlayerDriven) {
                         doEmit = true;
                     } else {
-                        // Рядом с игроком бот на мине не подрывается
+                        // Чем ближе бот к игроку, тем реже он подрывается; ближе 15 - никогда
                         double thr = 15.0 / ((GetPlayerReferencePos() - mMatrix.pos).Length() + 0.1);
                         doEmit     = (double)KingRand() * 0.000030518509 > thr;
                     }

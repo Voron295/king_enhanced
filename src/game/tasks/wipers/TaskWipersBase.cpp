@@ -60,7 +60,9 @@ void DrawWiperDropPixel(GfxSurface* surface, int x, int y, Mask* mask) {
 // mWiperOrigin*/mWiperLen* по умолчанию 200/100/30/97, наследник перезаписывает
 // их на 64/234/61/190.
 TaskWipersBase::TaskWipersBase(TheGame* game, BlockBase* wiper, BlockSpace* wiperSpace, BlockBase* wiper1, BlockSpace* wiper1Space, BlockBase* wiper2, BlockSpace* wiper2Space)
-    : Task("wipers", TaskPhase::kLate) {
+    : Task("wipers", TaskPhase::kLate | TaskPhase::kPrepare) {
+    // Мазок дворника стирает капли, нарисованные в этом кадре: стекло идёт после капель
+    SetOrder(PrepareOrder::kLast);
     mWiper       = wiper;
     mWiperSpace  = wiperSpace;
     mWiper1      = wiper1;
@@ -91,7 +93,7 @@ void TaskWipersBase::DrawWiperStroke(double angle) {
     DrawLine(mDropSurface, x1, y1, x2, y2, SurfaceColor::Pixel(0));
 }
 
-void TaskWipersBase::OnLate() {
+void TaskWipersBase::OnPrepareFrame() {
     double prevAngle = mWiperAngle;
     int flags        = mFlags;
 

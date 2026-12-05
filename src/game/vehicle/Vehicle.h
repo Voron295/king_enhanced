@@ -60,7 +60,7 @@ public:
     int mNumWheelSlots {};           // 0x28B8 - полное число колёсных слотов; по нему крутятся все колёсные циклы
     int mNumWheels {};               // 0x28BC - число "настоящих" колёс; слоты [mNumWheels, mNumWheelSlots) - доборные
     VehicleWearWeights mWearWeights; // 0x28C0
-    int32 mVisibleInFrame {};        // 0x2954 - 1 = сфера блока прошла frustum в Render; OnPhysics по нему рисует тень и блики и гасит в 0
+    int32 mVisibleInFrame {};        // 0x2954 - 1 = сфера блока прошла frustum в Render; подготовка следующего кадра по нему строит тень и блики и гасит в 0
     double mDrawnTime {-1.0};        // время игры последней отрисовки машины в кадре; по нему дымят шины (TyreSmoke)
     float mSuspTravelMax[8] {};      // 0x2958 - ход подвески колеса; доборные слоты копируют значение последнего настоящего колеса
     // Колёсные точки: сырые копии techData.mAuxWheelRs[i] и они же, переведённые матрицей
@@ -499,8 +499,7 @@ public:
     virtual void SetVelocity(Vector3* v);
     // Слот 24, 0x5573B0 - SetIW задачи, контекст nullptr
     virtual void SetAngularVelocity(Vector3* w);
-    // Слот 25, 0x5573D0 - cleanup при отцеплении от камеры: при непустом mCargo.mIsCabView -
-    // DrawShadowAndLightFlares, затем поле обнуляется безусловно.
+    // Слот 25, 0x5573D0
     virtual void LeaveCabView();
     // Слот 26, 0x5573E0 - mCargo.mIsCabView = 1.
     virtual void EnterCabView();
@@ -656,7 +655,12 @@ public:
     void EmitParticles();
     // 0x5528D0 - тень по точкам контакта и, ночью либо в дождь, отложенные эффекты четырёх фар:
     // блик на мокрой дороге, ореол, пылинки.
-    void DrawShadowAndLightFlares();
+    void BuildShadowAndLightFlares();
+    // Подготовка кадра: тени и блики машин, которые прошлая отрисовка видела в главном виде
+    // или в зеркалах
+    static void BuildVisibleShadowsAndFlares();
+    // Вторая машина автопоезда: полуприцеп у тягача, тягач у полуприцепа
+    virtual Vehicle* GetCoupledVehicle() { return nullptr; }
     // Лучи фар, стоп-сигналы и задний ход всех машин - источники главного вида
     // отложенного освещения; зовётся в начале G-фазы
     static void SubmitDeferredLights();

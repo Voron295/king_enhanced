@@ -63,6 +63,9 @@ TaskSnow::~TaskSnow() {
 
 // 0x4BEB70. Гейта "выключено" у снега нет: задача работает всегда
 void TaskSnow::OnPrepareFrame() {
+    if (!gViewerInstance->mAttachedVehicle) {
+        return;
+    }
     MovingBox* veh = gViewerInstance->mAttachedVehicle->GetTask();
 
     Matrix m    = Matrix::RotationZ((float)mTheGame->mYawCurrent);

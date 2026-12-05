@@ -489,7 +489,7 @@ int Vehicle::Render(int renderFlags, Renderer* renderer) {
 }
 
 // 0x5528D0
-void Vehicle::DrawShadowAndLightFlares() {
+void Vehicle::BuildShadowAndLightFlares() {
     if (mCargo.mIsCabView != 0) {
         return;
     }
@@ -724,6 +724,22 @@ void Vehicle::DrawShadowAndLightFlares() {
             if (!(camDistF >= kNoiseMaxDist)) {
                 LightNoiseEffect::Queue(this, &curPos, &dir, j + 10 * lamp, lightKind[j]);
             }
+        }
+    }
+}
+
+void Vehicle::BuildVisibleShadowsAndFlares() {
+    for (ListItem* link = gVehicleListHead; link; link = link->mNext) {
+        Vehicle* const veh = VehicleFromLink(link);
+        if (veh->mVisibleInFrame == 0) {
+            continue;
+        }
+        veh->mVisibleInFrame = 0;
+        veh->BuildShadowAndLightFlares();
+        // Автопоезд строится целиком: сферу одного из двоих вид может отсечь
+        Vehicle* const coupled = veh->GetCoupledVehicle();
+        if (coupled && coupled->mVisibleInFrame == 0) {
+            coupled->BuildShadowAndLightFlares();
         }
     }
 }

@@ -94,6 +94,7 @@ public:
     void SetAngularVelocity(Vector3* w) override; // 0x55E4E0
     // База, затем тот же слот прицепа.
     void LeaveCabView() override; // 0x55E510
+    Vehicle* GetCoupledVehicle() override;
     void EnterCabView() override; // 0x55E530
     // 0x55E550 - база, слот прицепа и сброс флага в Car_V прицепа. Наличие
     // Car_V у прицепа не проверяется.

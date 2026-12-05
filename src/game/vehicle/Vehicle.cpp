@@ -1422,11 +1422,8 @@ void Vehicle::SetVelocity(Vector3* v) {
 void Vehicle::SetAngularVelocity(Vector3* w) {
     GetTask()->SetIW(w, nullptr);
 }
-// 0x5573D0 - признак обнуляется и когда вызова не было
+// 0x5573D0
 void Vehicle::LeaveCabView() {
-    if (mCargo.mIsCabView != 0) {
-        DrawShadowAndLightFlares();
-    }
     mCargo.mIsCabView = 0;
 }
 // 0x5573E0
@@ -1735,10 +1732,6 @@ void Vehicle::OnPhysics() {
             mSnapVelocity            = task->mVelocity;
             mSnapAngularVelocity     = task->mAngularVelocity;
         }
-    }
-    if (mVisibleInFrame != 0) {
-        DrawShadowAndLightFlares();
-        mVisibleInFrame = 0;
     }
     RecordFrameHistory();
 }

@@ -48,7 +48,7 @@
 | `game/vehicle/VehicleNodes.cpp` | InitVehicleNodes | имя "%sHLRSpaceL" собирается и сразу затирается следующим sprintf в тот же буфер | скопированный блок: вероятно, задумывалось другое имя (зеркальные отражения света) |
 | `game/vehicle/VehicleNodes.cpp` | ShutdownGameSessionVehicles | gCabChan разыменовывается без проверки | падение, если кабина не создана |
 | `game/vehicle/VehicleRender.cpp` | SetHeadlightLamps | При lamp == nullptr и непустой lamp1 запись идёт по нулевому указателю | Краш |
-| `game/vehicle/VehicleRender.cpp` | Vehicle::DrawShadowAndLightFlares | Контакт опоры i пишется в слот i, а передаётся только число опор | При дырявой маске в счёт попадают пустые слоты |
+| `game/vehicle/VehicleRender.cpp` | Vehicle::BuildShadowAndLightFlares | Контакт опоры i пишется в слот i, а передаётся только число опор | При дырявой маске в счёт попадают пустые слоты |
 | `game/vehicle/VehicleRender.cpp` | Vehicle::Render | У полуприцепа без Car_V иконка не сбрасывается | Остаётся прежняя иконка |
 | `game/vehicle/VehicleRender.cpp` | Vehicle::UpdateLampKeys | Левый стоп-сигнал выставляется дважды (по зонам 7 и 6), правый по зоне 6 | Первый вызов теряется, левый стоп зависит от износа правой зоны |
 | `game/vehicle/VehicleSpawn.cpp` | SpawnSemiTrailerRecord | Полуприцеп возвращает 0 даже при успешном создании (тягач - 1) | Реестр считает запись необработанной |
@@ -455,7 +455,7 @@
 
 | Файл | Функция | Что не так | Последствие |
 |---|---|---|---|
-| `game/tasks/TaskDrop.cpp` | TaskDrop::OnPrepareFrame | При смерти капли `--mCounterPtr` уменьшает указатель, а не значение `*mCounterPtr` | owner.mActiveDropCount только растёт; условие `kWipersDeactivate && mActiveDropCount == 0` в TaskWipersBase после первой капли не выполняется |
+| `game/tasks/TaskDrop.cpp` | TaskDrop::OnPrepareFrame | При смерти капли `--mCounterPtr` уменьшает указатель, а не значение `*mCounterPtr` | owner.mActiveDropCount только растёт; условие `kWipersDeactivate && mActiveDropCount == 0` в TaskWipersBase после первой капли не выполняется; исправлять вместе с переносом проверки снятия дворников из расчёта: иначе подготовка кадра начнёт менять то, что читает расчёт |
 | `game/tasks/TaskMess.cpp` | TaskMess::ShowMessage | Текст сообщения пишется через глобал gTaskMess, а состояние и время - через this; gTaskMess не проверяется на ноль | На экземпляре, отличном от gTaskMess, текст уходит не в тот объект; при gTaskMess == nullptr - разыменование нуля |
 | `game/tasks/TaskMessDraw.cpp` | TaskMess::DrawHudLine | Баннер с kind > kBannerMafiaDebtPaid: строка текста не рисуется | Неизвестный вид баннера показывается без текста |
 | `game/tasks/TaskPagerDraw.cpp` | PickNavGlyph | `target.z = pose.pos.z - pose.pos.z` (дважды): z цели вычитается из самого себя | Вектор до путевой точки всегда плоский по Z; стрелка не учитывает перепад высот |

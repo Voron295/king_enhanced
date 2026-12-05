@@ -78,6 +78,9 @@ void TaskRain::OnPrepareFrame() {
         return;
     }
 
+    if (!gViewerInstance->mAttachedVehicle) {
+        return;
+    }
     MovingBox* veh = gViewerInstance->mAttachedVehicle->GetTask();
 
     Matrix m    = Matrix::RotationZ((float)mTheGame->mYawCurrent);

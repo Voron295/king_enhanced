@@ -43,6 +43,7 @@ public:
 
     // 0x55EDC0 - перед общим тиком машины взводит два поля Car_V, затем Vehicle::OnPhysics.
     void OnPhysics() override;
+    Vehicle* GetCoupledVehicle() override;
     // Те же тела, что у тягача: чистые форвардеры в базовые.
     void SetV(const Vector3* v, const char* context) override;
     void SetIW(const Vector3* w, const char* context) override;

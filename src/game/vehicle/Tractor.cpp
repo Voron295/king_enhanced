@@ -881,6 +881,10 @@ void Tractor::SetAngularVelocity(Vector3* w) {
     Vehicle::SetAngularVelocity(w);
 }
 // 0x55E510 / 0x55E530 - слоты 25/26: своё тело, затем тот же слот полуприцепа
+Vehicle* Tractor::GetCoupledVehicle() {
+    return mTrailer;
+}
+
 void Tractor::LeaveCabView() {
     Vehicle::LeaveCabView();
     if (mTrailer) {
@@ -1191,18 +1195,6 @@ void Tractor::RunTractorTick() {
             Move(tractorFlags, stepValue);
             UpdateLightsAndState();
             trailer->UpdateLightsAndState();
-        }
-    }
-
-    // --- хвост: тени и блики ---
-    if (mVisibleInFrame != 0) {
-        DrawShadowAndLightFlares();
-        mVisibleInFrame = 0;
-        // После расцепки mTrailer уже обнулён: перечитывание поля и проверка на ноль обязательны, кэшированный указатель
-        // нарисовал бы тени у отцепленного полуприцепа
-        Trailer* const again = mTrailer;
-        if (again != nullptr) {
-            again->DrawShadowAndLightFlares();
         }
     }
 }

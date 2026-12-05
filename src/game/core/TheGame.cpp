@@ -1012,6 +1012,7 @@ void TheGame::PrepareScene() {
         gMarineNode->StepFrame(mGlobalRate);
     }
     TreeRender::PrepareFrame(static_cast<float>(mGlobalRate));
+    Vehicle::BuildVisibleShadowsAndFlares();
 }
 
 // Логика слота 26 (0x4E0BD0)

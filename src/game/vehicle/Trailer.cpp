@@ -171,6 +171,10 @@ void Trailer::ApplyHitDamage(Vector3* /*a1*/, Vector3* a2) {
 
 // 0x55EDC0 - два стора в Car_V и базовое тело Vehicle::OnPhysics. Квалификация
 // обязательна: без неё вызов ушёл бы обратно сюда - бесконечная рекурсия.
+Vehicle* Trailer::GetCoupledVehicle() {
+    return mTractor;
+}
+
 void Trailer::OnPhysics() {
     mCarData->mCabState.mBrakeKey   = 1;
     mCarData->mCabState.mBrakeInput = 1.0f;

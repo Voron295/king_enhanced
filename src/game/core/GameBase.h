@@ -158,8 +158,8 @@ public:
     virtual void UpdateBackgroundStage();
     virtual bool UpdateForegroundStage();
     virtual void DrawForegroundOverlay();
-    // Подготовка кадра перед отрисовкой: всё, что шагает раз за кадр. Кабина и зеркала
-    // рисуют её результат без своего шага
+    // Шаг сцены раз за кадр: всё, что читают все виды. Кабина и зеркала рисуют её
+    // результат без своего шага
     virtual void PrepareScene();
 
     // 0x5DF340 - разложить позу на mViewPos и углы; текущие углы вида подтягиваются к углам позы, оставаясь
