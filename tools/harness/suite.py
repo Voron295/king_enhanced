@@ -68,6 +68,8 @@ def run_job(args, job):
         cmd += ['--lighting', args.lighting]
     if args.dev:
         cmd += ['--dev', args.dev]
+    for item in args.env or []:
+        cmd += ['--env', item]
     proc = subprocess.run(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     text = proc.stdout.decode('utf-8', errors='replace')
     ok = proc.returncode == 0
@@ -96,6 +98,7 @@ def main():
     p.add_argument('--heap-fill', help='передаётся в run.py')
     p.add_argument('--lighting', default='forward', choices=('forward', 'deferred'), help='передаётся в run.py; имена прогонов от него не зависят')
     p.add_argument('--dev', help='передаётся в run.py')
+    p.add_argument('--env', action='append', metavar='NAME=VALUE', help='передаётся в run.py')
     p.add_argument('--timeout', default=600, type=int, help='секунд на прогон (одновременные прогоны идут медленнее одиночных)')
     p.add_argument('--runs-dir', default=run.DEFAULT_RUNS)
     p.add_argument('--exe', default=run.DEFAULT_EXE)

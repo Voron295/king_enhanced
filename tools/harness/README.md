@@ -151,7 +151,9 @@ python tools/harness/run.py --name ui_menus --script tools/harness/scenarios/men
 `truck.ini`), необязательные `KING_HARNESS_CONFIG` (каталог настроек вместо `config`; без неё -
 `<KING_HARNESS_OUT>/config`), `KING_HARNESS_REPLAY`, `KING_HARNESS_MAGENTA`,
 `KING_HARNESS_SAVEFRAMES`, `KING_HARNESS_STEP` (шаг кадра в мс, 33),
-`KING_HARNESS_HEAPFILL`, `KING_HARNESS_HEAPFILL_RANGE`.
+`KING_HARNESS_HEAPFILL`, `KING_HARNESS_HEAPFILL_RANGE`, `KING_HARNESS_INPUT_DELAY` (события
+сценария уходят в очередь на кадр позже). Переменные, для которых у `run.py` нет своего ключа,
+передаёт `--env ИМЯ=ЗНАЧЕНИЕ`; `suite.py` пробрасывает его дальше.
 
 ## Что сравнивать
 

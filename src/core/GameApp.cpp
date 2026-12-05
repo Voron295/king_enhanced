@@ -423,10 +423,9 @@ static void DrawPauseOverlay() {
     gPauseWasPaused   = gGameApp.mGamePause;
 }
 
-// 0x4E0E70 - слот +0xB0 игровой vtable: HUD, отладочный и паузный оверлеи, опрос устройства ввода
+// 0x4E0E70 - слот +0xB0 игровой vtable: HUD, отладочный и паузный оверлеи
 void GameApp::Draw2D() {
     DrawFrameOverlays();
-    PollDeviceInput();
     DrawTheHud();
 }
 
@@ -447,11 +446,18 @@ void GameApp::DrawFrameOverlays() {
     }
 }
 
+// Отметки времени ввода читаются по дорожке часов рендера: число событий в кадре не
+// должно сдвигать время расчёта
+static double InputTimeMs() {
+    const ClockTrackScope clock(platform::ClockTrack::Render);
+    return GameTimeMs();
+}
+
 void GameApp::PollDeviceInput() {
     ReleaseUnboundKeys(gKeyEntries); // 0x4E0F16
 
     // Отметка времени в десятых долях секунды
-    const float now = static_cast<float>(GameTimeMs() * 0.01);
+    const float now = static_cast<float>(InputTimeMs() * 0.01);
 
     gTouchControls.Update();
     if (gInputDevicesReady) {
@@ -465,8 +471,7 @@ void GameApp::PollDeviceInput() {
 
 // 0x5E1FB0 - драйвер кадра, слот +0xA4 vtable семейства GameApp
 void GameApp::DrawFrame() {
-    gTestInfoCount          = 0;
-    const double frameStart = GameTimeMs();
+    gTestInfoCount = 0;
 
     // Сброс mmap-дампа и метка начала кадра; mPos обнуляется до проверки буфера
     if (gConsoleEnabled) {
@@ -477,6 +482,15 @@ void GameApp::DrawFrame() {
         }
         dump.WriteString("\n\nBEGIN FRAME\n");
     }
+
+    // Ввод кадра. Опрос идёт до раздачи событий: он гасит клавиши одного нажатия, и
+    // обратный порядок стёр бы нажатие раньше, чем его увидит расчёт
+    PollDeviceInput();
+    if (mInputScreen) {
+        ProcessInputEvents();
+    }
+    // Время кадра для профайлера не включает ввод: его обработчик может загрузить уровень
+    const double renderStart = GameTimeMs();
 
     if (mGamePause == 0) {
         // Обычный кадр: расчёт всех экранов, затем отрисовка
@@ -489,7 +503,7 @@ void GameApp::DrawFrame() {
         gFrameRenderer.BeginGameFrame();
         mRootScreen->SetupViewport();
         mRootScreen->ClearDevice(mClearMode);
-        gClearTime = static_cast<float>(GameTimeMs() - frameStart);
+        gClearTime = static_cast<float>(GameTimeMs() - renderStart);
 
         if (gConsoleEnabled) {
             gStateDumpFile.WriteString("BEGIN EXECUTE\n");
@@ -519,14 +533,9 @@ void GameApp::DrawFrame() {
         mRootScreen->SetupViewport();
         Draw2D();
     }
-    // Меню, открытые клавишами ниже, снимают фон с уже готового кадра
     gGraphicsDevice.MarkFrameComplete();
     CompleteRaceFrameResize();
 
-    // Насос ввода и курсор; без игрового экрана пропускается всё, включая курсор
-    if (mInputScreen) {
-        ProcessInputEvents();
-    }
     DrawHudAfterInput();
     WriteRequestedPhoto();
     if (mInputScreen) {
@@ -616,10 +625,10 @@ void GameApp::ProcessInputEvents() {
             case platform::kEvRButtonDown:
             case platform::kEvRButtonUp:
                 ringEmpty      = 0;
-                mLastInputTime = GameTimeMs();
+                mLastInputTime = InputTimeMs();
                 [[fallthrough]];
             case platform::kEvMouseMove: {
-                mLastInputTime         = GameTimeMs();
+                mLastInputTime         = InputTimeMs();
                 const int32 stateFlags = mStateFlags; // снимок до вызовов
                 if (stateFlags & kAppMouseSmoothing) {
                     // Сглаживание: среднее прежней и новой координаты с усечением к нулю
@@ -654,18 +663,18 @@ void GameApp::ProcessInputEvents() {
             default: { // клавиатура и kEvLButtonDblClk
                 mInputScreen->pGraphicsData->ClientToParent(&ev.x, &ev.y);
                 if (!(mStateFlags & (kAppNoPresent | kAppGameKeysLocked)) && ev.id == platform::kEvKeyDown) {
-                    mLastInputTime  = GameTimeMs();
+                    mLastInputTime  = InputTimeMs();
                     const int16 key = ev.keyPressed;
                     if (key == platform::kKeyPause && gNetSession.mIsOn) {
                         // В сетевой игре паузы нет
                     } else if (key == platform::kKeyPause) {
                         mGamePause ^= 1;
                         if (mGamePause != 0) {
-                            JoySendFFBCommandId(0);          // глушим FFB
-                            mPauseDurationMs = GameTimeMs(); // отметка начала
+                            JoySendFFBCommandId(0);           // глушим FFB
+                            mPauseDurationMs = InputTimeMs(); // отметка начала
                         } else {
-                            JoySendFFBCommandId(1);          // возвращаем FFB
-                            mPauseDurationMs = GameTimeMs() - mPauseDurationMs;
+                            JoySendFFBCommandId(1);           // возвращаем FFB
+                            mPauseDurationMs = InputTimeMs() - mPauseDurationMs;
                         }
                     } else if (mGamePause != 0) {
                         ProcessCheatcode(key);
@@ -864,28 +873,58 @@ static void CheckCheatCodeChar(char key) {
     gCheatInputLength = 0;
 }
 
-// 0x5695E0 - кадр (слот +0xA4), затем отложенные запросы игры: ролик "\trirr.bne", сброс
-// интерфейсов по флагу mExitToMenuPending, конец сессии - в режиме записи/воспроизведения
-// новый файл реплея, в сетевой игре слот 35
+// 0x5695E0 - кадр (слот +0xA4), затем отложенные запросы игры
 void GameApp::ProcessFrame() {
     DrawFrame();
     DebugUiRunRequests();
+    ProcessFrameRequests();
+}
+
+// Запросы, которые расчёт и ввод ставят посреди кадра, исполняются между кадрами: ролик
+// "\trirr.bne", выход в меню, конец сессии
+void GameApp::ProcessFrameRequests() {
     if (gPendingMovieRequest) {
         PlayMovie("\\trirr.bne", MoviePlayer::kModeGameOver);
         gPendingMovieRequest = 0;
     }
+    const bool gameRan          = gTheGame->mUpdatedThisFrame;
+    gTheGame->mUpdatedThisFrame = false;
     if (gTheGame->mExitToMenuPending) {
         gTheGame->mExitToMenuPending = 0;
+        if (mSoundEnabled) {
+            ReapStaleVoices();
+        }
         ResetGameInterfacesAndVars();
+        // Уровень снят: запрос конца сессии этого же кадра исполнять не на чем
+        gTheGame->mSessionEndPending   = 0;
+        gTheGame->mReplayReopenPending = false;
+        return;
     }
-    if (gMenuControls->GetRecordPlayState() && gTheGame->mSessionEndPending) {
-        gTheGame->ClearTasks();
-        gViewerInstance = nullptr;
-        OpenRecordReplayFile();
+    if (!gTheGame->mSessionEndPending) {
+        return;
     }
-    if (gMenuControls->GetMultiplayerMode() && gTheGame->mSessionEndPending) {
+    // Рестарт при записи и воспроизведении: задачи старой сессии снимаются, файл реплея
+    // открывается заново
+    if (gTheGame->mReplayReopenPending) {
+        gTheGame->mReplayReopenPending = false;
+        if (gMenuControls->GetRecordPlayState()) {
+            // Без задач подгрузку некому закончить, а конец сессии ждёт её простоя
+            if (gTheGame->mBackgroundLoader) {
+                gTheGame->mBackgroundLoader->CompletePending();
+            }
+            gTheGame->ClearTasks();
+            gViewerInstance = nullptr;
+            OpenRecordReplayFile();
+        }
+    }
+    if (gMenuControls->GetMultiplayerMode()) {
         gTheGame->OnSessionEnd();
         gTheGame->mSessionEndPending = 0;
+        return;
+    }
+    // Сессия пересоздаётся только в кадре, где игра считалась: не под меню, не на паузе
+    if (gameRan) {
+        gTheGame->EndSessionIfIdle();
     }
 }
 

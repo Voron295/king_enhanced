@@ -94,14 +94,17 @@ public:
     // Расчёт этого кадра прошёл и ждёт отрисовки; исполнял ли он стадии движка
     bool mFrameUpdated {};
     bool mFrameStages {};
+    // Игра считалась в этом кадре; гасит кадр приложения после своих запросов
+    bool mUpdatedThisFrame {};
+    bool mReplayReopenPending {};
     uint32 mRenderFlags {};    // биты kRender*, публикуется в gRenderStateFlags
-    int mSessionEndPending {}; // GameBase::Process при простое фоновой загрузки -> слот 35 OnSessionEnd
+    int mSessionEndPending {}; // запрос конца сессии; исполняет GameApp::ProcessFrameRequests -> слот 35 OnSessionEnd
     // Гейт коллизии вида со сценой; TheGame::PreLoadGame сбрасывает в 0. При нуле слот 43 делает один проход
     // запроса с colFlags = 0 и не отталкивает камеру
     int mIsViewCollisionEnabled {1};
     int mDebugTime {}; // ENV/debugtime
     // Выход из игры запрошен: ставят PauseMenuCommand (код 4) и сообщение реплея 0x3B8, обрабатывает
-    // GameApp::ProcessFrame
+    // GameApp::ProcessFrameRequests
     int mExitToMenuPending {};
     int mIsViewUpdateTaskEnabled {1}; // стадия UpdateView в кадре
     double mXPyramid {0.8};           // RENDER/xpyramid
@@ -140,10 +143,18 @@ public:
     // в слот 13
     int Draw(void* controllerData) override;
 
-    // 0x5E16C0 (слот 12) - тело одного кадра: сброс таймингов -> Clear/BeginScene -> первокадровая настройка ->
-    // фазы задач и стадии движка -> EndScene -> запись таймингов -> конец сессии
+    // Update - расчёт и подготовка кадра. Render (0x5E16C0, слот 12) - сброс таймингов ->
+    // Clear/BeginScene -> первокадровая настройка -> отрисовка -> конец кадра -> запись таймингов
     void Update() override;
     void Render() override;
+    // Исполнить запрошенный конец сессии, если фоновая подгрузка модуля простаивает
+    void EndSessionIfIdle();
+    // Рестарт сессии по команде игрока. При записи и воспроизведении файл реплея перед
+    // подъёмом сессии открывается заново; конец сессии, который ставит расчёт, файл не трогает
+    void RequestSessionRestart() {
+        mSessionEndPending   = 1;
+        mReplayReopenPending = true;
+    }
     // Удалить все задачи сессии и остановить стадии кадра
     void ClearTasks();
 

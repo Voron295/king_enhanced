@@ -1372,7 +1372,7 @@ void TheGame::OnSessionEnd() {
 
     mIsViewCollisionEnabled = 0;
     gGameApp.SetMousePos(gGameApp.mWidth / 2, gGameApp.mHeight / 2);
-    // Сброс состояния ввода; вторую его половину (ReleaseUnboundKeys) GameApp::Draw2D зовёт отдельно
+    // Сброс состояния ввода; вторую его половину (ReleaseUnboundKeys) GameApp::PollDeviceInput зовёт отдельно
     ResetInGameKeyStates();
 
     memset(gPadButtonHeld, 0, sizeof(gPadButtonHeld));

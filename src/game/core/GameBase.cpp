@@ -231,7 +231,6 @@ void GameBase::Update() {
     if (mFrameUpdated) {
         mTaskManager.EndTick();
     }
-    mExitToMenuPending = 0;
 
     // Отложенная установка времени кадра
     if (mPendingTimeSet) {
@@ -242,7 +241,8 @@ void GameBase::Update() {
     mFrameStages = mFrameStagesActive;
     UpdateFrame(mFrameStages);
     PrepareFrame(mFrameStages);
-    mFrameUpdated = true;
+    mFrameUpdated     = true;
+    mUpdatedThisFrame = true;
 }
 
 // 0x5E16C0 (слот 12) - отрисовка кадра и его конец
@@ -279,19 +279,14 @@ void GameBase::Render() {
     mSceneTime  = gSceneTimeAcc * 0.001;
     mFacesTime  = gFacesTimeAcc * 0.001;
     mRasterTime = gRasterTimeAcc * 0.001;
+}
 
-    // Хвост: конец сессии / обработчик win-app
-    if (mExitToMenuPending) {
-        if (gGameApp.mSoundEnabled) {
-            gGameApp.ReapStaleVoices();
-        }
-    } else if (mSessionEndPending) {
-        // конец сессии при простое фоновой загрузки
-        if (!mBackgroundLoader || !mBackgroundLoader->mPendingModuleName) {
-            OnSessionEnd();
-            mSessionEndPending = 0;
-        }
+void GameBase::EndSessionIfIdle() {
+    if (mBackgroundLoader && mBackgroundLoader->mPendingModuleName) {
+        return;
     }
+    OnSessionEnd();
+    mSessionEndPending = 0;
 }
 
 // 0x5DBA00 (слот 10)
@@ -772,7 +767,8 @@ void GameBase::OnSessionEnd() {
     // Хвост - перезапуск сессии виртуальными слотами
     PreLoadGame();       // слот 31
     InitInternalTasks(); // слот 30
-    mSessionEndPending = 0;
+    mSessionEndPending   = 0;
+    mReplayReopenPending = false;
 }
 
 // 0x5E00C0 (слот 36) - зовётся напрямую из деструктора L1. Слоты 17 и 51 зовутся виртуально:
@@ -1003,7 +999,7 @@ int GameBase::PushViewOutOfWall(Matrix* viewMatrix, Matrix* roomMatrix, ColPoint
 // 27 (Esc) - вернуть управление меню; прочие коды игнорируются (возврат 0). У TheGame слот 40 свой
 int GameBase::PauseMenuCommand(int a) {
     if (a == 3) {
-        mSessionEndPending = 1;
+        RequestSessionRestart();
     } else if (a == 4) {
         mExitToMenuPending = 1;
     } else if (a != 27) {

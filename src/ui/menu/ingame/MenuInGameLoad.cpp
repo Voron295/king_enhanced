@@ -138,7 +138,7 @@ void MenuInGameLoad::SpriteClicked(int spriteId) {
         gInGameLeftMenu->ScreenElement::Preload();
     } else if (spriteId == kBtnLoad) { // запросить загрузку выбранной сохранёнки
         // Имя уходит в глобал, загрузку делает обработчик конца сессии
-        // (mSessionEndPending). При пустом списке strcpy получает nullptr.
+        // (RequestSessionRestart). При пустом списке strcpy получает nullptr.
         strcpy(gSaveGameToLoad, mSaveGameList->GetActiveRowText());
         SetActive();
         PutMouseAt320x240();
@@ -149,7 +149,7 @@ void MenuInGameLoad::SpriteClicked(int spriteId) {
         gPauseScreenshot = nullptr;
         gTheGame->bFlags |= ScreenElement::kScreenShown;
         ResetPagerFlag();
-        gTheGame->mSessionEndPending = 1;
+        gTheGame->RequestSessionRestart();
         gTheGame->Preload();
     }
 }
@@ -171,6 +171,7 @@ void QuickLoadGame() {
     }
     snprintf(gSaveGameToLoad, sizeof(gSaveGameToLoad), "%s", GetLocaleString(kStrQuickSaveName));
     gTheGame->ResetRecordAndReplay();
+    // Быструю загрузку зовёт расчёт: файл реплея не открывается заново
     gTheGame->mSessionEndPending = 1;
     if (gMenuControls->GetEnableMusic()) {
         MidiPlayerDestroy();

@@ -129,8 +129,8 @@ public:
     // 0x5DD3D0 - кадр на пустой очереди сообщений
     int OnIdle(int32 idleCount);
 
-    // 0x5E1FB0 - драйвер кадра. Порядок фаз строгий: ProcessGamepad -> Update экранов -> clear ->
-    // Render экранов -> Draw2D -> насос ввода -> курсор -> swap -> разбор кольца отложенного
+    // 0x5E1FB0 - драйвер кадра. Порядок фаз строгий: опрос устройств -> насос ввода ->
+    // ProcessGamepad -> Update экранов -> clear -> Render экранов -> Draw2D -> курсор -> swap -> разбор кольца отложенного
     // удаления -> ReinitGraphics
     void DrawFrame();
 
@@ -138,12 +138,11 @@ public:
     // тягача, отдать кадр разбору ввода игрока
     void ProcessGamepad();
 
-    // 0x4E0E70 - базовый 2D-слой: отладочный оверлей, пауза, заливка первых двух тиков сессии,
-    // опрос устройства ввода (кнопки/POV -> gKeyEntries, оси -> gAxisEntries) и HUD
+    // 0x4E0E70 - базовый 2D-слой: отладочный оверлей, пауза, заливка первых двух тиков сессии и HUD
     void Draw2D();
-    // Части Draw2D в их порядке: отладочный слой, пауза и заливка первых тиков;
-    // опрос устройства ввода; затем HUD
+    // Отладочный слой, пауза и заливка первых тиков
     void DrawFrameOverlays();
+    // Опрос устройства ввода: кнопки/POV -> gKeyEntries, оси -> gAxisEntries
     void PollDeviceInput();
     // Экранные элементы кадра; sceneViews - только трёхмерные виды, иначе остальные
     void UpdateScreenElements();
@@ -166,6 +165,7 @@ public:
 
     // 0x5695E0 - кадр и отложенные запросы игры (ролик, сброс интерфейсов, конец сессии)
     void ProcessFrame();
+    void ProcessFrameRequests();
     // 0x4E1ED0 - запрос выхода
     void OnAltF4();
     // 0x4E1FA0 - символ чит-кода, набранный в паузе
@@ -206,7 +206,7 @@ void SetupSinTableAndOthers(TheGame* game);
 // кадра идут под ним
 extern int32 gConsoleEnabled;
 // 0x696B28 / 0x696930 - по кнопкам устройства (input::DeviceKeyCode): "кнопка
-// удерживается" и время её нажатия; Draw2D отпускает кнопку через 0.03 с
+// удерживается" и время её нажатия; опрос отпускает кнопку через 0.03 с
 extern int32 gPadButtonHeld[input::kDeviceKeyCount];
 extern float gPadButtonPressTime[input::kDeviceKeyCount];
 

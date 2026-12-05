@@ -42,6 +42,25 @@ constexpr int16 kDefaultFixedStepMs = 33;
 constexpr SDL_MouseID kHarnessMouse       = 0x52484D53u;
 constexpr SDL_KeyboardID kHarnessKeyboard = 0x52484B42u;
 
+// KING_HARNESS_INPUT_DELAY: события харнесса уходят в очередь при следующем показе кадра
+bool gDelayInput = false;
+std::vector<SDL_Event> gDelayedEvents;
+
+void PostEvent(SDL_Event& event) {
+    if (gDelayInput) {
+        gDelayedEvents.push_back(event);
+    } else {
+        SDL_PushEvent(&event);
+    }
+}
+
+void FlushDelayedEvents() {
+    for (SDL_Event& event : gDelayedEvents) {
+        SDL_PushEvent(&event);
+    }
+    gDelayedEvents.clear();
+}
+
 void PushKey(const char* name, bool down) {
     SDL_Event event {};
     event.type         = down ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;
@@ -50,7 +69,7 @@ void PushKey(const char* name, bool down) {
     event.key.down     = down;
     event.key.windowID = 0;
     event.key.which    = kHarnessKeyboard;
-    SDL_PushEvent(&event);
+    PostEvent(event);
 }
 
 void PushMouse(Uint32 type, float x, float y) {
@@ -72,7 +91,7 @@ void PushMouse(Uint32 type, float x, float y) {
         event.button.x        = x;
         event.button.y        = y;
     }
-    SDL_PushEvent(&event);
+    PostEvent(event);
 }
 
 // Мышь и клавиатура - только из сценария: настоящий курсор и случайные нажатия
@@ -140,6 +159,7 @@ void TestHarness::Start() {
     mMagenta         = getenv("KING_HARNESS_MAGENTA") != nullptr;
     mRealTime        = getenv("KING_HARNESS_REALTIME") != nullptr;
     mUiInFrame       = getenv("KING_HARNESS_UI") != nullptr;
+    gDelayInput      = getenv("KING_HARNESS_INPUT_DELAY") != nullptr;
     const char* step = getenv("KING_HARNESS_STEP");
     gFixedStepMs     = step ? static_cast<int16>(atoi(step)) : kDefaultFixedStepMs;
     SDL_SetEventFilter(DropRealInput, nullptr);
@@ -190,6 +210,7 @@ void TestHarness::OnPresent() {
         Start();
     }
     ++mFrame;
+    FlushDelayedEvents();
     if (const uint32 other = mClock.TakeOtherThreadCalls(); other && mLog && !mRealTime) {
         fprintf(mLog, "clockx %u g%u %u\n", mFrame, GetGameFrame(), other);
     }

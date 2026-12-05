@@ -281,7 +281,7 @@ int TheGame::PauseMenuCommand(int subtype) {
                 CloseFrozenPause();
                 gTheGame->Preload();
                 ResetRecordAndReplay();
-                mSessionEndPending = 1;
+                RequestSessionRestart();
                 PutMouseAt320x240();
                 joySendFFBCommand(8);
                 if (gMenuControls->GetEnableMusic()) {

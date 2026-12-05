@@ -312,7 +312,7 @@ void MenuRecordHud::SpriteClicked(int spriteId) {
             }
             break;
         case kBtnRestart:
-            gTheGame->mSessionEndPending = 1;
+            gTheGame->RequestSessionRestart();
             break;
         case kBtnJumpLeft: // медленнее
             if (!(speed >= -2.0)) {

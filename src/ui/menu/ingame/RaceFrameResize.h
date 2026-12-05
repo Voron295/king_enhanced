@@ -23,5 +23,5 @@ RaceLayout CaptureRaceLayout();
 void ResizeRaceFrame(const RaceLayout& before, int32 width, int32 height);
 
 // Кадр после смены размера готов: снимок паузы, снятый в старом кадре, снимается
-// заново, без шага мира. Зовётся после MarkFrameComplete, там же, где меню паузы снимает фон
+// заново, без шага мира. Зовётся после MarkFrameComplete
 void CompleteRaceFrameResize();

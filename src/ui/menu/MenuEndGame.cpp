@@ -182,7 +182,7 @@ int MenuEndGame::RenderMenu(GfxSurface* data) {
                             if (type == kNetMsgRestartRace) {
                                 gTheGame->Preload();
                                 SetActive();
-                                gTheGame->mSessionEndPending = 1;
+                                gTheGame->RequestSessionRestart();
                             } else if (type == kNetMsgEndGame) {
                                 SetActive();
                                 gPendingMovieRequest = 0;
@@ -237,7 +237,7 @@ int MenuEndGame::RenderMenu(GfxSurface* data) {
                         if (type == kNetMsgRestartRace) {
                             gTheGame->Preload();
                             SetActive();
-                            gTheGame->mSessionEndPending = 1;
+                            gTheGame->RequestSessionRestart();
                         } else if (type == kNetMsgEndGame) {
                             SetActive();
                             gPendingMovieRequest = 0;
@@ -294,7 +294,7 @@ void MenuEndGame::SpriteClicked(int spriteId) {
                 } else if (gMenuControls->GetMultiplayerMode() == 1) {
                     SetActive();
                     gTheGame->Preload();
-                    gTheGame->mSessionEndPending = 1;
+                    gTheGame->RequestSessionRestart();
                     InetMessage msg;
                     // Payload пакета kNetMsgRestartRace получатель игнорирует
                     char Src[8] = {};
