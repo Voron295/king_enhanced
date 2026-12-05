@@ -251,6 +251,7 @@ void GameBase::ProcessRender() {
 
     const bool stages = mFrameStagesActive;
     UpdateFrame(stages);
+    PrepareFrame(stages);
     if (stages) {
         RenderFrame(mForegroundOverlay);
         EndFrame();
@@ -485,7 +486,7 @@ bool GameBase::UpdateForegroundStage() {
 void GameBase::DrawForegroundOverlay() {
 }
 
-void GameBase::PrepareFrame() {
+void GameBase::PrepareScene() {
     ++mPreparedFrame;
     ReleaseDrawUploadedCopies();
 }
@@ -614,38 +615,36 @@ void GameBase::DrawRoomStage() {
     gEnvProbeViews.Render(this);
 }
 
-// Расчёт кадра: фазы задач и логика стадий движка между ними. В цель кадра не рисует
+// Расчёт кадра: фазы задач и логика стадий движка между ними
 void GameBase::UpdateFrame(bool stages) {
     if (stages) {
         BeginFrame();
     }
-    mTaskManager.RunPhase(TaskPhase::kFrameStart);
     mTaskManager.RunPhase(TaskPhase::kPhysics);
-    mTaskManager.RunPhase(TaskPhase::kPostPhysics);
     mTaskManager.RunPhase(TaskPhase::kWorld);
     mTaskManager.RunPhase(TaskPhase::kCamera);
-    mTaskManager.RunPhase(TaskPhase::kEffects);
-    if (stages && mIsViewUpdateTaskEnabled) {
-        UpdateView();
-    }
-
-    mTaskManager.RunPhase(TaskPhase::kPreBackground);
+    mTaskManager.RunPhase(TaskPhase::kPostCamera);
     if (stages) {
+        if (mIsViewUpdateTaskEnabled) {
+            UpdateView();
+        }
         UpdateBackgroundStage();
-        const ClockTrackScope clock(platform::ClockTrack::Render);
-        PrepareFrame();
     }
-    mTaskManager.RunPhase(TaskPhase::kRoom);
-    mTaskManager.RunPhase(TaskPhase::kPostRoom);
-
-    mTaskManager.RunPhase(TaskPhase::kPreForeground);
+    mTaskManager.RunPhase(TaskPhase::kHud);
     if (stages) {
         mForegroundOverlay = UpdateForegroundStage();
     }
-    mTaskManager.RunPhase(TaskPhase::kPostForeground);
-
-    mTaskManager.RunPhase(TaskPhase::kPreLate);
     mTaskManager.RunPhase(TaskPhase::kLate);
+}
+
+// Подготовка кадра: раз за кадр после расчёта, по окончательной позе камеры. Состояние
+// игры не меняет
+void GameBase::PrepareFrame(bool stages) {
+    if (stages) {
+        const ClockTrackScope clock(platform::ClockTrack::Render);
+        PrepareScene();
+    }
+    mTaskManager.RunPhase(TaskPhase::kPrepare);
 }
 
 // Отрисовка главного вида по текущему состоянию

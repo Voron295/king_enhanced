@@ -21,7 +21,7 @@ int32 gEffectsFrozen = 0;
 
 // 0x4C0F40
 TaskDrops::TaskDrops(TheGame* game, Material* drop, Material* second)
-    : Task("CDrops", TaskPhase::kEffects) {
+    : Task("CDrops", TaskPhase::kPrepare) {
     mTheGame = game;
     game->mTaskManager.Add(this);
     Task::Start();
@@ -68,7 +68,7 @@ TaskDrops::~TaskDrops() {
 }
 
 // 0x4C42D0
-void TaskDrops::OnEffects() {
+void TaskDrops::OnPrepareFrame() {
     // Гейт по блоку-ссылке "rain_key": пустой активный список = осадков нет
     if (mGateBlock && BlockRef::GetActiveList(mGateBlock) == 0) {
         mSplashBlock->ResetVertexCount();

@@ -19,7 +19,7 @@ public:
 
     explicit TaskDustColor(TheGame* game);
     // 0x59D990
-    void OnEffects() override;
+    void OnPrepareFrame() override;
 };
 
 // 0x6F6A94 - задача создаётся один раз за запуск и никогда не сносится

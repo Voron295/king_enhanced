@@ -28,7 +28,7 @@ public:
     ~TaskInfo() override;
 
     // 0x56CD10 - пустой обработчик; панель рисует DrawRightSideHud
-    void OnPostForeground() override;
+    void OnLate() override;
 
     // 0x56BC10 - правая информационная панель заезда.
     void DrawRightSideHud();

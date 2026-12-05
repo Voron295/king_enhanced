@@ -13,11 +13,11 @@ TaskEffectAnim::TaskEffectAnim(TheGame* game, BlockBase* host, Vector3 pos, doub
 }
 
 // 0x5A4FA0
-void TaskEffectAnim::OnWorld() {
+void TaskEffectAnim::OnPrepareFrame() {
     if (mRunCount == 0 && mSound) {
         // Позиция эффекта в координатах вида
         const Vector3 local = mTheGame->GetViewMatrix().GetInverse().TransformPoint(mPosition);
         mSound->PlayPositional(local, 50.0, mVolume);
     }
-    TaskMotion::OnWorld();
+    TaskMotion::OnPrepareFrame();
 }

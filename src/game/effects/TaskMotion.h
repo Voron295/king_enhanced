@@ -9,7 +9,7 @@ class TheGame;
 // Анимированный billboard-столб "motion": задача, которая сама является блоком свечения.
 // Геометрия: mElementCount квадов с UV-кольцом на полуокружности радиуса width*0.5 (угол e*PI/count),
 // высота столба - height; UV каждый кадр переставляется по атласу, кадр = mElapsed / mFrameDuration.
-// Блок рождается спрятанным, OnWorld показывает его и удаляет задачу, когда mElapsed перевалит mLifeTime
+// Блок рождается спрятанным, OnPrepareFrame показывает его и удаляет задачу, когда mElapsed перевалит mLifeTime
 class TaskMotion : public Task, public BlockGlow {
 public:
     TheGame* mTheGame;
@@ -35,5 +35,5 @@ public:
     ~TaskMotion() override;
 
     // 0x5A4C20
-    void OnWorld() override;
+    void OnPrepareFrame() override;
 };

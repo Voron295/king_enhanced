@@ -24,7 +24,7 @@ static double gPagerAnimCarryMs = 0.0;
 
 // 0x5696F0. Планирование (TaskManager::Add + Start) - внутри конструктора.
 TaskPager::TaskPager(TheGame* game)
-    : Task("pager", TaskPhase::kPreForeground) {
+    : Task("pager", TaskPhase::kHud) {
     mTheGame = game;
 
     game->mTaskManager.Add(this);
@@ -95,7 +95,7 @@ void TaskPager::RecallLastMessage() {
 }
 
 // 0x56AA00. Остатки % 4 у обоих индексов знаковые, порог закрытия 1100 - знаковое сравнение.
-void TaskPager::OnPreForeground() {
+void TaskPager::OnHud() {
     // --- 1. Автомат "полуприцеп отцепился" -------------------------------
     Vehicle* const vehicle = gViewerInstance->mAttachedVehicle;
     // Гейт означает "мы за рулём тягача"

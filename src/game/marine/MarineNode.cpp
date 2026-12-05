@@ -44,7 +44,7 @@ static const double kVisRadiusSq = 13000000.0;
 
 // 0x60E080
 MarineNode::MarineNode(TheGame* game)
-    : BlockGenerator("MarineNode"), Task("MarineNode", TaskPhase::kLate) {
+    : BlockGenerator("MarineNode"), Task("MarineNode", TaskPhase::kPrepare) {
     gMarineTheGame = game;
     mTheGame       = game;
 
@@ -197,7 +197,7 @@ void MarineNode::StepFrame(double dt) {
 }
 
 // 0x60E5A0
-void MarineNode::OnLate() {
+void MarineNode::OnPrepareFrame() {
     if (static_cast<uint32>(mWarmup) >= 20u) {
         // После прогрева задача не останавливается: каждый тик заново пишет флаг
         mSimGate = 1;
@@ -299,7 +299,7 @@ void MarineNode::DrawHorizonQuad(const Vector3* camPos, const Vector3* flatDir, 
     gScene3D.DrawDynamic(material, draw);
 }
 
-// 0x60E9E0 - материалы воды пришли из TaskTvCameraMonitor::OnEffects (массив из
+// 0x60E9E0 - материалы воды пришли из TaskTvCameraMonitor::OnPostCamera (массив из
 // одного "mat_sea0"). mMesh не проверяется: вызов после teardown упадёт
 MaterialSequence* MarineNode::ArmWaterDraw(uint32 count, Material* const* materials) {
     mWaterArmed = 1;

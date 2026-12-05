@@ -17,7 +17,7 @@ static const double kOffsetScale = -0.9;
 
 // 0x5A4800
 TaskMotion::TaskMotion(TheGame* game, BlockBase* host, Vector3 pos, float width, float height, const char* materialName, int32 frameCount, int32 atlasColumns, int32 atlasRows, float frameDuration, float lifeTime, int32 elementCount)
-    : Task("motion", TaskPhase::kWorld), BlockGlow(nullptr) {
+    : Task("motion", TaskPhase::kPrepare), BlockGlow(nullptr) {
     // Оба параметра приходят float, поэтому 0.1f/0.7f вызывателя дают не ровно 0.1/0.7
     mFrameDuration = frameDuration;
     mLifeTime      = lifeTime;
@@ -48,8 +48,8 @@ TaskMotion::TaskMotion(TheGame* game, BlockBase* host, Vector3 pos, float width,
         el.mFlags            = BlockGlowElement::kGlowHasRing;
         el.mPointCount       = 4;
 
-        // --- UV квада для кадра 0 атласа (кадры 1..N переставит OnWorld) ---
-        // Делитель считается как (1/columns)/count, в OnWorld группировка другая
+        // --- UV квада для кадра 0 атласа (кадры 1..N переставит OnPrepareFrame) ---
+        // Делитель считается как (1/columns)/count, в OnPrepareFrame группировка другая
         const double uStep = mInvColumns / (double)elementCount;
         const double eNext = (double)(e + 1);
         el.mRingU          = new float[4];
@@ -117,7 +117,7 @@ TaskMotion::TaskMotion(TheGame* game, BlockBase* host, Vector3 pos, float width,
     }
 
     mTheGame->mTaskManager.Add(this);
-    // Блок рождается спрятанным, показывает его первый прогон OnWorld
+    // Блок рождается спрятанным, показывает его первый прогон OnPrepareFrame
     SetFlag(BlockFlag::Hidden);
     mElapsed    = 0.0;
     mFrameIndex = 0;
@@ -129,7 +129,7 @@ TaskMotion::~TaskMotion() {
 }
 
 // 0x5A4C20
-void TaskMotion::OnWorld() {
+void TaskMotion::OnPrepareFrame() {
     if (mRunCount == 0) {
         ClearFlag(BlockFlag::Hidden);
         mElapsed = 0.0;

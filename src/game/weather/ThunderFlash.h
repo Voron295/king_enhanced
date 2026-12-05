@@ -16,7 +16,7 @@ public:
     ThunderFlash(TheGame* game, BlockBase* host, Vector3 pos, double lifeTime, const char* materialName, const char* soundName);
 
     // 0x5A5590
-    void OnWorld() override;
+    void OnPrepareFrame() override;
 
     void SetSoundVolume(double volume) { mSoundVolume = volume; }
 };

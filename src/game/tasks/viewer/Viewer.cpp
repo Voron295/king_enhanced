@@ -53,6 +53,13 @@
 
 Viewer* gViewerInstance = nullptr; // 0x6D2098
 
+Vector3 GetPlayerReferencePos() {
+    if (gViewerInstance && gViewerInstance->mAttachedVehicle) {
+        return gViewerInstance->mAttachedVehicle->GetTask()->GetPosMatrix().pos;
+    }
+    return gCameraPos;
+}
+
 // Снимок "смещения погони" кадра: в погоне - mBoxVelocity машины, в интерьере - дельта позы
 // камеры, делённая на mGlobalRate.
 static Vector3 gCamPosCache = {0.0f, 0.0f, 0.0f}; // 0x696760

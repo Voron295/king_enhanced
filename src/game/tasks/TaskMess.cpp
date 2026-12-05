@@ -81,7 +81,7 @@ std::string BindKeyHints(const char* text) {
 
 // 0x56AE80. Планирование (TaskManager::Add + Start) - внутри конструктора.
 TaskMess::TaskMess(TheGame* game)
-    : Task("mess", TaskPhase::kPreForeground) {
+    : Task("mess", TaskPhase::kHud) {
     mTheGame = game;
 
     game->mTaskManager.Add(this);
@@ -102,7 +102,7 @@ TaskMess::~TaskMess() {
 }
 
 // 0x56B980. Время берётся прямо из gTheGame->mTimePassed, без debug-заморозки GetGameTickCount.
-void TaskMess::OnPreForeground() {
+void TaskMess::OnHud() {
     if (mRunCount < 2) {
         mShowStartMs = gTheGame->mTimePassed * 1000.0;
     }

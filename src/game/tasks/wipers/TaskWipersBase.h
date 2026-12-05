@@ -17,7 +17,7 @@ public:
     TaskWipersBase(TheGame* game, BlockBase* wiper, BlockSpace* wiperSpace, BlockBase* wiper1, BlockSpace* wiper1Space, BlockBase* wiper2, BlockSpace* wiper2Space);
 
     // 0x5A5860 - ход дворника, спавн капель, затухание, мазки.
-    void OnPostForeground() override;
+    void OnLate() override;
 
     // Биты mFlags
     enum : int32 {
@@ -71,7 +71,7 @@ private:
 
 // Тумблер HQ-дворников: гейтит рефракцию сцены и альфа-блендинг капель.
 extern int32 gRainDetailMode;
-// Скорость машины для дрейфа капель; пишет TaskWipersBase::OnPostForeground, читает TaskDrop::OnPreForeground.
+// Скорость машины для дрейфа капель; пишет TaskWipersBase::OnLate, читает TaskDrop::OnPrepareFrame.
 extern float gWiperSpeed;
 // 0x5A56A0
 void SetRainDetailMode(int32 mode);

@@ -1438,9 +1438,9 @@ int CarVBase::WheelSurfaceResponse(ColPoint* hit, int wheelIdx) {
                     if (mCabState.mIsPlayerDriven) {
                         doEmit = true;
                     } else {
-                        const Matrix vm = gViewProvider->GetViewMatrix();
-                        double thr      = 15.0 / ((vm.pos - mMatrix.pos).Length() + 0.1);
-                        doEmit          = (double)KingRand() * 0.000030518509 > thr;
+                        // Рядом с игроком бот на мине не подрывается
+                        double thr = 15.0 / ((GetPlayerReferencePos() - mMatrix.pos).Length() + 0.1);
+                        doEmit     = (double)KingRand() * 0.000030518509 > thr;
                     }
                     if (doEmit) {
                         mMineHitId   = 1;

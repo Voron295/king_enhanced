@@ -18,7 +18,7 @@ public:
     TaskBlow(TheGame* game, const Vector3* pos);
 
     // 0x4D9940
-    void OnPostPhysics() override;
+    void OnWorld() override;
 };
 
 // 0x4BC630 - взрыв в точке pos; второй аргумент не читается

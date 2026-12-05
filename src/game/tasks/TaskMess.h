@@ -8,12 +8,12 @@ class TheGame;
 class Texture;
 
 // 0x64FE34 - строка всплывающих сообщений HUD (vtable). ShowMessage(state, text) копирует текст
-// в кучу игры, запоминает состояние и время показа. OnPreForeground каждый кадр гасит состояние
+// в кучу игры, запоминает состояние и время показа. OnHud каждый кадр гасит состояние
 // по таймауту (3 с у kMessRaceResult и kMessBanner, иначе 4 с). Строку рисует DrawHudLine.
 class TaskMess : public Task {
 public:
     // Момент начала показа текущего сообщения в миллисекундах игрового времени
-    // (mTimePassed * 1000). Первое значение кладёт OnPreForeground на прогонах mRunCount < 2.
+    // (mTimePassed * 1000). Первое значение кладёт OnHud на прогонах mRunCount < 2.
     double mShowStartMs {}; // 0x20
     TheGame* mTheGame;      // 0x28
     // "m_15\MessTop.txr" / "m_16\MessTop.txr" по GetDepthModeForRes().
@@ -66,7 +66,7 @@ public:
     ~TaskMess() override;
 
     // 0x56B980
-    void OnPreForeground() override;
+    void OnHud() override;
 
     // 0x56B030 - нарисовать строку сообщения на HUD.
     void DrawHudLine();

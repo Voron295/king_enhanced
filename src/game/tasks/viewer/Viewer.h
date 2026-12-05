@@ -378,6 +378,10 @@ private:
 
 extern Viewer* gViewerInstance;
 
+// Точка, от которой игровая логика меряет расстояние до игрока: его машина, а пока машины
+// нет - камера
+Vector3 GetPlayerReferencePos();
+
 // 0x53F070 - дамп состояний машин и предметов в warn-лог
 void DumpVehicleStatesLog();
 

@@ -24,7 +24,7 @@ class WeatherEmitter {
 public:
     int32 mCapacity;              // 0x00 - размер пула (2000)
     float mHalfSize;              // 0x08 - полуразмер спрайта (снег перебивает на 0.05)
-    float mEmitInterval;          // 0x0C - шаг субцикла эмиссии (OnEffects задачи осадков переписывает каждый тик)
+    float mEmitInterval;          // 0x0C - шаг субцикла эмиссии (OnPrepareFrame задачи осадков переписывает каждый тик)
     float mLifeDecay;             // 0x10 - life -= dt * this (0.06 -> жизнь ~16.7 с)
     float mTimeAccum;             // 0x14 - остаток времени до следующего спавна
     float mBaseFallSpeed;         // 0x18 - базовая Z-скорость (снег перебивает на -7)
@@ -32,7 +32,7 @@ public:
     float mWindAmp;               // 0x20 - множитель ветра при спавне
     int32 mEmitting;              // 0x24 - эмиссия включена
     int32 mActiveCount;           // 0x28 - живых частиц
-    int32 mBudget {};             // 0x2C - бюджет живых (OnEffects задачи осадков клампит в 50..2000)
+    int32 mBudget {};             // 0x2C - бюджет живых (OnPrepareFrame задачи осадков клампит в 50..2000)
     float mTiltAngle {};          // 0x30 - угол наклона = FOV * 0.7
     float mSpawnDist;             // 0x34 - вынос точки спавна вверх (снег: 7)
     float mBehindCutoff;          // 0x38 - смерть при pos.z <= camZ - this
@@ -41,9 +41,9 @@ public:
     Vector3 mBasisA;              // 0x44 - базис наклона "+угол"
     Vector3 mBasisB;              // 0x50 - базис наклона "-угол"
     float mVisRatio {};           // 0x5C - mVisThreshold / mColumnHeight
-    uint32 mColor {};             // 0x60 - ARGB частиц, OnEffects задачи осадков переписывает каждый тик
+    uint32 mColor {};             // 0x60 - ARGB частиц, OnPrepareFrame задачи осадков переписывает каждый тик
     Vector3 mEmitPos;             // 0x64 - "бегущая" точка эмиссии
-    Vector3 mTargetPos;           // 0x70 - целевая точка эмиссии (её задаёт OnEffects задачи осадков)
+    Vector3 mTargetPos;           // 0x70 - целевая точка эмиссии (её задаёт OnPrepareFrame задачи осадков)
     WeatherParticle* mFreeHead;   // 0x7C
     WeatherParticle* mActiveHead; // 0x80
     WeatherParticle* mPool;       // 0x84 - база выделенного массива
@@ -55,7 +55,7 @@ public:
     // 0x4BF620 - пересчитать базисы наклона от FOV камеры.
     void InitBasis();
 
-    // 0x4BF7C0 - выделить пул и прошить free-list. argb - лишь начальное значение mColor: OnEffects
+    // 0x4BF7C0 - выделить пул и прошить free-list. argb - лишь начальное значение mColor: OnPrepareFrame
     // перезаписывает его на первом же тике. Всегда возвращает 0
     int32 AllocPool(uint32 argb);
 

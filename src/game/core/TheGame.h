@@ -49,7 +49,7 @@ public:
     // 2D-слой HUD Viewer'а (хвост слота 27)
     void DrawForegroundOverlay() override;
     // Ветер деревьев и список фонарей подсветки деревьев
-    void PrepareFrame() override;
+    void PrepareScene() override;
 
     // 0x4E0C00 (слот 45) - начало кадра: база GameBase::BeginFrame, gGameTimeBias (не читается) и сброс
     // четырёх групп счётчиков статистики. Возврат 0

@@ -7,7 +7,7 @@ class GameBase;
 
 // Короткоживущая точечная вспышка света в точке удара искр: яркость strength * 0.01,
 // время жизни 0.5 c, квадратичное затухание 0.08. Узел списка gThrowLampList: прокручивает
-// TaskParticles::OnEffects, сносит деструктор задачи частиц. Свет - скрытый блок BlockLamp("ThrowLamp")
+// TaskParticles::OnPrepareFrame, сносит деструктор задачи частиц. Свет - скрытый блок BlockLamp("ThrowLamp")
 // в mBackgroundObject: поддерево не рисуется, но PreRender отдаёт источник в стек света
 class ThrowLamp {
 public:

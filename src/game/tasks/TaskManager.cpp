@@ -9,19 +9,13 @@ namespace {
 using PhaseHandler = void (Task::*)();
 
 const PhaseHandler kPhaseHandlers[TaskPhase::kCount] = {
-    &Task::OnFrameStart,
     &Task::OnPhysics,
-    &Task::OnPostPhysics,
     &Task::OnWorld,
     &Task::OnCamera,
-    &Task::OnEffects,
-    &Task::OnPreBackground,
-    &Task::OnRoom,
-    &Task::OnPostRoom,
-    &Task::OnPreForeground,
-    &Task::OnPostForeground,
-    &Task::OnPreLate,
+    &Task::OnPostCamera,
+    &Task::OnHud,
     &Task::OnLate,
+    &Task::OnPrepareFrame,
 };
 
 uint32 PhaseIndex(uint32 phase) {

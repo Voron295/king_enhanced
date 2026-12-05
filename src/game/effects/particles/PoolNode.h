@@ -9,7 +9,7 @@ class NodePool;
 // operator delete класса перенаправлен в PoolFree
 class PoolNode {
 public:
-    int32 mDead {}; // помечен на снос; сносит фаза 2 TaskUnManager::OnPostRoom
+    int32 mDead {}; // помечен на снос; сносит фаза 2 TaskUnManager::OnPrepareFrame
     PoolNode* mNext {};
     PoolNode* mPrev {};
     NodePool* mPool {}; // пул-владелец (узел принадлежит ему навсегда)

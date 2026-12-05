@@ -30,7 +30,7 @@ float RandomFireLifetime() {
 } // namespace
 
 TaskBlow::TaskBlow(TheGame* game, const Vector3* pos)
-    : Task("_Blow", TaskPhase::kPostPhysics) {
+    : Task("_Blow", TaskPhase::kWorld) {
     mPos  = *pos;
     mGame = game;
     for (int32 i = 10; i != 0; --i) {
@@ -54,7 +54,7 @@ TaskBlow::TaskBlow(TheGame* game, const Vector3* pos)
     mGame->mTaskManager.Add(this);
 }
 
-void TaskBlow::OnPostPhysics() {
+void TaskBlow::OnWorld() {
     mElapsed = static_cast<float>(mGame->mGlobalRate + mElapsed);
     Vector3 dir;
     Vector3 offset;

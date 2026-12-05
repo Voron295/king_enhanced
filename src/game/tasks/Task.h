@@ -23,19 +23,13 @@ public:
     Task(const Task&)            = delete;
     Task& operator=(const Task&) = delete;
 
-    virtual void OnFrameStart() {}
     virtual void OnPhysics() {}
-    virtual void OnPostPhysics() {}
     virtual void OnWorld() {}
     virtual void OnCamera() {}
-    virtual void OnEffects() {}
-    virtual void OnPreBackground() {}
-    virtual void OnRoom() {}
-    virtual void OnPostRoom() {}
-    virtual void OnPreForeground() {}
-    virtual void OnPostForeground() {}
-    virtual void OnPreLate() {}
+    virtual void OnPostCamera() {}
+    virtual void OnHud() {}
     virtual void OnLate() {}
+    virtual void OnPrepareFrame() {}
 
     // 0x5D3330 - работа со следующего кадра, счётчик кадров с нуля
     void Start();

@@ -20,7 +20,7 @@ public:
     ~TaskUnManager() override;
 
     // 0x579670 - двухфазный драйвер всех частиц кадра
-    void OnPostRoom() override;
+    void OnPrepareFrame() override;
 
     // 0x579590 - зарегистрировать пул
     void AddPool(NodePool* pool);

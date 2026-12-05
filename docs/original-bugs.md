@@ -185,7 +185,7 @@
 | `game/effects/EffectMaterials.cpp` | InitEffectShadowMaterials | После логирования ошибки оба материала тени разыменовываются безусловно | нет "effect_Shadow" или "shadtree0" - разыменование NULL, падение |
 | `game/effects/EffectMaterials.cpp` | InitMsmokeMaterials и др. наполнители | Ёмкость таблицы материалов (25) не проверяется, цикл идёт до первого ненайденного имени | 25+ подряд идущих материалов в .res пишут за границу таблицы (соседние глобалы) |
 | `game/effects/EffectMaterials.cpp` | InitNoiseMaterial | После ветки ошибки (только лог) материал разыменовывается безусловно | ненайденный материал огней тягача - разыменование NULL, падение |
-| `game/effects/TaskMotion.cpp` | TaskMotion::OnWorld | При NaN в mElapsed/mLifeTime задача никогда не снимается | бессмертная задача анимации |
+| `game/effects/TaskMotion.cpp` | TaskMotion::OnPrepareFrame | При NaN в mElapsed/mLifeTime задача никогда не снимается | бессмертная задача анимации |
 | `game/effects/WeldingSparkles.cpp` | EmitSparks (SparksPacket) | Байты выравнивания сетевого пакета искр не инициализируются | в сеть уходит мусор стека (утечка содержимого памяти, недетерминированные пакеты) |
 | `game/effects/blasts/TaskBlowProcessTank.cpp` | TaskBlowProcessTank::OnLate | Скорость очагов огня берётся в осях цистерны без поворота в мировые оси | дым пожара цистерны летит в направлении, не зависящем от поворота машины |
 | `game/effects/drops/DropEmitter.cpp` | DropEmitter::Update | Нулевой период спавна не проверяется | бесконечный цикл (в текущих данных периоды ненулевые) |
@@ -199,8 +199,8 @@
 | `game/effects/glow/GlowNode.cpp` | GlowNode::PoolAdd / PoolAddEx | Материал свечения не проверяется на null, Render разыменовывает его без проверки | свечение без найденного материала - разыменование NULL при отрисовке |
 | `game/effects/glow/GlowNode.cpp` | ResolveGlowMaterial | После сообщения об отсутствии материала указатель разыменовывается | ненайденный материал $$DynamicGlow - разыменование NULL, падение |
 | `game/effects/glow/GlowNode.h` | GlowNode::Render | При mKind >= 2 расчёт квада пропускается | рисуется вырожденный квад (наполнители шлют только 0 и 1) |
-| `game/effects/glow/TaskLightOnGlass.cpp` | TaskLightOnGlass::OnPreBackground | Доля i-го спрайта шлейфа считается как (i+1)/count при i от 1 | шлейф смещён: последний спрайт выходит за конец вектора к центру экрана |
-| `game/effects/glow/TaskLightOnGlass.cpp` | TaskLightOnGlass::OnPreBackground | Цикл приведения угла в (-PI, PI] не завершается на NaN | зависание при NaN в углах камеры или солнца |
+| `game/effects/glow/TaskLightOnGlass.cpp` | TaskLightOnGlass::OnPrepareFrame | Доля i-го спрайта шлейфа считается как (i+1)/count при i от 1 | шлейф смещён: последний спрайт выходит за конец вектора к центру экрана |
+| `game/effects/glow/TaskLightOnGlass.cpp` | TaskLightOnGlass::OnPrepareFrame | Цикл приведения угла в (-PI, PI] не завершается на NaN | зависание при NaN в углах камеры или солнца |
 | `game/effects/glow/TaskLightOnGlass.cpp` | TaskLightOnGlass::TaskLightOnGlass | Отсутствие блоков "<p>g0"/"<p>g1" только логируется, указатель разыменовывается | нет блока блика в данных - разыменование NULL, падение |
 | `game/effects/glow/TaskTwinsCollector.h` | AEffectsGame_Clear | gTaskTwinsCollector не зануляется при teardown, задача не удаляется этой функцией | висячий указатель на задачу двойников после выгрузки |
 | `game/effects/particles/BlastDebrisParticle.cpp` | BlastDebrisParticle::EmitTrail | При шлейфе из одного звена размер считается как 0 / 0 | NaN-размер звена дымового шлейфа |
@@ -215,7 +215,7 @@
 | `game/effects/particles/NodePool.cpp` | PoolFree | node не проверяется на NULL до разыменования node->mPool | падение на NULL |
 | `game/effects/particles/ParticleCloud.cpp` | ParticleCloud::ApplyPalette | Канал цвета, умноженный на яркость, не клампится | при brightness > 1 канал переливается в соседний, цвет комьев искажается |
 | `game/effects/particles/ParticlePools.cpp` | ParticlePool::Preallocate | При неудачном выделении буфера ошибка только логируется, затем цепочки строятся по NULL | падение (с бросающим new практически недостижимо) |
-| `game/effects/particles/TaskParticles.cpp` | TaskParticles::OnEffects | После удаления умершего узла следующий узел становится prev и пропускается в этом кадре | узел, идущий за умершим, не обновляется один кадр (дёрганье искр) |
+| `game/effects/particles/TaskParticles.cpp` | TaskParticles::OnPrepareFrame | После удаления умершего узла следующий узел становится prev и пропускается в этом кадре | узел, идущий за умершим, не обновляется один кадр (дёрганье искр) |
 | `game/effects/particles/WheelSprayParticle.cpp` | EmitWheelSpray | Индекс кадра gMvaporMaterialsCount - 1 не проверяется на пустую таблицу | при отсутствии материалов mvapor читается память перед таблицей (чужой глобал как материал) |
 | `game/effects/particles/WindLeafParticle.cpp` | EmitWindDebris | Индекс кадра пыли count - 2 не проверяется | при менее чем двух материалах dust читается память перед таблицей |
 | `game/effects/particles/WindLeafParticle.cpp` | WindLeafParticle::Update | Смещение спирали прибавляется к позиции целиком каждый кадр вместо приращения | траектория листа уползает, амплитуда порхания зависит от частоты кадров |
@@ -379,7 +379,7 @@
 | `game/marine/MarineNode.cpp` | MarineNode::ArmWaterDraw | mMesh не проверяется | падение при вызове после teardown меша |
 | `game/marine/MarineNode.cpp` | MarineNode::GetSeaView | нормировка уплощённого взгляда без проверки нулевой длины | при взгляде строго вертикально в горизонт и меш уходят inf/NaN |
 | `game/marine/MarineNode.cpp` | MarineNode::MarineNode | при отсутствии "rain_node" после ассерта rainNode разыменовывается | падение на уровне без "rain_node" в модуле common |
-| `game/marine/MarineNode.cpp` | TaskTvCameraMonitor::OnEffects (морская фаза) -> ArmHorizonDraw | ячейка поиска "mat_horizon" не обнуляется после поиска "mat_sea0" | без материала горизонта полоса горизонта рисуется материалом воды |
+| `game/marine/MarineNode.cpp` | TaskTvCameraMonitor::OnPostCamera (морская фаза) -> ArmHorizonDraw | ячейка поиска "mat_horizon" не обнуляется после поиска "mat_sea0" | без материала горизонта полоса горизонта рисуется материалом воды |
 | `game/marine/MarineRoam.cpp` | MarineRoam::Build | при отказе new корневой ячейки выход без освобождения surface и созданных ячеек; отказ malloc временных массивов только логируется | утечка; при отказе malloc - падение |
 | `game/marine/MarineRoam.cpp` | MarineRoam::DestroyCarvedTriangle | непрошедшая проверка взаимности соседей только логируется, поле зануляется всё равно; корневая ячейка не удаляется | возможная порча связей соседей; утечка корневой ячейки |
 | `game/marine/MarineRoam.cpp` | MarineRoam::DestroyCarvedTriangle | после RemoveEdge поле tri->mEdge перечитывается (уже null), delete ребра не выполняется | утечка ребра при каждом вырезании треугольника с ребром |
@@ -455,7 +455,7 @@
 
 | Файл | Функция | Что не так | Последствие |
 |---|---|---|---|
-| `game/tasks/TaskDrop.cpp` | TaskDrop::OnPreForeground | При смерти капли `--mCounterPtr` уменьшает указатель, а не значение `*mCounterPtr` | owner.mActiveDropCount только растёт; условие `kWipersDeactivate && mActiveDropCount == 0` в TaskWipersBase после первой капли не выполняется |
+| `game/tasks/TaskDrop.cpp` | TaskDrop::OnPrepareFrame | При смерти капли `--mCounterPtr` уменьшает указатель, а не значение `*mCounterPtr` | owner.mActiveDropCount только растёт; условие `kWipersDeactivate && mActiveDropCount == 0` в TaskWipersBase после первой капли не выполняется |
 | `game/tasks/TaskMess.cpp` | TaskMess::ShowMessage | Текст сообщения пишется через глобал gTaskMess, а состояние и время - через this; gTaskMess не проверяется на ноль | На экземпляре, отличном от gTaskMess, текст уходит не в тот объект; при gTaskMess == nullptr - разыменование нуля |
 | `game/tasks/TaskMessDraw.cpp` | TaskMess::DrawHudLine | Баннер с kind > kBannerMafiaDebtPaid: строка текста не рисуется | Неизвестный вид баннера показывается без текста |
 | `game/tasks/TaskPagerDraw.cpp` | PickNavGlyph | `target.z = pose.pos.z - pose.pos.z` (дважды): z цели вычитается из самого себя | Вектор до путевой точки всегда плоский по Z; стрелка не учитывает перепад высот |

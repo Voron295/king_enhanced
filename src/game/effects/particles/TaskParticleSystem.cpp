@@ -17,7 +17,7 @@ const double kSpeedScale   = 1.0 / 7.0;
 } // namespace
 
 TaskParticleSystem::TaskParticleSystem(TheGame* game, const char* materialName, BlockContainer* parent)
-    : Task("particlesystemtask", TaskPhase::kWorld), BlockEffectGroup(gPoolFreeListsText) {
+    : Task("particlesystemtask", TaskPhase::kPrepare), BlockEffectGroup(gPoolFreeListsText) {
     BlockContainer* const container = parent ? parent : game->mForegroundObject;
     if (container) {
         container->AddBlock(0, this);
@@ -34,7 +34,7 @@ TaskParticleSystem::~TaskParticleSystem() {
     Task::RemoveFromManager();
 }
 
-void TaskParticleSystem::OnWorld() {
+void TaskParticleSystem::OnPrepareFrame() {
     if (!mSpray) {
         Suspend();
         return;

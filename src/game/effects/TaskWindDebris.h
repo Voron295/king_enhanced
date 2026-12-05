@@ -14,7 +14,7 @@ public:
     // 0x4C9B60
     ~TaskWindDebris() override;
     // 0x4C9B70
-    void OnEffects() override;
+    void OnPrepareFrame() override;
 
 private:
     TheGame* mTheGame;

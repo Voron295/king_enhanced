@@ -299,7 +299,7 @@ static void InitPaletteKeyColors(GraphicsPalette* palette) {
 
 // 0x597260 - FOV-множители текущей комнаты: X = 2.0 при Viewer::mCameraMode != 0, иначе ini EFFECTS/xpyramid
 // (1.6, читается один раз); Y = 3/4 от X; затем X расширяется под форму кадра. Второй вызыватель -
-// TaskTvCameraMonitor::OnEffects. В кабине те же множители получает комната кабины
+// TaskTvCameraMonitor::OnPostCamera. В кабине те же множители получает комната кабины
 void UpdateRoomViewScale(TheGame* game) {
     if (gViewerInstance->mCameraMode != Viewer::kCameraCab) {
         game->mCurrentRoom->SetViewScaleX(2.0f);
@@ -977,12 +977,12 @@ bool TheGame::UpdateForegroundStage() {
         if (item->mIsGuest) {
             item->RunAfterSRMIEvents();
         }
-        // Гнущиеся придорожные объекты, ушедшие от камеры дальше sqrt(100000)
+        // Гнущиеся придорожные объекты, ушедшие от игрока дальше sqrt(100000)
         // либо от точки спавна дальше 500, удаляются на следующем кадре.
         if (item->mShapeKind == MovingItem::kShapeBox && static_cast<MovingBox*>(item)->mBoxKind == MovingBox::kBoxKindTree) {
             TreeBox* const tree = static_cast<TreeBox*>(item);
             // NaN не снимает
-            if ((gCameraPos - tree->GetPosMatrix().pos).LengthSq() > 100000.0f || (tree->mSpawnPose.pos - tree->GetPosMatrix().pos).LengthSq() > 250000.0f) {
+            if ((GetPlayerReferencePos() - tree->GetPosMatrix().pos).LengthSq() > 100000.0f || (tree->mSpawnPose.pos - tree->GetPosMatrix().pos).LengthSq() > 250000.0f) {
                 tree->Destroy();
                 break;
             }
@@ -996,8 +996,8 @@ void TheGame::DrawForegroundOverlay() {
     gViewerInstance->DrawSoftwareHud();
 }
 
-void TheGame::PrepareFrame() {
-    GameBase::PrepareFrame();
+void TheGame::PrepareScene() {
+    GameBase::PrepareScene();
     if (!mCurrentRoom) {
         return;
     }

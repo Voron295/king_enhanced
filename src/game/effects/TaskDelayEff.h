@@ -4,7 +4,7 @@
 class DelayedEffect;
 class TheGame;
 
-// 0x64C2D8 - очередь отложенных эффектов кадра: OnRoom исполняет каждую запись
+// 0x64C2D8 - очередь отложенных эффектов кадра: OnPrepareFrame исполняет каждую запись
 // и освобождает её
 class TaskDelayEff : public Task {
 public:
@@ -17,5 +17,5 @@ public:
     ~TaskDelayEff() override;
 
     // 0x4BA100
-    void OnRoom() override;
+    void OnPrepareFrame() override;
 };

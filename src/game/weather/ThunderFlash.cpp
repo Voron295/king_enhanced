@@ -49,7 +49,7 @@ ThunderFlash::ThunderFlash(TheGame* game, BlockBase* host, Vector3 pos, double l
 }
 
 // 0x5A5590
-void ThunderFlash::OnWorld() {
+void ThunderFlash::OnPrepareFrame() {
     // Гром бьёт в конце жизни вспышки; NaN уводит мимо звука
     if (mTheGame->mGlobalRate + mElapsed >= mLifeTime) {
         if (!mSoundPlayed) {
@@ -75,7 +75,7 @@ void ThunderFlash::OnWorld() {
     }
 
     // Невиртуальный вызов базы
-    TaskMotion::OnWorld();
+    TaskMotion::OnPrepareFrame();
 
     // Подмена цвета палитры на время вспышки: кадр 0 запоминает и белит,
     // кадр 1 возвращает. Только в 16-битном режиме и вне режима intensity

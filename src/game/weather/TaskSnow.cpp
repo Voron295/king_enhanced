@@ -17,7 +17,7 @@
 
 // 0x4BE9E0
 TaskSnow::TaskSnow(TheGame* game, Material* material)
-    : Task("CSnow", TaskPhase::kEffects) {
+    : Task("CSnow", TaskPhase::kPrepare) {
     mTheGame = game;
     game->mTaskManager.Add(this);
     Task::Start();
@@ -62,7 +62,7 @@ TaskSnow::~TaskSnow() {
 }
 
 // 0x4BEB70. Гейта "выключено" у снега нет: задача работает всегда
-void TaskSnow::OnEffects() {
+void TaskSnow::OnPrepareFrame() {
     MovingBox* veh = gViewerInstance->mAttachedVehicle->GetTask();
 
     Matrix m    = Matrix::RotationZ((float)mTheGame->mYawCurrent);

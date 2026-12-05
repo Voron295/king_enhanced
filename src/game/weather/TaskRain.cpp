@@ -20,7 +20,7 @@
 
 // 0x4BEF40
 TaskRain::TaskRain(TheGame* game, Material* material)
-    : Task("CRain", TaskPhase::kEffects) {
+    : Task("CRain", TaskPhase::kPrepare) {
     mTheGame = game;
     game->mTaskManager.Add(this);
     Task::Start();
@@ -65,7 +65,7 @@ TaskRain::~TaskRain() {
 }
 
 // 0x4BF0B0
-void TaskRain::OnEffects() {
+void TaskRain::OnPrepareFrame() {
     if (!mEnabled) {
         mBlock->ResetVertexCount();
         return;
