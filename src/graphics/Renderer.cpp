@@ -448,7 +448,6 @@ void Renderer::BeginRenderPass(int clearArg) {
     gGouraudCount   = 0;
     gMasksCount     = 0;
     mColFacesTested = 0;
-    gColFacesTested = 0;
     memset(&mStatSwFaces, 0, kFrameStatsSize);
     mLightStack.clear();
     ResetMaterialCache();

@@ -17,13 +17,12 @@ const int32 kTwinCapacity = 100;
 } // namespace
 
 TaskTwinsCollector::TaskTwinsCollector(TheGame* game, ThatSortNode* sortNode)
-    : Task("TwinsCollector0", TaskPhase::kPreLate) {
+    : Task("TwinsCollector0", TaskPhase::kNone) {
     mSortNode       = sortNode;
     mItems          = new TwinNode[kTwinCapacity];
     mCount          = 0;
     gGlowPoolCursor = 0;
     game->mTaskManager.Add(this);
-    Task::Start();
 }
 
 // 0x4C4DB0
@@ -39,11 +38,6 @@ void TaskTwinsCollector::Clear() {
     mSortNode->ClearViewBlocks();
     mCount          = 0;
     gGlowPoolCursor = 0;
-}
-
-// 0x4C4D40 - конец тика: освободить узлы двойников и обнулить счётчики
-void TaskTwinsCollector::OnPreLate() {
-    Clear();
 }
 
 // 0x4C4AB0

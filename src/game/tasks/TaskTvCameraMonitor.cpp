@@ -602,9 +602,6 @@ void TaskTvCameraMonitor::OnEffects() {
     SendWeatherSync();
     UpdateRoomViewScale(gMenuControls->GetTheGame());
     gParticleBrightness = gTaskWeather->mDayBrightness;
-    if (gTheGame->mIniParams->mBackFile == -1) {
-        gTheGame->ClearDevice(8);
-    }
     UpdateSeaSoundAndRain();
     RefreshEnvironmentAfterMove();
 }

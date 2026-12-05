@@ -43,8 +43,8 @@ public:
     // записи, F5..F7 при gConfF5F6F7 - в L1 и затем вьюеру; остальное - обработчику вьюера
     int ProcessKeyEvent(ControllerData* event) override;
 
-    // Логика стадии переднего плана (часть слота 27 после отрисовки базы): прокачка сети (слот 54), "after events"
-    // сетевых предметов реестра, отсев дальних TreeBox и снос спрайтов "winkerGlow" прошлого кадра из сортировщика
+    // Логика стадии переднего плана (часть слота 27): прокачка сети (слот 54), "after events"
+    // сетевых предметов реестра и отсев дальних TreeBox
     bool UpdateForegroundStage() override;
     // 2D-слой HUD Viewer'а (хвост слота 27)
     void DrawForegroundOverlay() override;

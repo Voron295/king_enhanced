@@ -590,7 +590,6 @@ void FrameRenderer::BeginOffscreenView(const OffscreenView& view) {
     mOffscreenTarget = view.mTarget;
     mOffscreenRegion = part ? area : whole;
     mOffscreenFill   = view.mFill;
-    mOffscreenDraws  = rhi::gFrameCounters.mDraws3D;
     if (view.mClear == OffscreenView::Clear::Region && part) {
         rhi::Viewport viewport;
         viewport.mX        = static_cast<float>(area.left);
@@ -630,7 +629,6 @@ void FrameRenderer::EndOffscreenView() {
     }
     gScene3D.FlushBatch();
     ClosePass();
-    mGlassCaptureDraws += rhi::gFrameCounters.mDraws3D - mOffscreenDraws;
     mOffscreenTarget = {};
     gScene3D.RestoreSavedState();
 }
@@ -741,10 +739,6 @@ void FrameRenderer::EndView() {
     }
     if (mView == FrameView::Main && mGlassCapturePending) {
         mGlassCapturePending = false;
-        // Отложенное прозрачное главного вида рисуется после заявки
-        if (rhi::gFrameCounters.mDraws3D != mGlassCaptureDraws && !mDeferredLighting) {
-            DebugLog("FrameRenderer: 3D drawn between the glass capture request and the end of the main view");
-        }
         gCanvas.Flush();
         CaptureGlass(mGlassCapture, false);
     }
@@ -756,7 +750,6 @@ void FrameRenderer::RequestGlassCapture(const GlassCapture& request) {
     gScene3D.FlushBatch();
     mGlassCapture        = request;
     mGlassCapturePending = true;
-    mGlassCaptureDraws   = rhi::gFrameCounters.mDraws3D;
 }
 
 void FrameRenderer::EndScene() {

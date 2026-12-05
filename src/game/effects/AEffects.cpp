@@ -330,7 +330,13 @@ void AEffectsBeginFrame() {
     if (gBlockReflection) {
         gBlockReflection->BeginFrame();
     }
+}
+
+void AEffectsBeginRender() {
     GlowNode::PoolHideAll();
+    if (gAEffectsGame && gTaskTwinsCollector) {
+        gTaskTwinsCollector->Clear();
+    }
 }
 
 EffectViewCamera GetEffectViewCamera(const Renderer* renderer) {

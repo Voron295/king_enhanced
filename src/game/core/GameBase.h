@@ -89,6 +89,8 @@ public:
     // Стадии кадра исполняются только у поднятой сессии: между сносом задач и
     // InitInternalTasks объектов, которые они читают, уже нет
     bool mFrameStagesActive {};
+    // Рисовать ли оверлей переднего плана в этом кадре: ответ UpdateForegroundStage
+    bool mForegroundOverlay {};
     uint32 mRenderFlags {};    // биты kRender*, публикуется в gRenderStateFlags
     int mSessionEndPending {}; // GameBase::Process при простое фоновой загрузки -> слот 35 OnSessionEnd
     // Гейт коллизии вида со сценой; TheGame::PreLoadGame сбрасывает в 0. При нуле слот 43 делает один проход
@@ -103,7 +105,7 @@ public:
     double mYPyramid {0.6};           // RENDER/ypyramid
     double mStereoSeparation {};      // ENV/stereo: разнос глаз
     double mStereoAngle {};           // ENV/stereo: угол (рад)
-    int mPaletteChangedFlag {};       // BeginFrame ставит 1 при смене палитры, EndFrame применяет и сбрасывает
+    int mPaletteChangedFlag {};       // BeginFrameRender ставит 1 при смене палитры, EndFrameRender применяет и сбрасывает
     GraphicsPalette mPalette;
 
     // 0x5DC450: окно на весь текущий экран приложения, настройки ENV/RENDER/
@@ -144,22 +146,20 @@ public:
     // 0x5DF660 (слот 25) - рендер текущей комнаты под матрицей вида. Живой путь - прямой вызов из
     // TheGame::RenderRoom
     void* RenderRoom() override;
-    // 0x5DFA00 (слот 26) - фон и скайдом с замером gBackgroundTime. Зовёт стадия фона после UpdateBackgroundStage
+    // 0x5DFA00 (слот 26) - фон и скайдом с замером gBackgroundTime
     void* RenderBackground() override;
     // 0x5DFF30 (слот 27) - передний план под обратной матрицей позы и база SceneElement с замером
-    // gForegroundTime. Зовёт стадия переднего плана перед UpdateForegroundStage
+    // gForegroundTime
     void* RenderForeground() override;
 
-    // Логика стадий кадра вокруг отрисовки фона и переднего плана. Стадия фона:
-    // UpdateBackgroundStage -> RenderBackground. Стадия переднего плана:
-    // RenderForeground -> UpdateForegroundStage -> DrawForegroundOverlay, если
-    // UpdateForegroundStage вернул true.
+    // Логика стадий движка в расчёте кадра. UpdateForegroundStage возвращает, рисовать ли
+    // оверлей переднего плана (DrawForegroundOverlay).
     // База: заявка фоновой подгрузки модуля мира по форме-маркеру у mStreamingPos
     virtual void UpdateBackgroundStage();
     virtual bool UpdateForegroundStage();
     virtual void DrawForegroundOverlay();
-    // Подготовка кадра перед первым видом (стадия комнаты до RenderRoom): всё, что шагает
-    // раз за кадр. Кабина и зеркала рисуют её результат без своего шага
+    // Подготовка кадра перед отрисовкой: всё, что шагает раз за кадр. Кабина и зеркала
+    // рисуют её результат без своего шага
     virtual void PrepareFrame();
 
     // 0x5DF340 - разложить позу на mViewPos и углы; текущие углы вида подтягиваются к углам позы, оставаясь
@@ -209,7 +209,8 @@ public:
     virtual int DrawPauseScreen();       // слот 42
     virtual int UpdateView();            // слот 43
     virtual int UpdateFreeCamera();      // слот 44
-    // Слоты 45/46: тайминг кадра и палитра. TheGame::BeginFrame/EndFrame зовут эти базовые тела обычным вызовом
+    // Слоты 45/46: начало расчёта кадра и конец кадра после отрисовки. TheGame::BeginFrame/EndFrame зовут эти
+    // базовые тела обычным вызовом
     virtual int BeginFrame(); // слот 45
     virtual void EndFrame();  // слот 46
     // слот 47
@@ -235,14 +236,13 @@ public:
 private:
     // Кадр при mRedrawOnly
     void RedrawFrame();
-    void RunFrameTasks();
-    // Стадии движка
-    void RunBackgroundStage();
-    void RunRoomStage();
-    void RunForegroundStage();
+    // Расчёт кадра; stages - исполнять ли логику стадий движка
+    void UpdateFrame(bool stages);
+    // Отрисовка главного вида; overlay - рисовать ли оверлей переднего плана
+    void RenderFrame(bool overlay);
     // Отрисовка комнаты: главный вид со светом, тенями и отражениями
     void DrawRoomStage();
-    // Отрисовочные половины BeginFrame и EndFrame
+    // Начало и конец прохода отрисовки главного вида
     int BeginFrameRender();
     void EndFrameRender();
     // Флаги PreRender: без звука устройства и при перерисовке звуки блоков не обновляются

@@ -295,8 +295,6 @@ private:
     bool mMirrorTargetFresh {};
     GlassCapture mGlassCapture;
     bool mGlassCapturePending {};
-    // Трёхмерных отрисовок на момент заявки: до её исполнения рисования быть не должно
-    uint32 mGlassCaptureDraws {};
     // Трёхмерное после EndScene при уменьшенной сцене уже залогировано
     bool mLate3DLogged {};
     bool mDeferredLighting {};
@@ -307,7 +305,6 @@ private:
     // Участок цели вида вне кадра в её пикселях
     Rect mOffscreenRegion {};
     bool mOffscreenFill {};
-    uint32 mOffscreenDraws {};
     // Сброс очереди 2D в G-фазе уже залогирован
     bool mCanvasLostLogged {};
 };

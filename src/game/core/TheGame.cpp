@@ -989,17 +989,6 @@ bool TheGame::UpdateForegroundStage() {
         }
         link = node->mNext;
     }
-
-    for (BlockBase* block = gThatSortNode->GetSubBlockAt(0); block;) {
-        BlockBase* const next = static_cast<BlockBase*>(block->mNext);
-        if (block->mName && std::strcmp(block->mName, "winkerGlow") == 0) {
-            block->Remove();
-            BlockAnmObj* const glow = static_cast<BlockAnmObj*>(block);
-            delete glow->mSpace;
-            delete glow;
-        }
-        block = next;
-    }
     return true;
 }
 
@@ -1302,8 +1291,26 @@ int TheGame::GetPathsForModuleName(const char* moduleName, std::string& outPath,
     return 0;
 }
 
+// Вспышки мигалок живут один кадр: расчёт создаёт их заново
+static void RemoveSirenGlows() {
+    if (!gThatSortNode) {
+        return;
+    }
+    for (BlockBase* block = gThatSortNode->GetSubBlockAt(0); block;) {
+        BlockBase* const next = static_cast<BlockBase*>(block->mNext);
+        if (block->mName && std::strcmp(block->mName, "winkerGlow") == 0) {
+            block->Remove();
+            BlockAnmObj* const glow = static_cast<BlockAnmObj*>(block);
+            delete glow->mSpace;
+            delete glow;
+        }
+        block = next;
+    }
+}
+
 // 0x4E0660 (слот 17) - завершение уровня
 int TheGame::EndLevel() {
+    RemoveSirenGlows();
     AEffectsShutdown();   // teardown кластера aeffects
     GameBase::EndLevel(); // реализация слота 17 уровня L1
     EndLevelCleanup();
@@ -1759,6 +1766,7 @@ static void ResetSharpFrameStats() {
 // 0x4E0C00 (слот 45) - начало кадра. gGameTimeBias = mTimePassed - GameTimeMs()*0.001; результат никто не читает
 int TheGame::BeginFrame() {
     GameBase::BeginFrame();
+    RemoveSirenGlows();
     AdvanceReplay();
     UpdateNetSendDue();
 

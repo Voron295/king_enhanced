@@ -15,7 +15,7 @@
 #include "game/blocks/model/ModelElement.h"
 #include "game/blocks/model/StaticMeshBuilder.h"
 #include "game/core/TheGame.h"
-#include "game/effects/glow/TaskTwinsCollector.h"
+#include "game/effects/AEffects.h"
 #include "game/items/TaskTouch.h"
 #include "game/ovl/OvlRoom.h"
 #include "game/tasks/Task.h"
@@ -249,7 +249,13 @@ void GameBase::ProcessRender() {
         ClearDevice(0);
     }
 
-    RunFrameTasks();
+    const bool stages = mFrameStagesActive;
+    UpdateFrame(stages);
+    if (stages) {
+        RenderFrame(mForegroundOverlay);
+        EndFrame();
+    }
+    mTaskManager.EndTick();
     gFrameRenderer.EndView();
 
     // Запись таймингов профайлера
@@ -608,32 +614,8 @@ void GameBase::DrawRoomStage() {
     gEnvProbeViews.Render(this);
 }
 
-void GameBase::RunBackgroundStage() {
-    const ClockTrackScope clock(platform::ClockTrack::Render);
-    mStereoEye = 0;
-    UpdateBackgroundStage();
-    RenderBackground();
-}
-
-void GameBase::RunRoomStage() {
-    const ClockTrackScope clock(platform::ClockTrack::Render);
-    mStereoEye = 0;
-    PrepareFrame();
-    DrawRoomStage();
-}
-
-void GameBase::RunForegroundStage() {
-    const ClockTrackScope clock(platform::ClockTrack::Render);
-    mStereoEye = 0;
-    RenderForeground();
-    if (UpdateForegroundStage()) {
-        DrawForegroundOverlay();
-    }
-}
-
-// Кадр сессии: фазы задач вперемежку со стадиями движка
-void GameBase::RunFrameTasks() {
-    const bool stages = mFrameStagesActive;
+// Расчёт кадра: фазы задач и логика стадий движка между ними. В цель кадра не рисует
+void GameBase::UpdateFrame(bool stages) {
     if (stages) {
         BeginFrame();
     }
@@ -649,24 +631,39 @@ void GameBase::RunFrameTasks() {
 
     mTaskManager.RunPhase(TaskPhase::kPreBackground);
     if (stages) {
-        RunBackgroundStage();
-        RunRoomStage();
+        UpdateBackgroundStage();
+        const ClockTrackScope clock(platform::ClockTrack::Render);
+        PrepareFrame();
     }
     mTaskManager.RunPhase(TaskPhase::kRoom);
     mTaskManager.RunPhase(TaskPhase::kPostRoom);
 
     mTaskManager.RunPhase(TaskPhase::kPreForeground);
     if (stages) {
-        RunForegroundStage();
+        mForegroundOverlay = UpdateForegroundStage();
     }
     mTaskManager.RunPhase(TaskPhase::kPostForeground);
 
     mTaskManager.RunPhase(TaskPhase::kPreLate);
     mTaskManager.RunPhase(TaskPhase::kLate);
-    if (stages) {
-        EndFrame();
+}
+
+// Отрисовка главного вида по текущему состоянию
+void GameBase::RenderFrame(bool overlay) {
+    const ClockTrackScope clock(platform::ClockTrack::Render);
+    mStereoEye = 0;
+    BeginFrameRender();
+    AEffectsBeginRender();
+    if (mIniParams->mBackFile == -1) {
+        ClearDevice(8);
     }
-    mTaskManager.EndTick();
+    RenderBackground();
+    DrawRoomStage();
+    RenderForeground();
+    if (overlay) {
+        DrawForegroundOverlay();
+    }
+    EndFrameRender();
 }
 
 // 0x5E0260 (слот 31) - поза корневого пространства комнаты из mCurrentRoomMatrix, FOV-множители комнаты,
@@ -1343,39 +1340,25 @@ int GameBase::PreRenderFlags() const {
     return gGameApp.mSoundEnabled && !mRedrawOnly ? BlockBase::kDrawReverse : BlockBase::kDrawReverse | BlockBase::kDrawSkipSound;
 }
 
-// Стадии идут в порядке планировщика: фон, комната, передний план. Всё, что шагает раз за
-// кадр (террейн, море, ветер, лампы), стоит. Тени и блики машин остаются от последнего кадра
-// с шагом мира, вспышек мигалок нет: они живут один кадр
+// Отрисовка без расчёта. Всё, что шагает раз за кадр (террейн, море, ветер), стоит. Тени и
+// блики машин остаются от последнего кадра с шагом мира
 void GameBase::RedrawFrame() {
     const ClockTrackScope clock(platform::ClockTrack::Render);
     const double rate = mGlobalRate;
     mGlobalRate       = 0.0;
-    mStereoEye        = 0;
 
     gFrameRenderer.BeginView(FrameView::Main);
     pGraphicsData->ClearGraphicsBuffers();
-    BeginFrameRender();
-    if (mIniParams->mBackFile == -1) {
-        ClearDevice(8);
-    }
-    RenderBackground();
+    // Сетка ламп деревьев не переключается: без шага мира отрисовка её не пополняет
     ReleaseDrawUploadedCopies();
-    TreeRender::ResetLamps();
-    DrawRoomStage();
-    RenderForeground();
-    // Обход комнаты собрал двойников свечений заново: следующий кадр нарисовал бы их дважды
-    if (gAEffectsGame && gTaskTwinsCollector) {
-        gTaskTwinsCollector->Clear();
-    }
-    EndFrameRender();
+    RenderFrame(false);
     gFrameRenderer.EndView();
 
     mGlobalRate = rate;
 }
 
-// 0x5DE570 (слот 45) - начало кадра: замер времени кадра (mFrameLen/mGlobalRate/mTimePassed), сброс
-// тайминга рендера, публикация стерео-параметров и маркера кадра в Renderer, копия текущей палитры модуля
-// в mPalette, публикация mRenderFlags в gRenderStateFlags. Возврат не используется
+// 0x5DE570 (слот 45) - начало расчёта кадра: замер времени кадра (mFrameLen/mGlobalRate/mTimePassed)
+// и сброс тайминга рендера. Возврат не используется
 int GameBase::BeginFrame() {
     // Игровой высокоточный таймер: грубый таймер квантует rawDelta в 0 -> dt = 0 -> NaN в физике
     double now    = GameTimeMs() * 0.001;
@@ -1400,9 +1383,10 @@ int GameBase::BeginFrame() {
         mGlobalRate = 0.0;
     }
 
-    mRenderTime    = 0.0; // сброс аккумулятора профайлера рендера
-    mPrevFrameTick = now;
-    return BeginFrameRender();
+    mRenderTime     = 0.0; // сброс аккумулятора профайлера рендера
+    gColFacesTested = 0;
+    mPrevFrameTick  = now;
+    return 0;
 }
 
 int GameBase::BeginFrameRender() {
@@ -1419,7 +1403,7 @@ int GameBase::BeginFrameRender() {
 
     gPixelsCount = 0;
 
-    // Копия текущей палитры модуля в mPalette (256 RGB); EndFrame применит её при mPaletteChangedFlag
+    // Копия текущей палитры модуля в mPalette (256 RGB); EndFrameRender применит её при mPaletteChangedFlag
     GraphicsPalette* palTex = mGameModules->mPaletteTextures[mGameModules->mMainPaletteId];
     for (int i = 0; i < 256; ++i) {
         mPalette.mColors[i] = palTex->mColors[i];
@@ -1449,10 +1433,9 @@ void GameBase::EndFrameRender() {
     mRenderer->EndRenderPass();
 }
 
-// 0x5DE740 (слот 46) - конец кадра: применение сменённой палитры, сброс текстур и света рендера,
-// удаление устаревших звуковых голосов
+// 0x5DE740 (слот 46) - конец кадра после отрисовки: удаление отслуживших ламп и звуковых голосов,
+// которые отрисовка этого кадра не обновила
 void GameBase::EndFrame() {
-    EndFrameRender();
     BlockLamp::DeleteRetired();
 
     if (gGameApp.mSoundEnabled) {
