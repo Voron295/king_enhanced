@@ -33,10 +33,12 @@
 namespace {
 
 // Первые пурпурные кадры сохраняются все, дальше - каждый N-й
-constexpr uint32 kMagentaSavedAll   = 16;
-constexpr uint32 kMagentaSaveEvery  = 25;
-constexpr uint32 kNo3DSavedMax      = 30;
-constexpr uint32 kSeedBase          = 12345u;
+constexpr uint32 kMagentaSavedAll  = 16;
+constexpr uint32 kMagentaSaveEvery = 25;
+constexpr uint32 kNo3DSavedMax     = 30;
+constexpr uint32 kSeedBase         = 12345u;
+// Зёрна кадров игры считаются от её первого кадра: длина загрузки на них не влияет
+constexpr uint32 kGameSeedBase      = 1000000u;
 constexpr int16 kDefaultFixedStepMs = 33;
 // Метка ввода харнесса в поле which: настоящий ввод фильтр отбрасывает
 constexpr SDL_MouseID kHarnessMouse       = 0x52484D53u;
@@ -224,6 +226,11 @@ void TestHarness::OnPresent() {
         return;
     }
     mClock.SetFrame(mFrame);
+    // Шаг кадра игры задаётся числом, как и шаг физики: от числа чтений часов до начала
+    // расчёта он не зависит
+    if (gTheGame && !mRealTime) {
+        gTheGame->mDebugTime = gFixedStepMs;
+    }
     if (mGameStart != 0) {
         LogStats();
     }
@@ -245,7 +252,7 @@ void TestHarness::OnPresent() {
     LogScene();
     AnalyzeFrame(shotName);
     LogState();
-    KingSrand(kSeedBase + mFrame);
+    KingSrand(mGameStart ? kGameSeedBase + GetGameFrame() : kSeedBase + mFrame);
     for (const ScenarioStep& step : mScenario.GetSteps()) {
         if (IsStepNow(step)) {
             RunStep(step);
