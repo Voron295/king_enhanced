@@ -1215,8 +1215,7 @@ void MarineRoam::WaveInit(Vector3 wind) {
 }
 
 // mPos/mDir зануляет NSDMI Vector3
-MarineRoam::MarineRoam()
-    : mTime(MmTimeGetTime()) {
+MarineRoam::MarineRoam() {
 }
 
 // 0x60DC70

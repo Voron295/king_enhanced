@@ -29,7 +29,7 @@ struct MarineFoamParticle {
     // актуальный mLifetime действует со следующего спавна
     uint32 mExpiryTime;
     uint32 mLifespan;  // срок жизни слота
-    uint32 mSpawnTime; // timeGetTime в InitParticle
+    uint32 mSpawnTime; // время моря в InitParticle
     float mAngle;      // угол point-sprite; стартовый rand() / 32767 * 2pi
     float mAngleVel;   // приращение угла за кадр
 
@@ -50,6 +50,7 @@ struct MarineFoam {
     uint32 mCapacity;               // ёмкость
     float mMinSize;                 // порог отсева по высоте
     uint32 mLifetime;               // 6000 мс, Init переопределяет на 8000
+    uint32 mTime {};                // время моря текущего шага, мс
     // Облако в кольце Scene3D: все частицы всех видов кадра рисуют одну заливку
     scene3d::FrameVertices mFrameVertices {};
 
@@ -66,7 +67,11 @@ struct MarineFoam {
 
     void Draw(Renderer* renderer, Material* material);
     // Шаг кадра (MarineMesh::StepWater): отсев истёкших и утонувших, движение и поворот
-    void StepParticles(uint32 time);
+    void StepParticles();
+    // Время моря на шаг: по нему рождаются, движутся и истекают частицы
+    void SetTime(uint32 time) {
+        mTime = time;
+    }
 
     // 0x613240 - можно ли породить частицу: не идёт воспроизведение реплея, mEnabled,
     // gMarineFoamEnabled и mCount < mCapacity

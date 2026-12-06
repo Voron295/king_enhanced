@@ -1,6 +1,5 @@
 #include "game/marine/MarineFoam.h"
 
-#include "core/GameClock.h"
 #include "core/KingRand.h"
 #include "game/marine/MarineGlobals.h"
 #include "game/marine/MarineSurface.h"
@@ -109,7 +108,7 @@ MarineFoam::~MarineFoam() {
 
 // 0x612CB0. 2 rand: угол и приращение
 void MarineFoam::InitParticle(MarineFoamParticle* p, const Vector3* pos, const Vector3* dir) {
-    const uint32 time = MmTimeGetTime();
+    const uint32 time = mTime;
     p->mX             = pos->x;
     p->mY             = pos->y;
     p->mZ             = pos->z;
@@ -216,11 +215,12 @@ void MarineFoam::Draw(Renderer* renderer, Material* material) {
 
 // Хвост 0x6130E0: swap-remove истёкших и утонувших, затем advance. На место удалённой
 // встаёт последняя частица - её индекс проверяется заново
-void MarineFoam::StepParticles(uint32 time) {
+void MarineFoam::StepParticles() {
     if (!gMarineFoamEnabled) {
         return;
     }
-    uint32 i = 0;
+    const uint32 time = mTime;
+    uint32 i          = 0;
     while (i < mCount) {
         MarineFoamParticle* const p = &mParticles[i];
         if (time > p->mExpiryTime || p->mZ < mMinSize) {

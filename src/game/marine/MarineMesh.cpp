@@ -4,7 +4,6 @@
 #include "MarineGlobals.h"
 #include "MarineRoam.h"
 #include "MarineSurface.h"
-#include "core/GameClock.h"
 #include "game/core/TheGame.h" // SyncGame::mReplayTimeMs - время при воспроизведении реплея
 #include "ui/menu/MenuControls.h"
 
@@ -94,8 +93,8 @@ void MarineMesh::WindToWave(const Vector3* wind) {
     MarineWaveUpdateSurf(surface, previousAmplitude);
 }
 
-// Шаг кадра. Время при воспроизведении реплея берётся из игры, иначе timeGetTime -
-// иначе реплей недетерминирован. Затем тяга текущей амплитуды к целевой
+// Шаг кадра. Время волн при воспроизведении реплея берётся из игры - иначе реплей
+// недетерминирован, в остальное время это время моря. Затем тяга текущей амплитуды к целевой
 // (экспоненциальное сглаживание по dt), гейт пены, surface->Update(time),
 // пересборка буферов, шаг частиц пены
 namespace {
@@ -105,14 +104,14 @@ constexpr double kAmplitudeStepSec     = 1.0 / 30.0;
 } // namespace
 
 void MarineMesh::StepWater(double dt) {
-    uint32 time;
+    // Время моря копится из шагов игры: пока игра стоит, волны и пена стоят вместе с ней
+    if (dt > 0.0) {
+        mMesh->mClockMs += dt * 1000.0;
+    }
+    const uint32 seaTime = static_cast<uint32>(static_cast<int64>(mMesh->mClockMs));
+    uint32 time          = seaTime;
     if (gMenuControls->GetRecordPlayState() == kReplayPlayback) {
         time = static_cast<uint32>(static_cast<int64>(gMarineTheGame->mReplayTimeMs));
-    } else {
-        // Фаза волн считается во float: на абсолютном времени часов её шаг - доли
-        // радиана, и волны идут рывками. Отсчёт от первого шага моря
-        static const uint32 origin = MmTimeGetTime();
-        time                       = MmTimeGetTime() - origin;
     }
 
     MarineWavePhysics* const p = mMesh->mWavePhysics;
@@ -125,9 +124,11 @@ void MarineMesh::StepWater(double dt) {
     // Гейт сравнивает неусечённую сумму, а не записанное поле
     MarineWaveUpdateSurf(surface, amplitude);
 
+    MarineFoam* const foam = mMesh->mSurface->mFoam;
+    foam->SetTime(seaTime);
     mMesh->mSurface->Update(time);
     mMesh->RebuildBuffers();
-    mMesh->mSurface->mFoam->StepParticles(MmTimeGetTime());
+    foam->StepParticles();
 }
 
 void MarineMesh::DrawWater(Renderer* renderer) {
