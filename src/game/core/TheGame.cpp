@@ -998,6 +998,15 @@ void TheGame::DrawForegroundOverlay() {
 
 void TheGame::PrepareScene() {
     GameBase::PrepareScene();
+    if (gTaskWeather) {
+        gTaskWeather->ApplyToScene();
+    }
+    if (gTaskTrafficLights) {
+        gTaskTrafficLights->ApplyToScene();
+    }
+    if (gViewerInstance && gViewerInstance->mTaskTrafficLight) {
+        gViewerInstance->mTaskTrafficLight->ApplyToScene();
+    }
     if (mCurrentRoom) {
         Vehicle::UpdateFrameVisibility();
     }

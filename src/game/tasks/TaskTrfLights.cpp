@@ -19,6 +19,8 @@ TaskTrfLights::TaskTrfLights(TheGame* game, const char* key0, const char* key1)
     mTheGame->mTaskManager.Add(this);
 
     mLightsState = 0;
+    mLightList0  = 0;
+    mLightList1  = 3;
 }
 
 TaskTrfLights::~TaskTrfLights() {
@@ -46,29 +48,34 @@ void TaskTrfLights::OnLate() {
 
     if (phase < 4) {
         mLightsState = 0;
-        BlockRef::SetActiveList(mLightBlock0, 0);
-        BlockRef::SetActiveList(mLightBlock1, 3);
+        mLightList0  = 0;
+        mLightList1  = 3;
     } else if (phase == 4) {
         mLightsState      = 0;
         const int32 blink = static_cast<int32>(time + time) % 2;
-        BlockRef::SetActiveList(mLightBlock0, blink);
-        BlockRef::SetActiveList(mLightBlock1, blink != 0 ? 4 : 3);
+        mLightList0       = blink;
+        mLightList1       = blink != 0 ? 4 : 3;
     } else if (phase == 5) {
         mLightsState = 0;
-        BlockRef::SetActiveList(mLightBlock0, 2);
-        BlockRef::SetActiveList(mLightBlock1, 5);
+        mLightList0  = 2;
+        mLightList1  = 5;
     } else if (phase < 10) {
         mLightsState = 1;
-        BlockRef::SetActiveList(mLightBlock0, 3);
-        BlockRef::SetActiveList(mLightBlock1, 0);
+        mLightList0  = 3;
+        mLightList1  = 0;
     } else if (phase == 10) {
         mLightsState      = 1;
         const int32 blink = static_cast<int32>(time + time) % 2;
-        BlockRef::SetActiveList(mLightBlock0, blink != 0 ? 4 : 3);
-        BlockRef::SetActiveList(mLightBlock1, blink);
+        mLightList0       = blink != 0 ? 4 : 3;
+        mLightList1       = blink;
     } else {
         mLightsState = 0;
-        BlockRef::SetActiveList(mLightBlock0, 5);
-        BlockRef::SetActiveList(mLightBlock1, 2);
+        mLightList0  = 5;
+        mLightList1  = 2;
     }
+}
+
+void TaskTrfLights::ApplyToScene() {
+    BlockRef::SetActiveList(mLightBlock0, mLightList0);
+    BlockRef::SetActiveList(mLightBlock1, mLightList1);
 }

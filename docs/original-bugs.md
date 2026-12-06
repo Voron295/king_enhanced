@@ -459,7 +459,7 @@
 | `game/tasks/TaskPagerDraw.cpp` | TaskPager::Draw | Копирование напечатанной части строки в textBuf без верхней границы | Безопасно, пока mCurrentMessage NUL-терминирована в своих 0x80 байтах |
 | `game/tasks/TaskPagerDraw.cpp` | TaskPager::UpdateInstruments | `gHudRoadSign = veh->mPlayerId->mNavSign` читается и у машины без игрока (mPlayerId == end()) | Чтение поля sentinel-головы списка игроков, значение мусорное |
 | `game/tasks/TaskPagerDraw.cpp` | TaskPager::UpdateInstruments | При пустом списке дедлайнов gHudTimeToLastDeadline не обновляется | HUD держит устаревшее значение времени до последнего дедлайна |
-| `game/tasks/TaskTrafficLight.cpp` | TaskTrafficLight::LoadBlockKeys | Оба зелёных слота mLightBlocks[1] и [2] получают один блок "GreenSvetKey", жёлтой лампы нет | SetLightState(kLightYellow) зажигает и тут же гасит зелёный: жёлтая фаза без света, только зуммер |
+| `game/tasks/TaskTrafficLight.cpp` | TaskTrafficLight::LoadBlockKeys | Оба зелёных слота mLightBlocks[1] и [2] получают один блок "GreenSvetKey", жёлтой лампы нет | kLightYellow зажигает и тут же гасит зелёный: жёлтая фаза без света, только зуммер |
 | `game/tasks/TaskTvCameraMonitor.cpp` | ProcessLightKeys | Машина камеры не проверяется на null | Падение при нажатии клавиши фар без привязанной машины |
 | `game/tasks/TaskTvCameraMonitor.cpp` | ProcessMessageKeys | gTaskPager не проверяется на null перед RecallLastMessage | Разыменование нуля, если пейджер не создан |
 | `game/tasks/TaskTvCameraMonitor.cpp` | ProcessSeaSegment | Не нашёлся "mat_sea0" - вода армится массивом из одного нулевого указателя | ArmWaterDraw получает nullptr-материал |
@@ -469,7 +469,6 @@
 | `game/tasks/viewer/OrbitCamera.cpp` | OrbitCamera (нормализация mYaw) | `while (!(mYaw >= -pi))` с NaN-углом не завершается | Зависание при NaN в mYaw |
 | `game/tasks/viewer/Viewer.cpp` | Viewer::GetCabCameraLocal | Матрица только с yaw и её обратная считаются, но не читаются; наружу всегда mCabViewBasis | Лишние вычисления; задуманная поправка камеры кабины по углам не применяется |
 | `game/tasks/viewer/Viewer.cpp` | Viewer::OnCamera (фаза B) | Трёхступенчатый каскад порога автоповтора: вторая и третья ступени в обоих исходах дают 0 | Порог фактически `dt < 0.06 ? 1 : 0`, промежуточные значения не работают |
-| `game/tasks/viewer/Viewer.cpp` | Viewer::UpdateDeadUpVector | Путь P3 считает и нормирует ускорение машины в системе кузова, но результат выбрасывается | "Up"-вектор не учитывает ускорение (сам gDeadUpVector никто не читает) |
 | `game/tasks/viewer/ViewerSounds.cpp` | ViewerSounds::Init | Фолбэк mPss1 перевёрнут: подмена на "pss2Sound" при удачном поиске "pssSound" | mPss1 = pss2Sound, когда pssSound есть, и nullptr, когда его нет |
 
 ## Ядро приложения
@@ -501,9 +500,8 @@
 | `game/weather/TaskSnow.h` | TaskSnow::mEnabled | Поле пишется конструктором и никем не читается | Выключатель снегопада не работает |
 | `game/weather/TaskWeatherAndTime.cpp` | FindKeyBlock (составное имя) | Имя "<префикс><суффикс>" собирается в буфер 32 байта без проверки длины | Длинный префикс переполняет стековый буфер |
 | `game/weather/TaskWeatherAndTime.cpp` | SetIllumColorAndWind | Старшие биты gray не маскируются | При яркости > 1 серый перетекает в соседние каналы ARGB |
-| `game/weather/TaskWeatherAndTime.cpp` | TaskWeatherAndTime::OnWorld | Включение дождя без проверки mRainKey на null (выключение - с проверкой) | Падение, если ключа дождя нет в модуле |
 | `game/weather/TaskWeatherAndTime.cpp` | TaskWeatherAndTime::SetEnv | mThunders разыменовывается без проверки | Падение без задачи грозы |
-| `game/weather/TaskWeatherAndTime.cpp` | TaskWeatherAndTime::SetEnv | Лампы солнца и луны разыменовываются без проверки | Падение, если в модуле нет ламп |
+| `graphics/TreeRender.cpp` | SetTreeTone, UpdateTreeColors | Лампы солнца и луны погоды разыменовываются без проверки | Падение, если в модуле нет ламп |
 | `game/weather/TaskWeatherAndTime.cpp` | TaskWeatherAndTime::TaskWeatherAndTime | Аргумент fon не читается | Фон из аргумента игнорируется |
 | `game/weather/TaskWeatherAndTime.cpp` | TaskWeatherAndTime::TaskWeatherAndTime | Имя звука дождя собирается вторым strcpy в смещение 4 вместо strcat | При префиксе дождя не из четырёх букв имя звука неверное |
 | `game/weather/WeatherGlobals.h` | TheGame::PreLoadGame | ini EFFECTS/wstart и EFFECTS/timetemp читаются и тут же затираются вычисленными значениями | Ключи wstart и timetemp в ini не действуют |

@@ -95,6 +95,10 @@ public:
     // 0x5A9D40
     void OnWorld() override;
 
+    // Данные кадра: посчитанное окружение в сцену - параметры комнаты, блок неба, палитра,
+    // лампы, уровни освещённости, дождь, мокрая дорога
+    void ApplyToScene();
+
     // 0x5A88E0 - стартовые время суток и погода; только weatherStart умножается на 6.2831852
     void SetTimeAndWeather(double timeStart, double weatherStart, double timeRate, double weatherRate);
 
@@ -137,12 +141,33 @@ public:
     static ProfileBlend GetProfileBlend();
 
 private:
+    // Окружение сцены, посчитанное SetEnv
+    struct SceneEnv {
+        bool mReady {};
+        double mFogFar {};
+        double mFogNear {};
+        double mFarPlane {};
+        float mSky[3] {}; // ambient блока неба
+        float mFog[3] {};
+        float mSun[3] {};
+        float mSkyLamp[3] {};
+        float mSkyLamp1[3] {};
+        float mMoon[3] {};
+        float mSunIntensity {1.0f};
+        bool mIllum[16] {};
+    };
+
     // 0x5A94C0 - окружение по профилям weather.ini: ambient, туман, дальняя плоскость, лампы неба,
     // блик, яркость дня, уровни освещённости
     void SetEnv();
-    // 0x5A8920 - мокрая дорога: отражение материалов и цвет 4 палитры
+    // 0x5A8920 - сила дождя для мокрой дороги
     void SetPuddle();
+    // Мокрая дорога: отражение материалов и цвет 4 палитры
+    void ApplyPuddle();
 
+    SceneEnv mEnv;
+    // Мокрая дорога пересчитывается раз в четыре тика расчёта
+    bool mPuddleDue {};
     double mCloudinessOverride {-1.0};
     bool mWeatherCycleLocked {};
 };

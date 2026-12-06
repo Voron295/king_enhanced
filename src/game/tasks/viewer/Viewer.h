@@ -277,9 +277,6 @@ public:
     // Translation. Нет машины или carData -> identity.
     void UpdateCabShake();
 
-    // 0x53B130 - записать "up"-вектор в gDeadUpVector (читателей у него нет).
-    void UpdateDeadUpVector();
-
     // 0x531900
     ~Viewer() override;
 

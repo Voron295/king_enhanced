@@ -31,7 +31,7 @@ public:
     // Зелёный уже отыгран (звук и старт заезда - ровно один раз). Сбрасывает StartSequence().
     int32 mGreenSoundPlayed {}; // 0x28
     // Лампы: [0] "RedSvetKey", [1] и [2] - оба "GreenSvetKey": жёлтой лампы нет, поэтому
-    // SetLightState(kLightYellow) зажигает зелёный (i = 1) и тут же гасит его (i = 2) -
+    // kLightYellow зажигает зелёный (i = 1) и тут же гасит его (i = 2) -
     // фаза 2 видимого света не даёт, только зуммер.
     BlockBase* mLightBlocks[3] {}; // 0x2C
     // Времена фаз (игровые секунды). Индекс = номер фазы: mPhase ждёт
@@ -61,12 +61,15 @@ public:
     // 0x53E4C0
     void OnWorld() override;
 
+    // 0x53E480 - данные кадра: зажечь лампу текущего цвета (kLightRed..kLightGreen) и погасить
+    // остальные; kLightOff гасит все
+    void ApplyToScene();
+
 private:
     // 0x53E1E0 - разрешить блоки и звук по именам и выставить красный. Зовётся только из
     // конструкторов
     void LoadBlockKeys();
 
-    // 0x53E480 - зажечь лампу цвета state (kLightRed..kLightGreen) и погасить остальные; любое
-    // другое значение гасит все
-    void SetLightState(int32 state);
+    // Цвет, записанный в блоки ламп
+    int32 mShownState {kLightDone};
 };

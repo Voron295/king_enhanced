@@ -61,15 +61,9 @@ Vector3 GetPlayerReferencePos() {
     return gCameraPos;
 }
 
-// Снимок "смещения погони" кадра: в погоне - mBoxVelocity машины, в интерьере - дельта позы
-// камеры, делённая на mGlobalRate.
-static Vector3 gCamPosCache = {0.0f, 0.0f, 0.0f}; // 0x696760
-
 // Ширина окна времени, в течение которого после mSmokeEmitStartTime камера ещё выбрасывает
 // шлейф дыма.
 static float gSmokeEmitWindow = 1.0f; // 0x678784
-// "Up"-вектор, который пишет UpdateDeadUpVector; читателей нет.
-static Vector3 gDeadUpVector = {0.0f, 0.0f, 9.80000019f};
 
 // 0x531240
 Viewer::Viewer(TheGame* game, GameApp* gameApp)
@@ -94,7 +88,6 @@ Viewer::Viewer(TheGame* game, GameApp* gameApp)
     gCameraMatrixPrev = gCameraMatrix;
     // Именно GetInverse, а не Inverse: близнецы расходятся строкой pos.
     gCameraMatrixInv  = mCameraMatrix.GetInverse();
-    gCamPosCache      = Vector3 {0.0f, 0.0f, 0.0f};
     gCurrentRoomBlock = nullptr;
     std::strcpy(gCurrentRoomName, "None_Room");
 
@@ -543,52 +536,6 @@ Matrix* Viewer::GetCabCameraLocal(Matrix* out) {
     return out;
 }
 
-// 0x53B130 - "up"-вектор в gDeadUpVector. Три пути дают разные знаки:
-//   P1 (нет машины / нет carData): (+up.x, +up.y, +up.z)
-//   P2 (седло сорвано):            (+n.x,  +n.y,  -n.z), n = normalize(mApparentGravityLocal)
-//   P3 (иначе):                    (-up.x, -up.y, +up.z)
-void Viewer::UpdateDeadUpVector() {
-    const Vector3 up = gWorldUp;
-
-    Vehicle* const veh  = mAttachedVehicle;
-    CarVBase* const car = veh ? veh->mCarData : nullptr;
-    if (!veh || !car) {
-        // P1 - знаки не меняются.
-        gDeadUpVector = up;
-        return;
-    }
-
-    float tailX, tailY, tailZ;
-    if (car->mSaddleOverload != 0) {
-        // P2 - направление срыва седла.
-        const Vector3 n = car->mApparentGravityLocal.Normalized();
-        tailX           = -n.x;
-        tailY           = -n.y;
-        tailZ           = -n.z;
-    } else {
-        // P3: ускорение машины в системе кузова считается и нормируется, но результат не используется.
-        const double dt       = GetClampedFrameDt();
-        MovingBox* const task = veh->GetTask();
-        const Vector3& v0     = task->mVelocity;
-        const Vector3& v1     = task->mPrevVelocity;
-
-        // Из ускорения вычитается up * -9.8
-        const Vector3 acc = (v0 - v1) / (float)dt - up * -9.8f;
-        Vector3 dir       = task->GetPoseInverse().TransformDir(acc);
-        dir.Normalize();
-        (void)dir;
-
-        tailX = up.x;
-        tailY = up.y;
-        tailZ = up.z;
-    }
-
-    // Общий хвост P2/P3: знак меняют только X и Y.
-    gDeadUpVector.x = -tailX;
-    gDeadUpVector.y = -tailY;
-    gDeadUpVector.z = tailZ;
-}
-
 // 0x535A20 - тряска кабины и камеры. Сравнения идут с double (0.2 / 0.087 / 0.3), а
 // присваиваются float-литералы (0.2f / 0.087f / 0.30000001f) - это разные числа, сливать нельзя.
 // Верхний кламп z NaN не ловит, нижний - ловит.
@@ -789,7 +736,6 @@ void Viewer::OnCamera() {
     }
 
     // ---- B - темп кадра и порог автоповтора клавиш обзора ----
-    const float globalRate = (float)mGameInstance->mGlobalRate;
     // Каскад трёхступенчатый, но вторая и третья ступени в обоих исходах оставляют 0: фактически
     // это !(dt >= 0.06) ? 1 : 0 ценой до трёх вызовов GetClampedFrameDt. NaN уходит в живую ветку.
     int32 repeatThreshold = 0;
@@ -900,16 +846,12 @@ void Viewer::OnCamera() {
         // UpdateViewAngle сам пишет gCabViewAngle, здесь та же величина пишется повторно.
         gCabViewAngle = (float)CabChan::UpdateViewAngle();
 
-        // Снимок "смещения погони" - линейная скорость бокса машины.
-        Vector3 chaseOffset = mAttachedVehicle->GetTask()->mBoxVelocity;
-        BlockBase* room     = nullptr;
+        BlockBase* room = nullptr;
 
         if (mCameraMode != kCameraCab) {
             // ---- G1 - внешняя камера: поза берётся у gOrbitCamera (зум, обход препятствий), матрицы
             // тряски кабины обнуляются, боковой обзор гасится.
-            const Vector3 savedPos = mCameraWorldMatrix.pos;
-            room                   = gOrbitCamera.UpdatePose(&mCameraWorldMatrix, gCameraSettings.chaseSmoothing);
-            chaseOffset            = (mCameraWorldMatrix.pos - savedPos) / globalRate;
+            room = gOrbitCamera.UpdatePose(&mCameraWorldMatrix, gCameraSettings.chaseSmoothing);
 
             mAttachedVehicle->LeaveCabView();
             mCabShakeMatrix = kIdentityMatrix;
@@ -961,12 +903,6 @@ void Viewer::OnCamera() {
                     Matrix::FromPosAndRot(px, py, pz, rX, (double)tangY, tiltZ);
             }
 
-            // Линейная скорость точки камеры от вращения бокса: B x A,
-            // A = mCameraWorldMatrix.pos, B = угловая скорость бокса
-            const Vector3& a = mCameraWorldMatrix.pos;
-            const Vector3& b = mAttachedVehicle->GetTask()->mBoxAngularVelocity;
-            chaseOffset += attachSpace.TransformDir(b.Cross(a));
-
             mCameraWorldMatrix = mCameraWorldMatrix * attachSpace;
 
             const Matrix vehPose      = mAttachedVehicle->GetTaskPosMatrix();
@@ -997,7 +933,6 @@ void Viewer::OnCamera() {
 
         // ---- I - точка обзора -> мир, дорога, свет ----
         gCurrentRoomBlock = room;
-        gCamPosCache      = chaseOffset;
 
         Vector3 viewPoint = -gWorldUp;
         GetEyeMatrix().OffsetPoint(viewPoint);
@@ -1043,7 +978,6 @@ void Viewer::OnCamera() {
     }
 
     // ---- J - HUD, окно пересчёта света, звуки камеры ----
-    UpdateDeadUpVector();
     if (mAttachedVehicle) {
         UpdateHudGauges(0, 0);
     }
