@@ -48,8 +48,11 @@ public:
     bool UpdateForegroundStage() override;
     // 2D-слой HUD Viewer'а (хвост слота 27)
     void DrawForegroundOverlay() override;
-    // Видимость машин в кадре
+    // Данные кадра: прямоугольник вида, окружение погоды, лампы светофоров, колёса
+    // машин-гостей, видимость машин
     void PrepareScene() override;
+    // Вид заезда и вид кабины занимают кадр под верхней полосой приборов
+    void SyncViewRects();
     // Террейн, море, ветер деревьев и список фонарей их подсветки, тени и блики машин
     void StepScene() override;
 

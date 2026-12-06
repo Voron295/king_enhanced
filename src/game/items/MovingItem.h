@@ -59,13 +59,6 @@ public:
         kBoxKeepTilt      = 0x100 // поза на опоре не выпрямляется
     };
 
-    // Значения mStepPhase
-    enum : int32 {
-        kStepIdle    = 0,
-        kStepPlacing = 1,
-        kStepRunning = 2
-    };
-
     // Биты mStepFlags (флаги шага, которые RunSubSteps раздаёт слотам под-шага)
     enum : int32 {
         kStepHit          = 1,
@@ -276,7 +269,6 @@ public:
     // вычищает ссылки на себя из этих слотов у всего реестра.
     MovingItem* mNeighbours[6] {}; // 0xDB4
     float mNeighbourDistSq[6] {};  // 0xDCC
-    int32 mStepPhase {};           // 0xDE4 - init0 обнуляет
 
     // Занулить окно якоря 0x4BC..0x583 целиком (init0 и оба слота 27).
     void ClearAnchorWindow() {

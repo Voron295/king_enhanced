@@ -41,7 +41,6 @@
 #include "math/EngineAxes.h"
 #include "net/InetMessage.h"
 #include "ui/Font.h"
-#include "ui/hud/HudLayout.h"
 #include "ui/menu/MenuControls.h"
 #include "ui/menu/MenuGraphics.h"
 #include "ui/menu/ingame/MenuInGameCtrl.h"
@@ -210,7 +209,8 @@ void Viewer::Init() {
         mHudFont.reset(Font::LoadFromFile("d1.sft"));
     }
 
-    SetupHudViewport();
+    // Обзор комнаты и наклон осадков считаются по размеру вида ещё до первого кадра
+    mGameInstance->SyncViewRects();
 
     gGearSoundLatch    = 0;
     mFfbActive         = 1;
@@ -222,55 +222,6 @@ void Viewer::Init() {
     gGearDownTime  = static_cast<float>(mGameInstance->mTimePassed);
 
     Start();
-}
-
-// 0x5322E0 - прямоугольник viewport'а приборки по размеру окна и смещениям (индекс
-// mSideView = 0/1), затем TheGame::InitGraphicsRect.
-void Viewer::SetupHudViewport() {
-    // Записи лобового и бокового вида
-    const int32* const kLeftBias   = gMaskXView0 + 2;
-    const int32* const kTopBias    = gMaskYView0 + 2;
-    const int32* const kHeightBias = gMaskYView1 + 2;
-    const int kMinTop              = GetTopBarBottom();
-
-    int idx  = mSideView;
-    int h    = mGameApp->mHeight;
-    int w    = mGameApp->mWidth;
-    int base = idx ? mHudSidePanX : mHudPanX;
-    int add  = idx ? mHudSidePanY : mHudPanY;
-
-    int left   = base + kLeftBias[idx];
-    int top    = (int)((double)(h - 480) * 0.2061855670103093 + (double)kTopBias[idx] + (double)add);
-    int bottom = top + kHeightBias[idx];
-    if (w >= 780 && h >= 580) {
-        top += 50;
-        bottom += 50;
-    }
-    if (left < 0) {
-        left = 0;
-    }
-    if (top < kMinTop) {
-        top = kMinTop;
-    }
-    if (bottom <= top) {
-        bottom = top + 1;
-    }
-    if (bottom > h) {
-        bottom = h;
-    }
-
-    int right;
-    if (w > left) {
-        right = w;
-    } else {
-        right = left + 1;
-        if (left + 1 < w) {
-            right = w;
-        }
-    }
-
-    Rect rect {left, top, right, bottom};
-    mGameInstance->InitGraphicsRect(rect);
 }
 
 // 0x5319A0 - отцепление машины от камеры: сброс call-cab у CabChan, room-глобалы в
@@ -510,7 +461,7 @@ void Viewer::RepairAttachedVehicle(float fraction) {
 }
 
 // 0x535F30 - локальная матрица камеры вида из кабины. Матрица только с yaw и её обратная
-// считаются, но не читаются; наружу в обеих ветках уходит mCabViewBasis.
+// считаются, но не читаются; наружу уходит mCabViewBasis.
 Matrix* Viewer::GetCabCameraLocal(Matrix* out) {
     const Matrix chaseLocal = GetCabCameraBasis(0);
     double posX, posY, posZ, rotX, rotY, rotZ;
@@ -519,20 +470,7 @@ Matrix* Viewer::GetCabCameraLocal(Matrix* out) {
     const Matrix yawOnlyInv = yawOnly.GetInverse();
     (void)yawOnlyInv;
 
-    const Matrix result = mCabViewBasis; // копируется до подгонки viewport'а
-
-    // Подгон HUD-viewport'а под окно: InitGraphicsRect зовётся, только если текущий
-    // прямоугольник элемента разошёлся с видом под полосой приборов {0, top, w, h}.
-    const int32 winW   = mGameApp->mWidth;
-    const int32 winH   = mGameApp->mHeight;
-    const int32 top    = GetTopBarBottom();
-    const Rect current = mGameInstance->GetWinRect();
-    if (current.left != 0 || current.top != top || current.right != winW || current.bottom != winH) {
-        Rect full {0, top, winW, winH};
-        mGameInstance->InitGraphicsRect(full);
-    }
-
-    *out = result;
+    *out = mCabViewBasis;
     return out;
 }
 
@@ -860,11 +798,6 @@ void Viewer::OnCamera() {
             mSmoothedAccelY = gZeroVector.y;
             mSmoothedAccelZ = gZeroVector.z;
             mCabViewBasis   = kIdentityMatrix;
-
-            const int32 winW = mGameApp->mWidth;
-            const int32 winH = mGameApp->mHeight;
-            Rect full {0, GetTopBarBottom(), winW, winH};
-            mGameInstance->InitGraphicsRect(full);
 
             mCamRollFilter.AddVal(0.0f, "_Viewer::run tilt #1");
             mCamPitchFilter.AddVal(0.0f, "_Viewer::run tang #2");

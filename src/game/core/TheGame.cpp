@@ -17,7 +17,7 @@
 #include "game/blocks/BlockRef.h"
 #include "game/blocks/BlockRoom.h"
 #include "game/blocks/BlockSpace.h"
-#include "game/core/CabChan.h" // gCabChan - слот 17 при завершении уровня
+#include "game/core/CabChan.h"
 #include "game/core/SceneElement.h"
 #include "game/core/TheGame.h"
 #include "game/economy/Merchandise.h" // GetMerchandiseProperties
@@ -121,6 +121,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <initializer_list>
 #include <new>
 
 class BlockBase;
@@ -996,8 +997,24 @@ void TheGame::DrawForegroundOverlay() {
     gViewerInstance->DrawSoftwareHud();
 }
 
+void TheGame::SyncViewRects() {
+    const Rect view = {0, GetTopBarBottom(), gGameApp.mWidth, gGameApp.mHeight};
+    for (ScreenElement* const e : std::initializer_list<ScreenElement*> {this, gCabChan}) {
+        if (!e) {
+            continue;
+        }
+        const Rect rect = e->GetWinRect();
+        if (rect.left != view.left || rect.top != view.top || rect.right != view.right || rect.bottom != view.bottom) {
+            e->InitGraphicsRect(view);
+        }
+    }
+}
+
 void TheGame::PrepareScene() {
     GameBase::PrepareScene();
+    if (gViewerInstance) {
+        SyncViewRects();
+    }
     if (gTaskWeather) {
         gTaskWeather->ApplyToScene();
     }
@@ -1007,6 +1024,7 @@ void TheGame::PrepareScene() {
     if (gViewerInstance && gViewerInstance->mTaskTrafficLight) {
         gViewerInstance->mTaskTrafficLight->ApplyToScene();
     }
+    Vehicle::UpdateGuestWheels();
     if (mCurrentRoom) {
         Vehicle::UpdateFrameVisibility();
     }

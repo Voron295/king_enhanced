@@ -171,8 +171,8 @@ public:
     float mCabFrontWindow1 {};       // 0x504
     float mCabFrontWindow2 {};       // 0x508
     float mCabFrontWindow3 {};       // 0x50C
-    // 0x558..0x56C - смещения HUD-панели в пикселях (UpdateHudSteerAndPan),
-    // SetupHudViewport берёт SidePan при боковом обзоре, иначе Pan.
+    // 0x558..0x56C - смещения HUD-панели в пикселях (UpdateHudSteerAndPan): SidePan при
+    // боковом обзоре, иначе Pan.
     int mHudSidePanX {};    // 0x558 - писателя нет
     int mHudSidePanY {};    // 0x55C
     int mHudPanX {};        // 0x560
@@ -233,12 +233,8 @@ public:
     Viewer(TheGame* game, GameApp* gameApp);
 
     // 0x5323E0 - инициализация приборной панели: HUD-маски (цифры, rpm, руль, передачи), камера
-    // и проекция в HUD-глобалы, шрифт, viewport, Start. Зовётся сразу после конструктора.
+    // и проекция в HUD-глобалы, шрифт, прямоугольник вида, Start. Зовётся сразу после конструктора.
     void Init();
-
-    // 0x5322E0 - расчёт HUD-viewport (по размеру окна и полям смещений) и вызов
-    // TheGame::InitGraphicsRect.
-    void SetupHudViewport();
 
     // 0x531A70 - ключи, пространства и матрицы кабины по tech-у машины: блоки-ключи из пер-tech
     // таблицы, шкалы приборов и лобовое окно из techData, затем CabChan::InitCabSpaces.

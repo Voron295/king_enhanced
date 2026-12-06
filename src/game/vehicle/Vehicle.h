@@ -658,6 +658,8 @@ public:
     void BuildShadowAndLightFlares();
     // Шаг эффектов: тени и блики машин, видимых в кадре
     static void BuildVisibleShadowsAndFlares();
+    // Данные кадра: матрицы колёс машин-гостей по принятому состоянию
+    static void UpdateGuestWheels();
     // Видимость машин в кадре: сфера машины против пирамид главного вида и зеркала
     static void UpdateFrameVisibility();
     // Вторая машина автопоезда: полуприцеп у тягача, тягач у полуприцепа

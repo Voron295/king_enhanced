@@ -2234,7 +2234,6 @@ void MovingItem::RunAfterSRMIEvents() {
     SetV(&mVelocity, "_MovingItem::run_after_SRMIEvents #1");
     SetIW(&mAngularVelocity, "_MovingItem::run_after_SRMIEvents #2");
     if (mContactFlags || mHadContact) {
-        mStepPhase = kStepPlacing;
         PlaceInRoom();
         mContactFlags = 0;
     }
@@ -2242,7 +2241,6 @@ void MovingItem::RunAfterSRMIEvents() {
 
 // 0x586D80 ("Item::slave_run")
 void MovingItem::SlaveRun() {
-    mStepPhase = kStepRunning;
     UpdateNeighbours();
     const float dt = static_cast<float>(GetClampedFrameDt());
 
@@ -2380,7 +2378,6 @@ void MovingItem::SlaveRun() {
         static_cast<BlockAnmObj*>(mAttachBlock)->mSpace->CopyMatrix(&spaceMatrix);
         LogSlavePose("slave_run#2", modelName, spaceMatrix, mPosMatrixA.pos);
     }
-    mStepPhase = kStepIdle;
 }
 
 // 0x5C3910 (слот 41) - пустое тело; работу делает переопределение MovingBox.

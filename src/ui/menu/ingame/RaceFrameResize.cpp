@@ -47,21 +47,6 @@ void FitScreensToFrame(int32 oldWidth, int32 oldHeight) {
     }
 }
 
-// 3D-вид заезда и кабины - под полосой приборов, не дожидаясь задач заезда: под меню
-// мир стоит, а кадр рисуется
-void FitRaceView() {
-    const Rect view = {0, GetTopBarBottom(), gGameApp.mWidth, gGameApp.mHeight};
-    for (ScreenElement* const e : std::initializer_list<ScreenElement*> {gTheGame, gCabChan}) {
-        if (!e) {
-            continue;
-        }
-        const Rect rect = e->GetWinRect();
-        if (rect.left != view.left || rect.top != view.top || rect.right != view.right || rect.bottom != view.bottom) {
-            e->InitGraphicsRect(view);
-        }
-    }
-}
-
 // Корневой контейнер меню покрывает поверхность меню: по нему ловится мышь
 void FitMenuContainer(Menu* menu) {
     SpriteContainerMenu* const container = menu;
@@ -115,7 +100,9 @@ void ResizeRaceFrame(const RaceLayout& before, int32 width, int32 height) {
         FitScreensToFrame(before.mFrameWidth, before.mFrameHeight);
     }
     LayoutSideBars();
-    FitRaceView();
+    if (gTheGame) {
+        gTheGame->SyncViewRects();
+    }
     const RaceLayout after = CaptureRaceLayout();
 
     // Меню собраны при входе в заезд по раскладке того кадра

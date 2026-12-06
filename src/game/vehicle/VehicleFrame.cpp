@@ -254,7 +254,6 @@ void Vehicle::SpinSlaveWheels() {
 
 void Vehicle::RunFromNetState() {
     MovingBox* const box = GetTask();
-    box->mStepPhase      = MovingItem::kStepRunning;
     NetVehIn& net        = mNetVehIn;
     net.Get();
     if (gNetSession.mIsOn) {
@@ -287,7 +286,6 @@ void Vehicle::RunFromNetState() {
     mHasTrailerCoupled      = (flags & NetVehIn::kFlagHasTrailerCoupled) != 0 ? 1 : 0;
     EmitParticles();
     box->SlaveRun();
-    box->mStepPhase = MovingItem::kStepIdle;
 }
 
 namespace {
@@ -323,7 +321,6 @@ int32 Vehicle::UpdateEnvStatusFlags(int32* outFlags) {
         RunFromNetState();
         return 0;
     }
-    box->mStepPhase = MovingItem::kStepRunning;
     box->SavePrevState();
     box->CheckBoxModes();
     *outFlags               = 0;
@@ -917,7 +914,6 @@ void Vehicle::UpdateLightsAndState() {
         mHasNoRecentHardHit = 1;
     }
     mNetVehIn.Put();
-    box->mStepPhase = MovingItem::kStepIdle;
 }
 
 // 0x54EEB0. Возврат слота 20 вызывающий не читает

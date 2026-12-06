@@ -926,7 +926,6 @@ void MovingItem::InitPhysics(float nodeRadius, const Matrix* boxMatrix, const Ma
     }
 
     mNetMessageId         = mNextSyncId;
-    mStepPhase            = kStepIdle;
     mBoxFlags             = kBoxGuestCollides;
     mNetTargetTime        = (float)GetGameTickCount();
     mRadius               = nodeRadius;

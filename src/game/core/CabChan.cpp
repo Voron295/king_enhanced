@@ -79,26 +79,11 @@ void CabChan::Render() {
     if (!viewer || !viewer->mAttachedVehicle) {
         return;
     }
-    SyncViewRects();
     if (viewer->mCameraMode != Viewer::kCameraCab) {
         return;
     }
     ApplyVehicleLook(viewer->mAttachedVehicle);
     RenderCabView();
-}
-
-void CabChan::SyncViewRects() {
-    ScreenElement* const screen = gGameApp.mRootScreen;
-    const Rect rect             = {0, GetTopBarBottom(), screen->GetWidth(), screen->GetHeight()};
-    const auto differs          = [&rect](const Rect& r) {
-        return r.left != rect.left || r.top != rect.top || r.right != rect.right || r.bottom != rect.bottom;
-    };
-    if (differs(GetWinRect())) {
-        InitGraphicsRect(rect);
-    }
-    if (differs(m_pTheGame->GetWinRect())) {
-        m_pTheGame->InitGraphicsRect(rect);
-    }
 }
 
 void CabChan::ApplyVehicleLook(const Vehicle* vehicle) {

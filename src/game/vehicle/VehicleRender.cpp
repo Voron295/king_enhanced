@@ -354,7 +354,6 @@ int Vehicle::Render(int renderFlags, Renderer* renderer) {
     }
 
     MovingBox* const task = GetTask();
-    task->mStepPhase      = MovingItem::kStepPlacing;
 
     int32 testList = 0;
     if (gConfBolvanShow > 1) {
@@ -375,25 +374,12 @@ int Vehicle::Render(int renderFlags, Renderer* renderer) {
         if (mCopter) {
             static_cast<VehicleCopterData*>(mCopter)->UpdateLights();
         }
-        // field_DE4 остаётся 1: ветка вертолёта выходит мимо общего сброса
         return BlockAnmObj::Render(renderFlags, renderer);
     }
 
     static_cast<BlockAnmObj*>(task->mAttachBlock)->mRenderPass = mCarClassSlot;
     UpdateLampKeys();
 
-    if (task->mIsGuest != 0) {
-        for (int32 i = 0; i < mNumWheelSlots; ++i) {
-            Matrix& wheel = mWheelMatrices[i];
-            wheel         = Matrix::RotationX(mNetVehIn.mWheelSpinAngle[i]);
-            if (i < 2) {
-                const float steer = (float)((double)mNetVehIn.mSteerByte * gSteerLimit * 0.007874015748031496);
-                wheel             = wheel * Matrix::RotationZ(steer);
-            }
-            wheel.pos   = nodes.mWheelMatrix[i].pos;
-            wheel.pos.z = (float)((double)wheel.pos.z - (double)mNetVehIn.mSuspTravelByte[i] * mSuspTravelMax[i] * 0.00392156862745098);
-        }
-    }
     for (int32 i = 0; i < mNumWheelSlots; ++i) {
         if (mWheelSpace[i]) {
             SetBlockSpaceMatrix(mWheelSpace[i], BlockSpace::kMatrixSet, &mWheelMatrices[i]);
@@ -476,7 +462,6 @@ int Vehicle::Render(int renderFlags, Renderer* renderer) {
         }
     }
 
-    task->mStepPhase = MovingItem::kStepIdle;
     return result;
 }
 
@@ -753,6 +738,27 @@ bool SphereInPyramid(const ViewPyramid& pyramid, const Vector3& center, float ra
 }
 
 } // namespace
+
+void Vehicle::UpdateGuestWheels() {
+    for (ListItem* link = gVehicleListHead; link; link = link->mNext) {
+        Vehicle* const veh = VehicleFromLink(link);
+        if (veh->mCarClass == kTechClassHelicopters || veh->GetTask()->mIsGuest == 0) {
+            continue;
+        }
+        const VehicleNodes& nodes = gVehicleNodes[veh->mTechId];
+        const NetVehIn& net       = veh->mNetVehIn;
+        for (int32 i = 0; i < veh->mNumWheelSlots; ++i) {
+            Matrix& wheel = veh->mWheelMatrices[i];
+            wheel         = Matrix::RotationX(net.mWheelSpinAngle[i]);
+            if (i < 2) {
+                const float steer = (float)((double)net.mSteerByte * gSteerLimit * 0.007874015748031496);
+                wheel             = wheel * Matrix::RotationZ(steer);
+            }
+            wheel.pos   = nodes.mWheelMatrix[i].pos;
+            wheel.pos.z = (float)((double)wheel.pos.z - (double)net.mSuspTravelByte[i] * veh->mSuspTravelMax[i] * 0.00392156862745098);
+        }
+    }
+}
 
 void Vehicle::UpdateFrameVisibility() {
     ViewPyramid views[2];
