@@ -52,6 +52,7 @@ public:
     void SetMaxValue(int16 v) { mMaxValue = v; }
 
     void UpdateRect() override;
+    void UpdateState() override;
     int Draw(GfxSurface* a2, int x, int y, bool ignoreDisabled) override;
     int ProcessEvent(int eventId, int x, int y) override;
     int HitTest(int x, int y) override;

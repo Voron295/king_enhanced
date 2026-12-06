@@ -60,12 +60,10 @@ static void FillFrame(int32 width, int32 height) {
     gCanvas.FillRect({0.0f, 0.0f, static_cast<float>(right), static_cast<float>(bottom)}, 0xFF000000u);
 }
 
-// 0x528C20. mFrameIndex здесь - состояние ролика: < 7 идёт, 7 - досмотрен
+// Часть 0x528C20. mFrameIndex здесь - состояние ролика: < 7 идёт, 7 - досмотрен
 // (Finish), иное - ничего не делать.
 // Широкий экран: кадр 800x600 центрируется (знаковое деление на 2), а весь
 // экран перед этим заливается чёрным.
-// Выход из ролика: режимы 0/1 (меню) - вернуть 800x600 и меню, 2/3/4 -
-// экран итогов в фазе 0/2/5, 5 - возврат в игру, 6 - интро новой игры.
 void ScreenElementMovie::Render() {
     if (mPlayer.mFrameIndex < 7) {
         int32 x      = 0;
@@ -84,8 +82,12 @@ void ScreenElementMovie::Render() {
         if (mPlayer.DecodeFrame(x, y, width, height)) {
             Finish();
         }
-        return;
     }
+}
+
+// Часть 0x528C20. Выход из досмотренного ролика: режимы 0/1 (меню) - вернуть 800x600 и меню,
+// 2/3/4 - экран итогов в фазе 0/2/5, 5 - возврат в игру, 6 - интро новой игры.
+void ScreenElementMovie::Update() {
     if (mPlayer.mFrameIndex != 7) {
         return;
     }

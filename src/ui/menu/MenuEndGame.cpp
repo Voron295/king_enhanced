@@ -123,8 +123,78 @@ int MenuEndGame::ProcessEvents(void* controllerData) {
     return ScreenSprite::ProcessEvents(static_cast<ControllerData*>(controllerData));
 }
 
-// 0x51F6F0. Одиночная игра - кнопки и таблица мест; сеть - фон
-// результата, таблица сетевого заезда и приём команд хоста с авто-кликами по таймауту.
+// Часть 0x51F6F0. Сетевой заезд: приём команд хоста и авто-клики по таймауту
+void MenuEndGame::UpdateMenu() {
+    if ((mResultState <= kResultWon || mResultState == kResultBankrupt) && gMenuControls->GetMultiplayerMode() == 0) {
+        SpriteContainerMenu::UpdateMenu();
+        return;
+    }
+
+    if (mResultState == kResultLost) {
+        if (GameTimeMs() > mStartTime + 20000.0) {
+            SpriteClicked(kBtnMainMenu);
+        }
+        return;
+    }
+
+    const bool noResult = gMeWonRaceMp == kNetRaceNoResult;
+    DpMessage dp;
+    dp.SetPlayerFrom(0);
+    dp.SetSendTime(GameTimeMs());
+
+    if (gMenuControls->GetMultiplayerMode() == 1) {
+        while (ReceiveMessageFromAny(&dp) == 0) {
+        }
+        if (GameTimeMs() > mStartTime + (noResult ? 5000.0 : 20000.0)) {
+            SpriteClicked(mResultState == kResultNetRestart ? kBtnRestart : kBtnMainMenu);
+        }
+        return;
+    }
+
+    InetMessage msg;
+    while (ReceiveMessageFromAny(&dp) == 0) {
+        if (dp.GetMsgType() != DpMessage::kMsgGamePacket) {
+            continue;
+        }
+        msg.Init(dp.GetData(), dp.GetDataSize());
+        if (msg.SeekToStart() == 0) {
+            do {
+                int blockType;
+                if (msg.GetBlockType(&blockType) != 0) {
+                    break;
+                }
+                int type;
+                char payload[256];
+                int size;
+                if (blockType == InetMessage::kDataBlock && msg.ReadDataBlock(&type, payload, sizeof(payload), &size) == 0) {
+                    if (type == kNetMsgRestartRace) {
+                        gTheGame->Preload();
+                        SetActive();
+                        gTheGame->RequestSessionRestart();
+                    } else if (type == kNetMsgEndGame) {
+                        SetActive();
+                        gPendingMovieRequest = 0;
+                        ResetGameInterfacesAndVars();
+                        if (noResult) {
+                            gStartMenuNode->InitMultiplayer(MenuNode::kStatusConnectionLost);
+                        }
+                        return;
+                    }
+                }
+            } while (msg.SeekNext() == 0);
+        }
+        // Таймаут экрана с итогом проверяется только после игрового пакета
+        if (!noResult && GameTimeMs() > mStartTime + 30000.0) {
+            SetActive();
+            gPendingMovieRequest = 0;
+            ResetGameInterfacesAndVars();
+            return;
+        }
+    }
+}
+
+// Часть 0x51F6F0. Одиночная игра - кнопки и таблица мест; сеть - фон результата и таблица
+// сетевого заезда
 int MenuEndGame::RenderMenu(GfxSurface* data) {
     GfxSurface* const screen = pGraphicsData;
     const int32 halfW        = (mBgLoose2->mWidth - screen->mWidth) / 2;
@@ -138,63 +208,14 @@ int MenuEndGame::RenderMenu(GfxSurface* data) {
         return result;
     }
 
-    DpMessage dp;
-    dp.SetPlayerFrom(0);
-    dp.SetSendTime(GameTimeMs());
-
     if (mResultState == kResultLost) {
         DrawTexture2(screen, -halfW, -halfH, mBgLoose2);
-        if (GameTimeMs() > mStartTime + 20000.0) {
-            SpriteClicked(kBtnMainMenu);
-        }
         DrawResultHint(data);
         return 0;
     }
 
     if (gMeWonRaceMp == kNetRaceNoResult) {
         ScreenElement::ClearDevice(0);
-        if (gMenuControls->GetMultiplayerMode() == 1) {
-            while (ReceiveMessageFromAny(&dp) == 0) {
-            }
-            if (GameTimeMs() > mStartTime + 5000.0) {
-                SpriteClicked(mResultState == kResultNetRestart ? kBtnRestart : kBtnMainMenu);
-            }
-            return 0;
-        }
-
-        InetMessage msg;
-        if (ReceiveMessageFromAny(&dp) != 0) {
-            return 0;
-        }
-        do {
-            if (dp.GetMsgType() == DpMessage::kMsgGamePacket) {
-                msg.Init(dp.GetData(), dp.GetDataSize());
-                if (msg.SeekToStart() == 0) {
-                    do {
-                        int blockType;
-                        if (msg.GetBlockType(&blockType) != 0) {
-                            break;
-                        }
-                        int type;
-                        char payload[256];
-                        int size;
-                        if (blockType == InetMessage::kDataBlock && msg.ReadDataBlock(&type, payload, sizeof(payload), &size) == 0) {
-                            if (type == kNetMsgRestartRace) {
-                                gTheGame->Preload();
-                                SetActive();
-                                gTheGame->RequestSessionRestart();
-                            } else if (type == kNetMsgEndGame) {
-                                SetActive();
-                                gPendingMovieRequest = 0;
-                                ResetGameInterfacesAndVars();
-                                gStartMenuNode->InitMultiplayer(MenuNode::kStatusConnectionLost);
-                                return 0;
-                            }
-                        }
-                    } while (msg.SeekNext() == 0);
-                }
-            }
-        } while (ReceiveMessageFromAny(&dp) == 0);
         return 0;
     }
 
@@ -207,55 +228,6 @@ int MenuEndGame::RenderMenu(GfxSurface* data) {
     DrawTexture2(screen, -halfW, -halfH, bg);
     DrawHudF2Multiplayer(data, 622 - halfW, 470 - halfH);
     DrawResultHint(data);
-
-    if (gMenuControls->GetMultiplayerMode() == 1) {
-        while (ReceiveMessageFromAny(&dp) == 0) {
-        }
-        if (GameTimeMs() > mStartTime + 20000.0) {
-            SpriteClicked(mResultState == kResultNetRestart ? kBtnRestart : kBtnMainMenu);
-        }
-        return 0;
-    }
-
-    InetMessage msg;
-    if (ReceiveMessageFromAny(&dp) != 0) {
-        return 0;
-    }
-    do {
-        if (dp.GetMsgType() == DpMessage::kMsgGamePacket) {
-            msg.Init(dp.GetData(), dp.GetDataSize());
-            if (msg.SeekToStart() == 0) {
-                do {
-                    int blockType;
-                    if (msg.GetBlockType(&blockType) != 0) {
-                        break;
-                    }
-                    int type;
-                    char payload[256];
-                    int size;
-                    if (blockType == InetMessage::kDataBlock && msg.ReadDataBlock(&type, payload, sizeof(payload), &size) == 0) {
-                        if (type == kNetMsgRestartRace) {
-                            gTheGame->Preload();
-                            SetActive();
-                            gTheGame->RequestSessionRestart();
-                        } else if (type == kNetMsgEndGame) {
-                            SetActive();
-                            gPendingMovieRequest = 0;
-                            ResetGameInterfacesAndVars();
-                            return 0;
-                        }
-                    }
-                } while (msg.SeekNext() == 0);
-            }
-            // таймаут проверяется только после игрового пакета
-            if (GameTimeMs() > mStartTime + 30000.0) {
-                SetActive();
-                gPendingMovieRequest = 0;
-                ResetGameInterfacesAndVars();
-                return 0;
-            }
-        }
-    } while (ReceiveMessageFromAny(&dp) == 0);
     return 0;
 }
 

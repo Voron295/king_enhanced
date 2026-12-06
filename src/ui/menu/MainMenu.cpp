@@ -396,16 +396,23 @@ void ValidateLastDriverProfile() {
     ApplyMenuPalette();
 }
 
-// 0x5287B0. На первом кадре меню это одноразовый инициализатор: создаёт шесть
-// узлов сетевого меню и экран-проигрыватель, проигрывает интро-ролик Kotr.avi и
-// возвращает режим 800x600x8. Дальше - обычная отрисовка: фон главного меню +
-// база ScreenSprite.
+// Часть 0x5287B0. Фон главного меню + база ScreenSprite
 void MainMenu::Render() {
+    if (gMenuNeedsInit) {
+        return;
+    }
+    if (!m_pCurrentActiveMenu) {
+        DrawTexture2(pGraphicsData, 0, 0, back_main_txr);
+    }
+    ScreenSprite::Render();
+}
+
+// Часть 0x5287B0. На первом кадре меню - одноразовый инициализатор: создаёт шесть
+// узлов сетевого меню и экран-проигрыватель, проигрывает интро-ролик Kotr.avi и
+// возвращает режим 800x600x8
+void MainMenu::Update() {
     if (!gMenuNeedsInit) {
-        if (!m_pCurrentActiveMenu) {
-            DrawTexture2(pGraphicsData, 0, 0, back_main_txr);
-        }
-        ScreenSprite::Render();
+        ScreenSprite::Update();
         return;
     }
 

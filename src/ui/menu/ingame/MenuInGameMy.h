@@ -37,7 +37,7 @@ private:
     Texture* mServTruck;        // servtruck.txr
     Texture* mServCar;          // servcar.txr
     SpriteList* mPlayerList;    // список игроков (сайдбар)
-    int mSavedActiveRow {};     // сохранённая активная строка (Preload читает, RenderMenu пишет)
+    int mSavedActiveRow {};     // сохранённая активная строка (Preload читает, UpdateMenu пишет)
 
 public:
     // Для DrawVehicleStatusHud. Накрест: A - грузовые, B - легковые; то же у подложек
@@ -67,6 +67,7 @@ public:
 
     void Preload() override;                          // 0x526B50
     int ProcessEvents(void* controllerData) override; // 0x527760
+    void UpdateMenu() override;
     int RenderMenu(GfxSurface* data) override;        // 0x526C20
     void SpriteClicked(int spriteId) override;        // 0x5271D0
 };

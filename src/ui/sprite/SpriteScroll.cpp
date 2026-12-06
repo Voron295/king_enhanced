@@ -81,10 +81,9 @@ void SpriteScroll::UpdateRect() {
     }
 }
 
-// 0x5BF300 - протянуть disabled детям, догнать курсор при клике по дорожке, применить шаг
-// зажатого элемента и дёрнуть callback, поставить ползунок по значению, нарисовать контейнер,
-// у горизонтального - подпись по строкам и подчёркивание
-int SpriteScroll::Draw(GfxSurface* a2, int x, int y, bool ignoreDisabled) {
+// Часть 0x5BF300 - протянуть disabled детям, догнать курсор при клике по дорожке, применить шаг
+// зажатого элемента и дёрнуть callback
+void SpriteScroll::UpdateState() {
     mChildren->mIsDisabled                                     = mIsDisabled;
     static_cast<Sprite*>(mChildren->mNext)->mIsDisabled        = mIsDisabled;
     static_cast<Sprite*>(mChildren->mNext->mNext)->mIsDisabled = mIsDisabled;
@@ -146,7 +145,11 @@ int SpriteScroll::Draw(GfxSurface* a2, int x, int y, bool ignoreDisabled) {
     if (changed && mScrollCallback) {
         mScrollCallback(mTarget);
     }
+}
 
+// Часть 0x5BF300 - поставить ползунок по значению, нарисовать контейнер, у горизонтального -
+// подпись по строкам и подчёркивание
+int SpriteScroll::Draw(GfxSurface* a2, int x, int y, bool ignoreDisabled) {
     Sprite* slider = static_cast<Sprite*>(mChildren->mNext);
     int newX;
     int newY;

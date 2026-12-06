@@ -663,17 +663,20 @@ int MenuControls::ProcessEvents(void* controllerData) {
 static double gEditBlinkTime = 0.0;
 static int32 gEditBlinkOff   = 0;
 
-// 0x514C70. При выбранном устройстве ввода опрашивает его
-// кнопки, POV и оси и назначает сработавшее действию mEditedSlot; затем рисует
-// привязки (две колонки по 11 строк) и имя устройства.
-int MenuControls::RenderMenu(GfxSurface* data) {
+// Часть 0x514C70. При выбранном устройстве ввода опрашивает его кнопки, POV и оси и назначает
+// сработавшее действию mEditedSlot
+void MenuControls::UpdateMenu() {
+    SpriteContainerMenu::UpdateMenu();
     if (mInputId != 0) {
         const int32 mapped = CaptureDeviceInput();
         if (mapped >= 0) {
             mEditedSlot = mapped;
         }
     }
+}
 
+// Часть 0x514C70. Привязки (две колонки по 11 строк) и имя устройства
+int MenuControls::RenderMenu(GfxSurface* data) {
     DrawContainer(data);
 
     const Rect& listRect = m_pSpriteControlsContainer->mRect;

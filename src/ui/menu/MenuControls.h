@@ -24,7 +24,7 @@ public:
 
 protected:
     // Текущие значения осей устройства по слотам (со знаком инверсии);
-    // RenderMenu обновляет их каждый кадр
+    // UpdateMenu обновляет их каждый кадр
     double mAxisValues[input::kAxisSlotCount] {};
     // Опорные значения осей: отклонение от них назначает ось действию
     double mAxisBase[input::kAxisSlotCount] {};
@@ -119,6 +119,7 @@ public:
     int ProcessEvents(void* controllerData) override;
 
     // sprite overrides
+    void UpdateMenu() override;
     int RenderMenu(GfxSurface* data) override;
     void SpriteClicked(int spriteId) override;
 

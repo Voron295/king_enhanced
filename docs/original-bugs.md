@@ -302,16 +302,14 @@
 | `ui/menu/MainMenu.cpp` | StopFrameFromForeignThread | при вызове не из потока кадра, когда поток кадра не в простое, цикл ожидания пустой и флаг не перечитывается | вечное зависание вызывающего потока |
 | `ui/menu/MenuControls.cpp` | MenuControls::RenderMenu | имя устройства длиннее 29 символов обрезается до 27 + "...", затем name[28] = 0 отрезает две точки из трёх | в имени длинного устройства вместо многоточия одна точка (косметика) |
 | `ui/menu/MenuGameStart.cpp` | InitLoadingBar | при глубине ресурсов не 15 и не 16 бит текстуры полосы загрузки не грузятся, но loadpixTxr/loadrunnerTxr разыменовываются | при первом входе - разыменование nullptr, позже - текстуры прошлой сессии |
-| `ui/menu/MenuNode.cpp` | MenuNode::RenderMenu | ширина колонки ников 300 / ((mCount + 1) / 2) считается до проверки mCount > 0 | при пустом списке игроков (mCount == 0) - целочисленное деление на ноль |
 | `ui/menu/PlayerProfile.cpp` | SyncVehiclesToStateObjects | результат registry.GetById(mVrIndex) для машин классов 100/101 не проверяется на nullptr | если у машины нет записи в реестре - разыменование nullptr при сохранении/удалении сохранёнки |
 | `ui/menu/ingame/InGameMenu.cpp` | ResetPagerFlag | gTaskPager разыменовывается без проверки на nullptr | падение, если меню отпускает управление, когда задачи-пейджера нет |
 | `ui/menu/ingame/MenuInGameGas.cpp` | DrawGaugeNumber | "%04d.%01d" пишется sprintf в char[8] | при значении >= 10000 (дорогая заправка, большой бак) - переполнение стекового буфера |
 | `ui/menu/ingame/MenuInGameLoad.cpp` | MenuInGameLoad::SpriteClicked | при пустом списке GetActiveRowText() == nullptr уходит в strcpy | падение при нажатии load без выбранной строки (кнопка обычно погашена) |
-| `ui/menu/ingame/MenuInGameMy.cpp` | MenuInGameMy::RenderMenu | активный текст списка не проверяется на nullptr перед strcmp | падение при пустой активной строке и непустой бригаде |
 | `ui/menu/ingame/MenuInGameMy.cpp` | MenuInGameMy::SpriteClicked | veh не проверяется на nullptr перед AttachVehicle | падение, если машина выбранного водителя не нашлась |
 | `ui/menu/ingame/MenuInGameMy.cpp` | MenuInGameMy::SpriteClicked | контекст фонового загрузчика в CompletePending не проверяется на пустоту | возможное разыменование пустого контекста при смене машины |
 | `ui/menu/ingame/MenuInGameMy.h` | MenuInGameMy::GetEscPhotoByPhotoId | индекс фото однобазовый и не проверяется: mEscPhoto[photoId - 1] | photoId -1 ("фото нет") и 0 читают за пределами массива - в блит уходит mBtnChan или чужой элемент |
-| `ui/menu/ingame/MenuInGameRadio.cpp` | MenuInGameRadio::RenderMenu | mCurrentVoice и mVoice[] разыменовываются без проверки | падение, если звук реплики не загрузился |
+| `ui/menu/ingame/MenuInGameRadio.cpp` | MenuInGameRadio::UpdateMenu | mCurrentVoice и mVoice[] разыменовываются без проверки | падение, если звук реплики не загрузился |
 | `ui/menu/ingame/MenuInGameRadio.cpp` | SetBackdrop / MenuInGameRadio::MenuInGameRadio | корень центрируется по последней маске в gDefaultStateDataTmp4, у mode 1/3 это маска экрана выбора грузовика, а не подложки | меню мафии и соседа центрируется по размеру не той маски (смещение на экране) |
 | `ui/menu/ingame/MenuInGameSave.cpp` | SaveGameMetadata | машина игрока не проверяется на nullptr | падение при сохранении без машины игрока |
 | `ui/menu/ingame/MenuInGameService.cpp` | MenuInGameService::Preload | бит kStateActive снимается только у доступной строки расходника | у недоступной строки может остаться отметка с прошлого открытия |

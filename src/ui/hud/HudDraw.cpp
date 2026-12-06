@@ -580,7 +580,7 @@ void DrawTheHud() {
     sMessagesDue = gTaskMess != nullptr && (game->bFlags & ScreenElement::kScreenVisible) != 0;
 
     // На третьем тике сессии в режиме записи сбросить превью реплея.
-    if (gMenuControls->GetRecordPlayState() == kRecordOn && game->mTaskManager.mTickCount == 3) {
+    if (gMenuControls->GetRecordPlayState() == kRecordOn && game->mTaskManager.mTickCount == 3 && !game->IsRedrawFrame()) {
         WriteReplayPreviewMvp(gMenuRecord->GetRecordName());
     }
 

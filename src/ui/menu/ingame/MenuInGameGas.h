@@ -18,7 +18,7 @@ public:
     };
 
 private:
-    double mRefuelAmount {};  // остаток литров к наливу (анимация RenderMenu)
+    double mRefuelAmount {};  // остаток литров к наливу (убывает покадрово)
     double mFuelCurrent {};   // текущее топливо (л)
     double mTankCapacity {};  // ёмкость бака (верхний узел mFuelCurve)
     double mFuelPumped {};    // налито за текущую заправку
@@ -30,6 +30,7 @@ public:
 
     void Preload() override;                          // 0x520530
     int ProcessEvents(void* controllerData) override; // 0x520C10
+    void UpdateMenu() override;
     int RenderMenu(GfxSurface* data) override;        // 0x520690
     void SpriteClicked(int spriteId) override;        // 0x520C70
 };

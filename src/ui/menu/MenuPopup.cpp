@@ -102,12 +102,15 @@ int MenuPopup::RenderMenu(GfxSurface* data) {
     FormatDataText(text, GetLocaleString(kStrRestoreIn), secondsLeft);
     textLen = gLargeFont->GetProportionalTextLen(text);
     DrawMenuText(pGraphicsData, static_cast<int>((mFrameWidth - textLen) * 0.5 + 550.0), 0x24E, gMatrix1Font, text, 4, 0);
+    return 0;
+}
 
-    // Авто-отказ только при упорядоченном elapsed > 15000
+// Часть 0x522EF0. 15 секунд без ответа - отказ
+void MenuPopup::UpdateMenu() {
+    SpriteContainerMenu::UpdateMenu();
     if (GameTimeMs() - mShowTime > 15000.0) {
         SpriteClicked(kBtnNo);
     }
-    return 0;
 }
 
 // 0x523100. 160 "оставить" - запомнить выбор в ini и разложить

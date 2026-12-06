@@ -53,7 +53,8 @@ public:
 
     void ClearIpAddress() { mIpAddress[0] = 0; }
 
-    // 0x5196D0 - тексты узла и сетевой цикл подключения
+    // Части 0x5196D0: UpdateMenu - сетевой цикл подключения, RenderMenu - тексты узла
+    void UpdateMenu() override;
     int RenderMenu(GfxSurface* data) override;
     // 0x519FC0
     void SpriteClicked(int spriteId) override;

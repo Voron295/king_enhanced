@@ -2,6 +2,7 @@
 #include "ui/menu/Menu.h"
 // PlayerId - псевдоним (итератор списка записей игроков), форвард-объявить его нельзя.
 #include "game/ai/PlayerId.h"
+#include "game/economy/VehicleOffer.h"
 
 class GfxSurface;
 class ScreenElement;
@@ -15,8 +16,8 @@ class Sound;
 // InitInGameMenus строит его четырежды с режимом 0..3 = полиция/мафия/оппонент/сосед.
 // Режимы 1/3 (мафия/сосед) добавляют под-экран выбора грузовика (27 машин x 4 расцветки).
 //
-// Автомат mState (пишут RenderMenu и SpriteClicked): kState*Pending - "запустить
-// реплику собеседника" (RenderMenu ждёт тишины, стартует голос и делает шаг
+// Автомат mState (пишут UpdateMenu и SpriteClicked): kState*Pending - "запустить
+// реплику собеседника" (UpdateMenu ждёт тишины, стартует голос и делает шаг
 // kStateStep); kState*Playing - реплика играет (рисуется ответ; когда голос
 // отзвучал, ещё шаг и показывается соответствующий контейнер). Из kStateGreeting и
 // kStateRefusal возврат в kStateQuestions по таймеру 3000 мс от mTimestamp.
@@ -90,6 +91,7 @@ private:
     Mask* mTruckMasks[108] {};           // маски грузовиков 27x4 (mode 1/3)
     int mTruckIndex {};                  // индекс грузовика 0..26
     int mColorIndex {};                  // индекс расцветки 0..3
+    VehicleOfferInfo mTruckOffer {};     // предложение дилера по выбранной модели
     Texture* mTexBadge[4] {};            // бейджи pol/maf/opp/nei
     Texture* mTexPlayer[4] {};           // фото игрока pol/maf/opp/nei
     int mActionCode {};                  // код действия (маска из kRadioActionCodes)
@@ -114,6 +116,7 @@ public:
     void OpenWithPlayer(PlayerId player);
 
     int ProcessEvents(void* controllerData) override; // 0x526380
+    void UpdateMenu() override;
     int RenderMenu(GfxSurface* data) override;        // 0x5251E0
     void SpriteClicked(int spriteId) override;        // 0x5244C0
 };

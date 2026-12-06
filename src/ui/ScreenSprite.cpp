@@ -82,6 +82,12 @@ void ScreenSprite::InitGraphicsData(int width, int height, int depth, int flags)
     child->mRect.bottom = oldBottom + (newTop - oldTop);
 }
 
+void ScreenSprite::Update() {
+    if (mParent) {
+        static_cast<SpriteContainerMenu*>(mParent)->UpdateMenu();
+    }
+}
+
 // 0x5D8B10. Кадр экрана - RenderMenu дерева спрайтов в собственную поверхность
 void ScreenSprite::Render() {
     if (mParent) {

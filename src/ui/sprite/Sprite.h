@@ -102,6 +102,8 @@ public:
 
     virtual void UpdateRect();
     virtual int AreCoordsOn(int x, int y);
+    // Покадровая логика спрайта; идёт до отрисовки и только в кадрах, где экран обновляется
+    virtual void UpdateState() {}
     virtual int Draw(GfxSurface* a2, int x, int y, bool ignoreDisabled);
 
     virtual int ProcessEvent(int eventId, int x, int y) { return eventId; }

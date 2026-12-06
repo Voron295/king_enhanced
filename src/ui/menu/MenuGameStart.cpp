@@ -624,8 +624,10 @@ void StartGameFromMenu(const char* saveName, int a2) {
     // Условие раскладки перечитывается: PrepareStartGame между этими точками мог
     // поменять видеорежим
     if ((gMenuGraphics->GetVideoIni() & MenuGraphics::kVideoResMask) == MenuGraphics::kVideoResHuge && slarge != 0 && !gMenuGraphics->HasDisplayFrameSize()) {
+        // Удаление откладывается: вызов может идти из обхода списка экранов
         if (gMenuPopup) {
-            gGameApp.RemoveSprite(gMenuPopup);
+            gMenuPopup->SetActive();
+            gGameApp.QueuePendingRemove(gMenuPopup);
         }
         gMenuPopup = new MenuPopup(gGameApp.mRootScreen);
         gGameApp.AddSprite(gMenuPopup);

@@ -63,12 +63,13 @@ int SpriteList::Draw(GfxSurface* a2, int x, int y, bool ignoreDisabled) {
         rowOffset += mRowSpacing + mFont1->mDefaultCharHeight;
     }
 
-    if (mRowCount > GetMaxVisibleRows()) {
-        mScroller->mIsDisabled = 0;
-    } else {
-        mScroller->mIsDisabled = 1;
-    }
     return 0;
+}
+
+// Скроллер гасится, если все строки влезли
+void SpriteList::UpdateState() {
+    mScroller->mIsDisabled = mRowCount > GetMaxVisibleRows() ? 0 : 1;
+    SpriteContainer::UpdateState();
 }
 
 // 0x5C0AD0 - клик по скроллеру уходит ему; иначе при попадании в область строк строка

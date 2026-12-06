@@ -50,7 +50,7 @@ private:
     Texture* mBgLoose5;
     Texture* mResultBg {};            // фон текущего результата (Open держит его поверхность)
     int mResultState {};              // kResult* (ставит внешний код)
-    double mStartTime {};             // опорное время (таймауты авто-выхода в RenderMenu)
+    double mStartTime {};             // опорное время (таймауты авто-выхода)
     Sprite* mMainMenuBtnLoose;        // "o_main"
     Sprite* mRestBtnLoose;            // "o_rest"
     Sprite* mMainMenuBtnWin;          // "ow_main"
@@ -66,6 +66,7 @@ public:
     void Open(int phase);
 
     int ProcessEvents(void* controllerData) override; // 0x51FCC0
+    void UpdateMenu() override;
     int RenderMenu(GfxSurface* data) override;        // 0x51F6F0
     void SpriteClicked(int spriteId) override;        // 0x51FD00
 };
