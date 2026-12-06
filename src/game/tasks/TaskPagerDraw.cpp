@@ -473,7 +473,7 @@ void TaskPager::Draw() {
     }
 
     // Перерисовка без шага мира рисует последний пересчёт: без счётчика, мигания и звука
-    const bool redraw       = gTheGame->mRedrawOnly;
+    const bool redraw       = gTheGame->IsRedrawFrame();
     const int32 drawCounter = redraw ? mDrawCounter : ++mDrawCounter;
 
     // Средняя длительность кадра и производный "fps"

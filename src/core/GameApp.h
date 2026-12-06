@@ -81,15 +81,9 @@ public:
     // Запрос выхода из игры (ставят OK-хендлеры меню выхода). OnIdle, увидев
     // его, сносит экраны и разрушает главное окно.
     int mExitRequested {};
-    int mSoundEnabled {}; // [ENV] sound
-    int mMidiEnabled {};  // [ENV] midi
-    int mProtectInput {}; // [ENV] protectinput
-    // Длительность последней паузы в миллисекундах. Насос ввода кладёт сюда
-    // отметку GameTimeMs() в момент нажатия kKeyPause, а при снятии паузы
-    // заменяет её разностью (now - отметка). Потребитель - GameBase::Process
-    // (вычитает из шага кадра), после чего DrawFrame зануляет поле в конце
-    // первого же непаузного кадра.
-    double mPauseDurationMs {};
+    int mSoundEnabled {};     // [ENV] sound
+    int mMidiEnabled {};      // [ENV] midi
+    int mProtectInput {};     // [ENV] protectinput
     double mScaleTime {};     // [RENDER] scale_time - масштаб полос отладочного оверлея
     double mLastInputTime {}; // время последнего события ввода, мс по GameTimeMs
     int mThreadId {};         // поток приложения; всегда 0

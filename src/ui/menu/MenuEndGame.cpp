@@ -324,6 +324,7 @@ void MenuEndGame::SpriteClicked(int spriteId) {
 // 0x51F310. Фаза выбирает фон и контейнер кнопок; фазы 3/4 оставляют подложке
 // прежние данные gDefaultStateDataTmp4. Гасит внутриигровые экраны, звуки и FFB.
 void MenuEndGame::Open(int phase) {
+    gTheGame->ResumeWorld();
     if (mResultBg) {
         mResultBg->ReleaseSurface();
         mResultBg->mFlags &= ~1;

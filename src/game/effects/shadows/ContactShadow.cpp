@@ -62,7 +62,7 @@ static void RecordShadowContacts(TaskDrops* drops, const ColPoint* contacts, uin
 
 void RenderContactShadow(ColPoint* contacts, int32 count, Vector3* corners, float extentZ, int32 treeMaterial, const Vector3& cameraPos) {
     // Тени кадра снимает AEffectsBeginFrame, при перерисовке в стеке тени прошлого кадра
-    if (gTheGamePtr->mRedrawOnly) {
+    if (gTheGamePtr->IsRedrawFrame()) {
         return;
     }
     uint32 quality;

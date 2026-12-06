@@ -16,7 +16,6 @@
 #include "ui/hud/HudLayout.h"
 #include "ui/hud/HudSettings.h"
 #include "ui/menu/Menu.h"
-#include "ui/menu/MenuControls.h"
 #include "ui/menu/MenuGraphics.h"
 #include "ui/menu/ingame/MenuInGamePause.h"
 #include "ui/menu/ingame/RaceFrameResize.h"
@@ -422,15 +421,14 @@ void ApplyDisplay() {
     gGraphicsDevice.ApplyWindowSettings(state.mWindowed);
 }
 
-// Раскладка заезда и снимок под паузой зависят от масштабов, поэтому пересобираются; от
-// настроек карты - только снимок, на котором она открыта
+// Раскладка заезда зависит от масштабов, поэтому пересобирается
 void ApplyInterface() {
     const WindowState& state = sState;
     const bool inRace        = state.mPlace == Place::Pause && gTheGame && gTheGame->mMenuInGamePause;
     const RaceLayout before  = inRace ? CaptureRaceLayout() : RaceLayout {};
     const bool layout        = gHudSettings.topBarScale != state.mInterface.topBarScale || gHudSettings.sideScale != state.mInterface.sideScale || gHudSettings.bottomScale != state.mInterface.bottomScale;
     WriteInterfaceValues(state.mInterface, gHudSettings);
-    if (inRace && (layout || gMenuControls->GetMapShowState() != 0)) {
+    if (inRace && layout) {
         ResizeRaceFrame(before, gGameApp.mWidth, gGameApp.mHeight);
     }
 }

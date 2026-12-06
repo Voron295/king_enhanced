@@ -260,12 +260,11 @@ int MenuInGameRadio::ProcessEvents(void* controllerData) {
     return ScreenSprite::ProcessEvents(data);
 }
 
-// 0x5251E0. Экран-автомат поверх скриншота паузы и собственного контейнера:
+// 0x5251E0. Экран-автомат поверх собственного контейнера:
 // реплика-ответ / сумма / экран выбора грузовика, плюс левый бейдж собеседника или
 // фото игрока и уборка звуковых голосов кадра. Всё позиционируется от
 // левого-верхнего угла корневого контейнера меню.
 int MenuInGameRadio::RenderMenu(GfxSurface* data) {
-    DrawPauseScreenshot();
     DrawContainer(data);
 
     Sprite* root      = GetChildren();
@@ -516,6 +515,9 @@ void MenuInGameRadio::SpriteClicked(int spriteId) {
             } else if (mActionCode == static_cast<int>(kBribePaidAssistance)) {
                 // Платная техпомощь (сосед): счёт посчитан в mState 1
                 PayRoadAssist(mBribeSum, kStrRepairFee);
+                // Машину перенесло: под стоящим миром кадр остался бы со старой камерой
+                LeaveToGame();
+                return;
             } else {
                 offerBribe(gViewerInstance->mAttachedVehicle->mPlayerId, mPartner, mActionCode);
                 if (mActionCode == static_cast<int>(kBribeRivalDropOrders)) { // разговор окончен

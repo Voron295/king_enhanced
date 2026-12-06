@@ -36,7 +36,7 @@
 #include "ui/menu/MenuDriver.h"          // gMenuDriver
 #include "ui/menu/MenuHost.h"            // gMenuHost->GetRaceType() - формат строки F2 MP
 #include "ui/menu/MenuRecord.h"          // gMenuRecord
-#include "ui/menu/ingame/InGameMenu.h"   // gPauseScreenshot
+#include "ui/menu/ingame/InGameMenu.h"
 #include "ui/menu/ingame/MenuInGameMy.h" // gMenuInGameMy
 #include "ui/sprite/Sprite.h"            // Sprite::GetSpriteId
 #include "ui/sprite/SpriteContainer.h"   // SpriteContainer::GetChildren
@@ -284,16 +284,14 @@ void DrawMapAndEtc() {
     const HudSpace space = GetSideHudSpaceForSurface(surface->GetWindowRect().top);
     const DrawTransformScope transform(space.mScale, space.mOriginX, space.mOriginY, space.mClipTop);
 
-    // --- правая инфопанель под открытой панелью F1-F3 ---
-    // В кадр открытия панели заявка последнего тика ещё жива, и снимок под панелью
-    // должен её закрыть. Без панелей инфопанель рисует DrawHudAfterInput
-    if (gTaskInfo != nullptr && gMenuControls->IsAnyHudPanelOpen()) {
+    // --- правая инфопанель под открытой панелью F1-F3; без панелей её рисует DrawHudAfterInput ---
+    // Под стоящим миром заявку на панель никто не обновляет
+    if (gTaskInfo != nullptr && gMenuControls->IsAnyHudPanelOpen() && !gTheGame->IsWorldStopped()) {
         gTaskInfo->DrawRightSideHud();
     }
 
     // --- панель F1: таблица управления ---
     if (gMenuControls->IsHudControlsPanelOpen()) {
-        DrawPauseScreenshot();
         DrawTexture2(surface, gBackF2PosX, gBackF2PosY, gBackF1Txr);
 
         const int32 helpX = gBackF2PosX + 0x19;
@@ -338,7 +336,6 @@ void DrawMapAndEtc() {
 
     // --- панель F2: рейтинг водителя или результаты сетевой игры ---
     if (gMenuControls->IsHudRatingPanelOpen()) {
-        DrawPauseScreenshot();
         if (gMenuControls->GetMultiplayerMode() == 0) {
             DrawTexture2(surface, gBackF2PosX, gBackF2PosY, gBackF2Txr);
             DrawHudF2(surface, gBackF2PosX + 0x11, gBackF2PosY + 0x1D7, 10);
@@ -350,7 +347,6 @@ void DrawMapAndEtc() {
 
     // --- панель F3: состояние игрока и его машины ---
     if (gMenuControls->IsHudStatusPanelOpen()) {
-        DrawPauseScreenshot();
 
         // Общий прямоугольник всех полос панели: между заливками переписываются лишь те кромки,
         // которые меняются.
@@ -557,9 +553,9 @@ void DrawMapAndEtc() {
 static bool sRightPanelDue = false;
 static bool sMessagesDue   = false;
 
-// Панели и карта рисуются, только когда активный экранный элемент - сама игра и пауза снята
+// Панели и карта рисуются, только когда активный экранный элемент - сама игра
 static bool IsGameHudScreen() {
-    return gGameApp.mInputScreen == gTheGame && gGameApp.mGamePause == 0;
+    return gGameApp.mInputScreen == gTheGame;
 }
 
 // 0x56CDD0 - верхний композитор 2D-слоя HUD.
@@ -574,7 +570,7 @@ void DrawTheHud() {
         game = gTheGame;
     }
 
-    // Пейджер. kScreenVisible - экран игры активен и не перекрыт меню
+    // Пейджер с верхней строкой приборов рисуется и под меню заезда
     TaskPager* pager = gTaskPager;
     if (pager != nullptr && (game->bFlags & ScreenElement::kScreenVisible) != 0 && gPendingMovieRequest == 0 && game->mSessionEndPending == 0) {
         pager->Draw();
@@ -687,7 +683,6 @@ void DrawTheHud() {
 }
 
 void DrawHudAfterInput() {
-    // При клавишной паузе панель остаётся: фон паузы следующий кадр снимает с этого
     const bool rightPanel = sRightPanelDue && gGameApp.mInputScreen == gTheGame;
     const bool messages   = sMessagesDue && (gTheGame->bFlags & ScreenElement::kScreenVisible) != 0;
     sRightPanelDue        = false;

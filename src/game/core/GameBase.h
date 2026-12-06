@@ -84,8 +84,8 @@ public:
     };
     int mViewInputFlags {};
     TaskManager mTaskManager;
-    // Кадр рисует текущее состояние без задач: время и мир не шагают (новый снимок под паузой)
-    bool mRedrawOnly {};
+    // Меню или панель просит остановить мир; в сетевой игре запрос его не останавливает
+    bool mWorldStopRequested {};
     // Стадии кадра исполняются только у поднятой сессии: между сносом задач и
     // InitInternalTasks объектов, которые они читают, уже нет
     bool mFrameStagesActive {};
@@ -157,6 +157,17 @@ public:
     }
     // Удалить все задачи сессии и остановить стадии кадра
     void ClearTasks();
+
+    // Остановка мира под меню и панелями: расчёт кадра пропускается, отрисовка идёт по
+    // последнему состоянию
+    void StopWorld() { mWorldStopRequested = true; }
+    void ResumeWorld() { mWorldStopRequested = false; }
+    bool IsWorldStopRequested() const { return mWorldStopRequested; }
+    bool IsWorldStopped() const;
+    // Простой в шаг первого кадра после остановки не входит
+    void SkipIdleTime();
+    // Кадр без расчёта: отрисовка не заводит частицы, тени и звуки и не ведёт счётчики
+    bool IsRedrawFrame() const { return !mUpdatedThisFrame; }
 
     // 0x5DF660 (слот 25) - рендер текущей комнаты под матрицей вида. Живой путь - прямой вызов из
     // TheGame::RenderRoom
@@ -249,7 +260,7 @@ public:
     virtual int ApplyNetMessageBlock(InetMessage* msg, int32 applyInterp, float t) { return 0; }
 
 private:
-    // Кадр при mRedrawOnly
+    // Кадр без расчёта
     void RedrawFrame();
     // Расчёт кадра и подготовка к отрисовке; stages - исполнять ли логику стадий движка
     void UpdateFrame(bool stages);

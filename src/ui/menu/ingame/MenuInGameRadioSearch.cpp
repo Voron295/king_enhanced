@@ -76,13 +76,13 @@ MenuInGameRadioSearch::MenuInGameRadioSearch(ScreenElement* screen)
     mParent->AddChild(outer);
 }
 
-// 0x525F90. Заморозить фон и отпустить управление, затем пройти глобальный список
+// 0x525F90. Остановить мир и отпустить управление, затем пройти глобальный список
 // машин: у каждой чужой машины с водителем в радиусе 100 м - категория по снимку
 // водителя (тип 5 полиция, 6 мафия, флаг 0x80 оппонент, 0x40 сосед, иначе прочий)
 // и ближайший в категории. Выбранной становится категория последнего принятого
 // кандидата.
 void MenuInGameRadioSearch::Preload() {
-    DoScreenshot(&gPauseScreenshot);
+    StopWorldForMenu();
     ResetInGameKeyStates();
     SaveMousePosForPause();
     joySendFFBCommand(4);
@@ -143,17 +143,12 @@ void MenuInGameRadioSearch::Preload() {
     }
 }
 
-// 0x526380. F5 или ESC -> выход из меню обратно в игру: скриншот -> флаги ->
+// 0x526380. F5 или ESC -> выход из меню обратно в игру: мир ->
 // пейджер -> SetActive -> Preload -> мышь -> FFB; всегда возврат базового.
 int MenuInGameRadioSearch::ProcessEvents(void* controllerData) {
     ControllerData* data = static_cast<ControllerData*>(controllerData);
     if (data->id == platform::kEvKeyDown && (data->keyPressed == platform::kKeyF5 || data->keyPressed == platform::kKeyEscape)) {
-        if (gPauseScreenshot) {
-            delete gPauseScreenshot;
-        }
-        gPauseScreenshot = nullptr;
-        gTheGame->bFlags |= ScreenElement::kScreenShown;
-        ResetPagerFlag();
+        CloseFrozenPause();
         SetActive();
         gTheGame->Preload();
         PutMouseAt320x240();
@@ -162,11 +157,11 @@ int MenuInGameRadioSearch::ProcessEvents(void* controllerData) {
     return ScreenSprite::ProcessEvents(data);
 }
 
-// 0x525E80. Фон-скриншот паузы, дерево меню и строка
+// 0x525E80. Дерево меню и строка
 // состояния: "никого нет" либо строка выбранной категории; категория вне
 // kCategory* (сравнение беззнаковое) - без строки. Шрифт - "matrix.fon" пейджера.
 int MenuInGameRadioSearch::RenderMenu(GfxSurface* data) {
-    InGameMenuRenderBackdrop(this, data);
+    DrawContainer(data);
 
     const int left = mChildren->mRect.left;
     const int top  = mChildren->mRect.top;

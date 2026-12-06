@@ -470,18 +470,18 @@ void TestHarness::Photo(const std::string& name) {
 
 // 16-битная копия кадра паузы - источник миниатюры сохранения
 void TestHarness::Thumb(const std::string& name) {
-    if (!gPauseScreenshot) {
+    if (!gSaveThumbnailShot) {
         if (mLog) {
             fprintf(mLog, "thumb %s none\n", name.c_str());
         }
         return;
     }
-    gSurfaces.ReadFrameCopy(gPauseScreenshot);
-    const size_t size = static_cast<size_t>(gPauseScreenshot->mWidth) * gPauseScreenshot->mHeight * 2;
+    gSurfaces.ReadFrameCopy(gSaveThumbnailShot);
+    const size_t size = static_cast<size_t>(gSaveThumbnailShot->mWidth) * gSaveThumbnailShot->mHeight * 2;
     if (mLog) {
-        fprintf(mLog, "thumb %s %dx%d %016llx\n", name.c_str(), gPauseScreenshot->mWidth, gPauseScreenshot->mHeight, static_cast<unsigned long long>(harness::Fnv1a(gPauseScreenshot->mImageData, size)));
+        fprintf(mLog, "thumb %s %dx%d %016llx\n", name.c_str(), gSaveThumbnailShot->mWidth, gSaveThumbnailShot->mHeight, static_cast<unsigned long long>(harness::Fnv1a(gSaveThumbnailShot->mImageData, size)));
     }
-    harness::WriteRgb565Png(mOutDir + "/thumb_" + name + ".png", gPauseScreenshot->mImageData, gPauseScreenshot->mWidth, gPauseScreenshot->mHeight);
+    harness::WriteRgb565Png(mOutDir + "/thumb_" + name + ".png", gSaveThumbnailShot->mImageData, gSaveThumbnailShot->mWidth, gSaveThumbnailShot->mHeight);
 }
 
 void TestHarness::Quit() {

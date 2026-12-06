@@ -120,9 +120,10 @@ MenuInGameLoad::MenuInGameLoad(ScreenElement* screen, int /*flag*/)
     mParent->AddChild(backdrop);
 }
 
-// 0x51EC80 - фон-скриншот паузы + отрисовка контейнера.
+// 0x51EC80
 int MenuInGameLoad::RenderMenu(GfxSurface* data) {
-    return InGameMenuRenderBackdrop(this, data);
+    DrawContainer(data);
+    return 1;
 }
 
 // 0x51E7D0
@@ -143,12 +144,7 @@ void MenuInGameLoad::SpriteClicked(int spriteId) {
         SetActive();
         PutMouseAt320x240();
         joySendFFBCommand(8);
-        if (gPauseScreenshot) {
-            delete gPauseScreenshot;
-        }
-        gPauseScreenshot = nullptr;
-        gTheGame->bFlags |= ScreenElement::kScreenShown;
-        ResetPagerFlag();
+        CloseFrozenPause();
         gTheGame->RequestSessionRestart();
         gTheGame->Preload();
     }

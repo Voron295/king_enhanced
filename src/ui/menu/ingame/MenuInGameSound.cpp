@@ -128,9 +128,10 @@ MenuInGameSound::MenuInGameSound(ScreenElement* screen)
     mSkiVol = static_cast<int16>(value);
 }
 
-// 0x51EC80 - фон-скриншот паузы + отрисовка контейнера.
+// 0x51EC80
 int MenuInGameSound::RenderMenu(GfxSurface* data) {
-    return InGameMenuRenderBackdrop(this, data);
+    DrawContainer(data);
+    return 1;
 }
 
 // 0x5171D0
@@ -160,12 +161,7 @@ void MenuInGameSound::SpriteClicked(int spriteId) {
         SetActive();
         SetMasterVolumeScaled(static_cast<float>(static_cast<double>(mSfxVol) * 0.01));
         SetMidiVolume(static_cast<double>(mSfxVol * mMidiVol) * 0.0001);
-        if (gPauseScreenshot) {
-            delete gPauseScreenshot;
-        }
-        gPauseScreenshot = nullptr;
-        gTheGame->bFlags |= ScreenElement::kScreenShown;
-        ResetPagerFlag();
+        CloseFrozenPause();
         gTheGame->Preload();
         gGameApp.SetInputScreen(mSavedScreen);
         PutMouseAt320x240();

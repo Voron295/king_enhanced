@@ -182,6 +182,7 @@ int PlayMovie(const char* movieName, int mode) {
         gMenuInGameSound->SetActive();
         gMenuInGameCtrl->SetActive();
         gMenuInGameSave->SetActive();
+        gTheGame->ResumeWorld();
         gTheGame->SetActive();
         gMenuInGameMy->SetActive();
         gMenuInGameService->SetActive();

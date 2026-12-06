@@ -159,12 +159,12 @@ MenuInGameMy::MenuInGameMy(ScreenElement* screen)
     }
 }
 
-// 0x526B50. Скриншот паузы, сброс ввода, пауза руля, базовый Preload, затем
+// 0x526B50. Остановка мира, сброс ввода, пауза руля, базовый Preload, затем
 // список наёмников фирмы игрока (имена VR-личностей) и восстановление активной
 // строки. Курсор обхода наёмников - у босса, поэтому каждый шаг заново берёт
 // текущего игрока.
 void MenuInGameMy::Preload() {
-    DoScreenshot(&gPauseScreenshot);
+    StopWorldForMenu();
     ResetInGameKeyStates();
     SaveMousePosForPause();
     joySendFFBCommand(4);
@@ -186,12 +186,7 @@ int MenuInGameMy::ProcessEvents(void* controllerData) {
         gTheGame->Preload();
         PutMouseAt320x240();
         joySendFFBCommand(8);
-        if (gPauseScreenshot) {
-            delete gPauseScreenshot;
-        }
-        gPauseScreenshot = nullptr;
-        gTheGame->bFlags |= ScreenElement::kScreenShown;
-        ResetPagerFlag();
+        CloseFrozenPause();
         return 1;
     }
     return ScreenSprite::ProcessEvents(data) != 0;
@@ -201,7 +196,6 @@ int MenuInGameMy::ProcessEvents(void* controllerData) {
 // строки бригады (полоса загрузки, доход, тягач), иконка игрока, доступность
 // кнопки chan и зеркальное фото выбранного водителя.
 int MenuInGameMy::RenderMenu(GfxSurface* data) {
-    DrawPauseScreenshot();
     DrawContainer(data);
     mSavedActiveRow = mPlayerList->GetActiveRowIndex();
 
@@ -404,12 +398,7 @@ void MenuInGameMy::SpriteClicked(int spriteId) {
 
     SetActive();
     gTheGame->Preload();
-    if (gPauseScreenshot) {
-        delete gPauseScreenshot;
-    }
-    gPauseScreenshot = nullptr;
-    gTheGame->bFlags |= ScreenElement::kScreenShown;
-    ResetPagerFlag();
+    CloseFrozenPause();
     PutMouseAt320x240();
     joySendFFBCommand(8);
 }

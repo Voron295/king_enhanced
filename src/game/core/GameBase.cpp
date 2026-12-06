@@ -40,6 +40,7 @@
 #include "io/FilePath.h"
 #include "io/GameFile.h"
 #include "io/Ini.h"
+#include "net/NetSession.h"
 #include "platform/Events.h"
 #include "platform/Platform.h"
 #include "ui/ControllerData.h"
@@ -224,12 +225,14 @@ GameBase::~GameBase() {
 // Расчёт и подготовка кадра. Номер кадра планировщика двигает отрисовка: она читает его
 // тем же, каким его видел расчёт
 void GameBase::Update() {
-    if (mRedrawOnly) {
-        return;
-    }
     // Прошлый кадр остался без отрисовки: экран скрыли посреди кадра
     if (mFrameUpdated) {
         mTaskManager.EndTick();
+        mFrameUpdated = false;
+    }
+    if (IsWorldStopped()) {
+        SkipIdleTime();
+        return;
     }
 
     // Отложенная установка времени кадра
@@ -238,18 +241,21 @@ void GameBase::Update() {
         mPendingTimeSet = 0;
     }
 
-    mFrameStages = mFrameStagesActive;
+    mFrameStages      = mFrameStagesActive;
+    mUpdatedThisFrame = true;
     UpdateFrame(mFrameStages);
     PrepareFrame(mFrameStages);
-    mFrameUpdated     = true;
-    mUpdatedThisFrame = true;
+    mFrameUpdated = true;
 }
 
 // 0x5E16C0 (слот 12) - отрисовка кадра и его конец
 void GameBase::Render() {
     // Без расчёта в этом кадре рисуется прежнее состояние
-    if (mRedrawOnly || !mFrameUpdated) {
-        RedrawFrame();
+    if (!mFrameUpdated) {
+        // До первого полного кадра сессии рисовать нечего
+        if (mFrameStagesActive && mTaskManager.mTickCount > 0) {
+            RedrawFrame();
+        }
         return;
     }
     mFrameUpdated = false;
@@ -611,7 +617,17 @@ void GameBase::InitInternalTasks() {
 
 void GameBase::ClearTasks() {
     mTaskManager.Clear();
-    mFrameStagesActive = false;
+    mFrameStagesActive  = false;
+    mWorldStopRequested = false;
+}
+
+void GameBase::SkipIdleTime() {
+    mPrevFrameTick = GameTimeMs() * 0.001;
+    mRenderTime    = 0.0;
+}
+
+bool GameBase::IsWorldStopped() const {
+    return gGameApp.mGamePause != 0 || (mWorldStopRequested && !gNetSession.mIsOn);
 }
 
 void GameBase::DrawRoomStage() {
@@ -1348,7 +1364,7 @@ int GameBase::UpdateFreeCamera() {
 }
 
 int GameBase::PreRenderFlags() const {
-    return gGameApp.mSoundEnabled && !mRedrawOnly ? BlockBase::kDrawReverse : BlockBase::kDrawReverse | BlockBase::kDrawSkipSound;
+    return gGameApp.mSoundEnabled && !IsRedrawFrame() ? BlockBase::kDrawReverse : BlockBase::kDrawReverse | BlockBase::kDrawSkipSound;
 }
 
 // Отрисовка без расчёта. Всё, что шагает раз за кадр (террейн, море, ветер), стоит. Тени и
@@ -1381,7 +1397,7 @@ int GameBase::BeginFrame() {
     if (debugTime > 0) {
         mGlobalRate = (double)debugTime * 0.001;
     } else {
-        double step = rawDelta - mRenderTime - gGameApp.mPauseDurationMs * 0.001;
+        double step = rawDelta - mRenderTime;
         mGlobalRate = step;
         if (step > 0.3 && debugTime == 0) {
             mGlobalRate = 0.05; // кламп зависания кадра

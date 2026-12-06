@@ -6,7 +6,7 @@ class ScreenElement;
 
 // 0x64E620 - внутриигровой диалог подтверждения выхода (кнопки excanc / exnsave /
 // exsave = отмена / выйти без сохранения / сохранить-и-выйти). Показывается
-// поверх скриншота паузы; mMode задаёт цель (MenuInGameSave::kAfterSave*).
+// mMode задаёт цель (MenuInGameSave::kAfterSave*).
 // Создаёт InitInGameMenus.
 class MenuInGameExit : public Menu {
 public:

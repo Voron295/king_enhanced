@@ -7,7 +7,6 @@
 #include "game/tasks/viewer/Viewer.h"
 #include "graphics/GfxSurface.h"
 #include "graphics/MirrorObj.h"
-#include "net/NetSession.h"
 #include "ui/menu/MenuEndGame.h"
 #include "ui/menu/MenuGameStart.h"
 #include "ui/menu/ingame/InGameMenu.h"
@@ -31,10 +30,6 @@
 
 namespace {
 
-// Снимок под паузой - кадр со старой раскладкой HUD: один кадр мир и HUD рисуются
-// без паузы и без шага мира, после него пауза возвращается со снимком нового кадра
-bool sRetakePauseShot = false;
-
 // Экраны, доходившие до правого и нижнего края кадра, идут за краем. Корень и
 // экраны с привязкой к краям AdjustWin уже подогнал
 void FitScreensToFrame(int32 oldWidth, int32 oldHeight) {
@@ -52,8 +47,8 @@ void FitScreensToFrame(int32 oldWidth, int32 oldHeight) {
     }
 }
 
-// 3D-вид заезда и кабины - под полосой приборов, не дожидаясь задач заезда: по первому
-// кадру после смены снимается снимок паузы
+// 3D-вид заезда и кабины - под полосой приборов, не дожидаясь задач заезда: под меню
+// мир стоит, а кадр рисуется
 void FitRaceView() {
     const Rect view = {0, GetTopBarBottom(), gGameApp.mWidth, gGameApp.mHeight};
     for (ScreenElement* const e : std::initializer_list<ScreenElement*> {gTheGame, gCabChan}) {
@@ -154,37 +149,8 @@ void ResizeRaceFrame(const RaceLayout& before, int32 width, int32 height) {
     if (gTheGame && gTheGame->mCurrentRoom && gViewerInstance) {
         UpdateRoomViewScale(gTheGame);
     }
-    // Под клавишной паузой 3D-вида в кадре нет, снимать нечего
-    if (pause && gPauseScreenshot && !gNetSession.mIsOn && gGameApp.mGamePause == 0 && (pause->bFlags & ScreenElement::kScreenVisible)) {
-        delete gPauseScreenshot;
-        gPauseScreenshot = nullptr;
-        pause->SetActive();
-        gTheGame->bFlags |= ScreenElement::kScreenShown;
-        gTheGame->mRedrawOnly = true;
-        // Карта и верхнее зеркало рисуются, только пока ввод принадлежит игре
-        gGameApp.SetInputScreen(gTheGame);
-        sRetakePauseShot = true;
-    }
     if (before.mFrameWidth > 0 && before.mFrameHeight > 0) {
         gMouseX_320 = gMouseX_320 * after.mFrameWidth / before.mFrameWidth;
         gMouseY_240 = gMouseY_240 * after.mFrameHeight / before.mFrameHeight;
-    }
-}
-
-void CompleteRaceFrameResize() {
-    if (!sRetakePauseShot) {
-        return;
-    }
-    sRetakePauseShot = false;
-    if (!gTheGame) {
-        return;
-    }
-    gTheGame->mRedrawOnly = false;
-    if (MenuInGamePause* const pause = gTheGame->mMenuInGamePause) {
-        DoScreenshot(&gPauseScreenshot);
-        pause->ScreenElement::Preload();
-        // Экраны этого кадра уже нарисованы без меню: без него кадр мелькнул бы при показе
-        pause->SetupViewport();
-        pause->Render();
     }
 }

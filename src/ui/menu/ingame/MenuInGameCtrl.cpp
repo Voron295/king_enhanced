@@ -120,9 +120,10 @@ MenuInGameCtrl::~MenuInGameCtrl() {
     IniWriteString("EFFECTS", "autgb", mAutGb ? "on" : "off", cfg);
 }
 
-// 0x51EC80 - фон-скриншот паузы + отрисовка контейнера.
+// 0x51EC80
 int MenuInGameCtrl::RenderMenu(GfxSurface* data) {
-    return InGameMenuRenderBackdrop(this, data);
+    DrawContainer(data);
+    return 1;
 }
 
 // 0x517990
@@ -155,12 +156,7 @@ void MenuInGameCtrl::SpriteClicked(int spriteId) {
 
         case kBtnApply: // применить и вернуться в игру (config пишет деструктор)
             SetActive();
-            if (gPauseScreenshot) {
-                delete gPauseScreenshot;
-            }
-            gPauseScreenshot = nullptr;
-            gTheGame->bFlags |= ScreenElement::kScreenShown;
-            ResetPagerFlag();
+            CloseFrozenPause();
             gTheGame->Preload();
             gGameApp.SetInputScreen(mSavedScreen);
             PutMouseAt320x240();

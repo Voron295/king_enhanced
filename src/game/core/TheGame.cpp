@@ -1022,10 +1022,10 @@ void TheGame::UpdateBackgroundStage() {
     GameBase::UpdateBackgroundStage();
 }
 
-// 0x50C1D0 - при открытой панели F1..F3 и живом скриншоте паузы снять панели, закрыть паузу и вернуть руль
+// 0x50C1D0 - при открытой панели F1..F3, остановившей мир, снять панели, отпустить мир и вернуть руль
 // из FFB-паузы; 1 - клавиша поглощена
 static int32 CloseGamePauseOverlay() {
-    if (!gMenuControls->IsAnyHudPanelOpen() || !gPauseScreenshot) {
+    if (!gMenuControls->IsAnyHudPanelOpen() || !gTheGame->IsWorldStopRequested()) {
         return 0;
     }
     gMenuControls->CloseHudPanels();
