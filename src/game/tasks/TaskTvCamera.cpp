@@ -274,6 +274,11 @@ void TaskTvCamera::OnCamera() {
         return;
     }
     gMirrorObj.GetVehicle()->GetTask()->GetMatrix(&mVehicleMatrix);
+    const MirrorView& view = gMirrorObj.GetView();
+    if (view.side != MirrorSide::None) {
+        mCameraId = kTvCameraFixed;
+        mOffset   = GetMirrorCameraOffset(view.cameraPos);
+    }
     if (mCameraId != kTvCameraSpot) {
         mCurrentRoom = VehicleRoot();
     }
@@ -331,6 +336,10 @@ void TaskTvCamera::OnCamera() {
     }
     mPose = mCameraMatrix;
     gMirrorObj.SetRoomBlock(mCurrentRoom, &mCameraMatrix);
+}
+
+Matrix GetMirrorCameraOffset(const Vector3& pos) {
+    return Matrix::RotationZ(3.14159274f) * Matrix::Translation(pos.x, pos.y, pos.z);
 }
 
 Vector3 GetMirrorCameraPosForVehicle(Vehicle* veh, int32 side) {

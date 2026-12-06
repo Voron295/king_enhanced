@@ -73,61 +73,55 @@ int CabChan::EndLevel() {
     return bFlags;
 }
 
-// 0x4DF380 - кадр кабины (слот 12, vtable 0x64D5EC). Ненулевой Viewer::mCameraMode - вид не из кабины:
-// модель кабины прячется, накопители тряски и три фильтра гасятся. Иначе кабина рисуется под подменённым ambient'ом
+// 0x4DF380 - кадр кабины (слот 12, vtable 0x64D5EC): кабина рисуется только в виде из кабины
 void CabChan::Render() {
-    if (UpdateCabState()) {
-        RenderCabView();
+    const Viewer* const viewer = gViewerInstance;
+    if (!viewer || !viewer->mAttachedVehicle) {
+        return;
+    }
+    SyncViewRects();
+    if (viewer->mCameraMode != Viewer::kCameraCab) {
+        return;
+    }
+    ApplyVehicleLook(viewer->mAttachedVehicle);
+    RenderCabView();
+}
+
+void CabChan::SyncViewRects() {
+    ScreenElement* const screen = gGameApp.mRootScreen;
+    const Rect rect             = {0, GetTopBarBottom(), screen->GetWidth(), screen->GetHeight()};
+    const auto differs          = [&rect](const Rect& r) {
+        return r.left != rect.left || r.top != rect.top || r.right != rect.right || r.bottom != rect.bottom;
+    };
+    if (differs(GetWinRect())) {
+        InitGraphicsRect(rect);
+    }
+    if (differs(m_pTheGame->GetWinRect())) {
+        m_pTheGame->InitGraphicsRect(rect);
     }
 }
 
-bool CabChan::UpdateCabState() {
-    Viewer* viewer = gViewerInstance;
-    if (viewer && viewer->mAttachedVehicle) {
-        ScreenElement* const screen = gGameApp.mRootScreen;
-        const int32 width           = screen->GetWidth();
-        const int32 height          = screen->GetHeight();
-
-        const int32 top = GetTopBarBottom();
-
-        const Rect rectGame = m_pTheGame->GetWinRect();
-        const Rect rectSelf = GetWinRect();
-
-        if (rectSelf.left != 0 || rectSelf.top != top || rectSelf.right != width || rectSelf.bottom != height) {
-            const Rect r = {0, top, width, height};
-            InitGraphicsRect(r);
-        }
-        if (rectGame.left != 0 || rectGame.top != top || rectGame.right != width || rectGame.bottom != height) {
-            const Rect r = {0, top, width, height};
-            m_pTheGame->InitGraphicsRect(r);
-        }
-
-        viewer = gViewerInstance;
-        if (viewer->mCameraMode != Viewer::kCameraCab) {
-            if (Cab) {
-                Cab->SetFlag(BlockFlag::Hidden);
-            }
-            mCabShakeRotX = 0.0f;
-            mCabShakeRotY = 0.0f;
-            mTiltFilter.AddVal(0.0f, "CabChan.tilt#1");
-            mSeatVertFilter.AddVal(0.0f, "CabChan.seetAmmortisator#1");
-            mSeatSideFilter.AddVal(0.0f, "CabChan.seetAmmortisator#2");
-            return false;
-        }
-    }
-
-    // Без наблюдателя или привязанной машины управление тоже приходит сюда: viewer разыменовывается без проверки,
-    // при пустом gViewerInstance - падение
-    VehicleWearRecord* const wear = viewer->mAttachedVehicle->mWearRecords;
-    int32 list                    = wear[1].mValue;
+void CabChan::ApplyVehicleLook(const Vehicle* vehicle) {
+    const VehicleWearRecord* const wear = vehicle->mWearRecords;
+    int32 list                          = wear[1].mValue;
     if (list == wear[1].mSource) {
         list = 2;
     }
     BlockRef::SetActiveList(gDamageFCKey, list);
 
-    callCabNode->mRenderPass = gViewerInstance->mAttachedVehicle->mCarClassSlot;
-    ReinitCabCluster(gViewerInstance->mAttachedVehicle->mCarClassSlot + 1);
-    return true;
+    callCabNode->mRenderPass = vehicle->mCarClassSlot;
+    ReinitCabCluster(vehicle->mCarClassSlot + 1);
+}
+
+void CabChan::ResetCabView() {
+    if (Cab) {
+        Cab->SetFlag(BlockFlag::Hidden);
+    }
+    mCabShakeRotX = 0.0f;
+    mCabShakeRotY = 0.0f;
+    mTiltFilter.AddVal(0.0f, "CabChan.tilt#1");
+    mSeatVertFilter.AddVal(0.0f, "CabChan.seetAmmortisator#1");
+    mSeatSideFilter.AddVal(0.0f, "CabChan.seetAmmortisator#2");
 }
 
 void CabChan::RenderCabView() {

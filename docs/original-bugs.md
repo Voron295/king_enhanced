@@ -329,7 +329,6 @@
 | `game/core/CabChan.cpp` | CabChan::InitCabSpaces | gRootRoom->SetRoom получает BlockAnmObj*, приведённый к BlockRoom* | нарушение типов: любое обращение к полям BlockRoom через это поле читает чужую память |
 | `game/core/CabChan.cpp` | CabChan::InitCabSpaces | в той же ветке, где снимается матрица RuleSpace, вызывается WriteLogError с адресами блоков (требует проверки: WriteLogError не возвращается) | если ветка достижима, первый вход в кабину завершает игру фатальной ошибкой |
 | `game/core/CabChan.cpp` | CabChan::ReinitCabCluster | имя кластера строится по m_dwTechId, аргумент cabClassSlot влияет только на ключ кэша | при смене класса кабины перезагружается тот же кластер |
-| `game/core/CabChan.cpp` | CabChan::UpdateCabState | ветки "нет наблюдателя" и "нет машины" проваливаются в общий путь, который разыменовывает viewer | падение при пустом gViewerInstance или без привязанной машины |
 | `game/core/CabChan.cpp` | CabChan::UpdateCabView | в поле отметки времени и в разность уходят два разных снимка GetGameTickCount | небольшой рассинхрон времени переключения бокового обзора |
 | `game/core/CabChan.cpp` | CabChan::UpdateCabView | кламп крена: верх +0.08 (double), низ -0.1309 (float) | крен камеры в одну сторону ограничен сильнее |
 | `game/core/CabChan.cpp` | CabChan::UpdateCabView | множители k1/k2 несимметричны (большой минус: k1 -0.8, k2 +0.5) | асимметричная реакция камеры на тангаж/крен |

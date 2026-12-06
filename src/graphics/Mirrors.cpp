@@ -5,10 +5,8 @@
 #include "game/blocks/BlockSpace.h"
 #include "game/core/CabChan.h"
 #include "game/core/TheGame.h"
-#include "game/tasks/TaskTvCamera.h"
 #include "game/tasks/viewer/Viewer.h"
 #include "game/vehicle/Vehicle.h"
-#include "game/vehicle/carv/Car_V.h"
 #include "game/vehicle/tech/TechDataLoader.h"
 #include "game/world/Room.h"
 #include "graphics/DisplayState.h"
@@ -16,7 +14,6 @@
 #include "graphics/MirrorObj.h"
 #include "graphics/Renderer.h"
 #include "graphics/frame/FrameRenderer.h"
-#include "math/EngineAxes.h"
 #include "math/Matrix.h"
 #include "ui/hud/HudLayout.h"
 #include "ui/menu/MenuControls.h"
@@ -37,15 +34,6 @@ int Mirrors::ProcessEvents(void* controllerData) {
 }
 
 void Mirrors::Render() {
-    // При взгляде прямо, качение кабины меняет знак отклонения frontX в функции PrepareView(),
-    // из-за чего постоянно переключается отрисовка то правого, то левого зеркала, и возникает мерцание.
-    // Поэтому при малых углах поворота салонной камеры не производим расчёт и отрисовку зеркал.
-    constexpr float kMinMirrorRenderAngleRad = 0.2f;
-
-    if (std::fabs(gCabViewAngle) < kMinMirrorRenderAngleRad) {
-        return;
-    }
-
     MirrorFrame frame;
     if (!PrepareView(&frame)) {
         return;
@@ -77,21 +65,17 @@ bool Mirrors::PrepareView(MirrorFrame* frame) {
     const int32 width  = gGameApp.mRootScreen->GetWidth();
     const int32 height = gGameApp.mRootScreen->GetHeight();
 
-    Matrix roomMatrix = gIdentityMatrix;
-    gRootRoom->GetSpace()->GetMatrix(roomMatrix);
-
-    const float frontX = roomMatrix.TransformDir(gWorldFront).x;
+    const MirrorView& view = gMirrorObj.GetView();
 
     // Текущее зеркало
-    int32 offsetX = 0;
-    int32 offsetY = 0;
-    int32 mirrorW = 0;
-    int32 mirrorH = 0;
-    Mask* mask    = nullptr;
-    int32 x       = 0;
-    int32 y       = 0;
-    int32 isCar   = 0;
-    Vector3 camPos {};
+    int32 offsetX  = 0;
+    int32 offsetY  = 0;
+    int32 mirrorW  = 0;
+    int32 mirrorH  = 0;
+    Mask* mask     = nullptr;
+    int32 x        = 0;
+    int32 y        = 0;
+    Vector3 camPos = view.cameraPos;
     // Область вида и рамка на экране: у бокового зеркала растут и сжимаются вместе с кабиной
     float scale  = 1.0f;
     int32 areaDX = 0;
@@ -99,53 +83,41 @@ bool Mirrors::PrepareView(MirrorFrame* frame) {
     int32 areaW  = 0;
     int32 areaH  = 0;
 
-    // NaN уходит в верхнее зеркало, а затем в левое
-    if (gTopMirrorOn && !(std::fabs(frontX) >= 0.1)) {
+    if (view.side == MirrorSide::None) {
+        return false;
+    }
+    if (view.side == MirrorSide::Top) {
         if (gMirrorSidePass) {
             return false;
-        }
-        Vehicle* const vehicle    = viewer->mAttachedVehicle;
-        const CarVBase* const car = vehicle->mCarData;
-        if (car && car->mTechId >= gTechClassFirst[0] && car->mTechId < gTechClassFirst[1]) {
-            isCar               = 1;
-            const Vector3 left  = GetMirrorCameraPosForVehicle(vehicle, 0);
-            const Vector3 right = GetMirrorCameraPosForVehicle(vehicle, 2);
-            camPos              = (left + right) * 0.5f;
-        } else {
-            camPos = GetMirrorCameraPosForVehicle(vehicle, 0);
         }
         offsetX = gMirrorTopDX;
         offsetY = gMirrorTopDY;
         mirrorW = gMirrorTopW;
         mirrorH = gMirrorTopH;
         mask    = gMirrorObj.GetMaskTop();
-        gMirrorObj.GetTaskTvCamera()->SetPose(TaskTvCamera::kTvCameraFixed, Matrix::RotationZ(3.14159274f) * Matrix::Translation(camPos.x, camPos.y, camPos.z));
-        x      = gMirrorTopX;
-        y      = gMirrorTopY;
-        areaDX = offsetX;
-        areaDY = offsetY;
-        areaW  = mirrorW;
-        areaH  = mirrorH;
+        x       = gMirrorTopX;
+        y       = gMirrorTopY;
+        areaDX  = offsetX;
+        areaDY  = offsetY;
+        areaW   = mirrorW;
+        areaH   = mirrorH;
     } else {
         if (!gMirrorSidePass) {
             return false;
         }
-        if (!(frontX >= 0.0f)) {
-            camPos  = GetMirrorCameraPosForVehicle(viewer->mAttachedVehicle, 0);
+        if (view.side == MirrorSide::Left) {
             offsetX = gMirrorLeftDX;
             offsetY = gMirrorLeftDY;
             mirrorW = gMirrorLeftW;
             mirrorH = gMirrorLeftH;
             mask    = gMirrorObj.GetMaskLeft();
         } else {
-            camPos  = GetMirrorCameraPosForVehicle(viewer->mAttachedVehicle, 2);
             offsetX = gMirrorRightDX;
             offsetY = gMirrorRightDY;
             mirrorW = gMirrorRightW;
             mirrorH = gMirrorRightH;
             mask    = gMirrorObj.GetMaskRight();
         }
-        gMirrorObj.GetTaskTvCamera()->SetPose(TaskTvCamera::kTvCameraFixed, Matrix::RotationZ(3.14159274f) * Matrix::Translation(camPos.x, camPos.y, camPos.z));
 
         // Проекция точки зеркала камерой кабины: центр и половины размеров её
         // области на экране, тангенсы половин углов обзора
@@ -195,6 +167,8 @@ bool Mirrors::PrepareView(MirrorFrame* frame) {
         if (gCabChan && gCabChan->GetCabRadius() > 0.0f && horizontal > 0.01f) {
             anchor *= gCabChan->GetCabRadius() / horizontal;
         }
+        Matrix roomMatrix = gIdentityMatrix;
+        gRootRoom->GetSpace()->GetMatrix(roomMatrix);
         camPos = toCamera(anchor, roomMatrix);
         // Зеркало за спиной и NaN не рисуются
         if (!(camPos.y > 0.1)) {
@@ -238,7 +212,7 @@ bool Mirrors::PrepareView(MirrorFrame* frame) {
     frame->mMask  = mask;
     frame->mX     = x;
     frame->mY     = y;
-    frame->mIsCar = isCar;
+    frame->mIsCar = view.isCar;
     frame->mScale = scale;
     return true;
 }

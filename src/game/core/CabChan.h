@@ -106,6 +106,11 @@ private:
     // Пределы поворота головы из техданных, сжатые под ширину кадра
     void InitNeckAngles();
 
+    // Вид кабины и вид игры занимают кадр под верхней полосой приборов
+    void SyncViewRects();
+    // Геометрия повреждений и кластер кабины по машине наблюдателя
+    void ApplyVehicleLook(const Vehicle* vehicle);
+
 public:
     // Накопители тряски кабины пишет и читает только Viewer::UpdateCabShake
     float GetCabShakeRotX() const { return mCabShakeRotX; }
@@ -125,9 +130,8 @@ public:
     void Init(TheGame* game);
 
     void Render() override;
-    // Состояние кабины к кадру: прямоугольники, вне кабины - сброс тряски, урон,
-    // кластер кабины. false - вид не из кабины, рисовать нечего
-    bool UpdateCabState();
+    // Вид не из кабины: модель кабины скрыта, тряска кабины и фильтры наклона и сиденья гаснут
+    void ResetCabView();
     // Кабина отдельным видом сцены, под эмбиентом от времени суток
     void RenderCabView();
     // 0x4DDE50 (слот 17) - сброс call-cab узла и блока панели, затем SetActive

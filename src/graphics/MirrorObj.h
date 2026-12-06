@@ -12,6 +12,23 @@ class Mirrors;
 class Room;
 class TaskTvCamera;
 class Mask;
+class Viewer;
+
+enum class MirrorSide : uint8 {
+    None,
+    Top,
+    Left,
+    Right,
+};
+
+// Зеркало кадра: выбирает расчёт камеры, рисует отрисовка
+struct MirrorView {
+    MirrorSide side {MirrorSide::None};
+    // Точка камеры зеркала в осях машины
+    Vector3 cameraPos {};
+    // Машина легковая: верхнее зеркало видит её салон
+    bool isCar {};
+};
 
 // 0x6F68D0 - зеркало заднего вида, синглтон gMirrorObj.
 class MirrorObj {
@@ -39,6 +56,7 @@ private:
     Room* mOwnRoom {};              // 0x74 - наблюдатель комнаты, созданный Init
     Room* mRoom {};                 // 0x78 - текущий (SetupView: = mOwnRoom)
     TaskTvCamera* mTaskTvCamera {}; // 0x7C
+    MirrorView mView;
     // Верхнее зеркало этого кадра нарисовано в свою цель и ждёт вывода в HUD:
     // прямоугольник кадра, рамка и её позиция
     bool mTopMirrorDrawn {};
@@ -70,6 +88,12 @@ public:
     Mask* GetMaskTop() const { return mMaskTop; }
     BlockBase* GetRainNode() const { return mRainNode; }
     TaskTvCamera* GetTaskTvCamera() const { return mTaskTvCamera; }
+    const MirrorView& GetView() const { return mView; }
+    // Зеркало по взгляду из кабины; зовётся после того, как камера кабины встала на кадр
+    void SelectView(const Viewer& viewer);
+    // Выбор заново после расчёта камеры: камера зеркала встаёт в новую точку в том же кадре
+    void ReselectView(const Viewer& viewer);
+    void ClearView() { mView = {}; }
     // Камера сообщает о своём удалении
     void ForgetTaskTvCamera(const TaskTvCamera* camera);
 

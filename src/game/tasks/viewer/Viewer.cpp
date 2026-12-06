@@ -35,6 +35,7 @@
 #include "game/world/NamedResourceStorage.h"
 #include "game/world/Room.h"
 #include "graphics/GfxSurface.h"
+#include "graphics/MirrorObj.h"
 #include "input/InputManager.h"
 #include "io/Joystick.h"
 #include "math/EngineAxes.h"
@@ -473,9 +474,10 @@ void Viewer::AttachVehicle(Vehicle* veh) {
     mCamPitchFilter.SetDefaultValues((float)GetGameTickCount(), 0.0f);
 
     WinSetCursorPosition(gGameApp.mWidth / 2, gGameApp.mHeight / 2);
-    gFloat6D1BB8        = 0.0f;
-    gCabViewAngle       = 0.0f;
-    gCabViewAngleReset  = 0;
+    gFloat6D1BB8       = 0.0f;
+    gCabViewAngle      = 0.0f;
+    gCabViewAngleReset = 0;
+    gMirrorObj.ClearView();
     mIsZoneWarningShown = 0;
     mEventZone          = 0;
     mPrevEventZone      = 0;
@@ -924,6 +926,9 @@ void Viewer::OnCamera() {
 
             mCamRollFilter.AddVal(0.0f, "_Viewer::run tilt #1");
             mCamPitchFilter.AddVal(0.0f, "_Viewer::run tang #2");
+            if (gCabChan) {
+                gCabChan->ResetCabView();
+            }
         } else {
             // ---- G2 - вид из кабины: тряска кабины, базис бокового обзора, CabChan::UpdateCabView
             // показывает 3D-модель кабины и подменяет пространство корневой комнаты.
@@ -983,6 +988,7 @@ void Viewer::OnCamera() {
         gCameraMatrixPrev = gCameraMatrix;
         gCameraMatrix     = mCameraWorldMatrix;
         gCameraMatrixInv  = mCameraWorldMatrixInv;
+        gMirrorObj.SelectView(*this);
 
         BlockBase* const prevRoom = gCurrentRoomBlock;
         if (prevRoom != room) {

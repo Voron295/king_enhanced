@@ -74,6 +74,9 @@ private:
 // с этим номером.
 Vector3 GetMirrorCameraPosForVehicle(Vehicle* veh, int32 side);
 
+// Поза камеры зеркала в осях машины: в точке pos, взгляд назад
+Matrix GetMirrorCameraOffset(const Vector3& pos);
+
 // 0x594E10 - sphere sweep радиусом 0.3 от from к *to: при попадании конец выталкивается из
 // стены (до десяти раз), в *to уходит итоговая точка.
 BlockRoom* ClipCameraSegment(int32 flags, MovingBox* owner, BlockRoom* room, Vector3 from, Vector3* to);

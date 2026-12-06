@@ -269,6 +269,9 @@ static void ProcessMenuKeys() {
 static void ProcessServiceKeys() {
     if (GetActionKeyState(kActionTv) && gMirrorObj.GetVehicle()) {
         gTopMirrorOn ^= 1;
+        if (gViewerInstance) {
+            gMirrorObj.ReselectView(*gViewerInstance);
+        }
     }
     if (GetActionKeyState(kActionQuickSave) && gMenuControls->GetRecordPlayState() < kReplayPlayback && gMenuControls->GetMultiplayerMode() == 0) {
         QuickSaveGame();
