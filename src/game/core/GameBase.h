@@ -65,7 +65,7 @@ public:
     double mGlobalRate {0.1}; // -> mRenderer->mGlobalRate
     double mTimePassed {};
     double mFrameLen {0.1};
-    // Номер кадра, растёт в PrepareScene: все виды одного кадра видят одно значение
+    // Номер кадра с расчётом, растёт в шаге эффектов: все виды одного кадра видят одно значение
     uint32 mPreparedFrame {};
     // Режим вида (F2/F3/F4 и средняя кнопка мыши в слоте 37; читатели - слоты 39/43/44). В kViewModeOrbit слот 43
     // возвращает углы вида, снятые до вызова слота 44
@@ -143,7 +143,7 @@ public:
     // в слот 13
     int Draw(void* controllerData) override;
 
-    // Update - расчёт и подготовка кадра. Render (0x5E16C0, слот 12) - сброс таймингов ->
+    // Update - расчёт, подготовка и шаг эффектов кадра. Render (0x5E16C0, слот 12) - сброс таймингов ->
     // Clear/BeginScene -> первокадровая настройка -> отрисовка -> конец кадра -> запись таймингов
     void Update() override;
     void Render() override;
@@ -184,9 +184,11 @@ public:
     virtual void UpdateBackgroundStage();
     virtual bool UpdateForegroundStage();
     virtual void DrawForegroundOverlay();
-    // Шаг сцены раз за кадр: всё, что читают все виды. Кабина и зеркала рисуют её
-    // результат без своего шага
+    // Данные кадра, общие для всех видов: идёт в каждом кадре, в том числе без расчёта
     virtual void PrepareScene();
+    // Шаг сцены раз за кадр с расчётом: всё, что живёт по времени кадра и что читают все
+    // виды. Кабина и зеркала рисуют её результат без своего шага
+    virtual void StepScene();
 
     // 0x5DF340 - разложить позу на mViewPos и углы; текущие углы вида подтягиваются к углам позы, оставаясь
     // не дальше 0.001 рад, а позиция позы становится позицией стриминга
@@ -262,9 +264,10 @@ public:
 private:
     // Кадр без расчёта
     void RedrawFrame();
-    // Расчёт кадра и подготовка к отрисовке; stages - исполнять ли логику стадий движка
+    // Расчёт кадра и шаг эффектов; stages - исполнять ли логику стадий движка
     void UpdateFrame(bool stages);
-    void PrepareFrame(bool stages);
+    void StepEffects(bool stages);
+    void PrepareFrame();
     // Отрисовка главного вида; overlay - рисовать ли оверлей переднего плана
     void RenderFrame(bool overlay);
     // Отрисовка комнаты: главный вид со светом, тенями и отражениями

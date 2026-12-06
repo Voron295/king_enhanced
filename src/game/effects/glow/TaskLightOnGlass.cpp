@@ -35,7 +35,7 @@ static double ClampAndPow32(double value) {
 
 // 0x5A6810
 TaskLightOnGlass::TaskLightOnGlass(TheGame* game, double sunYaw, double sunPitch, const char* prefix, int32 count, int32 flags)
-    : Task("lightonglass2", TaskPhase::kPrepare) {
+    : Task("lightonglass2", TaskPhase::kEffects) {
     char name[64];
 
     mSunYaw      = sunYaw;
@@ -112,7 +112,7 @@ void TaskLightOnGlass::RestoreAfterEnvFace() {
 }
 
 // 0x5A6A50
-void TaskLightOnGlass::OnPrepareFrame() {
+void TaskLightOnGlass::OnEffects() {
     if ((mFlags & kFlagForceHidden) != 0) {
         mGlareBlock0->SetFlag(BlockFlag::Hidden);
         mGlareBlock1->SetFlag(BlockFlag::Hidden);

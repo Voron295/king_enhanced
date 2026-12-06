@@ -17,9 +17,9 @@ TaskUnManager* gTaskUnManager = nullptr; // 0x6F4BF8
 
 // 0x579500
 TaskUnManager::TaskUnManager(TheGame* game)
-    : Task("UnManager", TaskPhase::kPrepare) {
+    : Task("UnManager", TaskPhase::kEffects) {
     // Пулы обновляются после всех, кто рождает частицы в этом кадре
-    SetOrder(PrepareOrder::kLast);
+    SetOrder(EffectsOrder::kLast);
     game->mTaskManager.Add(this);
 }
 
@@ -48,7 +48,7 @@ void TaskUnManager::AddPool(NodePool* pool) {
 // узлы вставляются в голову, поэтому внешняя петля прогоняет и новые узлы до прежней головы -
 // частица, рождённая в Update, обновляется в том же кадре. Фаза 2: после всех Update - снос
 // помеченных узлов (dtor наследника и PoolFree)
-void TaskUnManager::OnPrepareFrame() {
+void TaskUnManager::OnEffects() {
     for (uint32 i = 0; i < mPoolCount; ++i) {
         NodePool* pool     = mPools[i];
         PoolNode* sentinel = nullptr;

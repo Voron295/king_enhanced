@@ -94,6 +94,8 @@ public:
     // Выбор заново после расчёта камеры: камера зеркала встаёт в новую точку в том же кадре
     void ReselectView(const Viewer& viewer);
     void ClearView() { mView = {}; }
+    // Обзор наблюдателя зеркала по форме выбранного зеркала
+    void ApplyViewShape();
     // Камера сообщает о своём удалении
     void ForgetTaskTvCamera(const TaskTvCamera* camera);
 
@@ -125,6 +127,8 @@ public:
 
     // Экран 2D-зеркал
     Mirrors* GetMirrorsScreen() const { return mMirrorsScreen; }
+    // Наблюдатель вида зеркала
+    Room* GetRoom() const { return mRoom; }
 
     // 0x595200 - верхнее зеркало при gMirrorSidePass == 0: вид в свою цель после
     // кабины, до 2D. Кадр получает его в DrawTopMirror, в прежнем месте HUD

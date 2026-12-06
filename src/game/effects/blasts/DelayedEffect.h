@@ -1,7 +1,7 @@
 #pragma once
 #include "core/common.h"
 
-// Записи очереди отложенных эффектов TaskDelayEff: OnPrepareFrame исполняет каждую запись
+// Записи очереди отложенных эффектов TaskDelayEff: OnEffects исполняет каждую запись
 // и удаляет её через указатель на базу
 class DelayedEffect {
 public:

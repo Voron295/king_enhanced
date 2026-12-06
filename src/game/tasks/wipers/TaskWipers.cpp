@@ -69,7 +69,7 @@ void TaskWipers::OnLate() {
     }
 }
 
-void TaskWipers::OnPrepareFrame() {
+void TaskWipers::OnEffects() {
     const bool inCab      = gViewerInstance->mCameraMode == Viewer::kCameraCab;
     const bool noSideView = gViewerInstance->mSideView == 0;
 
@@ -117,7 +117,7 @@ void TaskWipers::OnPrepareFrame() {
         mVehicleSpeed = veh->GetTask()->mVelocity.Length();
     }
 
-    TaskWipersGlass::OnPrepareFrame();
+    TaskWipersGlass::OnEffects();
 
     Matrix pose;
     if (Vehicle* const veh = gViewerInstance->mAttachedVehicle) {

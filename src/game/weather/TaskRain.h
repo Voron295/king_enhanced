@@ -14,7 +14,7 @@ public:
     BlockRain* mBlock;        // 0x20
     WeatherEmitter* mEmitter; // 0x24
     TheGame* mTheGame;        // 0x2C
-    // 0x30 - гейт в начале OnPrepareFrame. Пишется только конструктором (= 1), выключателя нет
+    // 0x30 - гейт в начале OnEffects. Пишется только конструктором (= 1), выключателя нет
     int32 mEnabled; // 0x30
 
     // 0x4BEF40
@@ -23,5 +23,5 @@ public:
     ~TaskRain() override;
 
     // 0x4BF0B0
-    void OnPrepareFrame() override;
+    void OnEffects() override;
 };

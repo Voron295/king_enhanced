@@ -92,7 +92,7 @@ double SignClamp(double v) {
 
 // 0x5933D0 - имя блока и задачи "Particles" с большой буквы. TaskManager берётся из аргумента
 TaskParticles::TaskParticles(TheGame* game)
-    : Task("Particles", TaskPhase::kPrepare), TaskParticlesBlock("Particles") {
+    : Task("Particles", TaskPhase::kEffects), TaskParticlesBlock("Particles") {
     mVertices = new scene3d::ColorVertex[kVertexCount];
 
     mPoolBase = new ParticleNode[kParticleCount];
@@ -140,7 +140,7 @@ TaskParticles::~TaskParticles() {
 // 0x5936C0 - эмиттер искр удара. Ортогональная тройка вокруг вектора удара: опорная ось
 // мирового базиса (right при вертикальном ударе, иначе up) и два векторных произведения.
 // Затем два бурста носителей (mTypeFlag = 0, живут секунду и при смерти рассыпаются вторичными
-// искрами в OnPrepareFrame) и вспышка света. Предел первого бурста считается от неокруглённого count,
+// искрами в OnEffects) и вспышка света. Предел первого бурста считается от неокруглённого count,
 // второго и яркость вспышки - от count, округлённого до float.
 // Третий знаковый кламп первого бурста применён повторно ко второй проекции:
 // проекция на ось up уходит в скорость без клампа
@@ -349,7 +349,7 @@ void TaskParticles::SpawnFromNode(const ParticleNode* src, uint32 count) {
 // 0x5943A0 - баллистика считается по возрасту, а не интегрированием:
 // renderPos = origin + (drift + v0)*age + g*age*age/2. Смерть только при age > предела (NaN живёт),
 // всплеск только при > 70, кламп ресурса ловит и NaN
-void TaskParticles::OnPrepareFrame() {
+void TaskParticles::OnEffects() {
     ParticleNode* prev = nullptr;
     ParticleNode* node = mActiveList;
 

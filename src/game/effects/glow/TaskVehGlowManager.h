@@ -17,7 +17,7 @@ public:
     // 0x5A0040
     ~TaskVehGlowManager() override;
     // 0x5A0060 - уплотняет обновлённые за кадр объёмы в начало массива
-    void OnPrepareFrame() override;
+    void OnEffects() override;
 
     // 0x5A0160 - объём фары, обновлённый в этом кадре
     VehLightVolume* FindLive(const Vehicle* owner, int32 lightId);
@@ -30,7 +30,7 @@ public:
 
 private:
     VehLightVolume mVolumes[kMaxVolumes];
-    VehLightVolume* mLive[kMaxVolumes] {}; // рабочий массив OnPrepareFrame
+    VehLightVolume* mLive[kMaxVolumes] {}; // рабочий массив OnEffects
     uint32 mCount {};
 };
 

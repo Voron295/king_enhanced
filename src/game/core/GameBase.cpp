@@ -222,8 +222,8 @@ GameBase::~GameBase() {
     delete mMenuFont;
 }
 
-// Расчёт и подготовка кадра. Номер кадра планировщика двигает отрисовка: она читает его
-// тем же, каким его видел расчёт
+// Расчёт, подготовка и шаг эффектов кадра. Номер кадра планировщика двигает отрисовка:
+// она читает его тем же, каким его видел расчёт
 void GameBase::Update() {
     // Прошлый кадр остался без отрисовки: экран скрыли посреди кадра
     if (mFrameUpdated) {
@@ -244,7 +244,10 @@ void GameBase::Update() {
     mFrameStages      = mFrameStagesActive;
     mUpdatedThisFrame = true;
     UpdateFrame(mFrameStages);
-    PrepareFrame(mFrameStages);
+    if (mFrameStages) {
+        PrepareFrame();
+    }
+    StepEffects(mFrameStages);
     mFrameUpdated = true;
 }
 
@@ -260,6 +263,7 @@ void GameBase::Render() {
     if (!mFrameUpdated) {
         // До первого полного кадра сессии рисовать нечего
         if (mFrameStagesActive && mTaskManager.mTickCount > 0) {
+            PrepareFrame();
             RedrawFrame();
         }
         return;
@@ -510,8 +514,10 @@ void GameBase::DrawForegroundOverlay() {
 }
 
 void GameBase::PrepareScene() {
-    ++mPreparedFrame;
     ReleaseDrawUploadedCopies();
+}
+
+void GameBase::StepScene() {
 }
 
 // 0x5DFA00 (слот 26), без заявки фоновой подгрузки - она в UpdateBackgroundStage
@@ -670,14 +676,22 @@ void GameBase::UpdateFrame(bool stages) {
     mTaskManager.RunPhase(TaskPhase::kLate);
 }
 
-// Подготовка кадра: раз за кадр после расчёта, по окончательной позе камеры. Состояние
-// игры не меняет
-void GameBase::PrepareFrame(bool stages) {
+// Данные кадра по состоянию игры и окончательной позе камеры. Идёт в каждом кадре, в том
+// числе без расчёта, и состояние игры не меняет
+void GameBase::PrepareFrame() {
+    const ClockTrackScope clock(platform::ClockTrack::Render);
+    PrepareScene();
+}
+
+// Шаг того, что живёт по времени кадра и только рисуется: сцена, частицы, осадки, свечения.
+// Идёт вместе с расчётом
+void GameBase::StepEffects(bool stages) {
     if (stages) {
         const ClockTrackScope clock(platform::ClockTrack::Render);
-        PrepareScene();
+        ++mPreparedFrame;
+        StepScene();
     }
-    mTaskManager.RunPhase(TaskPhase::kPrepare);
+    mTaskManager.RunPhase(TaskPhase::kEffects);
 }
 
 // Отрисовка главного вида по текущему состоянию
@@ -1374,7 +1388,7 @@ int GameBase::PreRenderFlags() const {
 }
 
 // Отрисовка без расчёта. Всё, что шагает раз за кадр (террейн, море, ветер), стоит. Тени и
-// блики машин остаются от последнего кадра с шагом мира
+// блики машин остаются от последнего шага эффектов
 void GameBase::RedrawFrame() {
     const ClockTrackScope clock(platform::ClockTrack::Render);
     const double rate = mGlobalRate;
@@ -1382,8 +1396,6 @@ void GameBase::RedrawFrame() {
 
     gFrameRenderer.BeginView(FrameView::Main);
     pGraphicsData->ClearGraphicsBuffers();
-    // Сетка ламп деревьев не переключается: без шага мира отрисовка её не пополняет
-    ReleaseDrawUploadedCopies();
     RenderFrame(false);
     gFrameRenderer.EndView();
 

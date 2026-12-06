@@ -19,7 +19,7 @@ public:
     ~TaskParticleSystem() override;
 
     // 0x5CF380
-    void OnPrepareFrame() override;
+    void OnEffects() override;
     // 0x5CF280
     int Render(int renderFlags, Renderer* renderer) override;
 

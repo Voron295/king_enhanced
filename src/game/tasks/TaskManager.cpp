@@ -15,7 +15,7 @@ const PhaseHandler kPhaseHandlers[TaskPhase::kCount] = {
     &Task::OnPostCamera,
     &Task::OnHud,
     &Task::OnLate,
-    &Task::OnPrepareFrame,
+    &Task::OnEffects,
 };
 
 uint32 PhaseIndex(uint32 phase) {

@@ -998,6 +998,12 @@ void TheGame::DrawForegroundOverlay() {
 
 void TheGame::PrepareScene() {
     GameBase::PrepareScene();
+    if (mCurrentRoom) {
+        Vehicle::UpdateFrameVisibility();
+    }
+}
+
+void TheGame::StepScene() {
     if (!mCurrentRoom) {
         return;
     }

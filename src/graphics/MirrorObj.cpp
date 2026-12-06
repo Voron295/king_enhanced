@@ -173,6 +173,32 @@ void MirrorObj::SelectView(const Viewer& viewer) {
             mView.cameraPos = GetMirrorCameraPosForVehicle(vehicle, 2);
         }
     }
+    ApplyViewShape();
+}
+
+void MirrorObj::ApplyViewShape() {
+    int32 width  = 0;
+    int32 height = 0;
+    switch (mView.side) {
+        case MirrorSide::Top:
+            width  = gMirrorTopW;
+            height = gMirrorTopH;
+            break;
+        case MirrorSide::Left:
+            width  = gMirrorLeftW;
+            height = gMirrorLeftH;
+            break;
+        case MirrorSide::Right:
+            width  = gMirrorRightW;
+            height = gMirrorRightH;
+            break;
+        default:
+            return;
+    }
+    mRoom->SetMirrorFlag(1);
+    mRoom->SetViewScaleX(1.0f);
+    // Угол обзора зеркала задаёт штатная форма области, размер на экране на него не влияет
+    mRoom->SetViewScaleY(static_cast<float>(static_cast<double>(height) * mRoom->GetViewScaleX() / width));
 }
 
 void MirrorObj::ReselectView(const Viewer& viewer) {

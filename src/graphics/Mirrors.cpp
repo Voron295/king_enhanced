@@ -194,10 +194,7 @@ bool Mirrors::PrepareView(MirrorFrame* frame) {
         }
     }
 
-    mCurrentRoom->SetMirrorFlag(1);
-    mCurrentRoom->SetViewScaleX(1.0f);
-    // Угол обзора зеркала задаёт штатная форма области, размер на экране на него не влияет
-    mCurrentRoom->SetViewScaleY(static_cast<float>(static_cast<double>(mirrorH) * mCurrentRoom->GetViewScaleX() / mirrorW));
+    gMirrorObj.ApplyViewShape();
 
     if (gMirrorObj.GetMode() == 1) {
         const int32 left   = areaDX + x;

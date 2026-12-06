@@ -44,7 +44,7 @@ static const double kVisRadiusSq = 13000000.0;
 
 // 0x60E080
 MarineNode::MarineNode(TheGame* game)
-    : BlockGenerator("MarineNode"), Task("MarineNode", TaskPhase::kPrepare) {
+    : BlockGenerator("MarineNode"), Task("MarineNode", TaskPhase::kEffects) {
     gMarineTheGame = game;
     mTheGame       = game;
 
@@ -197,7 +197,7 @@ void MarineNode::StepFrame(double dt) {
 }
 
 // 0x60E5A0
-void MarineNode::OnPrepareFrame() {
+void MarineNode::OnEffects() {
     if (static_cast<uint32>(mWarmup) >= 20u) {
         // После прогрева задача не останавливается: каждый тик заново пишет флаг
         mSimGate = 1;

@@ -32,8 +32,11 @@
 #include "game/vehicle/wear/VehicleWearRecord.h"
 #include "game/weather/WeatherGlobals.h"
 #include "game/world/CollisionQuery.h"
+#include "game/world/Room.h"
 #include "game/world/ShadowViews.h"
 #include "graphics/GfxSurface.h"
+#include "graphics/MirrorObj.h"
+#include "graphics/Mirrors.h"
 #include "graphics/Renderer.h"
 #include "graphics/TreeLampGrid.h"
 #include "graphics/frame/DeferredRenderer.h"
@@ -45,6 +48,7 @@
 #include "math/Vector4.h"
 #include "ui/menu/MenuControls.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <stddef.h>
@@ -338,18 +342,6 @@ void Vehicle::UpdateLampKeys() {
 
 // 0x546FC0
 int Vehicle::Render(int renderFlags, Renderer* renderer) {
-    if (BlockAnmObj::mSpace) {
-        Matrix spaceMatrix;
-        Matrix* const relative = BlockAnmObj::mSpace->GetMatrix(spaceMatrix);
-        renderer->SetupWorldTransform(&spaceMatrix, relative);
-        BoundSphere sphere = BlockAnmObj::mPos;
-        // Тени, блики и свечения машины включают главный вид и зеркала
-        if (renderer->IsPointVisible(&sphere) && !renderer->IsSideEffectFree()) {
-            mVisibleInFrame = 1;
-            mDrawnTime      = GetGameTickCount();
-        }
-        renderer->ResetWorldTransform();
-    }
     // Из кабины своя машина не видна, но тень отбрасывает
     if (mCargo.mIsCabView != 0 && renderer->GetPassKind() != Renderer::PassKind::Shadow) {
         return 0;
@@ -728,13 +720,72 @@ void Vehicle::BuildShadowAndLightFlares() {
     }
 }
 
+namespace {
+
+// Пирамида вида наблюдателя комнаты
+struct ViewPyramid {
+    Matrix mCamera;
+    float mTanX;
+    float mTanY;
+    float mFar;
+};
+
+ViewPyramid PyramidOf(Room* room, double farPlane) {
+    ViewPyramid pyramid;
+    pyramid.mCamera = gIdentityMatrix;
+    room->GetSpace()->GetMatrix(pyramid.mCamera);
+    pyramid.mTanX = room->GetViewScaleX() * 0.5f;
+    pyramid.mTanY = room->GetViewScaleY() * 0.5f;
+    pyramid.mFar  = static_cast<float>(farPlane);
+    return pyramid;
+}
+
+bool SphereInPyramid(const ViewPyramid& pyramid, const Vector3& center, float radius) {
+    const Vector3 d   = center - pyramid.mCamera.pos;
+    const float depth = d.Dot(pyramid.mCamera.front);
+    if (depth + radius < 0.0f || depth - radius > pyramid.mFar) {
+        return false;
+    }
+    const float inside  = std::max(depth, 0.0f);
+    const float spreadX = radius * std::sqrt(1.0f + pyramid.mTanX * pyramid.mTanX);
+    const float spreadY = radius * std::sqrt(1.0f + pyramid.mTanY * pyramid.mTanY);
+    return std::fabs(d.Dot(pyramid.mCamera.right)) <= pyramid.mTanX * inside + spreadX && std::fabs(d.Dot(pyramid.mCamera.up)) <= pyramid.mTanY * inside + spreadY;
+}
+
+} // namespace
+
+void Vehicle::UpdateFrameVisibility() {
+    ViewPyramid views[2];
+    int32 viewCount    = 0;
+    views[viewCount++] = PyramidOf(gTheGame->mCurrentRoom, gTheGame->mIniParams->mFarPlane);
+    if (gMirrorObj.GetMode() != 0 && gMirrorObj.GetView().side != MirrorSide::None) {
+        views[viewCount++] = PyramidOf(gMirrorObj.GetRoom(), gMirrorObj.GetMirrors()->mIniParams->mFarPlane);
+    }
+    for (ListItem* link = gVehicleListHead; link; link = link->mNext) {
+        Vehicle* const veh   = VehicleFromLink(link);
+        veh->mVisibleInFrame = 0;
+        if (!veh->BlockAnmObj::mSpace) {
+            continue;
+        }
+        Matrix pose;
+        veh->BlockAnmObj::mSpace->GetMatrix(pose);
+        const Vector3 center = pose.TransformPoint(veh->BlockAnmObj::mPos.center);
+        for (int32 i = 0; i < viewCount; ++i) {
+            if (SphereInPyramid(views[i], center, veh->BlockAnmObj::mPos.radius)) {
+                veh->mVisibleInFrame = 1;
+                veh->mDrawnTime      = GetGameTickCount();
+                break;
+            }
+        }
+    }
+}
+
 void Vehicle::BuildVisibleShadowsAndFlares() {
     for (ListItem* link = gVehicleListHead; link; link = link->mNext) {
         Vehicle* const veh = VehicleFromLink(link);
         if (veh->mVisibleInFrame == 0) {
             continue;
         }
-        veh->mVisibleInFrame = 0;
         veh->BuildShadowAndLightFlares();
         // Автопоезд строится целиком: сферу одного из двоих вид может отсечь
         Vehicle* const coupled = veh->GetCoupledVehicle();

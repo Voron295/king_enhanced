@@ -103,14 +103,14 @@ TaskWipersGlass::~TaskWipersGlass() {
 
 // Под kWipersGlassView текстура рефракции получает уменьшенную искажённую копию
 // прошлого кадра, текстура капель перезаливается из памяти
-void TaskWipersGlass::OnPrepareFrame() {
+void TaskWipersGlass::OnEffects() {
     // Видимость блока дождя rain_node
     if ((mFlags & kWipersRainNode) && mRainNode && (mFlags & kWipersRain)) {
         mRainNode->flags &= ~1u;
     } else if (mRainNode) {
         mRainNode->flags |= 1u;
     }
-    TaskWipersBase::OnPrepareFrame();
+    TaskWipersBase::OnEffects();
 
     // Поворот 3 wiper-space матриц на (mWiperAngle - pi/2)
     float ang  = static_cast<float>(mWiperAngle - 1.5707963);

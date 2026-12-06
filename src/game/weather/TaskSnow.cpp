@@ -17,7 +17,7 @@
 
 // 0x4BE9E0
 TaskSnow::TaskSnow(TheGame* game, Material* material)
-    : Task("CSnow", TaskPhase::kPrepare) {
+    : Task("CSnow", TaskPhase::kEffects) {
     mTheGame = game;
     game->mTaskManager.Add(this);
     Task::Start();
@@ -62,7 +62,7 @@ TaskSnow::~TaskSnow() {
 }
 
 // 0x4BEB70. Гейта "выключено" у снега нет: задача работает всегда
-void TaskSnow::OnPrepareFrame() {
+void TaskSnow::OnEffects() {
     if (!gViewerInstance->mAttachedVehicle) {
         return;
     }

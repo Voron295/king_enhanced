@@ -12,9 +12,9 @@
 TaskVehGlowManager* gTaskVehGlowManager = nullptr; // 0x6F6A98
 
 TaskVehGlowManager::TaskVehGlowManager(TheGame* game)
-    : Task("VehGlowManager", TaskPhase::kPrepare) {
+    : Task("VehGlowManager", TaskPhase::kEffects) {
     // Объёмы прошлого кадра сжимаются до того, как отложенные эффекты заведут новые
-    SetOrder(PrepareOrder::kFirst);
+    SetOrder(EffectsOrder::kFirst);
     game->mTaskManager.Add(this);
     Task::Start();
 }
@@ -25,7 +25,7 @@ TaskVehGlowManager::~TaskVehGlowManager() {
     }
 }
 
-void TaskVehGlowManager::OnPrepareFrame() {
+void TaskVehGlowManager::OnEffects() {
     uint32 live = 0;
     for (uint32 i = 0; i < mCount; ++i) {
         if (mVolumes[i].mTouched) {

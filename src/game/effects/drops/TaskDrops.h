@@ -36,5 +36,5 @@ public:
     ~TaskDrops() override;
 
     // 0x4C42D0
-    void OnPrepareFrame() override;
+    void OnEffects() override;
 };

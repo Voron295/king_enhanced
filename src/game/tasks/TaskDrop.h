@@ -22,5 +22,5 @@ public:
     TaskDrop(TheGame* game, int* counter, GfxSurface* surface, Mask* glass2Mask, int x, int y);
 
     // 0x5A5ED0
-    void OnPrepareFrame() override;
+    void OnEffects() override;
 };

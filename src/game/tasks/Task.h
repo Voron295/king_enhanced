@@ -29,7 +29,7 @@ public:
     virtual void OnPostCamera() {}
     virtual void OnHud() {}
     virtual void OnLate() {}
-    virtual void OnPrepareFrame() {}
+    virtual void OnEffects() {}
 
     // 0x5D3330 - работа со следующего кадра, счётчик кадров с нуля
     void Start();

@@ -8,7 +8,7 @@
 #include <cstdlib>
 
 TaskDrop::TaskDrop(TheGame* game, int* counter, GfxSurface* surface, Mask* glass2Mask, int x, int y)
-    : Task("drop", TaskPhase::kPrepare) {
+    : Task("drop", TaskPhase::kEffects) {
     mSurface    = surface;
     mY          = y;
     mTheGame    = game;
@@ -31,7 +31,7 @@ constexpr double kDropFallSpeed  = 50.0;
 // (rand%8 - 4)); рисует трек из 3 splat'ов на 1/3, 2/3, 3/3 движения этого шага. Шаг идёт
 // по своим часам (mStepTime), а дробная часть падения переходит в следующий шаг (mFallCarry),
 // поэтому скорость падения не зависит от fps.
-void TaskDrop::OnPrepareFrame() {
+void TaskDrop::OnEffects() {
     mStepTime += mTheGame->mGlobalRate;
     if (mStepTime < kDropStepPeriod) {
         return;
