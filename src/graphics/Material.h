@@ -28,6 +28,8 @@
 #define MATERIAL_NOZWRITE      0x40000 // Z-тест без записи
 #define MATERIAL_HAS_WAVE      0x100000
 #define MATERIAL_HAS_BUMP      0x80000
+// Слой читает копию сцены под стеклом кабины, капли базового слоя её преломляют
+#define MATERIAL_BACKDROP 0x200000
 
 class Material {
 public:

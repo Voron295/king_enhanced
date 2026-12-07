@@ -2,6 +2,7 @@
 
 #include "core/Log.h"
 #include "graphics/DisplayState.h"
+#include "graphics/RenderSettings.h"
 #include "graphics/frame/DeferredRenderer.h"
 #include "graphics/frame/EnvProbe.h"
 #include "graphics/frame/Puddles.h"
@@ -46,8 +47,7 @@ bool FrameRenderer::Init(rhi::Device* device) {
     mFrameProgram      = mDevice->CreateProgram(rhi::ProgramId::Frame);
     mFrameSharpProgram = mDevice->CreateProgram(rhi::ProgramId::FrameSharp);
     mColorProgram      = mDevice->CreateProgram(rhi::ProgramId::Color2D);
-    mCaptureProgram    = mDevice->CreateProgram(rhi::ProgramId::Capture2D);
-    if (!mFrameProgram.IsValid() || !mFrameSharpProgram.IsValid() || !mColorProgram.IsValid() || !mCaptureProgram.IsValid()) {
+    if (!mFrameProgram.IsValid() || !mFrameSharpProgram.IsValid() || !mColorProgram.IsValid()) {
         return false;
     }
 
@@ -62,9 +62,6 @@ bool FrameRenderer::Init(rhi::Device* device) {
 
     rhi::BufferDesc buffer;
     buffer.mUsage     = rhi::BufferUsage::Dynamic;
-    buffer.mBind      = rhi::BufferBind::Constant;
-    buffer.mSize      = sizeof(rhi::CaptureConstants);
-    mConstantsCapture = mDevice->CreateBuffer(buffer, nullptr);
     mVertexCapacity2D = kMaxVertices2D * (mDevice->HasPersistentBuffers() ? kPersistentRingFrames : 1);
     mVertexOffset2D   = 0;
     buffer.mBind      = rhi::BufferBind::Vertex;
@@ -73,10 +70,7 @@ bool FrameRenderer::Init(rhi::Device* device) {
     if (mDeferredLighting && !gDeferredRenderer.Init(mDevice)) {
         mDeferredLighting = false;
     }
-    if (mDeferredLighting) {
-        mCaptureLightProgram = mDevice->CreateProgram(rhi::ProgramId::DeferredCapture);
-    }
-    return mSamplerLinear.IsValid() && mSamplerPoint.IsValid() && mConstantsCapture.IsValid() && mVertexBuffer2D.IsValid();
+    return mSamplerLinear.IsValid() && mSamplerPoint.IsValid() && mVertexBuffer2D.IsValid();
 }
 
 void FrameRenderer::Shutdown() {
@@ -86,23 +80,18 @@ void FrameRenderer::Shutdown() {
     ClosePass();
     ReleaseTargets();
     gDeferredRenderer.Shutdown();
-    mDevice               = nullptr;
-    mFrameProgram         = {};
-    mFrameSharpProgram    = {};
-    mColorProgram         = {};
-    mCaptureProgram       = {};
-    mCaptureLightProgram  = {};
-    mDepthClearPipeline   = {};
-    mCapturePipeline      = {};
-    mCaptureLightPipeline = {};
-    mFramePipeline        = {};
-    mFrameSharpPipeline   = {};
-    mSamplerLinear        = {};
-    mSamplerPoint         = {};
-    mVertexBuffer2D       = {};
-    mConstantsCapture     = {};
-    mVertexCapacity2D     = 0;
-    mVertexOffset2D       = 0;
+    mDevice             = nullptr;
+    mFrameProgram       = {};
+    mFrameSharpProgram  = {};
+    mColorProgram       = {};
+    mDepthClearPipeline = {};
+    mFramePipeline      = {};
+    mFrameSharpPipeline = {};
+    mSamplerLinear      = {};
+    mSamplerPoint       = {};
+    mVertexBuffer2D     = {};
+    mVertexCapacity2D   = 0;
+    mVertexOffset2D     = 0;
 }
 
 void FrameRenderer::Resize(uint32 width, uint32 height, uint32 bytesPerPixel) {
@@ -162,6 +151,7 @@ void FrameRenderer::Resize(uint32 width, uint32 height, uint32 bytesPerPixel) {
 
 void FrameRenderer::ReleaseTargets() {
     ReleaseMirrorTarget();
+    ReleaseGlassBackdrop();
     gDeferredRenderer.ReleaseTargets();
     if (mDevice) {
         DestroyTarget(&mSceneTarget);
@@ -394,78 +384,6 @@ void FrameRenderer::CopyFrame(rhi::Texture dst) {
     mDevice->CopyTexture(dst, mSceneTexture);
 }
 
-void GlassCapture::SetSourceRect(float x, float y, float width, float height) {
-    for (uint32 i = 0; i < kGridSize; ++i) {
-        for (uint32 j = 0; j < kGridSize; ++j) {
-            for (uint32 corner = 0; corner < 4; ++corner) {
-                mGridX[i][j][corner] = x + width * static_cast<float>(i + (corner & 1)) / kGridSize;
-                mGridY[i][j][corner] = y + height * static_cast<float>(j + (corner >> 1)) / kGridSize;
-            }
-        }
-    }
-}
-
-void FrameRenderer::CaptureGlass(const GlassCapture& capture, bool fromLight) {
-    const float size = static_cast<float>(capture.mSize);
-    // Источник - сцена в её размере: при уменьшенной сцене точки сетки
-    // пересчитываются в её пиксели. Цель света - тоже в размере сцены
-    const bool scaled                      = InScaledScene();
-    const float scaleX                     = scaled ? static_cast<float>(mScene3DWidth) / static_cast<float>(mWidth) : 1.0f;
-    const float scaleY                     = scaled ? static_cast<float>(mScene3DHeight) / static_cast<float>(mHeight) : 1.0f;
-    const rhi::Texture sceneColor          = fromLight ? gDeferredRenderer.GetLightTexture() : (scaled ? mScene3D : mSceneTexture);
-    rhi::CaptureConstants* const constants = static_cast<rhi::CaptureConstants*>(mDevice->MapBuffer(mConstantsCapture, 0, sizeof(rhi::CaptureConstants), rhi::MapMode::Discard));
-    if (!constants) {
-        return;
-    }
-    constants->params[0] = static_cast<float>(capture.mTick & 0xFFFF);
-    constants->params[1] = fromLight ? gDeferredExposure : 0.0f;
-    constants->params[2] = 0.0f;
-    constants->params[3] = 0.0f;
-    for (uint32 i = 0; i < 256; ++i) {
-        constants->wobble[i] = static_cast<float>(capture.mWobble[i]);
-    }
-    mDevice->UnmapBuffer(mConstantsCapture);
-
-    // Клетка сетки - квад цели, в развёртке вершин - точка кадра
-    constexpr uint32 n                = GlassCapture::kGridSize;
-    constexpr uint32 kVertexCount     = n * n * 6;
-    static constexpr uint8 kCorner[6] = {0, 1, 2, 1, 3, 2};
-    std::vector<CanvasVertex> grid(kVertexCount);
-    for (uint32 i = 0; i < n; ++i) {
-        for (uint32 j = 0; j < n; ++j) {
-            CanvasVertex* const quad = &grid[(i * n + j) * 6];
-            MakeQuad(quad, static_cast<float>(mWidth * i) / n, static_cast<float>(mHeight * j) / n, static_cast<float>(mWidth * (i + 1)) / n, static_cast<float>(mHeight * (j + 1)) / n);
-            for (uint32 k = 0; k < 6; ++k) {
-                quad[k].mU = capture.mGridX[i][j][kCorner[k]] * scaleX;
-                quad[k].mV = capture.mGridY[i][j][kCorner[k]] * scaleY;
-            }
-        }
-    }
-    uint32 baseVertex = 0;
-    if (!Upload2D(grid.data(), kVertexCount, &baseVertex)) {
-        return;
-    }
-    const rhi::Texture none[rhi::kSceneStages] {};
-    mDevice->SetTextures(0, rhi::kSceneStages, none);
-    if (!UsePass(capture.mTarget)) {
-        return;
-    }
-    rhi::Viewport viewport;
-    viewport.mWidth  = size;
-    viewport.mHeight = size;
-    mDevice->SetViewport(viewport);
-    mDevice->SetPipeline(GetCapturePipeline(fromLight));
-    mDevice->SetConstantBuffer(rhi::kStagePixel, 0, mConstantsCapture, 0, 0);
-    mDevice->SetTextures(0, 1, &sceneColor);
-    ++rhi::gFrameCounters.mDraws2D;
-    mDevice->Draw(kVertexCount, baseVertex);
-    mDevice->SetTextures(0, 1, none);
-    ClosePass();
-    if (capture.mMipmapped) {
-        mDevice->GenerateMips(capture.mTexture);
-    }
-}
-
 void FrameRenderer::FlushQueues() {
     gScene3D.FlushBatch();
     if (gCanvas.HasPending()) {
@@ -677,7 +595,7 @@ void FrameRenderer::BeginLitScene() {
 }
 
 // Копия для отражений по экрану и резкий проход SSR шероховатых - между светом и
-// отражениями, копия для стекла кабины - до отложенного прозрачного
+// отражениями
 void FrameRenderer::FinishLitScene() {
     gScene3D.FlushBatch();
     if (UsePass(gDeferredRenderer.GetLightTarget())) {
@@ -703,10 +621,6 @@ void FrameRenderer::FinishLitScene() {
             gDeferredRenderer.DrawReflections();
         }
         mLitSceneDrawn = true;
-    }
-    if (mView == FrameView::Main && mGlassCapturePending && mCaptureLightProgram.IsValid()) {
-        mGlassCapturePending = false;
-        CaptureGlass(mGlassCapture, true);
     }
     gScene3D.SetDeferredPhase(scene3d::DeferredPhase::Late);
     gDeferredRenderer.BindLateShadows(true);
@@ -737,19 +651,64 @@ void FrameRenderer::EndView() {
     if (mView == FrameView::Main && InGBufferPhase()) {
         FinishLitScene();
     }
-    if (mView == FrameView::Main && mGlassCapturePending) {
-        mGlassCapturePending = false;
-        gCanvas.Flush();
-        CaptureGlass(mGlassCapture, false);
-    }
     mView = FrameView::Main;
     ++mViewSerial;
 }
 
-void FrameRenderer::RequestGlassCapture(const GlassCapture& request) {
+void FrameRenderer::NoteDepthDraw() {
+    if (mDepthDropView == mViewSerial && mView == FrameView::Cab && !mDepthDropLogged) {
+        mDepthDropLogged = true;
+        DebugLog("FrameRenderer: a depth-tested draw in the cab view after the glass; its depth was dropped with the glass backdrop copy");
+    }
+}
+
+rhi::Texture FrameRenderer::UpdateGlassBackdrop() {
+    if (mGlassBackdrop.IsValid() && mGlassBackdropSerial == mViewSerial) {
+        return mGlassBackdrop;
+    }
+    const rhi::Texture scene = SceneColor();
+    if (mPhase != FramePhase::Scene || InMirrorTarget() || InOffscreenView() || gScene3D.GetDeferredPhase() != scene3d::DeferredPhase::Off || !scene.IsValid() || IsFresh(mSceneTarget)) {
+        return {};
+    }
+    const uint32 width  = SceneWidth();
+    const uint32 height = SceneHeight();
+    if (!mGlassBackdrop.IsValid() || mGlassBackdropWidth != width || mGlassBackdropHeight != height) {
+        ReleaseGlassBackdrop();
+        rhi::TextureDesc desc;
+        desc.mWidth          = width;
+        desc.mHeight         = height;
+        desc.mFormat         = rhi::Format::BGRA8;
+        desc.mFlags          = rhi::kTextureSampled;
+        mGlassBackdrop       = mDevice->CreateTexture(desc);
+        mGlassBackdropWidth  = width;
+        mGlassBackdropHeight = height;
+        if (!mGlassBackdrop.IsValid()) {
+            return {};
+        }
+    }
     gScene3D.FlushBatch();
-    mGlassCapture        = request;
-    mGlassCapturePending = true;
+    gCanvas.Flush();
+    // Кабина после стекла рисуется без глубины: проход закрывается без её
+    // сохранения и открывается заново с очисткой
+    if (mView == FrameView::Cab) {
+        DiscardDepth(mSceneTarget);
+        mDepthDropped  = true;
+        mDepthDropView = mViewSerial;
+    }
+    ClosePass();
+    mDevice->CopyTexture(mGlassBackdrop, scene);
+    mGlassBackdropSerial = mViewSerial;
+    gScene3D.SetBackdrop(width, height, gRenderSettings.glassShift, gRenderSettings.glassBlur, gRenderSettings.glassShade);
+    return mGlassBackdrop;
+}
+
+void FrameRenderer::ReleaseGlassBackdrop() {
+    if (mDevice && mGlassBackdrop.IsValid()) {
+        mDevice->DestroyTexture(mGlassBackdrop);
+    }
+    mGlassBackdrop       = {};
+    mGlassBackdropWidth  = 0;
+    mGlassBackdropHeight = 0;
 }
 
 void FrameRenderer::EndScene() {
@@ -802,6 +761,7 @@ void FrameRenderer::EndFrame() {
     mFullFrameTargetFresh = true;
     mFrameComplete        = false;
     mLitSceneDrawn        = false;
+    mDepthDropped         = false;
     mGBufferViewDrawn     = 0;
     mView                 = FrameView::Main;
     ++mViewSerial;
@@ -847,6 +807,10 @@ bool FrameRenderer::UsePass(rhi::RenderTarget target, const float* fillColor) {
             actions.mDepthLoad = rhi::LoadAction::Clear;
         }
     }
+    if (target == mSceneTarget && mDepthDropped) {
+        mDepthDropped      = false;
+        actions.mDepthLoad = rhi::LoadAction::Clear;
+    }
     mDevice->BeginPass(target, actions);
     mPassOpen   = true;
     mPassTarget = target;
@@ -882,10 +846,6 @@ void FrameRenderer::ClosePass() {
 void FrameRenderer::DestroyTarget(rhi::RenderTarget* target) {
     if (mPassOpen && mPassTarget == *target) {
         ClosePass();
-    }
-    // Цель стекла уничтожается вместе с текстурой поверхности: заявка на неё снимается
-    if (mGlassCapturePending && target->IsValid() && mGlassCapture.mTarget == *target) {
-        mGlassCapturePending = false;
     }
     mDevice->DestroyRenderTarget(*target);
     *target = {};
@@ -1055,18 +1015,6 @@ rhi::Pipeline FrameRenderer::GetDepthClearPipeline() {
         mDepthClearPipeline    = mDevice->CreatePipeline(desc);
     }
     return mDepthClearPipeline;
-}
-
-rhi::Pipeline FrameRenderer::GetCapturePipeline(bool fromLight) {
-    rhi::Pipeline& pipeline = fromLight ? mCaptureLightPipeline : mCapturePipeline;
-    if (!pipeline.IsValid()) {
-        rhi::PipelineDesc desc;
-        desc.mProgram          = fromLight ? mCaptureLightProgram : mCaptureProgram;
-        desc.mLayout           = mLayout2D;
-        desc.mBlend.mWriteMask = rhi::kWriteRgb;
-        pipeline               = mDevice->CreatePipeline(desc);
-    }
-    return pipeline;
 }
 
 rhi::Pipeline FrameRenderer::GetFramePipeline(bool sharp) {

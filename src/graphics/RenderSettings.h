@@ -27,6 +27,9 @@ struct RenderSettings : config::Section<RenderSettings> {
     CONFIG_FIELD(bool, offscreenLamps, true, {.label = "Лампы вне обхода", .tooltip = "Подавать лампы, до блоков которых обход вида не дошёл; только при globalLamps"})
     CONFIG_FIELD(float, exposure, 1.0f, {.min = 0.05, .max = 20.0, .label = "Экспозиция", .tooltip = "Множитель яркости перед tone mapping"})
     CONFIG_FIELD(float, glowGain, 2.0f, {.min = 0.0, .max = 20.0, .label = "Усиление свечений", .tooltip = "Множитель яркости светящегося отложенного прозрачного"})
+    CONFIG_FIELD(float, glassShift, 0.1f, {.min = 0.0, .max = 0.2, .label = "Капли на стекле: сдвиг", .tooltip = "Насколько капля сдвигает картинку за стеклом у своего края, в долях высоты кадра", .format = "%.3f"})
+    CONFIG_FIELD(float, glassBlur, 0.0025f, {.min = 0.0, .max = 0.02, .label = "Капли на стекле: размытие", .tooltip = "Радиус размытия картинки в капле, в долях высоты кадра", .format = "%.4f"})
+    CONFIG_FIELD(float, glassShade, 0.1f, {.min = 0.0, .max = 1.0, .label = "Капли на стекле: тёмный край", .tooltip = "Затемнение края капли, 0 - без затемнения", .format = "%.2f"})
     CONFIG_FIELD(bool, headlightCones, true, {.label = "Лучи фар", .tooltip = "Выключено - прожекторы фар модели, как в forward, без света стоп-сигналов и заднего хода"})
 
     void Apply() const;

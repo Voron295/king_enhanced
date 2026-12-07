@@ -692,11 +692,7 @@ static_assert(sizeof(GlassVertex) == 40);
 
 void CabChan::ReleaseGlass() {
     mGlassElement = nullptr;
-    mGlassSpace   = nullptr;
     mGlassArena.reset();
-    mCaptureCenters.clear();
-    mCaptureCenterInGlass.clear();
-    mCaptureCorners.clear();
 }
 
 // Точка стекла уходит вдоль луча от центра цилиндра (глаза без сдвига) на
@@ -791,10 +787,6 @@ void CabChan::InitCylinderGlass(const char* prefix) {
         found[row * 2 + column]         = true;
         mGlassCorners[row * 2 + column] = vertices[i].mPos;
     }
-    mGlassU[0]  = u[0];
-    mGlassU[1]  = u[1];
-    mGlassV[0]  = v[0];
-    mGlassV[1]  = v[1];
     mGlassToCab = gIdentityMatrix;
     space->GetMatrix(mGlassToCab);
     mGlassFromCab = mGlassToCab.GetInverse();
@@ -859,106 +851,5 @@ void CabChan::InitCylinderGlass(const char* prefix) {
     }
     mGlassRun     = run;
     mGlassElement = mesh.mElement;
-    mGlassSpace   = space;
-    BuildGlassCaptureGrid();
     DebugLog("Cab glass %s: cylinder glass built", prefix);
-}
-
-Vector3 CabChan::GetGlassGridPoint(float u, float v) const {
-    Vector3 plane;
-    Vector3 cylinder;
-    if (!GetCylinderGlassPoint((u - mGlassU[0]) / (mGlassU[1] - mGlassU[0]), (v - mGlassV[0]) / (mGlassV[1] - mGlassV[0]), &plane, &cylinder)) {
-        cylinder = plane;
-    }
-    return cylinder;
-}
-
-// Середина и углы каждой клетки сетки захвата в каждом периоде развёртки; середина
-// за краем стекла не считается
-void CabChan::BuildGlassCaptureGrid() {
-    constexpr uint32 n  = GlassCapture::kGridSize;
-    constexpr float ds  = 1.0f / n;
-    mCaptureFirstPeriod = static_cast<int32>(std::floor(mGlassU[0]));
-    mCapturePeriods     = std::max(static_cast<int32>(std::ceil(mGlassU[1])) - mCaptureFirstPeriod, 1);
-    const size_t count  = static_cast<size_t>(n) * n * static_cast<size_t>(mCapturePeriods);
-    mCaptureCenters.assign(count, Vector3 {});
-    mCaptureCenterInGlass.assign(count, 0);
-    mCaptureCorners.assign(count * 4, Vector3 {});
-    for (uint32 i = 0; i < n; ++i) {
-        for (uint32 j = 0; j < n; ++j) {
-            const float s0 = static_cast<float>(i) / n;
-            const float t0 = static_cast<float>(j) / n;
-            for (int32 p = 0; p < mCapturePeriods; ++p) {
-                const size_t cell  = (static_cast<size_t>(i) * n + j) * static_cast<size_t>(mCapturePeriods) + static_cast<size_t>(p);
-                const float period = static_cast<float>(mCaptureFirstPeriod + p);
-                const float u      = s0 + 0.5f * ds + period;
-                if (!(u < mGlassU[0] || u > mGlassU[1])) {
-                    mCaptureCenterInGlass[cell] = 1;
-                    mCaptureCenters[cell]       = GetGlassGridPoint(u, t0 + 0.5f * ds);
-                }
-                for (uint32 corner = 0; corner < 4; ++corner) {
-                    const float s                      = s0 + ((corner & 1) ? ds : 0.0f);
-                    const float t                      = t0 + ((corner & 2) ? ds : 0.0f);
-                    mCaptureCorners[cell * 4 + corner] = GetGlassGridPoint(s + period, t);
-                }
-            }
-        }
-    }
-}
-
-// Текстура преломления повторяется по развёртке с периодом 1: клетка сетки берёт
-// тот период, точка которого ближе к середине кадра, и сводит к нему свои углы
-bool CabChan::GetGlassCaptureGrid(GlassCapture* capture) {
-    if (!mGlassSpace || !gRootRoom || mCaptureCorners.empty()) {
-        return false;
-    }
-    Matrix glassToCab = gIdentityMatrix;
-    mGlassSpace->GetMatrix(glassToCab);
-    Matrix room = gIdentityMatrix;
-    gRootRoom->GetSpace()->GetMatrix(room);
-    const Matrix toCamera = glassToCab * room.GetInverse();
-
-    const Rect area       = GetWinRect();
-    const float halfW     = (area.right - area.left) * 0.5f;
-    const float halfH     = (area.bottom - area.top) * 0.5f;
-    const float centerX   = area.left + halfW;
-    const float centerY   = area.top + halfH;
-    const float tanX      = gRootRoom->GetViewScaleX() * 0.5f;
-    const float tanY      = gRootRoom->GetViewScaleY() * 0.5f;
-    constexpr float kNear = 0.05f;
-
-    constexpr uint32 n = GlassCapture::kGridSize;
-    for (uint32 i = 0; i < n; ++i) {
-        for (uint32 j = 0; j < n; ++j) {
-            const size_t firstCell = (static_cast<size_t>(i) * n + j) * static_cast<size_t>(mCapturePeriods);
-
-            int32 period    = 0;
-            float bestScore = 0.0f;
-            bool chosen     = false;
-            for (int32 p = 0; p < mCapturePeriods; ++p) {
-                if (!mCaptureCenterInGlass[firstCell + p]) {
-                    continue;
-                }
-                const Vector3 c = toCamera.TransformPoint(mCaptureCenters[firstCell + p]);
-                if (!(c.y > kNear)) {
-                    continue;
-                }
-                const float score = std::max(std::fabs(c.x / (c.y * tanX)), std::fabs(c.z / (c.y * tanY)));
-                if (!chosen || score < bestScore) {
-                    period    = p;
-                    bestScore = score;
-                    chosen    = true;
-                }
-            }
-
-            const Vector3* const corners = &mCaptureCorners[(firstCell + static_cast<size_t>(period)) * 4];
-            for (uint32 corner = 0; corner < 4; ++corner) {
-                const Vector3 c               = toCamera.TransformPoint(corners[corner]);
-                const float y                 = std::max(c.y, kNear);
-                capture->mGridX[i][j][corner] = centerX + halfW * c.x / (y * tanX);
-                capture->mGridY[i][j][corner] = centerY - halfH * c.z / (y * tanY);
-            }
-        }
-    }
-    return true;
 }

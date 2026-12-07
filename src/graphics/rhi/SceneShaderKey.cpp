@@ -114,6 +114,7 @@ void ForEachDefine(const SceneShaderKey& key, Visit visit) {
             visit(name, Field(key.mStages[stage], static_cast<StageField>(field)));
         }
     }
+    visit("BACKDROP", (key.mFlags & kSceneBackdrop) ? 1u : 0u);
 }
 
 } // namespace
@@ -204,6 +205,9 @@ SceneShaderKey MakeSceneShaderKey(const SceneMaterialConstants& material, bool v
     const bool specular = material.flags[0] != 0 ? material.flags[1] != 0 : vertexSpecular;
     if (specular) {
         key.mFlags |= kSceneSpecular;
+    }
+    if ((material.flags[3] & kSceneBackdropStage) != 0 && count > 1) {
+        key.mFlags |= kSceneBackdrop;
     }
     return key;
 }

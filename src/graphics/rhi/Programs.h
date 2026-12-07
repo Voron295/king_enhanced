@@ -42,9 +42,6 @@ enum class ProgramId : uint8 {
     Color2D,
     // 2D: отрезок с круглыми концами и сглаженным краем
     Line2D,
-    // Копия кадра (текстура 0, выборка по пикселю без сэмплера) в текстуру стекла;
-    // константы CaptureConstants в слоте 0 пиксельной стадии
-    Capture2D,
     // Самотест RHI: полноэкранный треугольник на глубине 0.25 с постоянными
     // значениями в четырёх целях
     RhiTestWrite,
@@ -66,8 +63,6 @@ enum class ProgramId : uint8 {
     DeferredLight,
     // Цель света (текстура 0) в кадр: экспозиция, тонмаппинг, sRGB
     DeferredResolve,
-    // Capture2D из цели света: экспозиция и тонмаппинг как у DeferredResolve
-    DeferredCapture,
     // Просмотр G-буфера плитками: текстуры 0..2 и глубина 3 - G-буфер, 4 - цель
     // света, 5 - заголовки кластеров, 6 - атлас теней, 7 - каскады, kEnvCubeSlot -
     // куб окружения, kSsrSourceSlot - копия цели света, kSsrTraceSlot и
@@ -160,7 +155,7 @@ struct SceneMaterialConstants {
     float params[4];  // степень блика, туман включён, 1 - прозрачность материала (статический меш)
     int32 sources[4]; // источники цвета: рассеянного, фонового, собственного, блика
     // Освещение включено, блик включён, альфа-тест, стадии с bump-матрицей от времени
-    // (бит на стадию: в stageBump амплитуда и частота поворота)
+    // (бит на стадию: в stageBump амплитуда и частота поворота) и kSceneBackdropStage
     int32 flags[4];
     // Анимация наборов UV статического меша: режим (scene3d::UvAnimation), сдвиг
     // по u и v и скорость поворота, точка поворота и масштабы развёртки
@@ -168,6 +163,10 @@ struct SceneMaterialConstants {
     float uvMove[4][4];
     float uvParams[4][4];
 };
+
+// Бит SceneMaterialConstants::flags[3]: стадия 1 читает копию сцены под стеклом
+// кабины по точке экрана, капли стадии 0 её преломляют
+constexpr int32 kSceneBackdropStage = 0x100;
 
 struct SceneObjectConstants {
     float world[16];
@@ -182,7 +181,9 @@ struct SceneObjectConstants {
 };
 
 struct SceneFrameConstants {
-    float time[4]; // время игры, с
+    float time[4];     // время игры, с
+    float backdrop[4]; // 1 / размер копии сцены под стеклом кабины
+    float refract[4];  // капли на стекле: сдвиг и размытие в долях высоты кадра, затемнение края
 };
 
 // Источники вида отложенного освещения лежат в текстуре RGBA32F (строка на
@@ -432,11 +433,6 @@ constexpr uint32 kRhiTestShadowSlot   = 10;
 
 struct RhiTestSlotConstants {
     float value[4];
-};
-
-struct CaptureConstants {
-    float params[4]; // x - номер такта, y - экспозиция (DeferredCapture)
-    float wobble[256];
 };
 
 } // namespace rhi

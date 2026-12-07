@@ -1,46 +1,4 @@
 {
-"Capture2D|fragment": {
-"discard": true,
-"fp16": 4,
-"kind": "fragment",
-"late_zs": true,
-"long": [
-2.03,
-2.0,
-0.0,
-0.5
-],
-"occupancy": 100,
-"reg": 25,
-"short": [
-0.38,
-0.0,
-0.0,
-0.0
-],
-"spill": false
-},
-"Capture2D|vertex": {
-"discard": false,
-"fp16": null,
-"kind": "vertex",
-"late_zs": false,
-"long": [
-0.08,
-10.0,
-0.0,
-0.0
-],
-"occupancy": 100,
-"reg": 32,
-"short": [
-0.08,
-10.0,
-0.0,
-0.0
-],
-"spill": false
-},
 "Color2D|fragment": {
 "discard": false,
 "fp16": null,

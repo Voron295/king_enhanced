@@ -26,7 +26,6 @@ PROGRAMS = {
     'Sprite2D': ('quad2d_vs', 'sprite2d_ps'),
     'Color2D': ('quad2d_vs', 'color2d_ps'),
     'Line2D': ('quad2d_vs', 'line2d_ps'),
-    'Capture2D': ('quad2d_vs', 'capture2d_ps'),
     # Пиксельная стадия сцены: варианты по константам специализации
     'Scene3D': (None, 'scene_variant_ps'),
     'Scene3DColor': ('scene_color_vs', 'scene_variant_ps'),
@@ -38,7 +37,7 @@ PROGRAMS = {
 
 # Константы специализации варианта Scene3D по номерам - зеркало SceneShaderDefines (SceneShaderKey.cpp).
 STAGE_FIELDS = ['COLOR_OP', 'COLOR_ARG1', 'COLOR_ARG2', 'ALPHA_OP', 'ALPHA_ARG1', 'ALPHA_ARG2', 'UV', 'TEX']
-SCENE_DEFINES = ['STAGES', 'ALPHA_TEST', 'FOG', 'SPECULAR'] + ['S%d_%s' % (s, f) for s in range(4) for f in STAGE_FIELDS]
+SCENE_DEFINES = ['STAGES', 'ALPHA_TEST', 'FOG', 'SPECULAR'] + ['S%d_%s' % (s, f) for s in range(4) for f in STAGE_FIELDS] + ['BACKDROP']
 OP_NAMES = {0: 'cur', 2: 'sel1', 3: 'sel2', 4: 'mod', 5: 'mod2x', 7: 'add', 13: 'blendT', 14: 'blendF', 16: 'blendC', 22: 'bump'}
 ARG_NAMES = {0: 'dif', 1: 'cur', 2: 'tex', 3: 'tf'}
 ONE_ARG = {2: 0, 3: 1}

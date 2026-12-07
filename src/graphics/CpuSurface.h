@@ -36,15 +36,16 @@ struct CpuSurface : RenderSurface {
     uint32 mColorKey {};
     bool mHasColorKey {};
     bool mMipmapped {};
-    bool mRenderTarget {};
+    // В текстуре вместо цвета - наклон альфы: красный и зелёный каналы держат
+    // перепад альфы на тексель по x и y (байт 128 + 8 * разность соседей в
+    // шестнадцатых), адрес с повтором
+    bool mAlphaSlope {};
     // Текстура читается процессором: в ней копия кадра
     bool mReadback {};
     // Копия кадра ещё не перенесена в пиксели текстуры игры
     bool mFrameCopyUnread {};
     std::vector<uint8> mPixels;
     GpuImage mImage;
-    // Есть у текстуры с mRenderTarget
-    rhi::RenderTarget mTarget;
 };
 
 uint32 Expand565(uint32 p);

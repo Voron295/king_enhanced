@@ -12,7 +12,6 @@ class BlockBase;
 class BlockContainer;
 class BlockSpace;
 class BlockAnmObj;
-struct GlassCapture;
 class TheGame;
 class Vehicle;
 
@@ -80,28 +79,15 @@ private:
     std::unique_ptr<StaticMeshArena> mGlassArena;
     // Модель стекла: углы по развёртке (u0, v0), (u1, v0), (u0, v1), (u1, v1) и
     // матрица пространства стекла на момент сборки сетки
-    BlockSpace* mGlassSpace {};
     Vector3 mGlassCorners[4];
-    float mGlassU[2] {};
-    float mGlassV[2] {};
     Matrix mGlassToCab;
     Matrix mGlassFromCab;
-    // Точки сетки захвата преломления в пространстве стекла по периодам развёртки:
-    // от камеры они не зависят и считаются при сборке стекла
-    int32 mCaptureFirstPeriod {};
-    int32 mCapturePeriods {};
-    std::vector<Vector3> mCaptureCenters;
-    std::vector<uint8> mCaptureCenterInGlass;
-    std::vector<Vector3> mCaptureCorners;
 
     void InitCylinderGlass(const char* prefix);
     void ReleaseGlass();
     // Точка сетки стекла с долями развёртки (a, b) в пространстве стекла:
     // plane - на плоской модели, cylinder - на стенке цилиндра
     bool GetCylinderGlassPoint(float a, float b, Vector3* plane, Vector3* cylinder) const;
-    // Точка стекла с развёрткой (u, v) на цилиндре, вне цилиндра - на плоскости
-    Vector3 GetGlassGridPoint(float u, float v) const;
-    void BuildGlassCaptureGrid();
 
     // Пределы поворота головы из техданных, сжатые под ширину кадра
     void InitNeckAngles();
@@ -116,9 +102,6 @@ public:
     float GetCabShakeRotY() const { return mCabShakeRotY; }
     void SetCabShakeRotY(float v) { mCabShakeRotY = v; }
     float GetCabRadius() const { return mCabRadius; }
-    // Сетка захвата преломления: куда камера кабины проецирует видимое стекло.
-    // false - стекла нет
-    bool GetGlassCaptureGrid(GlassCapture* capture);
 
     CabChan(Rect rect);
 

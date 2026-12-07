@@ -5,9 +5,6 @@
 #include "game/blocks/BlockContainer.h"
 #include "game/blocks/BlockRef.h"
 #include "game/blocks/BlockSpace.h" // SetBlockSpaceMatrix
-#include "game/core/CabChan.h"
-#include "game/core/TheGame.h"      // GetWidth/GetHeight
-#include "game/tasks/TaskManager.h"
 #include "game/world/GameModule.h"
 #include "game/world/NamedResourceStorage.h"
 #include "graphics/DisplayState.h"
@@ -15,15 +12,14 @@
 #include "graphics/Material.h"
 #include "graphics/SurfaceStore.h"
 #include "graphics/Texture.h"
-#include "graphics/frame/FrameRenderer.h"
 #include "graphics/scene3d/Scene3D.h"
 #include "math/Matrix.h"
 
 #include <cstdio>
 #include <cstring>
 
-// Грузит материал капель и его 2 маски по имени, выбирает текстуру рефракции из модуля
-// glassKey, выделяет offscreen-поверхность капель. Материал на null не проверяется.
+// Грузит материал капель и его 2 маски по имени, выделяет поверхность капель. Слой
+// материала за каплями показывает сцену за стеклом, преломлённую каплями
 TaskWipersGlass::TaskWipersGlass(TheGame* game, BlockBase* rainNode, BlockContainer* glassKey, const char* glass, BlockBase* wiper, BlockSpace* wiperSpace, BlockBase* wiper1, BlockSpace* wiper1Space, BlockBase* wiper2, BlockSpace* wiper2Space)
     : TaskWipersBase(game, wiper, wiperSpace, wiper1, wiper1Space, wiper2, wiper2Space) {
     if (!glassKey) {
@@ -58,11 +54,13 @@ TaskWipersGlass::TaskWipersGlass(TheGame* game, BlockBase* rainNode, BlockContai
         WriteDebugWarning("Texture for drops is not 16-bit", 0);
         mDropTexture = nullptr;
     }
-    mRefractTexture = nullptr;
-    if (mat && mat->mInternalId >= 0 && glassKey && gRainDetailMode) {
-        mRefractTexture = glassKey->mModule->mMaterials[mat->mInternalId].mTexture;
+    const bool refraction = mat && mat->mInternalId >= 0 && glassKey && gRainDetailMode;
+    if (refraction) {
+        glassKey->mModule->mMaterials[mat->mInternalId].mFlags |= MATERIAL_BACKDROP;
     } else if (mat) {
         mat->mInternalId = -1;
+    }
+    if (mat) {
         gScene3D.InvalidateMaterials();
     }
 
@@ -86,6 +84,7 @@ TaskWipersGlass::TaskWipersGlass(TheGame* game, BlockBase* rainNode, BlockContai
     mWiperOriginY  = 234;
 
     if (mDropTexture) {
+        gSurfaces.SetAlphaSlope(mDropTexture, refraction);
         GfxSurface* surf = new GfxSurface(mDropTexture);
         mDropSurface     = surf;
         surf->ClearDevice(SurfaceColor::Pixel(0));
@@ -96,13 +95,13 @@ TaskWipersGlass::TaskWipersGlass(TheGame* game, BlockBase* rainNode, BlockContai
 
 TaskWipersGlass::~TaskWipersGlass() {
     if (mDropTexture) {
+        gSurfaces.SetAlphaSlope(mDropTexture, false);
         mDropTexture->InitAtMemory(nullptr, nullptr, 0);
     }
     delete mDropSurface;
 }
 
-// Под kWipersGlassView текстура рефракции получает уменьшенную искажённую копию
-// прошлого кадра, текстура капель перезаливается из памяти
+// Под kWipersGlassView текстура капель перезаливается из памяти
 void TaskWipersGlass::OnEffects() {
     // Видимость блока дождя rain_node
     if ((mFlags & kWipersRainNode) && mRainNode && (mFlags & kWipersRain)) {
@@ -128,19 +127,6 @@ void TaskWipersGlass::OnEffects() {
     if (mFlags & kWipersGlassView) {
         BlockRef::SetActiveList(mGlassKey, 1);
         if (mDropTexture) {
-            if (gRainDetailMode && mRefractTexture) {
-                // 0x67E448
-                static const int32 kWobble[256] = {2, 6, -4, 2, 5, -9, 4, 6, 2, 6, -4, 2, 8, -9, 4, 6, 4, 2, -4, -8, 7, 2, 6, -9, 4, 2, -4, -8, 6, 2, 6, -9, 5, -6, 2, 6, -4, 8, 7, -2, 4, 6, 2, 6, -5, 9, 5, -3, -4, 9, -5, 2, 7, -9, 5, 6, -4, 8, 9, 3, 6, -9, 4, 6, 6, 2, 6, -4, 4, -4, 8, 7, 6, 2, 6, -4, -6, -4, 9, 7, -9, 4, 3, 7, 5, 7, -6, -8, -9, -5, 7, 4, 3, 7, -6, -4, 6, -3, -6, -9, 7, -8, 4, -3, 6, 3, -6, -9, -7, -8, 4, -3, -9, 4, 6, 3, -7, 5, -6, -4, -9, 4, 6, 3, 8, 7, 5, -4, -4, -9, 5, -2, 7, -9, 5, 6, -4, 8, -9, 9, 6, -9, 4, 6, 2, 6, -4, 6, -4, 9, 7, 6, 2, -6, 4, -3, -4, 8, 7, 6, 5, -7, 4, -3, 7, -6, -4, -9, 4, 3, 7, 5, 7, -6, -8, -9, -6, -4, 2, 8, -9, 4, 6, 2, -6, -4, 2, 5, -9, 4, 6, 2, 6, 2, 6, -5, 9, 5, -3, 5, 6, 2, 6, -4, 8, 7, -2, 4, -8, 9, 3, 6, -9, -4, 6, -4, -9, 5, 2, 7, -9, -5, 6, -4, 2, 6, -4, -6, -4, 9, 7, 6, 2, 6, -4, 4, -4, 8, 7, 6, 2, -4, -8, 6, 2, 6, -9, 4, -2, -4, -8, 7, 2, 6, -9, 4};
-                GlassCapture capture;
-                if (!gCabChan || !gCabChan->GetGlassCaptureGrid(&capture)) {
-                    capture.SetSourceRect(20.0f, 50.0f, static_cast<float>(mTheGame->GetWidth() - 41), static_cast<float>(mTheGame->GetHeight() - 100));
-                }
-                capture.mWobble = kWobble;
-                capture.mTick   = mTheGame->mTaskManager.mTickCount;
-                if (gSurfaces.PrepareGlassTarget(mRefractTexture, &capture)) {
-                    gFrameRenderer.RequestGlassCapture(capture);
-                }
-            }
             mDropTexture->CreateSurface(0, nullptr, 1.0);
         }
     } else {

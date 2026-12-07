@@ -25,6 +25,8 @@ enum SceneShaderFlags : uint32 {
     // Вариант пиксельной стадии G-прохода и отложенного прозрачного (SceneSurface)
     kScenePuddles = 0x800,
     kSceneWater   = 0x1000,
+    // Стадия 1 читает копию сцены под стеклом кабины (kSceneBackdropStage)
+    kSceneBackdrop = 0x2000,
 };
 
 // Вариант пиксельной стадии G-прохода и отложенного прозрачного: тяжёлый код
@@ -66,7 +68,7 @@ SceneSurface SceneSurfaceOf(const SceneShaderKey& key);
 SceneShaderKey MakeSceneShaderKey(const SceneMaterialConstants& material, bool vertexSpecular);
 
 // Строки #define констант специализации варианта (SPIRV_CROSS_CONSTANT_ID_N): номера
-// по порядку STAGES, ALPHA_TEST, FOG, SPECULAR, затем поля стадий 0..3
+// по порядку STAGES, ALPHA_TEST, FOG, SPECULAR, поля стадий 0..3, затем BACKDROP
 std::string SceneShaderDefines(const SceneShaderKey& key);
 // Вариант с discard: цветовой ключ или альфа-тест
 bool SceneUsesDiscard(const SceneShaderKey& key);

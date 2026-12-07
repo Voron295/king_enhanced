@@ -39,6 +39,8 @@ SamplerState tex0Sampler_0 : register(s0);
 struct SLANG_ParameterGroup_SceneFrame_0
 {
     float4 gFrameTime_0;
+    float4 gFrameBackdrop_0;
+    float4 gFrameRefract_0;
 };
 
 cbuffer SceneFrame_0 : register(b4)
@@ -166,6 +168,28 @@ float2 BumpOffsetFromConstants_0(int index_2, float4 texel_1)
     return BumpOffset_0(BumpMatrix_0(index_2), texel_1);
 }
 
+float2 DropSlope_0(float2 uv_1, float2 uvDx_0, float2 uvDy_0)
+{
+    uint width_0;
+    uint height_0;
+    tex0_0.GetDimensions(width_0, height_0);
+    float2 size_0 = float2(float(width_0), float(height_0));
+    float2 grad_0 = (tex0_0.SampleLevel(tex0Sampler_0, uv_1, 0.0).xy * 255.0 - 128.0) / 240.0;
+    float2 jx_0 = uvDx_0 * size_0;
+    float2 jy_0 = uvDy_0 * size_0;
+    return float2(dot(grad_0, jx_0), dot(grad_0, jy_0)) / max(max(length(jx_0), length(jy_0)), 9.99999997475242708e-07);
+}
+
+float4 BackdropTexel_0(float2 pixel_0, float2 slope_0)
+{
+    float2 aspect_0 = float2(SceneFrame_0.gFrameBackdrop_0.x / SceneFrame_0.gFrameBackdrop_0.y, 1.0);
+    float2 uv_2 = pixel_0 * SceneFrame_0.gFrameBackdrop_0.xy + slope_0 * SceneFrame_0.gFrameRefract_0.x * aspect_0;
+    float2 blur_0 = SceneFrame_0.gFrameRefract_0.y * aspect_0;
+    float _S5 = blur_0.x;
+    float _S6 = blur_0.y;
+    return float4((tex1_0.SampleLevel(tex1Sampler_0, uv_2 + blur_0, 0.0).xyz + tex1_0.SampleLevel(tex1Sampler_0, uv_2 - blur_0, 0.0).xyz + tex1_0.SampleLevel(tex1Sampler_0, uv_2 + float2(_S5, - _S6), 0.0).xyz + tex1_0.SampleLevel(tex1Sampler_0, uv_2 + float2(- _S5, _S6), 0.0).xyz) * (0.25 * (1.0 - SceneFrame_0.gFrameRefract_0.z * saturate(2.0 * length(slope_0)))), 1.0);
+}
+
 float4 SelectArg_0(int arg_0, float4 current_0, float4 texel_2, float4 diffuse_2, float4 factor_0)
 {
     int source_0 = arg_0 & int(15);
@@ -267,16 +291,16 @@ float4 StageFromConstants_0(int index_3, float4 current_3, float4 texel_5, float
 {
     int4 op_1 = SceneMaterial_0.gStageOp_0[index_3];
     int4 arg_1 = SceneMaterial_0.gStageArg_0[index_3];
-    bool _S5;
+    bool _S7;
     if(SceneMaterial_0.gStageArg_0[index_3].w == int(2))
     {
-        _S5 = texel_5.w < 0.5;
+        _S7 = texel_5.w < 0.5;
     }
     else
     {
-        _S5 = false;
+        _S7 = false;
     }
-    if(_S5)
+    if(_S7)
     {
         discard;
     }
@@ -287,10 +311,31 @@ float4 PSMain(VSOut_0 i_1) : SV_TARGET
 {
     float4 current_4 = i_1.diffuse_1;
     float4 white_0 = float4(1.0, 1.0, 1.0, 1.0);
-    float4 t0_0 = tex0_0.Sample(tex0Sampler_0, SelectUv_0(i_1, SceneMaterial_0.gStageArg_0[int(0)].z));
-    float4 t1_0 = tex1_0.Sample(tex1Sampler_0, SelectUv_0(i_1, SceneMaterial_0.gStageArg_0[int(1)].z) + BumpOffsetFromConstants_0(int(0), t0_0));
+    float2 uv0_1 = SelectUv_0(i_1, SceneMaterial_0.gStageArg_0[int(0)].z);
+    float2 uv0Dx_0 = ddx(uv0_1);
+    float2 uv0Dy_0 = ddy(uv0_1);
+    float4 t0_0 = tex0_0.Sample(tex0Sampler_0, uv0_1);
+    float4 _S8 = tex1_0.Sample(tex1Sampler_0, SelectUv_0(i_1, SceneMaterial_0.gStageArg_0[int(1)].z) + BumpOffsetFromConstants_0(int(0), t0_0));
+    bool _S9;
+    if((SceneMaterial_0.gMatFlags_0.w & int(256)) != int(0))
+    {
+        _S9 = t0_0.w > 0.0;
+    }
+    else
+    {
+        _S9 = false;
+    }
+    float4 t1_0;
+    if(_S9)
+    {
+        t1_0 = BackdropTexel_0(i_1.pos_0.xy, DropSlope_0(uv0_1, uv0Dx_0, uv0Dy_0));
+    }
+    else
+    {
+        t1_0 = _S8;
+    }
     float4 t2_0 = tex2_0.Sample(tex2Sampler_0, SelectUv_0(i_1, SceneMaterial_0.gStageArg_0[int(2)].z) + BumpOffsetFromConstants_0(int(1), t1_0));
-    float4 _S6 = tex3_0.Sample(tex3Sampler_0, SelectUv_0(i_1, SceneMaterial_0.gStageArg_0[int(3)].z) + BumpOffsetFromConstants_0(int(2), t2_0));
+    float4 _S10 = tex3_0.Sample(tex3Sampler_0, SelectUv_0(i_1, SceneMaterial_0.gStageArg_0[int(3)].z) + BumpOffsetFromConstants_0(int(2), t2_0));
     float4 t0_1;
     if(SceneMaterial_0.gStageArg_0[int(0)].w == int(0))
     {
@@ -300,14 +345,9 @@ float4 PSMain(VSOut_0 i_1) : SV_TARGET
     {
         t0_1 = t0_0;
     }
-    float4 t1_1;
     if(SceneMaterial_0.gStageArg_0[int(1)].w == int(0))
     {
-        t1_1 = white_0;
-    }
-    else
-    {
-        t1_1 = t1_0;
+        t1_0 = white_0;
     }
     float4 t2_1;
     if(SceneMaterial_0.gStageArg_0[int(2)].w == int(0))
@@ -325,38 +365,37 @@ float4 PSMain(VSOut_0 i_1) : SV_TARGET
     }
     else
     {
-        t3_0 = _S6;
+        t3_0 = _S10;
     }
     if(SceneMaterial_0.gStageOp_0[int(0)].x > int(1))
     {
-        float4 _S7 = StageFromConstants_0(int(0), current_4, t0_1, i_1.diffuse_1);
-        current_4 = _S7;
+        float4 _S11 = StageFromConstants_0(int(0), current_4, t0_1, i_1.diffuse_1);
+        current_4 = _S11;
         if(SceneMaterial_0.gStageOp_0[int(1)].x > int(1))
         {
-            float4 _S8 = StageFromConstants_0(int(1), current_4, t1_1, i_1.diffuse_1);
-            current_4 = _S8;
+            float4 _S12 = StageFromConstants_0(int(1), current_4, t1_0, i_1.diffuse_1);
+            current_4 = _S12;
             if(SceneMaterial_0.gStageOp_0[int(2)].x > int(1))
             {
-                float4 _S9 = StageFromConstants_0(int(2), current_4, t2_1, i_1.diffuse_1);
-                current_4 = _S9;
+                float4 _S13 = StageFromConstants_0(int(2), current_4, t2_1, i_1.diffuse_1);
+                current_4 = _S13;
                 if(SceneMaterial_0.gStageOp_0[int(3)].x > int(1))
                 {
-                    float4 _S10 = StageFromConstants_0(int(3), current_4, t3_0, i_1.diffuse_1);
-                    current_4 = _S10;
+                    float4 _S14 = StageFromConstants_0(int(3), current_4, t3_0, i_1.diffuse_1);
+                    current_4 = _S14;
                 }
             }
         }
     }
-    bool _S11;
     if(SceneMaterial_0.gMatFlags_0.z != int(0))
     {
-        _S11 = current_4.w <= SceneMaterial_0.gAlphaRef_0.x;
+        _S9 = current_4.w <= SceneMaterial_0.gAlphaRef_0.x;
     }
     else
     {
-        _S11 = false;
+        _S9 = false;
     }
-    if(_S11)
+    if(_S9)
     {
         discard;
     }

@@ -22,26 +22,6 @@ enum class FramePhase : uint8 {
     Overlay,
 };
 
-// Заявка на копию сцены для преломления в стекле кабины: квадратная цель стекла,
-// сетка источника, таблица искажения и такт (шейдер обновляет полстрок за такт).
-// Клетка сетки [i][j] - доля цели [i / n, (i + 1) / n] x [j / n, (j + 1) / n]; её
-// углы (i, j), (i + 1, j), (i, j + 1), (i + 1, j + 1) - точки кадра в пикселях
-struct GlassCapture {
-    static constexpr uint32 kGridSize = 16;
-
-    rhi::RenderTarget mTarget;
-    rhi::Texture mTexture;
-    uint32 mSize {};
-    bool mMipmapped {};
-    float mGridX[kGridSize][kGridSize][4] {};
-    float mGridY[kGridSize][kGridSize][4] {};
-    const int32* mWobble {};
-    int32 mTick {};
-
-    // Сетка по прямоугольнику кадра
-    void SetSourceRect(float x, float y, float width, float height);
-};
-
 // Вид вне кадра: участок своей цели, в который сжимается кадр
 struct OffscreenView {
     enum class Clear : uint8 {
@@ -105,8 +85,8 @@ public:
     bool InGBufferPhase() const;
     // Начало G-фазы вида Main: нарисованное до неё (фон) переносится в цель
     // света, дальше непрозрачное идёт в G-буфер. Конец - EndView вида Main:
-    // свет, копия для стекла, отложенное прозрачное в цель света, приведение в
-    // цель сцены, очередь 2D G-фазы
+    // свет, отложенное прозрачное в цель света, приведение в цель сцены,
+    // очередь 2D G-фазы
     void BeginLitScene();
     // Вид сцены; вне явного вида рисование идёт в вид Main. Очистка глубины в виде
     // Cab чистит всю цель: глубина вне его прямоугольника дальше не читается.
@@ -118,15 +98,19 @@ public:
     // Номер вида: меняется на каждой границе вида, в том числе при возврате в Main.
     // Поставленное за вид с другим номером этому виду уже не принадлежит
     uint32 GetViewSerial() const { return mViewSerial; }
-    // Конец вида Main исполняет заявку на копию для стекла: стекло кабины берёт
-    // сцену этого же кадра без кабины. При отложенном освещении копия снимается
-    // с цели света до отложенного прозрачного
     void EndView();
-    void RequestGlassCapture(const GlassCapture& request);
+    // Копия цели сцены для стадии Scene3D с подложкой (капли на стекле кабины):
+    // снимается перед первой такой отрисовкой вида, в ней всё нарисованное до
+    // стекла. Вне видов кадра и в фазах отложенного освещения копии нет
+    rhi::Texture UpdateGlassBackdrop();
+    // Отрисовка с проверкой глубины. В виде Cab после копии для стекла глубины
+    // вида уже нет: копия закрывает проход без неё, чтобы тайловая видеокарта не
+    // выгружала и не загружала глубину всего кадра
+    void NoteDepthDraw();
     // Вид вне кадра (тени, грани кубов окружения, отладочный вид) внутри любого
     // вида кадра: участок своей цели, вьюпорт рендерера в координатах кадра
-    // сжимается до него. Номер вида кадра не меняется, отрисовки вида не идут в
-    // счёт заявки стекла, состояние Scene3D после вида прежнее. Не вкладывается
+    // сжимается до него. Номер вида кадра не меняется, состояние Scene3D после
+    // вида прежнее. Не вкладывается
     void BeginOffscreenView(const OffscreenView& view);
     // Вся цель width x height с очисткой цвета и глубины, трёхмерное - на всю цель
     void BeginOffscreenView(rhi::RenderTarget target, uint32 width, uint32 height);
@@ -195,9 +179,7 @@ private:
     static constexpr uint32 kMaxVertices2D        = 4096;
     static constexpr uint32 kPersistentRingFrames = 3;
 
-    // Уменьшенная искажённая копия сцены в цель стекла; fromLight - из цели
-    // света отложенного освещения
-    void CaptureGlass(const GlassCapture& capture, bool fromLight);
+    void ReleaseGlassBackdrop();
     void FinishLitScene();
     // Просмотр G-буфера после всех видов сцены, до 2D поверх неё
     void DrawGBufferView();
@@ -237,25 +219,19 @@ private:
     void SetSceneViewport();
     void DrawFullscreen(rhi::Texture texture, rhi::Sampler sampler, bool sharp = false);
     rhi::Pipeline GetDepthClearPipeline();
-    rhi::Pipeline GetCapturePipeline(bool fromLight);
     rhi::Pipeline GetFramePipeline(bool sharp);
 
     rhi::Device* mDevice {};
     rhi::Program mFrameProgram;
     rhi::Program mFrameSharpProgram;
     rhi::Program mColorProgram;
-    rhi::Program mCaptureProgram;
-    rhi::Program mCaptureLightProgram;
     rhi::VertexLayout mLayout2D;
     rhi::Pipeline mDepthClearPipeline;
-    rhi::Pipeline mCapturePipeline;
-    rhi::Pipeline mCaptureLightPipeline;
     rhi::Pipeline mFramePipeline;
     rhi::Pipeline mFrameSharpPipeline;
     rhi::Sampler mSamplerLinear;
     rhi::Sampler mSamplerPoint;
     rhi::Buffer mVertexBuffer2D;
-    rhi::Buffer mConstantsCapture;
     uint32 mVertexCapacity2D {};
     uint32 mVertexOffset2D {};
 
@@ -293,8 +269,16 @@ private:
     uint32 mMirrorWidth {};
     uint32 mMirrorHeight {};
     bool mMirrorTargetFresh {};
-    GlassCapture mGlassCapture;
-    bool mGlassCapturePending {};
+    rhi::Texture mGlassBackdrop;
+    uint32 mGlassBackdropWidth {};
+    uint32 mGlassBackdropHeight {};
+    // Вид, для которого снята копия
+    uint32 mGlassBackdropSerial {};
+    // Глубина цели сцены не сохранена: следующее открытие её очищает
+    bool mDepthDropped {};
+    // Вид кабины, глубина которого сброшена копией для стекла
+    uint32 mDepthDropView {~0u};
+    bool mDepthDropLogged {};
     // Трёхмерное после EndScene при уменьшенной сцене уже залогировано
     bool mLate3DLogged {};
     bool mDeferredLighting {};

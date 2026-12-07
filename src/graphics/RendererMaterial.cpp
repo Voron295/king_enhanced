@@ -108,6 +108,11 @@ MaterialDesc Renderer::BuildMaterialDesc(const Material* mat, int32 lightmapFlag
                 } else {
                     st.mAlphaOp = TEXOP_MODULATE;
                 }
+            } else if (cur->mFlags & MATERIAL_BACKDROP) {
+                st.mBackdrop  = true;
+                st.mColorOp   = TEXOP_SELECTARG1;
+                st.mAlphaOp   = TEXOP_SELECTARG2;
+                st.mAlphaArg2 = TEXARG_CURRENT;
             } else if (cur->mFlags & MATERIAL_HAS_ITX) {
                 st.mColorOp = TEXOP_MODULATE;
                 st.mAlphaOp = static_cast<uint8>(tex->HasAlpha() ? TEXOP_MODULATE : TEXOP_SELECTARG2);

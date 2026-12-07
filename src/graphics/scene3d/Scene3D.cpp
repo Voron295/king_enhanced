@@ -703,6 +703,16 @@ bool Scene3D::BindConstants(rhi::Buffer materialBuffer, uint32 materialOffset) {
     return true;
 }
 
+void Scene3D::SetBackdrop(uint32 width, uint32 height, float shift, float blur, float shade) {
+    const float backdrop[4] = {width != 0 ? 1.0f / static_cast<float>(width) : 0.0f, height != 0 ? 1.0f / static_cast<float>(height) : 0.0f, 0.0f, 0.0f};
+    const float refract[4]  = {shift, blur, shade, 0.0f};
+    if (memcmp(mFrame.mCurrent.backdrop, backdrop, sizeof(backdrop)) != 0 || memcmp(mFrame.mCurrent.refract, refract, sizeof(refract)) != 0) {
+        rhi::SceneFrameConstants& frame = Edit(mFrame, rhi::kSceneBlockFrame);
+        memcpy(frame.backdrop, backdrop, sizeof(backdrop));
+        memcpy(frame.refract, refract, sizeof(refract));
+    }
+}
+
 // Стадии сверх эмулируемых четырёх не рисуются; за последней описанной - выключенные
 void Scene3D::FillMaterial(const MaterialDesc& desc, const uint8* present, bool areaInBlock, rhi::SceneMaterialConstants& c) {
     c = {};
@@ -727,6 +737,9 @@ void Scene3D::FillMaterial(const MaterialDesc& desc, const uint8* present, bool 
         c.stageArg[stage][2] = st.mTexCoord;
         c.stageArg[stage][3] = present[stage];
         memcpy(c.stageBump[stage], st.mBump, sizeof(st.mBump));
+        if (stage == 1 && st.mBackdrop) {
+            c.flags[3] |= rhi::kSceneBackdropStage;
+        }
     }
     SetColor(c.diffuse, desc.mMaterial.mDiffuse);
     SetColor(c.ambient, desc.mMaterial.mAmbient);
@@ -764,6 +777,22 @@ bool Scene3D::PrepareStages(const MaterialDesc& material, rhi::Texture* textures
         scene3d::SamplerKey sampler;
         if (stage < material.mStageCount && material.mStages[stage].mKind == StageKind::Texture) {
             const StageDesc& st = material.mStages[stage];
+            if (st.mBackdrop) {
+                const rhi::Texture backdrop = gFrameRenderer.UpdateGlassBackdrop();
+                if (!backdrop.IsValid()) {
+                    return false;
+                }
+                textures[stage]    = backdrop;
+                views[stage]       = backdrop;
+                present[stage]     = 1;
+                sampler.mClampU    = true;
+                sampler.mClampV    = true;
+                sampler.mMagLinear = true;
+                sampler.mMinLinear = true;
+                sampler.mMipNone   = true;
+                samplers[stage]    = GetSampler(sampler);
+                continue;
+            }
             if (CpuSurface* const surface = static_cast<CpuSurface*>(st.mTexture)) {
                 if (mImages->PrepareCanvasImage(*surface)) {
                     textures[stage] = surface->mImage.GetTexture();
@@ -816,6 +845,9 @@ void Scene3D::ResolveDepth(scene3d::DepthMode mode, bool* test, bool* write, rhi
 
 // Очередь 2D в G-фазе ждёт приведения света: она рисуется поверх кадра
 bool Scene3D::BeginDraw(const MaterialDesc& material, rhi::Texture* textures, rhi::Sampler* samplers, uint8* present, int32* gbufferFlags) {
+    if (material.mDepth != scene3d::DepthMode::Off) {
+        gFrameRenderer.NoteDepthDraw();
+    }
     if (gCanvas.HasPending() && mDeferredPhase == DeferredPhase::Off) {
         gCanvas.Flush();
     }

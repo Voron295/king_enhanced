@@ -82,6 +82,8 @@ struct StageDesc {
     bool mMipLinear {};
     // Матрица смещения координат следующей стадии (BUMPENVMAP): 00, 01, 10, 11
     float mBump[4] {};
+    // Вместо текстуры материала - копия сцены под стеклом кабины по точке экрана
+    bool mBackdrop {};
 };
 
 enum class DepthMode : uint8 {

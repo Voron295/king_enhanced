@@ -81,8 +81,6 @@ ShaderSourceD3D11 GetShaderSourceD3D11(rhi::ProgramId id) {
             return {Stage("quad2d_vs.dxbc"), Stage("color2d_ps.dxbc")};
         case rhi::ProgramId::Line2D:
             return {Stage("quad2d_vs.dxbc"), Stage("line2d_ps.dxbc")};
-        case rhi::ProgramId::Capture2D:
-            return {Stage("quad2d_vs.dxbc"), Stage("capture2d_ps.dxbc")};
         case rhi::ProgramId::RhiTestWrite:
             return {Stage("rhitest_vs.dxbc"), Stage("rhitest_write_ps.dxbc")};
         case rhi::ProgramId::RhiTestFar:
@@ -97,8 +95,6 @@ ShaderSourceD3D11 GetShaderSourceD3D11(rhi::ProgramId id) {
             return {Stage("deferred_vs.dxbc"), Stage("deferred_light_ps.dxbc")};
         case rhi::ProgramId::DeferredResolve:
             return {Stage("deferred_vs.dxbc"), Stage("deferred_resolve_ps.dxbc")};
-        case rhi::ProgramId::DeferredCapture:
-            return {Stage("quad2d_vs.dxbc"), Stage("deferred_capture_ps.dxbc")};
         case rhi::ProgramId::DeferredDebug:
             return {Stage("deferred_vs.dxbc"), Stage("deferred_debug_ps.dxbc")};
         case rhi::ProgramId::EnvProbeTransfer:

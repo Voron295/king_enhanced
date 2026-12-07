@@ -2,6 +2,7 @@
 #include "debug/DebugPanel.h"
 #include "graphics/DisplayState.h"
 #include "graphics/FrameProfiler.h"
+#include "graphics/RenderSettings.h"
 #include "graphics/frame/DeferredRenderer.h"
 #include "graphics/frame/FrameRenderer.h"
 #include "third_party/imgui/imgui.h"
@@ -107,6 +108,12 @@ void DrawRenderSection() {
     }
     ImGui::Checkbox("Без LOD", &gDisplaySettings.noLod);
     ImGui::SetItemTooltip("Модели всегда самым детальным уровнем; отсечение по дальности остаётся. Сохраняется вместе с настройками игрока");
+
+    ImGui::SeparatorText("Капли на стекле кабины");
+    gRenderSettings.DrawField(gRenderSettings.glassShift);
+    gRenderSettings.DrawField(gRenderSettings.glassBlur);
+    gRenderSettings.DrawField(gRenderSettings.glassShade);
+    ImGui::TextDisabled("Действуют до выхода; в dev/render.json - glassShift, glassBlur, glassShade");
 
     ImGui::SeparatorText("Освещение");
     const bool deferred = gFrameRenderer.IsDeferredLighting();

@@ -249,6 +249,10 @@ public:
         }
     }
 
+    // Копия сцены под стеклом кабины для стадий mBackdrop: её размер; сдвиг и
+    // размытие капель в долях высоты кадра, затемнение их края
+    void SetBackdrop(uint32 width, uint32 height, float shift, float blur, float shade);
+
     // Отрисовка материала текущим видом, окружением и мировой матрицей
     void DrawDynamic(const scene3d::MaterialDesc& material, const scene3d::DynamicDraw& draw);
     void DrawStatic(const scene3d::MaterialDesc& material, const scene3d::StaticDraw& draw);

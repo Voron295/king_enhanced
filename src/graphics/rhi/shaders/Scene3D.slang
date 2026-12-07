@@ -55,6 +55,8 @@ cbuffer SceneObject : register(b3) {
 
 cbuffer SceneFrame : register(b4) {
     float4 gFrameTime;
+    float4 gFrameBackdrop; // xy - 1 / размер копии сцены под стеклом
+    float4 gFrameRefract;  // сдвиг и размытие в долях высоты кадра, затемнение края
 };
 
 struct VSOut {
@@ -491,6 +493,34 @@ float4 BumpMatrix(int index) {
     return m;
 }
 
+// Наклон альфы капель стадии 0 в осях экрана. В красном и зелёном каналах её
+// текстуры - перепад альфы на тексель по u и v: байт 128 + 8 * (разность соседей
+// в шестнадцатых). Оси текстуры переведены в оси экрана по производным развёртки
+float2 DropSlope(float2 uv, float2 uvDx, float2 uvDy) {
+    uint width, height;
+    tex0.GetDimensions(width, height);
+    float2 size = float2(width, height);
+    float2 grad = (RHI_SAMPLE_LEVEL(tex0, uv, 0.0).rg * 255.0 - 128.0) / 240.0;
+    float2 jx   = uvDx * size;
+    float2 jy   = uvDy * size;
+    float scale = max(max(length(jx), length(jy)), 0.000001);
+    return float2(dot(grad, jx), dot(grad, jy)) / scale;
+}
+
+// Стадия 1 стекла кабины - копия сцены под пикселем: капля работает линзой,
+// выборка сдвигается к её середине, размывается, край капли темнее
+float4 BackdropTexel(float2 pixel, float2 slope) {
+    float2 aspect = float2(gFrameBackdrop.x / gFrameBackdrop.y, 1.0);
+    float2 uv     = pixel * gFrameBackdrop.xy + slope * gFrameRefract.x * aspect;
+    float2 blur   = gFrameRefract.y * aspect;
+    float3 color  = RHI_SAMPLE_LEVEL(tex1, uv + blur, 0.0).rgb;
+    color += RHI_SAMPLE_LEVEL(tex1, uv - blur, 0.0).rgb;
+    color += RHI_SAMPLE_LEVEL(tex1, uv + float2(blur.x, -blur.y), 0.0).rgb;
+    color += RHI_SAMPLE_LEVEL(tex1, uv + float2(-blur.x, blur.y), 0.0).rgb;
+    color *= 0.25 * (1.0 - gFrameRefract.z * saturate(2.0 * length(slope)));
+    return float4(color, 1.0);
+}
+
 // --- D3D11: стадии из констант
 
 float4 StageFromConstants(int index, float4 current, float4 texel, float4 diffuse) {
@@ -514,8 +544,15 @@ float4 PSMain(VSOut i) : SV_Target {
     float4 diffuse = i.diffuse;
     float4 current = diffuse;
     float4 white   = float4(1.0, 1.0, 1.0, 1.0);
-    float4 t0      = RHI_SAMPLE(tex0, SelectUv(i, gStageArg[0].z));
+    float2 uv0     = SelectUv(i, gStageArg[0].z);
+    float2 uv0Dx   = ddx(uv0);
+    float2 uv0Dy   = ddy(uv0);
+    float4 t0      = RHI_SAMPLE(tex0, uv0);
     float4 t1      = RHI_SAMPLE(tex1, SelectUv(i, gStageArg[1].z) + BumpOffsetFromConstants(0, t0));
+    // Пиксель без капли прозрачен, копия сцены ему не нужна
+    if ((gMatFlags.w & 256) != 0 && t0.a > 0.0) {
+        t1 = BackdropTexel(i.pos.xy, DropSlope(uv0, uv0Dx, uv0Dy));
+    }
     float4 t2      = RHI_SAMPLE(tex2, SelectUv(i, gStageArg[2].z) + BumpOffsetFromConstants(1, t1));
     float4 t3      = RHI_SAMPLE(tex3, SelectUv(i, gStageArg[3].z) + BumpOffsetFromConstants(2, t2));
     if (gStageArg[0].w == 0) {
@@ -554,8 +591,8 @@ float4 PSMain(VSOut i) : SV_Target {
 
 #if RHI_GL
 // Номера констант совпадают с порядком значений ключа варианта в C++: STAGES,
-// ALPHA_TEST, FOG, SPECULAR, затем поля стадий 0..3. TEX: 0 - нет текстуры, 1 - есть,
-// 2 - с цветовым ключом
+// ALPHA_TEST, FOG, SPECULAR, поля стадий 0..3, затем BACKDROP. TEX: 0 - нет текстуры,
+// 1 - есть, 2 - с цветовым ключом. BACKDROP - стадия 1 читает копию сцены под стеклом
 [vk::constant_id(0)] const int STAGES = 0;
 [vk::constant_id(1)] const int ALPHA_TEST = 0;
 [vk::constant_id(2)] const int FOG = 0;
@@ -592,6 +629,7 @@ float4 PSMain(VSOut i) : SV_Target {
 [vk::constant_id(33)] const int S3_ALPHA_ARG2 = 0;
 [vk::constant_id(34)] const int S3_UV = 0;
 [vk::constant_id(35)] const int S3_TEX = 0;
+[vk::constant_id(36)] const int BACKDROP = 0;
 
 // Цвета в GLSL ES считаются в половинной точности (tex0..tex3 - mediump), координаты
 // текстур остаются полными: у повторяющихся текстур они бывают большими. Карта
@@ -634,7 +672,14 @@ float4 PSVariant(VSOut i) : SV_Target {
                     uv += BumpOffset(BumpMatrix(0), full0);
                 }
             }
-            if (S1_COLOR_OP == 22) {
+            if (BACKDROP != 0) {
+                float2 uv0   = SelectUv(i, S0_UV);
+                float2 uv0Dx = ddx(uv0);
+                float2 uv0Dy = ddy(uv0);
+                if (t0.a > 0.0) {
+                    t1 = BackdropTexel(i.pos.xy, DropSlope(uv0, uv0Dx, uv0Dy));
+                }
+            } else if (S1_COLOR_OP == 22) {
                 full1 = tex1Full.Sample(uv);
                 t1    = Relaxed(full1);
             } else {

@@ -62,7 +62,6 @@ const UniformBlock kUniformBlocks[] = {
     {"SceneMaterial", kSceneBlockMaterial, static_cast<GLint>(sizeof(SceneMaterialConstants))},
     {"SceneObject", kSceneBlockObject, static_cast<GLint>(sizeof(SceneObjectConstants))},
     {"SceneFrame", kSceneBlockFrame, static_cast<GLint>(sizeof(SceneFrameConstants))},
-    {"Capture", 0, static_cast<GLint>(sizeof(CaptureConstants))},
     {"DeferredLighting", 0, static_cast<GLint>(sizeof(DeferredConstants))},
     {"DeferredDebug", 0, static_cast<GLint>(sizeof(DeferredDebugConstants))},
     {"DeferredReflect", 0, static_cast<GLint>(sizeof(DeferredReflectConstants))},
