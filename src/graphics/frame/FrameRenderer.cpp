@@ -503,12 +503,13 @@ void FrameRenderer::BeginOffscreenView(const OffscreenView& view) {
     if (!gbufferPhase) {
         gCanvas.Flush();
     }
-    const Rect whole = {0, 0, static_cast<int32>(view.mWidth), static_cast<int32>(view.mHeight)};
-    const Rect& area = view.mRegion;
-    const bool part  = area.right > area.left && area.bottom > area.top && (area.left > 0 || area.top > 0 || area.right < whole.right || area.bottom < whole.bottom);
-    mOffscreenTarget = view.mTarget;
-    mOffscreenRegion = part ? area : whole;
-    mOffscreenFill   = view.mFill;
+    const Rect whole   = {0, 0, static_cast<int32>(view.mWidth), static_cast<int32>(view.mHeight)};
+    const Rect& area   = view.mRegion;
+    const bool part    = area.right > area.left && area.bottom > area.top && (area.left > 0 || area.top > 0 || area.right < whole.right || area.bottom < whole.bottom);
+    mOffscreenTarget   = view.mTarget;
+    mOffscreenRegion   = part ? area : whole;
+    mOffscreenFill     = view.mFill;
+    mOffscreenKeepPass = view.mKeepPass;
     if (view.mClear == OffscreenView::Clear::Region && part) {
         rhi::Viewport viewport;
         viewport.mX        = static_cast<float>(area.left);
@@ -520,16 +521,22 @@ void FrameRenderer::BeginOffscreenView(const OffscreenView& view) {
         FillDepth(viewport);
         return;
     }
-    if (!UsePass(view.mTarget)) {
-        return;
+    PassLoad load;
+    switch (view.mClear) {
+        case OffscreenView::Clear::All:
+            load.mColor = rhi::LoadAction::Clear;
+            load.mDepth = rhi::LoadAction::Clear;
+            break;
+        case OffscreenView::Clear::Region:
+            load.mDepth = rhi::LoadAction::Clear;
+            break;
+        case OffscreenView::Clear::Overwrite:
+            load.mColor = rhi::LoadAction::DontCare;
+            break;
+        case OffscreenView::Clear::None:
+            break;
     }
-    if (view.mClear == OffscreenView::Clear::All) {
-        const float black[4] = {0.0f, 0.0f, 0.0f, 1.0f};
-        mDevice->ClearColor(black);
-    }
-    if (view.mClear != OffscreenView::Clear::None) {
-        mDevice->ClearDepth(1.0f);
-    }
+    UsePass(view.mTarget, nullptr, &load);
 }
 
 void FrameRenderer::ClearOffscreenDepth(float z) {
@@ -547,7 +554,9 @@ void FrameRenderer::EndOffscreenView() {
         return;
     }
     gScene3D.FlushBatch();
-    ClosePass();
+    if (!mOffscreenKeepPass) {
+        ClosePass();
+    }
     mOffscreenTarget = {};
     gScene3D.RestoreSavedState();
 }
@@ -580,12 +589,22 @@ void FrameRenderer::BeginLitScene() {
         return;
     }
     // Первое открытие цели сцены за кадр её очищает: фона могло и не быть
-    if (!UsePass(mSceneTarget) || !UsePass(gDeferredRenderer.GetGBufferTarget())) {
+    if (!UsePass(mSceneTarget)) {
+        return;
+    }
+    // Глубина главного вида живёт в G-буфере; глубину цели сцены до своей очистки
+    // после приведения никто не читает
+    DiscardDepth(mSceneTarget);
+    mDepthDropped = true;
+    // Перенос фона пишет все цвета G-буфера по всей цели
+    PassLoad gbuffer;
+    gbuffer.mColor = rhi::LoadAction::DontCare;
+    gbuffer.mDepth = rhi::LoadAction::Clear;
+    if (!UsePass(gDeferredRenderer.GetGBufferTarget(), nullptr, &gbuffer)) {
         return;
     }
     SetSceneViewport();
     gDeferredRenderer.DrawImport(SceneColor());
-    mDevice->ClearDepth(1.0f);
     gScene3D.ResetViewBase();
     gScene3D.SetDeferredPhase(scene3d::DeferredPhase::GBuffer);
     gScene3D.SetWetReflections(gReflectionSettings.WetActive() && gEnvProbe.IsReady());
@@ -602,13 +621,16 @@ void FrameRenderer::FinishLitScene() {
     if (UsePass(gDeferredRenderer.GetLightTarget())) {
         SetSceneViewport();
         gDeferredRenderer.DrawLighting(static_cast<float>(SceneWidth()) / static_cast<float>(mWidth), static_cast<float>(SceneHeight()) / static_cast<float>(mHeight));
-        if (gDeferredRenderer.PrepareScreenReflections() && UsePass(gDeferredRenderer.GetScreenReflectionTarget())) {
+        // Копия для отражений, трассировка и приведение перезаписывают свои цели целиком
+        PassLoad overwrite;
+        overwrite.mColor = rhi::LoadAction::DontCare;
+        if (gDeferredRenderer.PrepareScreenReflections() && UsePass(gDeferredRenderer.GetScreenReflectionTarget(), nullptr, &overwrite)) {
             SetSceneViewport();
             const bool drawn = gDeferredRenderer.DrawScreenReflectionSource();
             ClosePass();
             if (drawn) {
                 gDeferredRenderer.FinishScreenReflectionSource();
-                if (gDeferredRenderer.PrepareScreenReflectionTrace() && UsePass(gDeferredRenderer.GetScreenReflectionTraceTarget())) {
+                if (gDeferredRenderer.PrepareScreenReflectionTrace() && UsePass(gDeferredRenderer.GetScreenReflectionTraceTarget(), nullptr, &overwrite)) {
                     const bool traced = gDeferredRenderer.DrawScreenReflectionTrace();
                     ClosePass();
                     if (traced) {
@@ -629,7 +651,9 @@ void FrameRenderer::FinishLitScene() {
     gDeferredRenderer.BindLateShadows(false);
     gDeferredRenderer.UnbindWaterReflections();
     gScene3D.SetDeferredPhase(scene3d::DeferredPhase::Off);
-    if (UsePass(mSceneTarget)) {
+    PassLoad resolve;
+    resolve.mColor = rhi::LoadAction::DontCare;
+    if (UsePass(mSceneTarget, nullptr, &resolve)) {
         SetSceneViewport();
         gDeferredRenderer.DrawResolve();
     }
@@ -752,6 +776,7 @@ void FrameRenderer::FinishFrame() {
 void FrameRenderer::DiscardDepth(rhi::RenderTarget target) {
     if (mPassOpen && mPassTarget == target) {
         mDevice->SetPassStore(rhi::StoreAction::Keep, rhi::StoreAction::Discard);
+        mPassDepthDiscarded = true;
     }
 }
 
@@ -772,10 +797,17 @@ void FrameRenderer::EndFrame() {
 // очищает цвет чёрным, а глубину - запрошенным значением. Недорисованное тогда
 // видно одинаково на всех API, и прошлый кадр не грузится в тайловую память.
 // false - цели нет
-bool FrameRenderer::UsePass(rhi::RenderTarget target, const float* fillColor) {
+bool FrameRenderer::UsePass(rhi::RenderTarget target, const float* fillColor, const PassLoad* load) {
     assert(gCanvas.IsFlushing() || !gCanvas.HasPending() || InGBufferPhase() || InOffscreenView());
     assert(gScene3D.IsFlushingBatch() || !gScene3D.HasBatch());
     if (mPassOpen && mPassTarget == target) {
+        if (load && load->mColor == rhi::LoadAction::Clear) {
+            const float black[4] = {0.0f, 0.0f, 0.0f, 1.0f};
+            mDevice->ClearColor(black);
+        }
+        if (load && load->mDepth == rhi::LoadAction::Clear) {
+            mDevice->ClearDepth(1.0f);
+        }
         return true;
     }
     ClosePass();
@@ -811,9 +843,27 @@ bool FrameRenderer::UsePass(rhi::RenderTarget target, const float* fillColor) {
         mDepthDropped      = false;
         actions.mDepthLoad = rhi::LoadAction::Clear;
     }
+    if (load && actions.mColorLoad == rhi::LoadAction::Load) {
+        actions.mColorLoad = load->mColor;
+    }
+    if (load && actions.mDepthLoad == rhi::LoadAction::Load) {
+        actions.mDepthLoad = load->mDepth;
+    }
+    if (gPassDebugFill) {
+        if (actions.mColorLoad == rhi::LoadAction::DontCare) {
+            const float magenta[4] = {1.0f, 0.0f, 1.0f, 1.0f};
+            actions.mColorLoad     = rhi::LoadAction::Clear;
+            memcpy(actions.mClearColor, magenta, sizeof(magenta));
+        }
+        if (actions.mDepthLoad == rhi::LoadAction::DontCare) {
+            actions.mDepthLoad  = rhi::LoadAction::Clear;
+            actions.mClearDepth = 0.0f;
+        }
+    }
     mDevice->BeginPass(target, actions);
-    mPassOpen   = true;
-    mPassTarget = target;
+    mPassOpen           = true;
+    mPassTarget         = target;
+    mPassDepthDiscarded = false;
     return true;
 }
 
@@ -837,9 +887,18 @@ bool FrameRenderer::IsFresh(rhi::RenderTarget target) {
 
 void FrameRenderer::ClosePass() {
     if (mPassOpen) {
+        if (gPassDebugFill && mPassDepthDiscarded) {
+            mDevice->ClearDepth(0.0f);
+        }
         mDevice->EndPass();
         mPassOpen   = false;
         mPassTarget = {};
+    }
+}
+
+void FrameRenderer::ClosePass(rhi::RenderTarget target) {
+    if (mPassOpen && mPassTarget == target) {
+        ClosePass();
     }
 }
 

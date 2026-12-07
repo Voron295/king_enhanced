@@ -481,6 +481,8 @@ void ShadowViews::Render(SceneElement* game) {
             }
         }
     }
+    // Виды источников идут в атлас одним проходом
+    gFrameRenderer.ClosePass(gShadowMaps.GetAtlasTarget());
     counters.mTicks += platform::PerfCounter() - start;
     counters.mSlots = std::max(counters.mSlots, gShadowMaps.GetViewCount());
     ++counters.mFrames;
@@ -547,6 +549,7 @@ void ShadowViews::RenderSource(SceneElement* game, ShadowSource& source) {
         offscreen.mHeight   = gShadowMaps.GetAtlasSize();
         offscreen.mRegion   = region;
         offscreen.mClear    = OffscreenView::Clear::Region;
+        offscreen.mKeepPass = true;
         const uint32 draws0 = rhi::gFrameCounters.mDraws3D;
         gFrameRenderer.BeginOffscreenView(offscreen);
         gScene3D.SetShadowRaster(gShadowSettings.depthBias, gShadowSettings.slopeBias, true, gShadowSettings.twoSided);

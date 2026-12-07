@@ -19,6 +19,7 @@ struct RenderSettings : config::Section<RenderSettings> {
     CONFIG_FIELD(uint32, persistentBuffers, 1, {.max = 2, .label = "Постоянно отображённые буферы", .tooltip = "0 - выключены, 1 - включены на GLES, 2 - и на настольном OpenGL"})
     CONFIG_FIELD(uint32, commandLogFrames, {}, {.label = "Кадров в журнале команд", .tooltip = "Число первых кадров, команды которых пишутся в render_commands.log (при thread не 0)"})
     CONFIG_FIELD(bool, dumpShaders, {}, {.label = "Выгрузка шейдеров GL", .tooltip = "Собранные варианты программы сцены GL дописываются в shader_variants.txt (для tools/shader_check)"})
+    CONFIG_FIELD(bool, debugDiscard, {}, {.label = "Заливка ненужного в проходах", .tooltip = "Содержимое цели, объявленное ненужным при открытии или закрытии прохода, заливается пурпурным и нулевой глубиной: ошибка в действиях прохода видна на любой видеокарте"})
     CONFIG_FIELD(bool, rhiTest, {}, {.label = "Самотест RHI", .tooltip = "Проверка возможностей RHI после создания устройства, итог - в king_debug.log"})
     CONFIG_FIELD(float, scale, 1.0f, {.min = 0.5, .max = 1.0, .label = "Доля кадра", .tooltip = "Трёхмерные виды рисуются в цель этой доли кадра"})
     CONFIG_FIELD(bool, stats, {}, {.label = "Статистика кадра"})

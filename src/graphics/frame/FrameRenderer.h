@@ -6,6 +6,9 @@
 // Настройка render.scale: доля размера кадра, в которой рисуется трёхмерная
 // сцена. 2D и чтение кадра остаются в полном размере
 inline float gRenderScale = 1.0f;
+// Настройка render.debugDiscard: содержимое цели, объявленное ненужным, заливается
+// пурпурным цветом и нулевой глубиной - ошибка в действиях прохода видна на любой видеокарте
+inline bool gPassDebugFill = false;
 
 // Что очищает Clear
 enum : uint32 {
@@ -30,6 +33,8 @@ struct OffscreenView {
         // Глубина участка (1)
         Region,
         None,
+        // Цвет цели перезаписывается целиком: прежний не нужен
+        Overwrite,
     };
     rhi::RenderTarget mTarget;
     // Размер цели
@@ -41,6 +46,8 @@ struct OffscreenView {
     // Трёхмерное занимает весь участок, вьюпорт рендерера (окно 3D кадра) не
     // учитывается: грань куба, отладочный вид
     bool mFill {};
+    // Следом идёт вид в ту же цель: проход остаётся открытым, закрывает его ClosePass
+    bool mKeepPass {};
 };
 
 // Трёхмерный вид кадра игры
@@ -163,6 +170,8 @@ public:
     // После вывода: следующее открытие целей кадра их очищает
     void EndFrame();
     void ClosePass();
+    // Закрыть проход, если он открыт по этой цели
+    void ClosePass(rhi::RenderTarget target);
     void DestroyTarget(rhi::RenderTarget* target);
 
     bool BindCanvas() override;
@@ -210,8 +219,14 @@ private:
     void PrepareOwnTarget(uint32 width, uint32 height);
     void ReleaseOwnTarget();
     rhi::Texture SceneColor() const { return IsSceneScaled() ? mScene3D : mSceneTexture; }
+    // Что нужно от прежнего содержимого цели, если проход по ней ещё не открыт.
+    // Clear при открытом проходе исполняется командой очистки
+    struct PassLoad {
+        rhi::LoadAction mColor {rhi::LoadAction::Load};
+        rhi::LoadAction mDepth {rhi::LoadAction::Load};
+    };
     // fillColor - первое за кадр открытие цели сразу заливает её этим цветом
-    bool UsePass(rhi::RenderTarget target, const float* fillColor = nullptr);
+    bool UsePass(rhi::RenderTarget target, const float* fillColor = nullptr, const PassLoad* load = nullptr);
     // Признак "цель ещё не открывалась в кадре"; nullptr у окна
     bool* FreshFlag(rhi::RenderTarget target);
     bool IsFresh(rhi::RenderTarget target);
@@ -300,6 +315,9 @@ private:
     // Участок цели вида вне кадра в её пикселях
     Rect mOffscreenRegion {};
     bool mOffscreenFill {};
+    bool mOffscreenKeepPass {};
+    // Глубина открытого прохода не сохраняется
+    bool mPassDepthDiscarded {};
     // Сброс очереди 2D в G-фазе уже залогирован
     bool mCanvasLostLogged {};
 };
