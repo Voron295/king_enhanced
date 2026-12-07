@@ -22,6 +22,7 @@
 #include "game/vehicle/tech/TechDataLoader.h" // IniGetVector
 #include "game/vehicle/wear/VehicleWearRecord.h"
 #include "game/weather/WeatherGlobals.h"
+#include "game/world/GameViews.h"
 #include "game/world/NamedResourceStorage.h"
 #include "game/world/Room.h"
 #include "game/world/RoomRenderParams.h"
@@ -132,7 +133,7 @@ void CabChan::RenderCabView() {
         moduleRun                   = mGlassElement->mFaceRuns[0];
         mGlassElement->mFaceRuns[0] = mGlassRun;
     }
-    gFrameRenderer.BeginView(FrameView::Cab);
+    gFrameRenderer.BeginView(DescribeGameView(GameView::Cab));
     SceneElement::Render();
     gFrameRenderer.EndView();
     if (mGlassElement) {

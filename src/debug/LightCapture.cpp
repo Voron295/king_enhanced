@@ -120,7 +120,7 @@ LightRecord* LightCapture::Record(const LightData& light, const BlockLamp* lamp,
     record.mKey            = &light;
     record.mOccurrence     = occurrence;
     record.mOutcome        = outcome;
-    record.mView           = static_cast<uint8>(gFrameRenderer.GetView());
+    record.mView           = gFrameRenderer.GetViewLabel();
     record.mPass           = pass;
     record.mType           = light.mType;
     record.mColor[0]       = light.mColorR;
@@ -154,7 +154,7 @@ void LightCapture::RecordVehicleLight(const Vehicle* vehicle, LightOrigin origin
     record.mKey               = vehicle;
     record.mOccurrence        = occurrence;
     record.mOrigin            = origin;
-    record.mView              = static_cast<uint8>(gFrameRenderer.GetView());
+    record.mView              = gFrameRenderer.GetViewLabel();
     record.mPass              = static_cast<uint8>(Renderer::PassKind::Main);
     record.mType              = LightData::kTypeSpot;
     record.mIntensity         = 1.0f;

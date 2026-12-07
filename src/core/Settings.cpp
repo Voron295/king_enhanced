@@ -5,6 +5,7 @@
 #include "game/effects/DustSettings.h"
 #include "game/effects/TyreSmokeSettings.h"
 #include "game/tasks/viewer/CabViewSettings.h"
+#include "game/tasks/wipers/GlassDropSettings.h"
 #include "game/vehicle/ClodSettings.h"
 #include "game/vehicle/carv/AbsSettings.h"
 #include "game/weather/WeatherSettings.h"
@@ -36,6 +37,7 @@ void RegisterSections() {
     Registry::AddDev("clods", gClodSettings);
     Registry::AddDev("abs", gAbsSettings);
     Registry::AddDev("tyreSmoke", gTyreSmokeSettings);
+    Registry::AddDev("glassdrops", gGlassDropSettings);
 }
 
 } // namespace

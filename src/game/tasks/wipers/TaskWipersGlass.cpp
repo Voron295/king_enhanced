@@ -5,6 +5,7 @@
 #include "game/blocks/BlockContainer.h"
 #include "game/blocks/BlockRef.h"
 #include "game/blocks/BlockSpace.h" // SetBlockSpaceMatrix
+#include "game/tasks/wipers/GlassDropSettings.h"
 #include "game/world/GameModule.h"
 #include "game/world/NamedResourceStorage.h"
 #include "graphics/DisplayState.h"
@@ -63,6 +64,7 @@ TaskWipersGlass::TaskWipersGlass(TheGame* game, BlockBase* rainNode, BlockContai
     if (mat) {
         gScene3D.InvalidateMaterials();
     }
+    gScene3D.SetBackdropRefraction(gGlassDropSettings.shift, gGlassDropSettings.blur, gGlassDropSettings.shade);
 
     sprintf(name, "txr\\%s_1.msk", glass);
     mGlass1Mask = NamedResourceStorage::GetByName<Mask>(name);
@@ -110,6 +112,7 @@ void TaskWipersGlass::OnEffects() {
         mRainNode->flags |= 1u;
     }
     TaskWipersBase::OnEffects();
+    gScene3D.SetBackdropRefraction(gGlassDropSettings.shift, gGlassDropSettings.blur, gGlassDropSettings.shade);
 
     // Поворот 3 wiper-space матриц на (mWiperAngle - pi/2)
     float ang  = static_cast<float>(mWiperAngle - 1.5707963);

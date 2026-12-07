@@ -2,7 +2,6 @@
 
 #include "core/Log.h"
 #include "graphics/DisplayState.h"
-#include "graphics/RenderSettings.h"
 #include "graphics/frame/DeferredRenderer.h"
 #include "graphics/frame/EnvProbe.h"
 #include "graphics/frame/Puddles.h"
@@ -150,8 +149,8 @@ void FrameRenderer::Resize(uint32 width, uint32 height, uint32 bytesPerPixel) {
 }
 
 void FrameRenderer::ReleaseTargets() {
-    ReleaseMirrorTarget();
-    ReleaseGlassBackdrop();
+    ReleaseOwnTarget();
+    ReleaseSceneBackdrop();
     gDeferredRenderer.ReleaseTargets();
     if (mDevice) {
         DestroyTarget(&mSceneTarget);
@@ -178,11 +177,11 @@ void FrameRenderer::Clear(uint32 count, const Rect* rects, uint32 flags, uint32 
                                   rects[0].bottom >= static_cast<int32>(mHeight));
     // Прямоугольник цветом встаёт в очередь 2D. Очередь G-фазы ждёт приведения
     const bool gbufferPhase = InGBufferPhase();
-    if (!gbufferPhase && ((flags & CLEAR_ZBUFFER) || all || InMirrorTarget())) {
+    if (!gbufferPhase && ((flags & CLEAR_ZBUFFER) || all || InOwnTarget())) {
         gCanvas.Flush();
     }
-    if ((flags & CLEAR_ZBUFFER) && InMirrorTarget()) {
-        if (UsePass(mMirrorTarget)) {
+    if ((flags & CLEAR_ZBUFFER) && InOwnTarget()) {
+        if (UsePass(mOwnTarget)) {
             mDevice->ClearDepth(z);
         }
     } else if ((flags & CLEAR_ZBUFFER) && gbufferPhase) {
@@ -202,7 +201,7 @@ void FrameRenderer::Clear(uint32 count, const Rect* rects, uint32 flags, uint32 
             // прямоугольника в начале кадра - прошлый кадр, её очистка безвредна
             mDepthClearPending = true;
             mDepthClearValue   = z;
-        } else if (whole || mView == FrameView::Cab) {
+        } else if (whole || (mViewOpen && mView.mDepthExpendable)) {
             if (UsePass(mSceneTarget)) {
                 mDevice->ClearDepth(z);
             }
@@ -242,12 +241,12 @@ void FrameRenderer::Clear(uint32 count, const Rect* rects, uint32 flags, uint32 
 }
 
 bool FrameRenderer::Bind3D(const Rect* viewport) {
-    if (IsSceneScaled() && mPhase != FramePhase::Scene && !InMirrorTarget() && !mLate3DLogged) {
+    if (IsSceneScaled() && mPhase != FramePhase::Scene && !InOwnTarget() && !mLate3DLogged) {
         // Кадр уже растянут: трёхмерное рисуется в него без глубины
         mLate3DLogged = true;
         DebugLog("FrameRenderer: 3D drawn after the scene was stretched into the frame");
     }
-    if (mDeferredLighting && mView == FrameView::Main && mPhase == FramePhase::Scene && gScene3D.GetDeferredPhase() == scene3d::DeferredPhase::Off && !InOffscreenView()) {
+    if (mDeferredLighting && InPrimaryView() && mPhase == FramePhase::Scene && gScene3D.GetDeferredPhase() == scene3d::DeferredPhase::Off) {
         ++rhi::gFrameCounters.mDeferred.mBackground;
     }
     return BindCurrent(viewport);
@@ -287,8 +286,8 @@ rhi::RenderTarget FrameRenderer::CurrentTarget() const {
     if (InOffscreenView()) {
         return mOffscreenTarget;
     }
-    if (InMirrorTarget()) {
-        return mMirrorTarget;
+    if (InOwnTarget()) {
+        return mOwnTarget;
     }
     if (IsSceneScaled() && mPhase != FramePhase::Scene) {
         return mFullFrameTarget;
@@ -327,9 +326,9 @@ bool FrameRenderer::BindTarget(rhi::RenderTarget target, const Rect* viewport) {
         offsetY = static_cast<float>(mOffscreenRegion.top);
         scaleX  = static_cast<float>(width) / static_cast<float>(mWidth);
         scaleY  = static_cast<float>(height) / static_cast<float>(mHeight);
-    } else if (target == mMirrorTarget) {
-        width  = mMirrorWidth;
-        height = mMirrorHeight;
+    } else if (target == mOwnTarget) {
+        width  = mOwnWidth;
+        height = mOwnHeight;
     } else if (IsSceneSized(target) && IsSceneScaled()) {
         width  = mScene3DWidth;
         height = mScene3DHeight;
@@ -355,8 +354,8 @@ bool FrameRenderer::BindTarget(rhi::RenderTarget target, const Rect* viewport) {
 }
 
 Rect FrameRenderer::GetViewArea() const {
-    if (InMirrorTarget()) {
-        return {0, 0, static_cast<int32>(mMirrorWidth), static_cast<int32>(mMirrorHeight)};
+    if (InOwnTarget()) {
+        return {0, 0, static_cast<int32>(mOwnWidth), static_cast<int32>(mOwnHeight)};
     }
     return {0, 0, static_cast<int32>(mWidth), static_cast<int32>(mHeight)};
 }
@@ -468,20 +467,22 @@ bool FrameRenderer::ClearWindow() {
     return true;
 }
 
-void FrameRenderer::BeginView(FrameView view, const Rect* area) {
+void FrameRenderer::BeginView(const FrameViewDesc& view) {
+    assert(!mViewOpen);
     gScene3D.FlushBatch();
-    if (view == FrameView::MirrorTop) {
+    if (view.mOwnTarget) {
         // Очередь 2D строит вершины в координатах цели своего вида. Цель начинается
         // в углу кадра: вьюпорт и вершины те же, что при рисовании прямо в кадр, и
         // растеризация совпадает до бита (сдвиг начала координат меняет округления)
         gCanvas.Flush();
-        PrepareMirrorTarget(static_cast<uint32>(area->right), static_cast<uint32>(area->bottom));
-        mMirrorTargetFresh = true;
+        PrepareOwnTarget(static_cast<uint32>(view.mArea.right), static_cast<uint32>(view.mArea.bottom));
+        mOwnTargetFresh = true;
     }
-    if (view == FrameView::Main) {
+    if (view.mPrimary) {
         gDeferredRenderer.BeginView();
     }
-    mView = view;
+    mView     = view;
+    mViewOpen = true;
     ++mViewSerial;
 }
 
@@ -570,7 +571,7 @@ void FrameRenderer::DrawImage(rhi::Texture texture, const Rect& rect) {
 }
 
 void FrameRenderer::BeginLitScene() {
-    if (!mDeferredLighting || mPhase != FramePhase::Scene || mView != FrameView::Main || gScene3D.GetDeferredPhase() != scene3d::DeferredPhase::Off || !mSceneTexture.IsValid()) {
+    if (!mDeferredLighting || mPhase != FramePhase::Scene || !InPrimaryView() || gScene3D.GetDeferredPhase() != scene3d::DeferredPhase::Off || !mSceneTexture.IsValid()) {
         return;
     }
     gScene3D.FlushBatch();
@@ -644,71 +645,70 @@ void FrameRenderer::SetSceneViewport() {
 
 void FrameRenderer::EndView() {
     gScene3D.FlushBatch();
-    if (InMirrorTarget()) {
+    if (InOwnTarget()) {
         gCanvas.Flush();
-        DiscardDepth(mMirrorTarget);
+        DiscardDepth(mOwnTarget);
     }
-    if (mView == FrameView::Main && InGBufferPhase()) {
+    if (InGBufferPhase()) {
         FinishLitScene();
     }
-    mView = FrameView::Main;
+    mViewOpen = false;
     ++mViewSerial;
 }
 
 void FrameRenderer::NoteDepthDraw() {
-    if (mDepthDropView == mViewSerial && mView == FrameView::Cab && !mDepthDropLogged) {
+    if (mDepthDropView == mViewSerial && !mDepthDropLogged) {
         mDepthDropLogged = true;
-        DebugLog("FrameRenderer: a depth-tested draw in the cab view after the glass; its depth was dropped with the glass backdrop copy");
+        DebugLog("FrameRenderer: a depth-tested draw after the scene backdrop copy; the view's depth was dropped with the copy");
     }
 }
 
-rhi::Texture FrameRenderer::UpdateGlassBackdrop() {
-    if (mGlassBackdrop.IsValid() && mGlassBackdropSerial == mViewSerial) {
-        return mGlassBackdrop;
+rhi::Texture FrameRenderer::UpdateSceneBackdrop() {
+    if (mSceneBackdrop.IsValid() && mSceneBackdropSerial == mViewSerial) {
+        return mSceneBackdrop;
     }
     const rhi::Texture scene = SceneColor();
-    if (mPhase != FramePhase::Scene || InMirrorTarget() || InOffscreenView() || gScene3D.GetDeferredPhase() != scene3d::DeferredPhase::Off || !scene.IsValid() || IsFresh(mSceneTarget)) {
+    if (mPhase != FramePhase::Scene || InOwnTarget() || InOffscreenView() || gScene3D.GetDeferredPhase() != scene3d::DeferredPhase::Off || !scene.IsValid() || IsFresh(mSceneTarget)) {
         return {};
     }
     const uint32 width  = SceneWidth();
     const uint32 height = SceneHeight();
-    if (!mGlassBackdrop.IsValid() || mGlassBackdropWidth != width || mGlassBackdropHeight != height) {
-        ReleaseGlassBackdrop();
+    if (!mSceneBackdrop.IsValid() || mSceneBackdropWidth != width || mSceneBackdropHeight != height) {
+        ReleaseSceneBackdrop();
         rhi::TextureDesc desc;
         desc.mWidth          = width;
         desc.mHeight         = height;
         desc.mFormat         = rhi::Format::BGRA8;
         desc.mFlags          = rhi::kTextureSampled;
-        mGlassBackdrop       = mDevice->CreateTexture(desc);
-        mGlassBackdropWidth  = width;
-        mGlassBackdropHeight = height;
-        if (!mGlassBackdrop.IsValid()) {
+        mSceneBackdrop       = mDevice->CreateTexture(desc);
+        mSceneBackdropWidth  = width;
+        mSceneBackdropHeight = height;
+        if (!mSceneBackdrop.IsValid()) {
             return {};
         }
     }
     gScene3D.FlushBatch();
     gCanvas.Flush();
-    // Кабина после стекла рисуется без глубины: проход закрывается без её
-    // сохранения и открывается заново с очисткой
-    if (mView == FrameView::Cab) {
+    // Проход закрывается без сохранения глубины и открывается заново с очисткой
+    if (mViewOpen && mView.mDepthExpendable) {
         DiscardDepth(mSceneTarget);
         mDepthDropped  = true;
         mDepthDropView = mViewSerial;
     }
     ClosePass();
-    mDevice->CopyTexture(mGlassBackdrop, scene);
-    mGlassBackdropSerial = mViewSerial;
-    gScene3D.SetBackdrop(width, height, gRenderSettings.glassShift, gRenderSettings.glassBlur, gRenderSettings.glassShade);
-    return mGlassBackdrop;
+    mDevice->CopyTexture(mSceneBackdrop, scene);
+    mSceneBackdropSerial = mViewSerial;
+    gScene3D.SetBackdropSize(width, height);
+    return mSceneBackdrop;
 }
 
-void FrameRenderer::ReleaseGlassBackdrop() {
-    if (mDevice && mGlassBackdrop.IsValid()) {
-        mDevice->DestroyTexture(mGlassBackdrop);
+void FrameRenderer::ReleaseSceneBackdrop() {
+    if (mDevice && mSceneBackdrop.IsValid()) {
+        mDevice->DestroyTexture(mSceneBackdrop);
     }
-    mGlassBackdrop       = {};
-    mGlassBackdropWidth  = 0;
-    mGlassBackdropHeight = 0;
+    mSceneBackdrop       = {};
+    mSceneBackdropWidth  = 0;
+    mSceneBackdropHeight = 0;
 }
 
 void FrameRenderer::EndScene() {
@@ -763,7 +763,7 @@ void FrameRenderer::EndFrame() {
     mLitSceneDrawn        = false;
     mDepthDropped         = false;
     mGBufferViewDrawn     = 0;
-    mView                 = FrameView::Main;
+    mViewOpen             = false;
     ++mViewSerial;
 }
 
@@ -803,7 +803,7 @@ bool FrameRenderer::UsePass(rhi::RenderTarget target, const float* fillColor) {
             actions.mDepthLoad  = rhi::LoadAction::Clear;
             actions.mClearDepth = mDepthClearPending ? mDepthClearValue : 1.0f;
             mDepthClearPending  = false;
-        } else if (target == mMirrorTarget) {
+        } else if (target == mOwnTarget) {
             actions.mDepthLoad = rhi::LoadAction::Clear;
         }
     }
@@ -824,8 +824,8 @@ bool* FrameRenderer::FreshFlag(rhi::RenderTarget target) {
     if (target == mFullFrameTarget) {
         return &mFullFrameTargetFresh;
     }
-    if (target == mMirrorTarget) {
-        return &mMirrorTargetFresh;
+    if (target == mOwnTarget) {
+        return &mOwnTargetFresh;
     }
     return nullptr;
 }
@@ -851,42 +851,42 @@ void FrameRenderer::DestroyTarget(rhi::RenderTarget* target) {
     *target = {};
 }
 
-void FrameRenderer::PrepareMirrorTarget(uint32 width, uint32 height) {
-    if (mMirrorTarget.IsValid() && mMirrorWidth == width && mMirrorHeight == height) {
+void FrameRenderer::PrepareOwnTarget(uint32 width, uint32 height) {
+    if (mOwnTarget.IsValid() && mOwnWidth == width && mOwnHeight == height) {
         return;
     }
-    ReleaseMirrorTarget();
+    ReleaseOwnTarget();
     if (!mDevice || width == 0 || height == 0) {
         return;
     }
     rhi::TextureDesc desc;
-    desc.mWidth   = width;
-    desc.mHeight  = height;
-    desc.mFormat  = rhi::Format::BGRA8;
-    desc.mFlags   = rhi::kTextureSampled | rhi::kTextureRenderTarget;
-    mMirrorColor  = mDevice->CreateTexture(desc);
-    desc.mFormat  = rhi::Format::D24S8;
-    desc.mFlags   = rhi::kTextureDepth;
-    mMirrorDepth  = mDevice->CreateTexture(desc);
-    mMirrorWidth  = width;
-    mMirrorHeight = height;
+    desc.mWidth  = width;
+    desc.mHeight = height;
+    desc.mFormat = rhi::Format::BGRA8;
+    desc.mFlags  = rhi::kTextureSampled | rhi::kTextureRenderTarget;
+    mOwnColor    = mDevice->CreateTexture(desc);
+    desc.mFormat = rhi::Format::D24S8;
+    desc.mFlags  = rhi::kTextureDepth;
+    mOwnDepth    = mDevice->CreateTexture(desc);
+    mOwnWidth    = width;
+    mOwnHeight   = height;
     rhi::RenderTargetDesc target;
-    target.mColor[0] = mMirrorColor;
-    target.mDepth    = mMirrorDepth;
-    mMirrorTarget    = mDevice->CreateRenderTarget(target);
+    target.mColor[0] = mOwnColor;
+    target.mDepth    = mOwnDepth;
+    mOwnTarget       = mDevice->CreateRenderTarget(target);
 }
 
-void FrameRenderer::ReleaseMirrorTarget() {
+void FrameRenderer::ReleaseOwnTarget() {
     if (mDevice) {
-        DestroyTarget(&mMirrorTarget);
-        mDevice->DestroyTexture(mMirrorColor);
-        mDevice->DestroyTexture(mMirrorDepth);
+        DestroyTarget(&mOwnTarget);
+        mDevice->DestroyTexture(mOwnColor);
+        mDevice->DestroyTexture(mOwnDepth);
     }
-    mMirrorTarget = {};
-    mMirrorColor  = {};
-    mMirrorDepth  = {};
-    mMirrorWidth  = 0;
-    mMirrorHeight = 0;
+    mOwnTarget = {};
+    mOwnColor  = {};
+    mOwnDepth  = {};
+    mOwnWidth  = 0;
+    mOwnHeight = 0;
 }
 
 void FrameRenderer::StretchScene() {

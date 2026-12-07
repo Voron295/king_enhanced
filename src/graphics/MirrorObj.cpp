@@ -54,7 +54,7 @@ void MirrorObj::RenderTopMirror() {
     MirrorFrame frame;
     if (GetMirrorsScreen()->PrepareView(&frame)) {
         Mirrors* const mirrors   = GetMirrorsScreen();
-        const int32 savedCabView = mirrors->RenderView(FrameView::MirrorTop, frame);
+        const int32 savedCabView = mirrors->RenderView(GameView::MirrorTop, frame);
         mirrors->RestoreCabView(savedCabView);
         const GfxSurface* const surface = mirrors->pGraphicsData;
         const Rect window               = mirrors->pGraphicsData->GetWindowRect();
@@ -74,7 +74,7 @@ void MirrorObj::DrawTopMirror() {
     mTopMirrorDrawn  = false;
     const Rect& area = mTopArea;
     const RectF dst  = {static_cast<float>(area.left), static_cast<float>(area.top), static_cast<float>(area.right), static_cast<float>(area.bottom)};
-    gCanvas.DrawTexture(gFrameRenderer.GetMirrorTexture(), gFrameRenderer.GetMirrorWidth(), gFrameRenderer.GetMirrorHeight(), dst, area);
+    gCanvas.DrawTexture(gFrameRenderer.GetOwnTargetTexture(), gFrameRenderer.GetOwnTargetWidth(), gFrameRenderer.GetOwnTargetHeight(), dst, area);
     DrawMask2(gGameApp.mRootScreen->pGraphicsData, mTopX, mTopY, mTopMask, 0);
 }
 

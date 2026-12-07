@@ -49,6 +49,8 @@ public:
     // геометрии по типу блока, корень цепочки родителей, матрица (BlockSpace::GetMatrix
     // либо трансляция от *mPosPtr), разложение в шесть double и снимок.
     void Init(BlockBase* block);
+    // mRootBlock по нынешнему месту привязанного блока в дереве
+    void UpdateRootBlock();
 
     // Слот 9, 0x5A42F0 - сдвигает pose вдоль нормали контакта и отдаёт её в ApplyPoseMatrix.
     virtual void PushOutAlongNormal(const Matrix* from, Matrix* pose, const ColPoint* contact);

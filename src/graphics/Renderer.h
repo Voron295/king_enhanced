@@ -6,6 +6,7 @@
 #include "graphics/scene3d/ColorVertex.h"
 #include "graphics/scene3d/MaterialDesc.h"
 #include "graphics/scene3d/StaticMeshArena.h"
+#include "graphics/scene3d/ViewBase.h"
 #include "math/BoundSphere.h"
 #include "math/Matrix.h"
 #include "math/Plane.h"
@@ -144,6 +145,9 @@ public:
     // 0x5ADE30 - вьюпорт и проекция из вершины mProjMatrixStack (ось глубины - Y). Зовётся только
     // из SetCameraTransform
     void ApplyViewportAndProjection();
+    // Камера Scene3D, которую дал бы SetCameraTransform(view, proj) при этих плоскостях
+    // отсечения; состояние рендерера не меняется
+    scene3d::ViewBase BuildSceneCamera(const Matrix& view, const Matrix& proj, double nearPlane, double farPlane) const;
 
     // 0x5AE4E0 - позиция камеры в мировых координатах (&mProjMatrixStack[0].pos)
     Vector3* GetWorldCameraPos();
@@ -307,6 +311,20 @@ private:
         bool mSubmitted {};
     };
     std::vector<LightStackEntry> mLightStack;
+
+    struct ViewportOut {
+        int32 mX {};
+        int32 mY {};
+        int32 mHalfW {};
+        int32 mHalfH {};
+        // Вьюпорт в координатах кадра, обрезанный окном
+        Rect mRect {};
+    };
+    ViewportOut BuildViewportOut() const;
+    // Проекция из матрицы пропорций вида: ось глубины - Y
+    RenderMatrix BuildProjection(const Matrix& proj, double nearPlane, double farPlane) const;
+    // Матрица вида в осях Scene3D
+    static Matrix SceneView(const Matrix& view);
 
     // Число неудачных SetupWorldTransform, ещё не снятых парным ResetWorldTransform
     int32 mWorldOverflowDepth {};

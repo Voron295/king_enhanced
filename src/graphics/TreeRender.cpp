@@ -1231,7 +1231,7 @@ static bool InsideMainView(const Vector3& center, float radius) {
 static bool TreeCastsShadow(Renderer* renderer, BlockGenerator* gen) {
     const uint32 serial = gDeferredRenderer.GetViewSerial();
     if (renderer->GetPassKind() == Renderer::PassKind::Main) {
-        if (gFrameRenderer.InGBufferPhase() && !gFrameRenderer.InOffscreenView()) {
+        if (gFrameRenderer.InGBufferPhase()) {
             gen->mMainViewSerial = serial;
         }
         return true;

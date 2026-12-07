@@ -1,7 +1,7 @@
 #pragma once
 #include "game/core/SceneElement.h"
+#include "game/world/GameViews.h"
 #include "game/world/RoomRenderParams.h"
-#include "graphics/frame/FrameRenderer.h"
 
 class Mask;
 class Room;
@@ -33,7 +33,7 @@ public:
     // параметры вида, комната, прямоугольник. false - зеркала в этом кадре нет
     bool PrepareView(MirrorFrame* frame);
     // Вид зеркала; возврат - прежний признак вида кабины для RestoreCabView
-    int32 RenderView(FrameView view, const MirrorFrame& frame);
+    int32 RenderView(GameView view, const MirrorFrame& frame);
     void RestoreCabView(int32 savedCabView);
     // 0x5951E0 - события уходят игре
     int ProcessEvents(void* controllerData) override;

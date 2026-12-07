@@ -56,6 +56,17 @@ int Room::LoadFromFile(FILE* f) {
 }
 
 void Room::SetupCamera(Renderer* renderer) {
+    Matrix view;
+    Matrix proj;
+    BuildCamera(renderer, &view, &proj);
+    renderer->SetCameraTransform(&view, &proj);
+    // Кабина и зеркала рисуются своими камерами, отладочному слою нужна камера мира
+    if (gTheGame && gTheGame->mCurrentRoom == this) {
+        DebugCaptureCamera(view * proj, renderer->mViewportOutX, renderer->mViewportOutY, renderer->mViewportOutHalfW, renderer->mViewportOutHalfH);
+    }
+}
+
+void Room::BuildCamera(const Renderer* renderer, Matrix* outView, Matrix* outProj) {
     Matrix view = kIdentityMatrix;
     GetSpace()->GetMatrix(view);
     view = view.GetInverse();
@@ -82,14 +93,9 @@ void Room::SetupCamera(Renderer* renderer) {
     if (wr.top < 0) {
         vRatio = (double)wr.bottom / (double)(wr.bottom - wr.top);
     }
-    int xNum    = GetMirrorFlag() ? -2 : 2;
-    float sx    = (float)((double)xNum / ((double)GetViewScaleX() * hRatio));
-    float sz    = (float)(2.0 / (vRatio * (double)GetViewScaleY()));
-    Matrix proj = Matrix::Scale(sx, 1.0f, sz);
-
-    renderer->SetCameraTransform(&view, &proj);
-    // Кабина и зеркала рисуются своими камерами, отладочному слою нужна камера мира
-    if (gTheGame && gTheGame->mCurrentRoom == this) {
-        DebugCaptureCamera(view * proj, renderer->mViewportOutX, renderer->mViewportOutY, renderer->mViewportOutHalfW, renderer->mViewportOutHalfH);
-    }
+    int xNum = GetMirrorFlag() ? -2 : 2;
+    float sx = (float)((double)xNum / ((double)GetViewScaleX() * hRatio));
+    float sz = (float)(2.0 / (vRatio * (double)GetViewScaleY()));
+    *outView = view;
+    *outProj = Matrix::Scale(sx, 1.0f, sz);
 }

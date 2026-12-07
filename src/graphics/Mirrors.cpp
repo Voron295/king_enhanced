@@ -38,7 +38,7 @@ void Mirrors::Render() {
     if (!PrepareView(&frame)) {
         return;
     }
-    const int32 savedCabView  = RenderView(FrameView::MirrorSide, frame);
+    const int32 savedCabView  = RenderView(GameView::MirrorSide, frame);
     GfxSurface* const surface = gGameApp.mRootScreen->pGraphicsData;
     if (frame.mScale != 1.0f) {
         const DrawTransformScope transform(frame.mScale, frame.mX, frame.mY);
@@ -214,11 +214,11 @@ bool Mirrors::PrepareView(MirrorFrame* frame) {
     return true;
 }
 
-int32 Mirrors::RenderView(FrameView view, const MirrorFrame& frame) {
+int32 Mirrors::RenderView(GameView view, const MirrorFrame& frame) {
     Viewer* const viewer = gViewerInstance;
     const Rect window    = pGraphicsData->GetWindowRect();
     const Rect area      = {window.left, window.top, window.left + pGraphicsData->mWidth, window.top + pGraphicsData->mHeight};
-    gFrameRenderer.BeginView(view, &area);
+    gFrameRenderer.BeginView(DescribeGameView(view, &area));
     if (gMirrorObj.GetMode() == 1 && (gRenderStateFlags & kRenderZBuffer)) {
         pGraphicsData->ClearGraphicsBuffers();
     }

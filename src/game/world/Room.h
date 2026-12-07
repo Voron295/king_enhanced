@@ -6,6 +6,7 @@
 
 class BlockRoom;
 class BlockSpace;
+class Matrix;
 class Renderer;
 
 // "Наблюдатель" комнаты: создаётся GameModule::LoadB3D для спец-типа 1 (блок при этом не
@@ -35,6 +36,8 @@ public:
     // комнаты), при стерео домножается на сдвиг и наклон текущего глаза; proj - масштаб по пропорциям окна;
     // зеркальная комната инвертирует знак X
     void SetupCamera(Renderer* renderer);
+    // Те же матрицы без записи в Renderer
+    void BuildCamera(const Renderer* renderer, Matrix* view, Matrix* proj);
     // Переселение наблюдателя в комнату, найденную запросом вида (GameBase::UpdateView)
     void SetRoom(BlockRoom* room) { mRoom = room; }
 

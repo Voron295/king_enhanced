@@ -41,46 +41,65 @@
 // mProjMatrixStack[mProjMatrixTop]. Проекция строится покомпонентно: ось глубины - Y
 // (строка 2 несёт w-проекцию с 1.0, Y уходит в Z). При mNearPlane <= 0.0001 - identity
 void Renderer::ApplyViewportAndProjection() {
-    const Rect wr = mSurface->GetWindowRect();
+    const ViewportOut out = BuildViewportOut();
+    mViewportOutX         = out.mX;
+    mViewportOutY         = out.mY;
+    mViewportOutHalfW     = out.mHalfW;
+    mViewportOutHalfH     = out.mHalfH;
+    gScene3D.SetViewport(&out.mRect);
+    gScene3D.SetProjection(BuildProjection(mProjMatrixStack[mProjMatrixTop], mNearPlane, mFarPlane));
+}
 
-    mViewportOutX       = (mViewportX >> 20) + wr.left;
-    mViewportOutY       = (mViewportY >> 20) + wr.top;
-    mViewportOutHalfW   = (mViewportHalfW >> 20) + 1;
-    mViewportOutHalfH   = (mViewportHalfH >> 20) + 1;
+Renderer::ViewportOut Renderer::BuildViewportOut() const {
+    const Rect wr = mSurface->GetWindowRect();
+    ViewportOut out;
+    out.mX              = (mViewportX >> 20) + wr.left;
+    out.mY              = (mViewportY >> 20) + wr.top;
+    out.mHalfW          = (mViewportHalfW >> 20) + 1;
+    out.mHalfH          = (mViewportHalfH >> 20) + 1;
     const uint32 maxW   = (uint32)(wr.right - wr.left);
     const uint32 maxH   = (uint32)(wr.bottom - wr.top);
-    const uint32 width  = (uint32)(2 * mViewportOutHalfW) > maxW ? maxW : 2 * mViewportOutHalfW;
-    const uint32 height = (uint32)(2 * mViewportOutHalfH) > maxH ? maxH : 2 * mViewportOutHalfH;
-    const Rect viewport = {mViewportOutX, mViewportOutY, static_cast<int32>(mViewportOutX + width), static_cast<int32>(mViewportOutY + height)};
-    gScene3D.SetViewport(&viewport);
+    const uint32 width  = (uint32)(2 * out.mHalfW) > maxW ? maxW : 2 * out.mHalfW;
+    const uint32 height = (uint32)(2 * out.mHalfH) > maxH ? maxH : 2 * out.mHalfH;
+    out.mRect           = {out.mX, out.mY, static_cast<int32>(out.mX + width), static_cast<int32>(out.mY + height)};
+    return out;
+}
 
-    const Matrix& p = mProjMatrixStack[mProjMatrixTop];
+RenderMatrix Renderer::BuildProjection(const Matrix& p, double nearPlane, double farPlane) const {
     RenderMatrix proj;
     memset(&proj, 0, sizeof(proj));
-    if (mNearPlane <= 0.0001) {
+    if (nearPlane <= 0.0001) {
         proj._11 = 1.0f;
         proj._22 = 1.0f;
         proj._33 = 1.0f;
         proj._44 = 1.0f;
     } else if (IsOrtho()) {
         // Глубина линейна от ближней до дальней плоскости, w = 1
-        double range = mFarPlane - mNearPlane;
+        double range = farPlane - nearPlane;
         proj._11     = 1.0f / mOrthoHalfWidth;
         proj._22     = 1.0f / mOrthoHalfHeight;
         proj._33     = (float)(1.0 / range);
-        proj._43     = (float)(-mNearPlane / range);
+        proj._43     = (float)(-nearPlane / range);
         proj._44     = 1.0f;
     } else {
-        double range = mFarPlane - mNearPlane;
+        double range = farPlane - nearPlane;
         proj._11     = p.right.x;
         proj._22     = p.up.z;
         proj._31     = p.front.x;
         proj._32     = p.front.z;
-        proj._33     = (float)(mFarPlane / range);
+        proj._33     = (float)(farPlane / range);
         proj._34     = 1.0f;
-        proj._43     = (float)-(mNearPlane * mFarPlane / range);
+        proj._43     = (float)-(nearPlane * farPlane / range);
     }
-    gScene3D.SetProjection(proj);
+    return proj;
+}
+
+Matrix Renderer::SceneView(const Matrix& view) {
+    return view * Matrix::RotationX(-1.5707963f) * Matrix::Scale(1.0f, 1.0f, -1.0f);
+}
+
+scene3d::ViewBase Renderer::BuildSceneCamera(const Matrix& view, const Matrix& proj, double nearPlane, double farPlane) const {
+    return Scene3D::MakeViewBase(SceneView(view), BuildProjection(proj, nearPlane, farPlane), BuildViewportOut().mRect);
 }
 
 // 0x5AE070 - задаёт view+proj, сбрасывает все стеки на уровень 1, строит производные
@@ -122,9 +141,8 @@ void Renderer::SetCameraTransform(Matrix* view, Matrix* proj) {
 
     ApplyViewportAndProjection();
 
-    gScene3D.SetView(*view * Matrix::RotationX(-1.5707963f) * Matrix::Scale(1.0f, 1.0f, -1.0f));
+    gScene3D.SetView(SceneView(*view));
     gScene3D.SetWorld(mWorldMatrixStack[mWorldMatrixTop]);
-    gScene3D.CaptureViewBase();
 }
 
 // 0x5AE510 - push мировой матрицы. relative != nullptr - localMat домножается на текущую
@@ -291,7 +309,7 @@ float LimitBySubtree(const Matrix& wm, const Vector3& p, const BoundSphere& subt
 // Vehicle::SubmitDeferredLights
 void Renderer::ApplyLight(LightData* light, const BoundSphere* subtree, const BlockLamp* source) {
     rhi::LightCounters& stats = rhi::gFrameCounters.mLights;
-    const bool mainView       = gFrameRenderer.GetView() == FrameView::Main && gFrameRenderer.GetPhase() == FramePhase::Scene && GetPassKind() == PassKind::Main && !gFrameRenderer.InOffscreenView();
+    const bool mainView       = gFrameRenderer.InPrimaryView();
     const bool deferred       = gFrameRenderer.IsDeferredLighting() && mainView;
     const bool capture        = gLightCapture.IsCapturing();
 

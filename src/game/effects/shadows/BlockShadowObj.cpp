@@ -27,7 +27,7 @@ int BlockShadowObj::Render(int renderFlags, Renderer* renderer) {
     if (renderFlags & (kDrawDepthOnly | kDrawNoEffects)) {
         return 1;
     }
-    const bool mainView = gFrameRenderer.GetView() == FrameView::Main;
+    const bool mainView = !gFrameRenderer.InSecondaryView();
     ShadowStack& stack  = mainView ? mFrameShadows : mViewShadows;
     // Материал тени разрешается в своём модуле, после - модуль вида обратно
     GameModule* const viewModule = renderer->mCurrentGameModule;
@@ -52,8 +52,9 @@ void BlockShadowObj::BeginFrame() {
     mViewShadows.Clear();
 }
 
+// Тени кадра ставятся и вне видов, в подготовке кадра
 ShadowStack& BlockShadowObj::CurrentStack() {
-    return gFrameRenderer.GetView() == FrameView::Main ? mFrameShadows : mViewShadows;
+    return gFrameRenderer.InSecondaryView() ? mViewShadows : mFrameShadows;
 }
 
 // 0x57C420 - NaN-дальность и дальность меньше порога дают более подробную сетку.

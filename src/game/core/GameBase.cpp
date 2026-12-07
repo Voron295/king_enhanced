@@ -23,6 +23,7 @@
 #include "game/world/CascadeShadows.h"
 #include "game/world/EnvProbeViews.h"
 #include "game/world/GameModule.h"
+#include "game/world/GameViews.h"
 #include "game/world/NamedResourceStorage.h"
 #include "game/world/OffscreenLamps.h"
 #include "game/world/Room.h"
@@ -274,7 +275,7 @@ void GameBase::Render() {
     gFacesTimeAcc  = 0.0;
     gRasterTimeAcc = 0.0;
 
-    gFrameRenderer.BeginView(FrameView::Main);
+    gFrameRenderer.BeginView(DescribeGameView(GameView::Main));
     pGraphicsData->ClearGraphicsBuffers();
 
     // Первый кадр: палитра, очистка. Базовые состояния рендера задаёт каждый вид: отсечение - ApplyIniParams,
@@ -645,6 +646,9 @@ bool GameBase::IsWorldStopped() const {
 void GameBase::DrawRoomStage() {
     gEnvProbeViews.BeginFrame();
     gFrameRenderer.BeginLitScene();
+    if (gFrameRenderer.InGBufferPhase()) {
+        gScene3D.SetViewBase(mFrameCamera);
+    }
     gShadowViews.BeginFrame();
     Vehicle::SubmitDeferredLights();
     RenderRoom();
@@ -681,6 +685,18 @@ void GameBase::UpdateFrame(bool stages) {
 void GameBase::PrepareFrame() {
     const ClockTrackScope clock(platform::ClockTrack::Render);
     PrepareScene();
+    PrepareCamera();
+}
+
+void GameBase::PrepareCamera() {
+    mFrameCamera = {};
+    if (!mCurrentRoom || !mRenderer || !mRenderer->mSurface) {
+        return;
+    }
+    Matrix view;
+    Matrix proj;
+    mCurrentRoom->BuildCamera(mRenderer, &view, &proj);
+    mFrameCamera = mRenderer->BuildSceneCamera(view, proj, mIniParams->mNearPlane, mIniParams->mFarPlane);
 }
 
 // Шаг того, что живёт по времени кадра и только рисуется: сцена, частицы, осадки, свечения.
@@ -1394,7 +1410,7 @@ void GameBase::RedrawFrame() {
     const double rate = mGlobalRate;
     mGlobalRate       = 0.0;
 
-    gFrameRenderer.BeginView(FrameView::Main);
+    gFrameRenderer.BeginView(DescribeGameView(GameView::Main));
     pGraphicsData->ClearGraphicsBuffers();
     RenderFrame(false);
     gFrameRenderer.EndView();

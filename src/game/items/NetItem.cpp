@@ -64,6 +64,8 @@ void ApplyNetItemNamePayload(void* target, const void* buffer, uint32 size) {
     NetItem* const item = static_cast<NetItem*>(target);
     static_cast<BlockAnmObj*>(item)->Remove();
     item->AttachToContainer(block, module);
+    // Комната предмета - корень нового места: прежняя могла уйти вместе со своим модулем
+    item->UpdateRootBlock();
 }
 
 } // namespace

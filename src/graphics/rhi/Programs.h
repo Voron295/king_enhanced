@@ -182,7 +182,7 @@ struct SceneObjectConstants {
 
 struct SceneFrameConstants {
     float time[4];     // время игры, с
-    float backdrop[4]; // 1 / размер копии сцены под стеклом кабины
+    float backdrop[4]; // 1 / размер копии сцены для стадии с подложкой
     float refract[4];  // капли на стекле: сдвиг и размытие в долях высоты кадра, затемнение края
 };
 

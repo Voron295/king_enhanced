@@ -43,12 +43,22 @@ struct OffscreenView {
     bool mFill {};
 };
 
-// Трёхмерные виды кадра игры в порядке рисования
-enum class FrameView : uint8 {
-    Main,
-    MirrorSide,
-    Cab,
-    MirrorTop,
+// Трёхмерный вид кадра игры
+struct FrameViewDesc {
+    // Вид рисует в свою цель, покрывающую кадр от угла до правого нижнего края
+    // mArea, с чистыми цветом и глубиной; кадр получает mArea из неё позже через
+    // GetOwnTargetTexture
+    bool mOwnTarget {};
+    Rect mArea {};
+    // Главный вид кадра: в нём рисуется общее на кадр, при отложенном освещении
+    // он освещается
+    bool mPrimary {};
+    // Глубину цели сцены, оставшуюся от прежних видов, дальше никто не читает, а
+    // после копии сцены вид рисует без глубины: очистка глубины в виде чистит всю
+    // цель, копия сцены закрывает проход без сохранения глубины
+    bool mDepthExpendable {};
+    // Подпись вида для отладки
+    uint8 mLabel {};
 };
 
 // Владелец кадра: цели сцены и кадра, проходы, очистки, растяжение уменьшенной
@@ -73,9 +83,9 @@ public:
     FramePhase GetPhase() const { return mPhase; }
     // Прямоугольник кадра, который покрывает цель текущего рисования
     Rect GetViewArea() const;
-    rhi::Texture GetMirrorTexture() const { return mMirrorColor; }
-    uint32 GetMirrorWidth() const { return mMirrorWidth; }
-    uint32 GetMirrorHeight() const { return mMirrorHeight; }
+    rhi::Texture GetOwnTargetTexture() const { return mOwnColor; }
+    uint32 GetOwnTargetWidth() const { return mOwnWidth; }
+    uint32 GetOwnTargetHeight() const { return mOwnHeight; }
 
     void BeginGameFrame() { mPhase = FramePhase::Scene; }
     // Отложенное освещение главного вида (DeferredRenderer); задаётся до Init
@@ -83,29 +93,29 @@ public:
     bool IsDeferredLighting() const { return mDeferredLighting; }
     // Идёт G-фаза главного вида: непрозрачное пишется в G-буфер
     bool InGBufferPhase() const;
-    // Начало G-фазы вида Main: нарисованное до неё (фон) переносится в цель
-    // света, дальше непрозрачное идёт в G-буфер. Конец - EndView вида Main:
+    // Начало G-фазы главного вида: нарисованное до неё (фон) переносится в цель
+    // света, дальше непрозрачное идёт в G-буфер. Конец - EndView главного вида:
     // свет, отложенное прозрачное в цель света, приведение в цель сцены,
     // очередь 2D G-фазы
     void BeginLitScene();
-    // Вид сцены; вне явного вида рисование идёт в вид Main. Очистка глубины в виде
-    // Cab чистит всю цель: глубина вне его прямоугольника дальше не читается.
-    // MirrorTop рисует в свою цель, покрывающую кадр от угла до правого нижнего края
-    // area, с чистыми цветом и глубиной; кадр получает area из неё позже через
-    // GetMirrorTexture
-    void BeginView(FrameView view, const Rect* area = nullptr);
-    FrameView GetView() const { return mView; }
+    // Вид сцены. Виды не вкладываются; вне вида рисование идёт в цель сцены
+    void BeginView(const FrameViewDesc& view);
+    // Рисование идёт в главный вид кадра
+    bool InPrimaryView() const { return mViewOpen && mView.mPrimary && !InOffscreenView(); }
+    // Рисование идёт в побочный вид: вид кадра, кроме главного, или вид вне кадра
+    bool InSecondaryView() const { return InOffscreenView() || (mViewOpen && !mView.mPrimary); }
+    uint8 GetViewLabel() const { return mViewOpen ? mView.mLabel : 0; }
     // Номер вида: меняется на каждой границе вида, в том числе при возврате в Main.
     // Поставленное за вид с другим номером этому виду уже не принадлежит
     uint32 GetViewSerial() const { return mViewSerial; }
     void EndView();
-    // Копия цели сцены для стадии Scene3D с подложкой (капли на стекле кабины):
-    // снимается перед первой такой отрисовкой вида, в ней всё нарисованное до
-    // стекла. Вне видов кадра и в фазах отложенного освещения копии нет
-    rhi::Texture UpdateGlassBackdrop();
-    // Отрисовка с проверкой глубины. В виде Cab после копии для стекла глубины
-    // вида уже нет: копия закрывает проход без неё, чтобы тайловая видеокарта не
-    // выгружала и не загружала глубину всего кадра
+    // Копия цели сцены для стадии Scene3D с подложкой: снимается перед первой
+    // такой отрисовкой вида, в ней всё нарисованное до неё. В своей цели вида, в
+    // виде вне кадра и в фазах отложенного освещения копии нет
+    rhi::Texture UpdateSceneBackdrop();
+    // Отрисовка с проверкой глубины. В виде с mDepthExpendable после копии сцены
+    // глубины уже нет: копия закрывает проход без неё, чтобы тайловая видеокарта
+    // не выгружала и не загружала глубину всего кадра
     void NoteDepthDraw();
     // Вид вне кадра (тени, грани кубов окружения, отладочный вид) внутри любого
     // вида кадра: участок своей цели, вьюпорт рендерера в координатах кадра
@@ -179,7 +189,7 @@ private:
     static constexpr uint32 kMaxVertices2D        = 4096;
     static constexpr uint32 kPersistentRingFrames = 3;
 
-    void ReleaseGlassBackdrop();
+    void ReleaseSceneBackdrop();
     void FinishLitScene();
     // Просмотр G-буфера после всех видов сцены, до 2D поверх неё
     void DrawGBufferView();
@@ -190,15 +200,15 @@ private:
     bool IsSceneSized(rhi::RenderTarget target) const;
     bool BindTarget(rhi::RenderTarget target, const Rect* viewport);
     bool IsSceneScaled() const { return mScene3D.IsValid(); }
-    bool InMirrorTarget() const { return mView == FrameView::MirrorTop; }
+    bool InOwnTarget() const { return mViewOpen && mView.mOwnTarget; }
     // Рисование идёт в уменьшенную цель сцены
-    bool InScaledScene() const { return mPhase == FramePhase::Scene && IsSceneScaled() && !InMirrorTarget(); }
-    // Цель текущего рисования: зеркало, цель сцены или кадр
+    bool InScaledScene() const { return mPhase == FramePhase::Scene && IsSceneScaled() && !InOwnTarget(); }
+    // Цель текущего рисования: вид вне кадра, своя цель вида, цель сцены или кадр
     rhi::RenderTarget CurrentTarget() const;
     // Открыть цель текущего рисования; вьюпорт игры в координатах кадра, nullptr - вся цель
     bool BindCurrent(const Rect* viewport);
-    void PrepareMirrorTarget(uint32 width, uint32 height);
-    void ReleaseMirrorTarget();
+    void PrepareOwnTarget(uint32 width, uint32 height);
+    void ReleaseOwnTarget();
     rhi::Texture SceneColor() const { return IsSceneScaled() ? mScene3D : mSceneTexture; }
     // fillColor - первое за кадр открытие цели сразу заливает её этим цветом
     bool UsePass(rhi::RenderTarget target, const float* fillColor = nullptr);
@@ -260,23 +270,24 @@ private:
     // Игра дорисовала текущий кадр: его снимок цел
     bool mFrameComplete {};
     FramePhase mPhase {};
-    FrameView mView {};
+    FrameViewDesc mView;
+    bool mViewOpen {};
     uint32 mViewSerial {};
-    // Цель верхнего зеркала: цвет и глубина от угла кадра
-    rhi::Texture mMirrorColor;
-    rhi::Texture mMirrorDepth;
-    rhi::RenderTarget mMirrorTarget;
-    uint32 mMirrorWidth {};
-    uint32 mMirrorHeight {};
-    bool mMirrorTargetFresh {};
-    rhi::Texture mGlassBackdrop;
-    uint32 mGlassBackdropWidth {};
-    uint32 mGlassBackdropHeight {};
+    // Своя цель вида: цвет и глубина от угла кадра
+    rhi::Texture mOwnColor;
+    rhi::Texture mOwnDepth;
+    rhi::RenderTarget mOwnTarget;
+    uint32 mOwnWidth {};
+    uint32 mOwnHeight {};
+    bool mOwnTargetFresh {};
+    rhi::Texture mSceneBackdrop;
+    uint32 mSceneBackdropWidth {};
+    uint32 mSceneBackdropHeight {};
     // Вид, для которого снята копия
-    uint32 mGlassBackdropSerial {};
+    uint32 mSceneBackdropSerial {};
     // Глубина цели сцены не сохранена: следующее открытие её очищает
     bool mDepthDropped {};
-    // Вид кабины, глубина которого сброшена копией для стекла
+    // Вид, глубина которого сброшена копией сцены
     uint32 mDepthDropView {~0u};
     bool mDepthDropLogged {};
     // Трёхмерное после EndScene при уменьшенной сцене уже залогировано

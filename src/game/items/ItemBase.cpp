@@ -94,6 +94,12 @@ void ItemBase::Init(BlockBase* block) {
     mMatrixSnapshot = mMatrix;
 }
 
+void ItemBase::UpdateRootBlock() {
+    if (mAttachBlock) {
+        mRootBlock = ParentChainRoot(mAttachBlock);
+    }
+}
+
 Matrix* ItemBase::GetMatrix(Matrix* out) {
     if (mGeometrySpace) {
         return mGeometrySpace->GetMatrix(*out);

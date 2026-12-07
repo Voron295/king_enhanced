@@ -58,7 +58,7 @@ void BlockParticleBatch::PushVertex(const Vector3* pos, const uint32* color, flo
 
 void BlockParticleBatch::DrawParticles(Renderer* renderer, DrawVariant variant) {
     // Батч кадра рисует только главный вид: кабина и зеркала его не видят
-    if (gFrameRenderer.GetView() != FrameView::Main) {
+    if (!gFrameRenderer.InPrimaryView()) {
         return;
     }
     scene3d::MaterialDesc material;

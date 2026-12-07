@@ -407,7 +407,7 @@ void ShadowViews::Render(SceneElement* game) {
     const float step   = mLastTicks != 0 ? std::min(static_cast<float>(static_cast<double>(now - mLastTicks) / static_cast<double>(platform::PerfFrequency())), kMaxFadeStep) : 0.0f;
     mLastTicks         = now;
     const float fade   = gShadowSettings.fadeTime > 0.0f ? step / gShadowSettings.fadeTime : 1.0f;
-    const bool usable  = game && game->mRenderer && game->mIniParams && game->mGameModules && gFrameRenderer.InGBufferPhase() && !gFrameRenderer.InOffscreenView();
+    const bool usable  = game && game->mRenderer && game->mIniParams && game->mGameModules && gFrameRenderer.InGBufferPhase();
     const bool enabled = usable && gShadowUserSettings.enabled;
     if (usable) {
         mCameraPos = *game->mRenderer->GetWorldCameraPos();

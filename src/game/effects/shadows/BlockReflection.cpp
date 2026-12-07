@@ -119,7 +119,7 @@ BlockReflection::~BlockReflection() {
 // 0x4C8A50 - без отражений render-состояния не трогаются, возврат 0. Очередь кадра рисует
 // только главный вид: кабина, зеркала и виды вне кадра её не видят
 int BlockReflection::Render(int renderFlags, Renderer* renderer) {
-    if (mReflections.empty() || gFrameRenderer.GetView() != FrameView::Main || renderer->IsSideEffectFree()) {
+    if (mReflections.empty() || !gFrameRenderer.InPrimaryView()) {
         return 0;
     }
 

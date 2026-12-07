@@ -153,7 +153,7 @@ void EnvProbeViews::BeginFrame() {
 void EnvProbeViews::Render(SceneElement* game) {
     ReflectionSettings& s          = gReflectionSettings;
     const ReflectionPreset& preset = s.Active();
-    const bool usable              = game && game->mRenderer && game->mIniParams && game->mGameModules && game->mCurrentRoom && game->mCurrentRoom->GetRoom() && gFrameRenderer.InGBufferPhase() && !gFrameRenderer.InOffscreenView();
+    const bool usable              = game && game->mRenderer && game->mIniParams && game->mGameModules && game->mCurrentRoom && game->mCurrentRoom->GetRoom() && gFrameRenderer.InGBufferPhase();
     if (!usable || !gReflectionUserSettings.enabled || !gEnvProbe.IsAvailable()) {
         return;
     }

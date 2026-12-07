@@ -301,7 +301,7 @@ void CascadeShadows::Render(SceneElement* game) {
         }
     }
     mBlobWeight        = 0.0f;
-    const bool usable  = game && game->mRenderer && game->mIniParams && game->mGameModules && gFrameRenderer.InGBufferPhase() && !gFrameRenderer.InOffscreenView();
+    const bool usable  = game && game->mRenderer && game->mIniParams && game->mGameModules && gFrameRenderer.InGBufferPhase();
     const bool enabled = usable && gShadowUserSettings.enabled && preset.cascadeCount > 0;
 
     // Кандидаты: направленные записи списка этого вида, лампа - один раз
@@ -523,7 +523,7 @@ void CascadeShadows::Render(SceneElement* game) {
 }
 
 float CascadeShadows::BlobAlpha(BlobKind kind) const {
-    if (!gFrameRenderer.InGBufferPhase() || gFrameRenderer.InOffscreenView() || gFrameRenderer.GetView() != FrameView::Main) {
+    if (!gFrameRenderer.InGBufferPhase()) {
         return 1.0f;
     }
     const ShadowSettings& s = gShadowSettings;

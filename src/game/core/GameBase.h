@@ -4,6 +4,7 @@
 #include "game/vrstate/ModuleRegistry.h"
 #include "game/world/RoomRenderParams.h"
 #include "graphics/DisplayState.h"
+#include "graphics/scene3d/ViewBase.h"
 #include "math/Matrix.h"
 #include "math/Vector3.h"
 #include "math/dVector3.h"
@@ -67,6 +68,7 @@ public:
     double mFrameLen {0.1};
     // Номер кадра с расчётом, растёт в шаге эффектов: все виды одного кадра видят одно значение
     uint32 mPreparedFrame {};
+    scene3d::ViewBase mFrameCamera;
     // Режим вида (F2/F3/F4 и средняя кнопка мыши в слоте 37; читатели - слоты 39/43/44). В kViewModeOrbit слот 43
     // возвращает углы вида, снятые до вызова слота 44
     enum : int32 {
@@ -268,6 +270,8 @@ private:
     void UpdateFrame(bool stages);
     void StepEffects(bool stages);
     void PrepareFrame();
+    // Камера главного вида по окончательной позе комнаты
+    void PrepareCamera();
     // Отрисовка главного вида; overlay - рисовать ли оверлей переднего плана
     void RenderFrame(bool overlay);
     // Отрисовка комнаты: главный вид со светом, тенями и отражениями

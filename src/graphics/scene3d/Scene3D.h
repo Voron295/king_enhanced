@@ -4,6 +4,7 @@
 #include "graphics/scene3d/MaterialDesc.h"
 #include "graphics/scene3d/MaterialSlot.h"
 #include "graphics/scene3d/StaticMeshArena.h"
+#include "graphics/scene3d/ViewBase.h"
 #include "math/Rect.h"
 
 #include <memory>
@@ -13,14 +14,6 @@
 
 class CanvasImageSource;
 class Matrix;
-
-// Матрица 4x4 по строкам, трансляция в четвёртой строке
-struct RenderMatrix {
-    float _11, _12, _13, _14;
-    float _21, _22, _23, _24;
-    float _31, _32, _33, _34;
-    float _41, _42, _43, _44;
-};
 
 namespace scene3d {
 
@@ -172,15 +165,6 @@ enum class DeferredPhase : uint8 {
     Late,
 };
 
-// Камера вида G-фазы: последняя установка камеры рендерером
-struct ViewBase {
-    RenderMatrix mView {};
-    RenderMatrix mProjection {};
-    // Вьюпорт в координатах кадра
-    Rect mViewport {};
-    bool mValid {};
-};
-
 class LateDrawList;
 struct LateState;
 
@@ -249,9 +233,11 @@ public:
         }
     }
 
-    // Копия сцены под стеклом кабины для стадий mBackdrop: её размер; сдвиг и
-    // размытие капель в долях высоты кадра, затемнение их края
-    void SetBackdrop(uint32 width, uint32 height, float shift, float blur, float shade);
+    // Размер копии сцены для стадий mBackdrop
+    void SetBackdropSize(uint32 width, uint32 height);
+    // Преломление копии сцены каплями: сдвиг и размытие в долях высоты кадра,
+    // затемнение края капли
+    void SetBackdropRefraction(float shift, float blur, float shade);
 
     // Отрисовка материала текущим видом, окружением и мировой матрицей
     void DrawDynamic(const scene3d::MaterialDesc& material, const scene3d::DynamicDraw& draw);
@@ -293,8 +279,10 @@ public:
     scene3d::DeferredPhase GetDeferredPhase() const { return mDeferredPhase; }
     // Отрисовка материала сейчас пишет в G-буфер: G-фаза, непрозрачное с записью глубины
     bool WritesGBuffer(const scene3d::MaterialDesc& material) const;
-    // Рендерер поставил камеру: в G-фазе запоминается вид для прохода света
-    void CaptureViewBase();
+    // Камера из матрицы вида, проекции и вьюпорта; не перспективная проекция даёт негодную
+    static scene3d::ViewBase MakeViewBase(const Matrix& view, const RenderMatrix& projection, const Rect& viewport);
+    // Камера главного вида для G-фазы: задаётся после её начала
+    void SetViewBase(const scene3d::ViewBase& base) { mViewBase = base; }
     const scene3d::ViewBase& GetViewBase() const { return mViewBase; }
     void ResetViewBase() { mViewBase.mValid = false; }
     // Отложенный список G-фазы рисуется текущей целью (цель света) в фазе Late;

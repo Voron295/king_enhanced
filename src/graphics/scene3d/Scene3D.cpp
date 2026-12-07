@@ -703,13 +703,17 @@ bool Scene3D::BindConstants(rhi::Buffer materialBuffer, uint32 materialOffset) {
     return true;
 }
 
-void Scene3D::SetBackdrop(uint32 width, uint32 height, float shift, float blur, float shade) {
+void Scene3D::SetBackdropSize(uint32 width, uint32 height) {
     const float backdrop[4] = {width != 0 ? 1.0f / static_cast<float>(width) : 0.0f, height != 0 ? 1.0f / static_cast<float>(height) : 0.0f, 0.0f, 0.0f};
-    const float refract[4]  = {shift, blur, shade, 0.0f};
-    if (memcmp(mFrame.mCurrent.backdrop, backdrop, sizeof(backdrop)) != 0 || memcmp(mFrame.mCurrent.refract, refract, sizeof(refract)) != 0) {
-        rhi::SceneFrameConstants& frame = Edit(mFrame, rhi::kSceneBlockFrame);
-        memcpy(frame.backdrop, backdrop, sizeof(backdrop));
-        memcpy(frame.refract, refract, sizeof(refract));
+    if (memcmp(mFrame.mCurrent.backdrop, backdrop, sizeof(backdrop)) != 0) {
+        memcpy(Edit(mFrame, rhi::kSceneBlockFrame).backdrop, backdrop, sizeof(backdrop));
+    }
+}
+
+void Scene3D::SetBackdropRefraction(float shift, float blur, float shade) {
+    const float refract[4] = {shift, blur, shade, 0.0f};
+    if (memcmp(mFrame.mCurrent.refract, refract, sizeof(refract)) != 0) {
+        memcpy(Edit(mFrame, rhi::kSceneBlockFrame).refract, refract, sizeof(refract));
     }
 }
 
@@ -778,7 +782,7 @@ bool Scene3D::PrepareStages(const MaterialDesc& material, rhi::Texture* textures
         if (stage < material.mStageCount && material.mStages[stage].mKind == StageKind::Texture) {
             const StageDesc& st = material.mStages[stage];
             if (st.mBackdrop) {
-                const rhi::Texture backdrop = gFrameRenderer.UpdateGlassBackdrop();
+                const rhi::Texture backdrop = gFrameRenderer.UpdateSceneBackdrop();
                 if (!backdrop.IsValid()) {
                     return false;
                 }
@@ -1588,20 +1592,16 @@ void Scene3D::ReplayLate() {
     mLate->Clear();
 }
 
-// Камера G-фазы - последняя перспективная: перед установкой камеры комнаты
-// рендерер ставит единичные матрицы
-void Scene3D::CaptureViewBase() {
-    if (mDeferredPhase != DeferredPhase::GBuffer) {
-        return;
+scene3d::ViewBase Scene3D::MakeViewBase(const Matrix& view, const RenderMatrix& projection, const Rect& viewport) {
+    scene3d::ViewBase base;
+    if (projection._34 != 1.0f || projection._43 == 0.0f || projection._11 == 0.0f || projection._22 == 0.0f) {
+        return base;
     }
-    const float* const proj = mView.mCurrent.proj;
-    if (proj[11] != 1.0f || proj[14] == 0.0f || proj[0] == 0.0f || proj[5] == 0.0f) {
-        return;
-    }
-    memcpy(&mViewBase.mView, mView.mCurrent.view, sizeof(mViewBase.mView));
-    memcpy(&mViewBase.mProjection, proj, sizeof(mViewBase.mProjection));
-    mViewBase.mViewport = mViewportSet ? mViewport : Rect {};
-    mViewBase.mValid    = true;
+    base.mView       = ToRenderMatrix(view);
+    base.mProjection = projection;
+    base.mViewport   = viewport;
+    base.mValid      = true;
+    return base;
 }
 
 void Scene3D::RegisterArena(StaticMeshArena* arena) {

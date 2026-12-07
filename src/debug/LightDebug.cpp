@@ -1,6 +1,7 @@
 #include "debug/DebugPanel.h"
 #include "debug/DebugUi.h"
 #include "debug/LightCapture.h"
+#include "game/world/GameViews.h"
 #include "game/world/OffscreenLamps.h"
 #include "graphics/LightData.h"
 #include "graphics/Renderer.h"
@@ -212,14 +213,14 @@ void FormatView(const LightRecord& record, char* out, size_t size) {
         return;
     }
     const char* view = "главный, другой проход";
-    switch (static_cast<FrameView>(record.mView)) {
-        case FrameView::MirrorSide:
+    switch (static_cast<GameView>(record.mView)) {
+        case GameView::MirrorSide:
             view = "боковое зеркало";
             break;
-        case FrameView::Cab:
+        case GameView::Cab:
             view = "кабина";
             break;
-        case FrameView::MirrorTop:
+        case GameView::MirrorTop:
             view = "верхнее зеркало";
             break;
         default:
