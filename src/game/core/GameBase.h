@@ -272,6 +272,9 @@ private:
     void PrepareFrame();
     // Камера главного вида по окончательной позе комнаты
     void PrepareCamera();
+    void PrepareLights();
+    int32 RoomBackFile() const;
+    void PlaceSkyDome();
     // Отрисовка главного вида; overlay - рисовать ли оверлей переднего плана
     void RenderFrame(bool overlay);
     // Отрисовка комнаты: главный вид со светом, тенями и отражениями

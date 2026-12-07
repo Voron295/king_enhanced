@@ -270,6 +270,10 @@ bool FrameRenderer::InGBufferPhase() const {
     return gScene3D.GetDeferredPhase() == scene3d::DeferredPhase::GBuffer;
 }
 
+bool FrameRenderer::CanLightScene() const {
+    return mDeferredLighting && mPhase == FramePhase::Scene && InPrimaryView() && gScene3D.GetDeferredPhase() == scene3d::DeferredPhase::Off && mSceneTexture.IsValid();
+}
+
 bool FrameRenderer::IsSceneSized(rhi::RenderTarget target) const {
     return target == mSceneTarget || target == gDeferredRenderer.GetGBufferTarget() || target == gDeferredRenderer.GetLightTarget() || target == gDeferredRenderer.GetLateTarget();
 }
@@ -478,9 +482,6 @@ void FrameRenderer::BeginView(const FrameViewDesc& view) {
         PrepareOwnTarget(static_cast<uint32>(view.mArea.right), static_cast<uint32>(view.mArea.bottom));
         mOwnTargetFresh = true;
     }
-    if (view.mPrimary) {
-        gDeferredRenderer.BeginView();
-    }
     mView     = view;
     mViewOpen = true;
     ++mViewSerial;
@@ -580,7 +581,7 @@ void FrameRenderer::DrawImage(rhi::Texture texture, const Rect& rect) {
 }
 
 void FrameRenderer::BeginLitScene() {
-    if (!mDeferredLighting || mPhase != FramePhase::Scene || !InPrimaryView() || gScene3D.GetDeferredPhase() != scene3d::DeferredPhase::Off || !mSceneTexture.IsValid()) {
+    if (!CanLightScene()) {
         return;
     }
     gScene3D.FlushBatch();

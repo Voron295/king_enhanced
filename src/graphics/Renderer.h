@@ -1,5 +1,6 @@
 #pragma once
 #include "core/common.h"
+#include "graphics/FrameLights.h"
 #include "graphics/LightData.h"
 #include "graphics/RendererBase.h"
 #include "graphics/rhi/FrameCounters.h"
@@ -179,6 +180,15 @@ public:
     // лампа светит только ему: счётчики кадра, а при отложенном освещении - предел дальности.
     // source - блок лампы для отладочной панели
     void ApplyLight(LightData* light, const BoundSphere* subtree = nullptr, const BlockLamp* source = nullptr);
+    // Проход света кадра главного вида: PreRender подаёт лампы в gFrameLights и в список
+    // вида отложенного освещения; менеджер света и стек света не трогаются
+    void SetLightPass(bool on) { mLightPass = on; }
+    bool InLightPass() const { return mLightPass; }
+    // Лампа прохода света при текущей мировой матрице; subtree == nullptr - скрытая
+    // лампа, светит всему
+    void CollectLight(LightData* light, const BoundSphere* subtree, const BlockLamp* source);
+    // Скрытые лампы стадии - менеджеру света, как их подал бы PreRender стадии
+    void ReplayLights(FrameLights::Stage stage);
     // Дальность света лампы в списке вида отложенного освещения при мировой
     // матрице world: по затуханию, урезанная сферой поддерева лампы
     static float GetDeferredLampRange(const BlockLamp& lamp, const Matrix& world);
@@ -300,6 +310,14 @@ private:
 
     // Возврат - номер установленного набора ламп
     uint32 UpdateLightSet();
+    // Источник главного вида в список вида отложенного освещения, предложения теням и
+    // огням куба. p, d - позиция и направление в мире. Возврат - номер лампы, которая
+    // светит только своим наборам, иначе -1
+    int32 ListDeferredLight(const LightData& light, const BoundSphere* subtree, const BlockLamp* source, const Vector3& p, const Vector3& d, const RenderLight& d3d);
+    // Счётчики кадра: источник считается один раз
+    static void CountLight(LightData* light, bool subtree);
+
+    bool mLightPass {};
 
     // Запись стека света (BlockLamp: ApplyLight -> дети -> PopLight; скрытые лампы держат
     // запись до конца прохода). Глубина не ограничена: менеджер света и список вида

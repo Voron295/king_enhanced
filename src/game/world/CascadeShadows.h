@@ -130,7 +130,6 @@ private:
     uint32 mOfferSerial {};
     std::vector<Candidate> mCandidates;
     Renderer* mRenderer {};
-    uint64 mLastTicks {};
     uint32 mFrame {};
 
     // Источник с каскадами и доля его тени при смене источника

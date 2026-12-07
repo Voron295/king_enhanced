@@ -125,7 +125,6 @@ private:
     std::vector<std::pair<float, uint32>> mCandidates;
     ShadowSource mSources[kMaxSources];
     Renderer* mRenderer {};
-    uint64 mLastTicks {};
     float mStep {};
     Vector3 mCameraPos {};
 };

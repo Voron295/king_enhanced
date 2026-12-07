@@ -1224,7 +1224,8 @@ static bool InsideMainView(const Vector3& center, float radius) {
 }
 
 // Главный вид отложенного освещения отмечает нарисованные деревья номером вида.
-// Теневой вид обходит все комнаты загруженных модулей без порталов и доходит до
+// Тени рисуются до главного вида, поэтому теневой вид сверяется с отметкой прошлого
+// кадра. Теневой вид обходит все комнаты загруженных модулей без порталов и доходит до
 // деревьев, которых главный вид не рисует (его обход идёт от комнаты камеры через
 // окна порталов). Такое дерево внутри пирамиды главной камеры тени не даёт: в кадре
 // его нет. Дерево вне пирамиды (сзади, сбоку) тень даёт
@@ -1236,7 +1237,7 @@ static bool TreeCastsShadow(Renderer* renderer, BlockGenerator* gen) {
         }
         return true;
     }
-    if (renderer->GetPassKind() != Renderer::PassKind::Shadow || !gShadowSettings.treesMainView || gen->mMainViewSerial == serial) {
+    if (renderer->GetPassKind() != Renderer::PassKind::Shadow || !gShadowSettings.treesMainView || serial - gen->mMainViewSerial <= 1) {
         return true;
     }
     // Шар с центром в основании и радиусом-высотой покрывает ствол и крону

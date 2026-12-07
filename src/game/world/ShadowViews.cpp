@@ -403,11 +403,10 @@ bool ShadowViews::PrepareRenderer(SceneElement* game) {
 }
 
 void ShadowViews::Render(SceneElement* game) {
-    const uint64 now   = platform::PerfCounter();
-    const float step   = mLastTicks != 0 ? std::min(static_cast<float>(static_cast<double>(now - mLastTicks) / static_cast<double>(platform::PerfFrequency())), kMaxFadeStep) : 0.0f;
-    mLastTicks         = now;
-    const float fade   = gShadowSettings.fadeTime > 0.0f ? step / gShadowSettings.fadeTime : 1.0f;
-    const bool usable  = game && game->mRenderer && game->mIniParams && game->mGameModules && gFrameRenderer.InGBufferPhase();
+    // Переход идёт по времени кадра игры; кадр без расчёта завершает его сразу
+    const float step   = game && game->mRenderer ? std::min(static_cast<float>(game->mRenderer->mGlobalRate), kMaxFadeStep) : 0.0f;
+    const float fade   = gShadowSettings.fadeTime > 0.0f && step > 0.0f ? step / gShadowSettings.fadeTime : 1.0f;
+    const bool usable  = game && game->mRenderer && game->mIniParams && game->mGameModules && gFrameRenderer.CanLightScene();
     const bool enabled = usable && gShadowUserSettings.enabled;
     if (usable) {
         mCameraPos = *game->mRenderer->GetWorldCameraPos();
@@ -604,5 +603,4 @@ void ShadowViews::Shutdown() {
         }
     }
     mOffers.clear();
-    mLastTicks = 0;
 }

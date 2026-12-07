@@ -802,7 +802,7 @@ void Vehicle::BuildVisibleShadowsAndFlares() {
 }
 
 void Vehicle::SubmitDeferredLights() {
-    if (!gDeferredHeadlightCones || !gFrameRenderer.InGBufferPhase()) {
+    if (!gDeferredHeadlightCones || !gFrameRenderer.IsDeferredLighting()) {
         return;
     }
     for (ListItem* link = gVehicleListHead; link; link = link->mNext) {

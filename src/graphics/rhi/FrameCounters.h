@@ -102,6 +102,8 @@ struct DeferredCounters {
     uint32 mDropped {};
     // Неподвижные лампы, поданные без обхода их блока
     uint32 mOffscreenLamps {};
+    // Лампы, которых проход света не подал: в список вида их дописал обход отрисовки
+    uint32 mLateLamps {};
     // Наборы ламп поддерева вида и пиксели, которым не хватило своего набора
     uint32 mLightSets {};
     uint32 mLightSetOverflow {};

@@ -59,7 +59,7 @@ void OffscreenLamps::NoteVisited(const BlockLamp* lamp, const Vector3& position)
 }
 
 void OffscreenLamps::Submit(GameModule* modules, Renderer* renderer) {
-    if (!gDeferredOffscreenLamps || !gDeferredGlobalLamps || !renderer || !gFrameRenderer.InGBufferPhase()) {
+    if (!gDeferredOffscreenLamps || !gDeferredGlobalLamps || !renderer || !gFrameRenderer.IsDeferredLighting()) {
         return;
     }
     const uint32 generation = mGeneration.load(std::memory_order_acquire);

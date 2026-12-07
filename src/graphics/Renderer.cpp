@@ -15,6 +15,7 @@
 #include "game/world/ShadowViews.h"
 #include "graphics/DisplayState.h"
 #include "graphics/ErrorName.h"
+#include "graphics/FrameLights.h"
 #include "graphics/GfxSurface.h"
 #include "graphics/LightManager.h"
 #include "graphics/Material.h"
@@ -300,34 +301,63 @@ float LimitBySubtree(const Matrix& wm, const Vector3& p, const BoundSphere& subt
 
 } // namespace
 
-// 0x5AD110 - регистрирует источник света. mPosition переводится полной мировой матрицей,
-// mDirection - только поворотной частью; собирается RenderLight (diffuse = specular =
-// color * intensity, ambient = 0; тип по mType 1/2/3 -> DIRECTIONAL/POINT/SPOT; range =
-// 10000 у направленного, иначе 4/sqrt(att2)) и отдаётся менеджеру света. Запись стека света
-// кладётся всегда, даже если менеджер или список вида источник не приняли. Лампа под ключом
-// фар модели техники при gDeferredHeadlightCones в список вида не идёт: её заменяют лучи
-// Vehicle::SubmitDeferredLights
-void Renderer::ApplyLight(LightData* light, const BoundSphere* subtree, const BlockLamp* source) {
-    rhi::LightCounters& stats = rhi::gFrameCounters.mLights;
-    const bool mainView       = gFrameRenderer.InPrimaryView();
-    const bool deferred       = gFrameRenderer.IsDeferredLighting() && mainView;
-    const bool capture        = gLightCapture.IsCapturing();
+// Лампа под ключом фар модели техники при gDeferredHeadlightCones в список вида не идёт:
+// её заменяют лучи Vehicle::SubmitDeferredLights
+int32 Renderer::ListDeferredLight(const LightData& light, const BoundSphere* subtree, const BlockLamp* source, const Vector3& p, const Vector3& d, const RenderLight& d3d) {
+    const Matrix& wm = mWorldMatrixStack[mWorldMatrixTop];
+    if (source && gEnvProbeLights.IsCollecting()) {
+        gEnvProbeLights.AddLamp(source, p, d, false);
+    }
+    LightOutcome outcome;
+    outcome.mMainView     = true;
+    outcome.mSubtree      = subtree != nullptr;
+    const float range     = subtree ? LimitBySubtree(wm, p, *subtree, d3d.mRange, outcome) : d3d.mRange;
+    outcome.mRange        = d3d.mRange;
+    outcome.mLimitedRange = range;
+    if (source) {
+        gOffscreenLamps.NoteVisited(source, p);
+    }
 
+    int32 deferredId = -1;
+    if (source && source->mVehicleHeadlight && gDeferredHeadlightCones) {
+        outcome.mFate = LightFate::DeferredReplaced;
+    } else {
+        const size_t listed = gDeferredRenderer.GetLightCount();
+        deferredId          = gDeferredRenderer.AddLight(d3d, range, subtree != nullptr, outcome.mLimited, source && source->mKeepScoped);
+        outcome.mFate       = gDeferredRenderer.GetLightCount() > listed ? LightFate::Deferred : LightFate::DeferredDropped;
+        if (outcome.mFate == LightFate::Deferred && source && light.mType == LightData::kTypeSpot) {
+            gShadowViews.OfferLamp(source, static_cast<int32>(listed));
+        }
+        if (outcome.mFate == LightFate::Deferred && light.mType == LightData::kTypeDirectional && !subtree) {
+            gCascadeShadows.OfferLight(source, static_cast<int32>(listed));
+        }
+        outcome.mDeferredId = deferredId;
+    }
+    if (gLightCapture.IsCapturing()) {
+        gLightCapture.Record(light, source, p, d, outcome, static_cast<uint8>(PassKind::Main));
+    }
+    return deferredId;
+}
+
+void Renderer::CollectLight(LightData* light, const BoundSphere* subtree, const BlockLamp* source) {
     const Matrix& wm = mWorldMatrixStack[mWorldMatrixTop];
     const Vector3 p  = wm.TransformPoint(light->mPosition);
     const Vector3 d  = wm.TransformDir(light->mDirection);
-    if (source && gEnvProbeLights.IsCollecting() && (deferred || GetPassKind() == PassKind::EnvFace)) {
-        gEnvProbeLights.AddLamp(source, p, d, !deferred);
+    RenderLight d3d;
+    FillRenderLight(*light, p, d, d3d);
+    if (!subtree) {
+        gFrameLights.AddGlobal(light, d3d, source, p, d);
     }
+    if (gFrameRenderer.IsDeferredLighting()) {
+        const int32 scopedId = ListDeferredLight(*light, subtree, source, p, d, d3d);
+        if (source) {
+            gFrameLights.AddListed(source, p, scopedId);
+        }
+    }
+}
 
-    LightOutcome outcome;
-    const auto record = [&](LightFate fate) {
-        outcome.mFate     = fate;
-        outcome.mMainView = mainView;
-        outcome.mSubtree  = subtree != nullptr;
-        return gLightCapture.Record(*light, source, p, d, outcome, static_cast<uint8>(GetPassKind()));
-    };
-
+void Renderer::CountLight(LightData* light, bool subtree) {
+    rhi::LightCounters& stats = rhi::gFrameCounters.mLights;
     if (light->mStatFrame != rhi::gCounterFrame) {
         light->mStatFrame = rhi::gCounterFrame;
         ++stats.mApplied;
@@ -335,54 +365,81 @@ void Renderer::ApplyLight(LightData* light, const BoundSphere* subtree, const Bl
         stats.mHeadlights += light->mPriority >= 140 && light->mPriority <= 150 ? 1 : 0;
         stats.mSubtree += subtree ? 1 : 0;
     }
+}
+
+// Запись стека кладётся всегда, как после ApplyLight: её снимает конец прохода
+void Renderer::ReplayLights(FrameLights::Stage stage) {
+    rhi::LightCounters& stats = rhi::gFrameCounters.mLights;
+    const bool capture        = gLightCapture.IsCapturing() && !gFrameRenderer.IsDeferredLighting();
+    for (const FrameLights::Global& global : gFrameLights.GetGlobals(stage)) {
+        CountLight(global.mData, false);
+        const bool headlight = global.mSource && global.mSource->mVehicleHeadlight;
+        const bool submitted = SubmitLight(global.mLight, this, global.mData, headlight);
+        if (!submitted && gLightManager) {
+            ++stats.mManagerDropped;
+        }
+        if (capture) {
+            LightOutcome outcome;
+            outcome.mFate         = submitted || !gLightManager ? LightFate::Forward : LightFate::ManagerDropped;
+            outcome.mMainView     = true;
+            outcome.mRange        = global.mLight.mRange;
+            outcome.mLimitedRange = global.mLight.mRange;
+            gLightCapture.Record(*global.mData, global.mSource, global.mPosition, global.mDirection, outcome, static_cast<uint8>(PassKind::Main));
+        }
+        mLightStack.push_back({-1, submitted});
+    }
+    stats.mPeakStack = std::max<uint32>(stats.mPeakStack, static_cast<uint32>(mLightStack.size()));
+}
+
+// 0x5AD110 - регистрирует источник света. mPosition переводится полной мировой матрицей,
+// mDirection - только поворотной частью; собирается RenderLight (diffuse = specular =
+// color * intensity, ambient = 0; тип по mType 1/2/3 -> DIRECTIONAL/POINT/SPOT; range =
+// 10000 у направленного, иначе 4/sqrt(att2)) и отдаётся менеджеру света. Запись стека света
+// кладётся всегда, даже если менеджер или список вида источник не приняли. В главном виде
+// при отложенном освещении лампа уже стоит в списке вида после прохода света; экземпляр,
+// до которого дошёл только обход отрисовки, дописывается в список здесь
+void Renderer::ApplyLight(LightData* light, const BoundSphere* subtree, const BlockLamp* source) {
+    rhi::LightCounters& stats = rhi::gFrameCounters.mLights;
+    const bool mainView       = gFrameRenderer.InPrimaryView();
+    const bool deferred       = gFrameRenderer.IsDeferredLighting() && mainView;
+
+    const Matrix& wm = mWorldMatrixStack[mWorldMatrixTop];
+    const Vector3 p  = wm.TransformPoint(light->mPosition);
+    const Vector3 d  = wm.TransformDir(light->mDirection);
+    if (source && gEnvProbeLights.IsCollecting() && GetPassKind() == PassKind::EnvFace) {
+        gEnvProbeLights.AddLamp(source, p, d, true);
+    }
+    CountLight(light, subtree != nullptr);
 
     RenderLight d3d;
     FillRenderLight(*light, p, d, d3d);
-    float range = d3d.mRange;
-    if (subtree && (deferred || capture)) {
-        range = LimitBySubtree(wm, p, *subtree, range, outcome);
-    }
-    const bool limited    = outcome.mLimited;
-    outcome.mRange        = d3d.mRange;
-    outcome.mLimitedRange = range;
 
     int32 deferredId = -1;
-    LightFate fate   = LightFate::Forward;
-    if (deferred) {
-        if (source) {
-            gOffscreenLamps.NoteVisited(source, p);
-        }
-        // Лампы под ключом фар модели в deferred заменены лучами от фар машины
-        if (source && source->mVehicleHeadlight && gDeferredHeadlightCones) {
-            fate = LightFate::DeferredReplaced;
-        } else {
-            const size_t listed = gDeferredRenderer.GetLightCount();
-            deferredId          = gDeferredRenderer.AddLight(d3d, range, subtree != nullptr, limited, source && source->mKeepScoped);
-            fate                = gDeferredRenderer.GetLightCount() > listed ? LightFate::Deferred : LightFate::DeferredDropped;
-            if (fate == LightFate::Deferred && source && light->mType == LightData::kTypeSpot) {
-                gShadowViews.OfferLamp(source, static_cast<int32>(listed));
-            }
-            if (fate == LightFate::Deferred && light->mType == LightData::kTypeDirectional && !subtree) {
-                gCascadeShadows.OfferLight(source, static_cast<int32>(listed));
-            }
-            outcome.mDeferredId = deferredId;
-        }
+    if (deferred && !(source && gFrameLights.FindListed(source, p, deferredId))) {
+        deferredId = ListDeferredLight(*light, subtree, source, p, d, d3d);
+        ++rhi::gFrameCounters.mDeferred.mLateLamps;
     }
-    LightRecord* const captured = capture ? record(fate) : nullptr;
-    const bool submitted        = SubmitLight(d3d, this, light, source && source->mVehicleHeadlight);
+    LightRecord* captured = nullptr;
+    if (!deferred && gLightCapture.IsCapturing()) {
+        LightOutcome outcome;
+        outcome.mFate         = LightFate::Forward;
+        outcome.mMainView     = mainView;
+        outcome.mSubtree      = subtree != nullptr;
+        outcome.mRange        = d3d.mRange;
+        outcome.mLimitedRange = subtree ? LimitBySubtree(wm, p, *subtree, d3d.mRange, outcome) : d3d.mRange;
+        captured              = gLightCapture.Record(*light, source, p, d, outcome, static_cast<uint8>(GetPassKind()));
+    }
+    const bool submitted = SubmitLight(d3d, this, light, source && source->mVehicleHeadlight);
     if (!submitted && gLightManager) {
         ++stats.mManagerDropped;
-        if (captured && !deferred) {
+        if (captured) {
             captured->mOutcome.mFate = LightFate::ManagerDropped;
         }
     }
 
     mLightStack.push_back({deferredId, submitted});
     if (deferredId >= 0) {
-        const uint32 set = UpdateLightSet();
-        if (captured) {
-            captured->mLightSet = static_cast<int32>(set);
-        }
+        UpdateLightSet();
     }
     stats.mPeakStack = std::max<uint32>(stats.mPeakStack, static_cast<uint32>(mLightStack.size()));
 }
@@ -416,6 +473,7 @@ void Renderer::AddOffscreenLamp(const BlockLamp& lamp, const Matrix& world) {
     gDeferredRenderer.AddLight(d3d, range, true, outcome.mLimited, false);
     const bool added = gDeferredRenderer.GetLightCount() > listed;
     outcome.mFate    = added ? LightFate::Deferred : LightFate::DeferredDropped;
+    gFrameLights.AddListed(&lamp, p, -1);
     if (added) {
         ++rhi::gFrameCounters.mDeferred.mOffscreenLamps;
         if (light.mType == LightData::kTypeSpot) {

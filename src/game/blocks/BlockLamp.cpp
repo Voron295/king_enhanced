@@ -139,14 +139,20 @@ int BlockLamp::ProcessColPoint(int colFlags, ColPoint& point) {
 }
 
 // 0x5F3910 - обход детей; при mHidden == 1 и mEmitsLight свет применяется после обхода: поддерево
-// скрытой лампы не рисуется в Render, но свет в кадр попадает
+// скрытой лампы не рисуется в Render, но свет в кадр попадает. В проходе света кадра лампа
+// отдаётся в лампы кадра, видимая - со сферой своего поддерева
 int BlockLamp::PreRender(int renderFlags, Matrix* nodeMatrix, Matrix* viewMatrix, Renderer* renderer) {
     if (!BlockBase::PreRender(renderFlags, nodeMatrix, viewMatrix, renderer)) {
         return 0;
     }
     PreRenderChildList(0, renderFlags, nodeMatrix, viewMatrix, renderer);
 
-    if (mHidden == 1 && mEmitsLight && renderer->GetPassKind() != Renderer::PassKind::Shadow) {
+    if (!mEmitsLight || renderer->GetPassKind() == Renderer::PassKind::Shadow) {
+        return 1;
+    }
+    if (renderer->InLightPass()) {
+        renderer->CollectLight(&mLight, mHidden == 1 ? nullptr : &mPos, this);
+    } else if (mHidden == 1) {
         renderer->ApplyLight(&mLight, nullptr, this);
     }
     return 1;

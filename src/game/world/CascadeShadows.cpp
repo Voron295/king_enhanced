@@ -288,9 +288,8 @@ void CascadeShadows::RenderCascade(SceneElement* game, uint32 index, const Shado
 void CascadeShadows::Render(SceneElement* game) {
     const ShadowSettings& s    = gShadowSettings;
     const ShadowPreset& preset = s.Active();
-    const uint64 now           = platform::PerfCounter();
-    const float step           = mLastTicks != 0 ? std::min(static_cast<float>(static_cast<double>(now - mLastTicks) / static_cast<double>(platform::PerfFrequency())), kMaxFadeStep) : 0.0f;
-    mLastTicks                 = now;
+    // Переход идёт по времени кадра игры; кадр без расчёта завершает его сразу
+    const float step = game && game->mRenderer ? std::min(static_cast<float>(game->mRenderer->mGlobalRate), kMaxFadeStep) : 0.0f;
     ++mFrame;
     for (ShadowCascade& cascade : mCascades) {
         cascade.mDrawn = false;
@@ -301,7 +300,7 @@ void CascadeShadows::Render(SceneElement* game) {
         }
     }
     mBlobWeight        = 0.0f;
-    const bool usable  = game && game->mRenderer && game->mIniParams && game->mGameModules && gFrameRenderer.InGBufferPhase();
+    const bool usable  = game && game->mRenderer && game->mIniParams && game->mGameModules && gFrameRenderer.CanLightScene();
     const bool enabled = usable && gShadowUserSettings.enabled && preset.cascadeCount > 0;
 
     // Кандидаты: направленные записи списка этого вида, лампа - один раз
@@ -357,7 +356,7 @@ void CascadeShadows::Render(SceneElement* game) {
     if (best && best != current && best->mStrength > 0.0f && (!current || best->mStrength > kSwitchRatio * current->mStrength)) {
         desired = best;
     }
-    const float fade = s.cascadeFadeTime > 0.0f ? step / s.cascadeFadeTime : 1.0f;
+    const float fade = s.cascadeFadeTime > 0.0f && step > 0.0f ? step / s.cascadeFadeTime : 1.0f;
     if (desired && desired == current) {
         mFade = std::min(mFade + fade, 1.0f);
     } else if (current && mFade > 0.0f) {
@@ -551,7 +550,6 @@ void CascadeShadows::Shutdown() {
     mHasSource     = false;
     mFade          = 0.0f;
     mBlobWeight    = 0.0f;
-    mLastTicks     = 0;
     mSourceName[0] = '\0';
     mCount         = 0;
     mHasCenter     = false;
