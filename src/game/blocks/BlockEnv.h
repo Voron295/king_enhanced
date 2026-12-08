@@ -19,6 +19,7 @@ public:
     int PushBlock(BlockBase* block) override;                                                            // 0x5F3E80
     int ReadFromFile(FILE* f, void* data1, void* data2) override;                                        // 0x5F3FC0
     int Render(int renderFlags, Renderer* renderer) override;                                            // 0x5F3D30
+    bool CollectsChildren() const override { return true; }
     int ProcessColPoint(int flags, ColPoint& point) override;                                            // 0x5F3D10
     int PreRender(int renderFlags, Matrix* nodeMatrix, Matrix* viewMatrix, Renderer* renderer) override; // 0x5FCBE0
 

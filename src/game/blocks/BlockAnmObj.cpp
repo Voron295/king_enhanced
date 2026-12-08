@@ -81,7 +81,7 @@ int BlockAnmObj::Render(int renderFlags, Renderer* renderer) {
         if (mRenderPass >= 0) {
             renderer->mMaterialPassSkip = mRenderPass;
         }
-        mModel->Render(renderFlags, renderer);
+        renderer->RenderChild(mModel, renderFlags);
         renderer->mMaterialPassSkip = savedPassSkip;
 
         if (mModel->mModule != mModule) {

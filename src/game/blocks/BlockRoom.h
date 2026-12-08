@@ -32,6 +32,7 @@ public:
     int PushBlock(BlockBase* block) override;                                                            // 0x5FCA60
     int ReadFromFile(FILE* f, void* data1, void* data2) override;                                        // 0x5FC990 - файловый тип 19
     int Render(int renderFlags, Renderer* renderer) override;                                            // 0x5FCB10
+    bool CollectsChildren() const override { return true; }
     int ProcessColPoint(int flags, ColPoint& point) override;                                            // 0x5FCC90
     int PreRender(int renderFlags, Matrix* nodeMatrix, Matrix* viewMatrix, Renderer* renderer) override; // 0x5FCBE0
 

@@ -136,8 +136,11 @@ public:
         // свечения, спрайты, следы, пятна-тени): грани куба окружения
         kDrawNoEffects = 0x20,
     };
-    virtual int ReadFromFile(FILE* f, void* data1, void* data2) { return 1; }                           // 0x592FB0
-    virtual int Render(int renderFlags, Renderer* renderer);                                            // 0x5EF7B0
+    virtual int ReadFromFile(FILE* f, void* data1, void* data2) { return 1; } // 0x592FB0
+    virtual int Render(int renderFlags, Renderer* renderer);                  // 0x5EF7B0
+    // Сбор списка отрисовки вида обходит блок и кладёт в список его детей. false - блок
+    // сам встаёт в список корнем отрисовки и рисует своё поддерево
+    virtual bool CollectsChildren() const { return false; }
     virtual int ProcessColPoint(int flags, ColPoint& point) { return 0; }                               // 0x50D130
     virtual int PreRender(int renderFlags, Matrix* nodeMatrix, Matrix* viewMatrix, Renderer* renderer); // 0x5EF7D0
     virtual int GetSubBlocksCount() { return -1; }                                                      // 0x4BD670

@@ -2,6 +2,7 @@
 #include "core/common.h"
 #include "graphics/FrameLights.h"
 #include "graphics/LightData.h"
+#include "graphics/RenderList.h"
 #include "graphics/RendererBase.h"
 #include "graphics/rhi/FrameCounters.h"
 #include "graphics/scene3d/ColorVertex.h"
@@ -180,6 +181,15 @@ public:
     // лампа светит только ему: счётчики кадра, а при отложенном освещении - предел дальности.
     // source - блок лампы для отладочной панели
     void ApplyLight(LightData* light, const BoundSphere* subtree = nullptr, const BlockLamp* source = nullptr);
+    // Вид рисуется в два шага: обход от block собирает список отрисовки, затем список
+    // проигрывается
+    void RenderTree(BlockBase* block, int renderFlags);
+    bool IsCollecting() const { return mCollecting; }
+    // Ребёнок контейнера при сборе: корень отрисовки - в список, контейнер обходится
+    void CollectChild(BlockBase* child, int renderFlags);
+    // Отрисовка ребёнка контейнера, который сбор обходит
+    void RenderChild(BlockBase* child, int renderFlags);
+
     // Проход света кадра главного вида: PreRender подаёт лампы в gFrameLights и в список
     // вида отложенного освещения; менеджер света и стек света не трогаются
     void SetLightPass(bool on) { mLightPass = on; }
@@ -318,6 +328,21 @@ private:
     static void CountLight(LightData* light, bool subtree);
 
     bool mLightPass {};
+
+    // Номер контекста текущего состояния в списке отрисовки
+    uint32 CurrentContext();
+    RenderList::Key ContextKey() const;
+    uint32 CaptureContext();
+    void RestoreContext(uint32 index);
+
+    RenderList mRenderList;
+    // Аргументы последних SetFog и SetAmbient: контекст списка восстанавливает их точно
+    double mFogStart {};
+    double mFogEnd {};
+    double mAmbientG {};
+    double mAmbientB {};
+    bool mCollecting {};
+    bool mReplaying {};
 
     // Запись стека света (BlockLamp: ApplyLight -> дети -> PopLight; скрытые лампы держат
     // запись до конца прохода). Глубина не ограничена: менеджер света и список вида

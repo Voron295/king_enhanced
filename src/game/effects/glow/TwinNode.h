@@ -20,4 +20,5 @@ public:
 
     // 0x4C4C60
     int Render(int renderFlags, Renderer* renderer) override;
+    bool CollectsChildren() const override { return false; }
 };

@@ -27,6 +27,9 @@ public:
     // Слот 11, 0x5C0670 - заглушка "вернуть 0"; наследники его не переопределяют.
     virtual int Ret0Stub11();
 
+    // Предмет настраивает своё поддерево в Render и рисует его целиком
+    bool CollectsChildren() const override { return false; }
+
     // 0x5A4770 - Remove() у привязанного блока, снос собственного BlockSpace и снятие
     // задачи из планировщика.
     ~ItemNode() override;

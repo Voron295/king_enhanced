@@ -48,7 +48,7 @@ void RenderModuleRooms(const SceneViewDesc& desc, Renderer* renderer, SceneViewC
             }
             ++passed;
             renderer->SetupFromGameModule(block->mModule);
-            block->Render(flags, renderer);
+            renderer->RenderTree(block, flags);
         }
     }
     if (capture) {
@@ -100,7 +100,7 @@ void RenderSceneView(const SceneViewDesc& desc) {
         renderer->SetCameraTransform(&view, &proj);
         gScene3D.SetCull(rhi::CullMode::Front);
         renderer->SetupFromGameModule(desc.mBackground->mModule);
-        desc.mBackground->Render(desc.mBackgroundFlags, renderer);
+        renderer->RenderTree(desc.mBackground, desc.mBackgroundFlags);
         gFrameRenderer.ClearOffscreenDepth(1.0f);
     }
     renderer->mFarPlane  = desc.mFarPlane > 0.0f ? desc.mFarPlane : params.mFarPlane;
@@ -118,7 +118,7 @@ void RenderSceneView(const SceneViewDesc& desc) {
         RenderModuleRooms(desc, renderer, desc.mCapture);
     } else {
         renderer->SetupFromGameModule(block->mModule);
-        block->Render(desc.mFlags, renderer);
+        renderer->RenderTree(block, desc.mFlags);
     }
     if (desc.mExtraBlockCount > 0) {
         renderer->SetCameraTransform(&view, &proj);
@@ -128,7 +128,7 @@ void RenderSceneView(const SceneViewDesc& desc) {
             if (extra->mModule) {
                 renderer->SetupFromGameModule(extra->mModule);
             }
-            extra->Render(desc.mFlags, renderer);
+            renderer->RenderTree(extra, desc.mFlags);
         }
     }
     gScene3D.SetDepthOnly(false);

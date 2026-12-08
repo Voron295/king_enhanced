@@ -27,6 +27,7 @@ public:
     bool GetPos(Vector3& pos) override;                                                                  // 0x5F96F0
     int ReadFromFile(FILE* f, void* data1, void* data2) override;                                        // 0x5F97E0
     int Render(int renderFlags, Renderer* renderer) override;                                            // 0x5F9850
+    bool CollectsChildren() const override { return true; }
     int ProcessColPoint(int flags, ColPoint& point) override;                                            // 0x5F9A90
     int PreRender(int renderFlags, Matrix* nodeMatrix, Matrix* viewMatrix, Renderer* renderer) override; // 0x5F9CB0
 

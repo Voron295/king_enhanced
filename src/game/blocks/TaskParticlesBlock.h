@@ -40,4 +40,5 @@ public:
 
     // 0x5945F0 - отрисовка частиц линиями-стриками
     int Render(int renderFlags, Renderer* renderer) override;
+    bool CollectsChildren() const override { return false; }
 };

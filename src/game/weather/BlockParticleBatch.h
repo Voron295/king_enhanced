@@ -35,6 +35,7 @@ public:
 
     // 0x4C0E90. Наследники зовут его как хвост своего Render
     int Render(int renderFlags, Renderer* renderer) override;
+    bool CollectsChildren() const override { return false; }
 
     // 0x4C0C00 - запомнить материал и ёмкость, прицепить блок к родителю через его AddBlock
     int32 Attach(BlockBase* parent, Material* material, int32 particles, int32 listId);

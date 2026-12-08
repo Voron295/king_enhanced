@@ -36,4 +36,5 @@ public:
 
     // 0x5CDF10
     int Render(int renderFlags, Renderer* renderer) override;
+    bool CollectsChildren() const override { return false; }
 };

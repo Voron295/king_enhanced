@@ -9,6 +9,7 @@
 #include "game/world/NamedResourceStorage.h"
 #include "game/world/RoomRoad.h"
 #include "graphics/RenderStats.h"
+#include "graphics/Renderer.h"
 #include "io/GameFile.h"
 #include "math/Matrix.h"
 #include "platform/Platform.h"
@@ -183,17 +184,25 @@ void BlockContainer::RenderChildList(int id, int renderFlags, Renderer* data) {
         return;
     }
 
+    const bool collecting = data->IsCollecting();
+    const auto render     = [&](BlockBase* block) {
+        if (collecting) {
+            data->CollectChild(block, renderFlags);
+        } else {
+            block->Render(renderFlags, data);
+        }
+    };
     if (renderFlags & kDrawReverse) {
         // Обратный порядок: от хвоста к голове
         while (child->mNext) {
             child = static_cast<BlockBase*>(child->mNext);
         }
         for (; child; child = static_cast<BlockBase*>(child->mPrev)) {
-            child->Render(renderFlags, data);
+            render(child);
         }
     } else {
         for (; child; child = static_cast<BlockBase*>(child->mNext)) {
-            child->Render(renderFlags, data);
+            render(child);
         }
     }
 }

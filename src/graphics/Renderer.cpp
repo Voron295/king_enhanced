@@ -399,6 +399,15 @@ void Renderer::ReplayLights(FrameLights::Stage stage) {
 // при отложенном освещении лампа уже стоит в списке вида после прохода света; экземпляр,
 // до которого дошёл только обход отрисовки, дописывается в список здесь
 void Renderer::ApplyLight(LightData* light, const BoundSphere* subtree, const BlockLamp* source) {
+    if (mCollecting) {
+        RenderList::Entry& entry = mRenderList.mEntries.emplace_back();
+        entry.mKind              = RenderList::Kind::LightPush;
+        entry.mContext           = CurrentContext();
+        entry.mLight             = light;
+        entry.mSubtree           = subtree;
+        entry.mSource            = source;
+        return;
+    }
     rhi::LightCounters& stats = rhi::gFrameCounters.mLights;
     const bool mainView       = gFrameRenderer.InPrimaryView();
     const bool deferred       = gFrameRenderer.IsDeferredLighting() && mainView;
@@ -488,6 +497,12 @@ void Renderer::AddOffscreenLamp(const BlockLamp& lamp, const Matrix& world) {
 // 0x5ADBB0 - снимает верхнюю запись стека света; узел менеджера света снимается, только если
 // он был добавлен этой записью
 void Renderer::PopLight() {
+    if (mCollecting) {
+        RenderList::Entry& entry = mRenderList.mEntries.emplace_back();
+        entry.mKind              = RenderList::Kind::LightPop;
+        entry.mContext           = CurrentContext();
+        return;
+    }
     if (mLightStack.empty()) {
         return;
     }
@@ -548,6 +563,8 @@ void Renderer::EndRenderPass() {
 // ARGB) и сырые границы. Включение тумана задаёт описание материала по kRenderFog
 void Renderer::SetFog(double fogStart, double fogEnd, int colorIdx) {
     mFogColorIndex = colorIdx;
+    mFogStart      = fogStart;
+    mFogEnd        = fogEnd;
     mFogEndNorm    = (float)(fogEnd / mNearPlane);
     mFogStartNorm  = (float)(fogStart / mNearPlane);
     if (!(gRenderStateFlags & kRenderFog)) {
@@ -576,6 +593,8 @@ void Renderer::SetAmbient(double r, double g, double b) {
     if (b < 0.0) {
         bb = r;
     }
+    mAmbientG  = g;
+    mAmbientB  = bb;
     uint32 amb = (uint32)(uint8)(int)(r * 255.0) | 0xFFFFFF00u;
     amb        = (amb << 8) | (uint32)(int)(g * 255.0);
     amb        = (amb << 8) | (uint32)(int)(bb * 255.0);
@@ -1025,6 +1044,13 @@ void Renderer::BlitMaterialMask(int32 projectByCamera, int32 alignType, float x,
 // OnRenderBegin/End.
 void Renderer::RenderOvlNode(void* ovlNode) {
     if (!ovlNode || !mCurrentGameModule) {
+        return;
+    }
+    if (mCollecting) {
+        RenderList::Entry& entry = mRenderList.mEntries.emplace_back();
+        entry.mKind              = RenderList::Kind::OvlNode;
+        entry.mContext           = CurrentContext();
+        entry.mOvlNode           = ovlNode;
         return;
     }
     OverlayModule* ovl = mCurrentGameModule->mOvlFile;

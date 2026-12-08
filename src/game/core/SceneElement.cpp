@@ -505,7 +505,7 @@ Room* ApplyIniParams(Room* room, BlockBase* block, RoomRenderParams* ini, int fl
     gScene3D.SetCull(room->GetMirrorFlag() ? rhi::CullMode::Back : rhi::CullMode::Front);
 
     renderer->SetupFromGameModule(block->mModule);
-    block->Render(flags, renderer);
+    renderer->RenderTree(block, flags);
     return nullptr;
 }
 

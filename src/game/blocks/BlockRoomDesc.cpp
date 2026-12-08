@@ -108,7 +108,7 @@ int BlockRoomDesc::Render(int renderFlags, Renderer* renderer) {
                 if (mIsMirror) {
                     mirrorRoom.emplace(renderer);
                 }
-                mLinkedBlock->Render(renderFlags, renderer);
+                renderer->RenderChild(mLinkedBlock, renderFlags);
             }
 
             if (mLinkedBlock->mModule != mModule) {

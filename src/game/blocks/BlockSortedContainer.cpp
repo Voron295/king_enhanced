@@ -3,7 +3,10 @@
 #include "graphics/Renderer.h"
 #include "io/GameFile.h"
 
+#include <algorithm>
 #include <cmath>
+#include <utility>
+#include <vector>
 
 // 0x5FB6D0 - позиция для сортировки: при flag != 0 точка дополнительно переводится верхней мировой матрицей рендера
 static void SortTransformPos(Vector3& io, bool flag, Renderer* data) {
@@ -37,66 +40,38 @@ int BlockSortedContainer::ReadFromFile(FILE* f, void* data1, void* data2) {
     return LoadChildren(f, count, 1, data1, data2);
 }
 
-// 0x5FB4E0 - покадровая пузырьковая сортировка списка 0 по дальности от мировой камеры (дальние всплывают
-// к голове), затем отрисовка. Перестановка зовёт Remove базы напрямую, не виртуально: иначе AnmObj удалял бы
-// свой прокси. Голова слота mChildren[0] при переносе головы не обновляется
+// 0x5FB4E0 - дети списка 0 рисуются по дальности от мировой камеры, ближние первыми (главный
+// вид идёт с kDrawReverse, то есть от дальних к ближним). Порядок детей в дереве не меняется:
+// от него зависит порядок попаданий коллизии. Равноудалённые идут в порядке дерева
 int BlockSortedContainer::Render(int renderFlags, Renderer* renderer) {
     if (!BlockBase::Render(renderFlags, renderer)) {
         return 0;
     }
-
-    Vector3 cam = *renderer->GetWorldCameraPos();
-
-    BlockBase* a = GetSubBlockAt(0);
-    if (!a) {
-        return 1;
-    }
-    // Перестановка меняет порядок попаданий коллизии: только видами кадра
-    if (renderer->IsSideEffectFree()) {
+    // В карту теней пишется только глубина: порядок не важен
+    if (renderer->GetPassKind() == Renderer::PassKind::Shadow) {
         RenderChildList(0, renderFlags, renderer);
         return 1;
     }
 
-    int guard = 0;
-    while (true) {
-        int changed = 0;
-
+    const Vector3 cam = *renderer->GetWorldCameraPos();
+    std::vector<std::pair<double, BlockBase*>> order;
+    for (BlockBase* child = GetSubBlockAt(0); child; child = static_cast<BlockBase*>(child->mNext)) {
         Vector3 p {};
-        const bool f = a->GetPos(p);
-        SortTransformPos(p, f, renderer);
-        double distA = DistTo(cam, p);
+        const bool local = child->GetPos(p);
+        SortTransformPos(p, local, renderer);
+        order.emplace_back(DistTo(cam, p), child);
+    }
+    std::stable_sort(order.begin(), order.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
 
-        for (BlockBase* b = static_cast<BlockBase*>(a->mNext); b;
-             b            = static_cast<BlockBase*>(a->mNext)) {
-            Vector3 q {};
-            const bool fb = b->GetPos(q);
-            SortTransformPos(q, fb, renderer);
-            double distB = DistTo(cam, q);
-
-            if (distA - 0.00001 <= distB) {
-                // b дальше или равен - окно сдвигается на него
-                distA = distB;
-                a     = b;
-            } else {
-                // b ближе - a переносится за него
-                a->BlockBase::Remove();
-                a->mParentBlock = b->mParentBlock;
-                a->InsertAfter(b);
-                a->mModule = b->mModule;
-                changed    = 1;
-            }
+    if (renderFlags & kDrawReverse) {
+        for (auto it = order.rbegin(); it != order.rend(); ++it) {
+            renderer->RenderChild(it->second, renderFlags);
         }
-
-        if (guard++ > 10000 || !changed) {
-            break;
-        }
-        a = GetSubBlockAt(0);
-        if (!a) {
-            return 1;
+    } else {
+        for (const auto& entry : order) {
+            renderer->RenderChild(entry.second, renderFlags);
         }
     }
-
-    RenderChildList(0, renderFlags, renderer);
     return 1;
 }
 

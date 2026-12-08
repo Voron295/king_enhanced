@@ -54,6 +54,7 @@ public:
 
     // 0x4CCA50
     int Render(int renderFlags, Renderer* renderer) override;
+    bool CollectsChildren() const override { return false; }
 
     // 0x4CC9B0 - фабрика: создать блок, записать глобал и прицепить к parent через его виртуальный AddBlock
     static int Create(BlockBase* parent);
