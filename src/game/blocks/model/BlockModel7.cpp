@@ -59,7 +59,19 @@ int BlockModel7::Render(int renderFlags, Renderer* renderer) {
     if (!renderer->IsPointVisible(&mPos)) {
         return 0;
     }
+    RenderMesh(renderFlags, renderer);
+    gCurrentRenderingBlockContainer = nullptr;
+    return 1;
+}
 
+int BlockModel7::RenderListed(int renderFlags, Renderer* renderer) {
+    gCurrentRenderingBlockContainer = this;
+    RenderMesh(renderFlags, renderer);
+    gCurrentRenderingBlockContainer = nullptr;
+    return 1;
+}
+
+void BlockModel7::RenderMesh(int renderFlags, Renderer* renderer) {
     gPrimNormalMode = mFormatFlag;
     gPrimVertsCount = mVerticesCount;
     if (mFormatFlag == kMeshNormals || mFormatFlag == kMeshVertexColors || mFormatFlag == kMeshIntensity) {
@@ -67,14 +79,14 @@ int BlockModel7::Render(int renderFlags, Renderer* renderer) {
     } else {
         gPrimData = nullptr;
     }
-
     RenderChildList(0, renderFlags, renderer);
+    gPrimVertsCount = 0;
+    gPrimNormalMode = 0;
+    gPrimData       = nullptr;
+}
 
-    gPrimVertsCount                 = 0;
-    gPrimNormalMode                 = 0;
-    gPrimData                       = nullptr;
-    gCurrentRenderingBlockContainer = nullptr;
-    return 1;
+bool BlockModel7::IsOutOfView(Renderer* renderer) {
+    return !IsRenderable() || !renderer->IsPointVisible(&mPos);
 }
 
 // 0x5F2DC0 - без трансформации матрицы: с kColQueryGeometry коллизия делегируется прокси mLinkedBlock

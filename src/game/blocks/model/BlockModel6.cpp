@@ -74,7 +74,26 @@ int BlockModel6::Render(int renderFlags, Renderer* renderer) {
 
     Matrix* world = mSpace->GetMatrix(local);
     renderer->SetupWorldTransform(&local, world);
+    if (renderer->IsPointVisible(&mPos)) {
+        RenderMesh(renderFlags, renderer);
+    }
+    gCurrentRenderingBlockContainer = nullptr;
+    renderer->ResetWorldTransform();
+    return 1;
+}
 
+int BlockModel6::RenderListed(int renderFlags, Renderer* renderer) {
+    Matrix local;
+    gCurrentRenderingBlockContainer = this;
+    Matrix* world                   = mSpace->GetMatrix(local);
+    renderer->SetupWorldTransform(&local, world);
+    RenderMesh(renderFlags, renderer);
+    gCurrentRenderingBlockContainer = nullptr;
+    renderer->ResetWorldTransform();
+    return 1;
+}
+
+void BlockModel6::RenderMesh(int renderFlags, Renderer* renderer) {
     gPrimNormalMode = mFormatFlag;
     gPrimVertsCount = mVerticesCount;
     if (mFormatFlag == kMeshNormals || mFormatFlag == kMeshVertexColors || mFormatFlag == kMeshIntensity) {
@@ -82,17 +101,22 @@ int BlockModel6::Render(int renderFlags, Renderer* renderer) {
     } else {
         gPrimData = nullptr;
     }
+    RenderChildList(0, renderFlags, renderer);
+    gPrimVertsCount = 0;
+    gPrimNormalMode = 0;
+    gPrimData       = nullptr;
+}
 
-    if (renderer->IsPointVisible(&mPos)) {
-        RenderChildList(0, renderFlags, renderer);
+bool BlockModel6::IsOutOfView(Renderer* renderer) {
+    if (!IsRenderable()) {
+        return true;
     }
-
-    gPrimVertsCount                 = 0;
-    gPrimNormalMode                 = 0;
-    gPrimData                       = nullptr;
-    gCurrentRenderingBlockContainer = nullptr;
+    Matrix local;
+    Matrix* world = mSpace->GetMatrix(local);
+    renderer->SetupWorldTransform(&local, world);
+    const bool visible = renderer->IsPointVisible(&mPos);
     renderer->ResetWorldTransform();
-    return 1;
+    return !visible;
 }
 
 // 0x5F33D0 - обратная матрица mSpace, прокси mLinkedBlock при kColQueryGeometry (ColPoint получает

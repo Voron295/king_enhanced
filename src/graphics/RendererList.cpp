@@ -43,7 +43,7 @@ void Renderer::RenderTree(BlockBase* block, int renderFlags) {
         }
         switch (entry.mKind) {
             case RenderList::Kind::Root:
-                entry.mBlock->Render(renderFlags, this);
+                entry.mBlock->RenderListed(renderFlags, this);
                 break;
             case RenderList::Kind::OvlNode:
                 RenderOvlNode(entry.mOvlNode);
@@ -73,6 +73,10 @@ void Renderer::RenderChild(BlockBase* child, int renderFlags) {
 void Renderer::CollectChild(BlockBase* child, int renderFlags) {
     if (child->CollectsChildren()) {
         child->Render(renderFlags, this);
+        return;
+    }
+    if (child->IsOutOfView(this)) {
+        ++rhi::gFrameCounters.mListCulled;
         return;
     }
     RenderList::Entry& entry = mRenderList.mEntries.emplace_back();

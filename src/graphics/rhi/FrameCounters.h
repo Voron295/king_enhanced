@@ -196,8 +196,9 @@ struct FrameCounters {
     uint32 mConstantSkips {};
     uint32 mConstantBytes {};
     uint32 mTransformCalls {};
-    // Списки отрисовки видов: корни и контексты
+    // Списки отрисовки видов: записи, контексты и корни, отсечённые при сборе
     uint32 mListRoots {};
+    uint32 mListCulled {};
     uint32 mListContexts {};
     // Переносы уменьшенной трёхмерной сцены в кадр полного размера и обратно
     uint32 mSceneStretches {};

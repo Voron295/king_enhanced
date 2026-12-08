@@ -44,6 +44,7 @@ void FrameProfiler::EndFrame(uint64 presentTicks) {
     mSum.mConstantBytes += frame.mConstantBytes;
     mSum.mTransformCalls += frame.mTransformCalls;
     mSum.mListRoots += frame.mListRoots;
+    mSum.mListCulled += frame.mListCulled;
     mSum.mListContexts += frame.mListContexts;
     mSum.mSceneStretches += frame.mSceneStretches;
     for (uint32 i = 0; i < rhi::kMeshPathCount; ++i) {
@@ -210,7 +211,7 @@ void FrameProfiler::Publish(double seconds) {
     }
     snprintf(mLines[1], kLineSize, "dev: prep %.1f upl %.1f bind %.1f draw %.1f other %.1f", sectionMs[rhi::kSectionPrepare], sectionMs[rhi::kSectionUpload], sectionMs[rhi::kSectionBind], sectionMs[rhi::kSectionDraw], otherMs);
     snprintf(mLines[2], kLineSize, "draws %u 3D %u 2D %u pso %u tex %u rt %u pass %u maps %u cb %u skip %u", perFrame(mSum.mDraws3D + mSum.mDraws2D), perFrame(mSum.mDraws3D), perFrame(mSum.mDraws2D), perFrame(mBackendSum.mPipelineChanges), perFrame(mBackendSum.mTextureBinds), perFrame(mBackendSum.mTargetSwitches), perFrame(mBackendSum.mPasses), perFrame(mBackendSum.mBufferMaps), perFrame(mSum.mConstantUploads), perFrame(mSum.mConstantSkips));
-    snprintf(mLines[3], kLineSize, "vtx %u idx %u texup %u %uKB xf %u stretch %u | list roots %u ctx %u", perFrame(mSum.mVertices3D), perFrame(mSum.mIndices3D), perFrame(mBackendSum.mTextureUploads), perFrame(mBackendSum.mTextureUploadBytes) / 1024, perFrame(mSum.mTransformCalls), perFrame(mSum.mSceneStretches), perFrame(mSum.mListRoots), perFrame(mSum.mListContexts));
+    snprintf(mLines[3], kLineSize, "vtx %u idx %u texup %u %uKB xf %u stretch %u | list roots %u ctx %u culled %u", perFrame(mSum.mVertices3D), perFrame(mSum.mIndices3D), perFrame(mBackendSum.mTextureUploads), perFrame(mBackendSum.mTextureUploadBytes) / 1024, perFrame(mSum.mTransformCalls), perFrame(mSum.mSceneStretches), perFrame(mSum.mListRoots), perFrame(mSum.mListContexts), perFrame(mSum.mListCulled));
     // main - время устройства на главном потоке без проигрывания и ожидания потока рендера
     const double mainMs   = devMs - static_cast<double>(mSum.mDeviceReplayTicks) * tickMs / frames;
     const double replayMs = static_cast<double>(mBackendSum.mReplayTicks) * tickMs / frames;

@@ -141,6 +141,12 @@ public:
     // Сбор списка отрисовки вида обходит блок и кладёт в список его детей. false - блок
     // сам встаёт в список корнем отрисовки и рисует своё поддерево
     virtual bool CollectsChildren() const { return false; }
+    // Корень отрисовки при текущем состоянии рендерера ничего не нарисует: сбор не кладёт
+    // его в список
+    virtual bool IsOutOfView(Renderer* renderer) { return false; }
+    // Отрисовка корня из списка: IsOutOfView уже ответил false при том же состоянии
+    // рендерера
+    virtual int RenderListed(int renderFlags, Renderer* renderer) { return Render(renderFlags, renderer); }
     virtual int ProcessColPoint(int flags, ColPoint& point) { return 0; }                               // 0x50D130
     virtual int PreRender(int renderFlags, Matrix* nodeMatrix, Matrix* viewMatrix, Renderer* renderer); // 0x5EF7D0
     virtual int GetSubBlocksCount() { return -1; }                                                      // 0x4BD670
