@@ -7,6 +7,7 @@
 #include "math/Matrix.h"
 
 #include <cmath>
+#include <vector>
 
 BlockSound::BlockSound(const char* name)
     : BlockBase(name, BlockType::Sound) {
@@ -55,16 +56,44 @@ static float PanChannel(const Vector3& dir, const Vector3& ear, float volume) {
     return (float)(((d + 1.0) * 0.475f + 0.05f) * volume);
 }
 
-// 0x5FADF0 - покадровый апдейт голоса: строит стерео-панораму по двум "ушам"
-// слушателя (ось X, разведённая поворотом на +-22.5 гр.) и затухание по mMode,
-// затем UpdateSoundVoice(mSound, L, R, (L+R)*mFrequency*0.5).
-// nodeMatrix = model->view матрица узла (позиция/направление звука переводятся ею во
-// view-пространство камеры). Каналы: L по левому уху, R по правому.
+namespace {
+
+struct HeardSound {
+    BlockSound* mSound;
+    Matrix mToView;
+};
+
+// Звуки, до которых дошёл обход света главного вида
+std::vector<HeardSound> gHeardSounds;
+
+} // namespace
+
+// 0x5FADF0 - обход только отмечает звук слышимым; nodeMatrix - матрица узла в пространство
+// камеры
 int BlockSound::PreRender(int renderFlags, Matrix* nodeMatrix, Matrix* viewMatrix, Renderer* renderer) {
     if (renderFlags & kDrawSkipSound) {
         return 0;
     }
+    if (!BlockBase::PreRender(renderFlags, nodeMatrix, viewMatrix, renderer)) {
+        return 0;
+    }
+    gHeardSounds.push_back({this, *nodeMatrix});
+    return 1;
+}
 
+void BlockSound::UpdateHeardVoices() {
+    for (const HeardSound& heard : gHeardSounds) {
+        heard.mSound->UpdateVoice(heard.mToView);
+    }
+    gHeardSounds.clear();
+}
+
+// Обновление голоса: строит стерео-панораму по двум "ушам"
+// слушателя (ось X, разведённая поворотом на +-22.5 гр.) и затухание по mMode,
+// затем UpdateSoundVoice(mSound, L, R, (L+R)*mFrequency*0.5).
+// m - матрица узла в пространство камеры: ею переводятся позиция и направление звука.
+// Каналы: L по левому уху, R по правому.
+void BlockSound::UpdateVoice(const Matrix& m) {
     // Правое ухо = rotX(+22.5) * listenerDir; левое = rotX(-22.5) * (-listenerDir)
     Matrix rot;
     rot                 = Matrix::RotationZ(0.39269906f);
@@ -73,16 +102,11 @@ int BlockSound::PreRender(int renderFlags, Matrix* nodeMatrix, Matrix* viewMatri
     rot                 = Matrix::RotationZ(-0.39269906f);
     Vector3 earLeft     = rot.TransformPoint(negListener);
 
-    if (!BlockBase::PreRender(renderFlags, nodeMatrix, viewMatrix, renderer)) {
-        return 0;
-    }
-
-    const Matrix& m = *nodeMatrix;
-    float volL      = 0.0f;
-    float volR      = 0.0f;
-    bool attenuate  = false;
-    float attNum    = 0.0f;
-    float attDen    = 1.0f;
+    float volL     = 0.0f;
+    float volR     = 0.0f;
+    bool attenuate = false;
+    float attNum   = 0.0f;
+    float attDen   = 1.0f;
 
     switch (mMode) {
         case Mode::Flat2D:
@@ -105,7 +129,7 @@ int BlockSound::PreRender(int renderFlags, Matrix* nodeMatrix, Matrix* viewMatri
             volL        = PanChannel(dir, earLeft, mVolume);
             volR        = PanChannel(dir, earRight, mVolume);
             if (dist >= mMaxDistance) {
-                return 1; // за пределами слышимости - голос не обновляем
+                return; // за пределами слышимости - голос не обновляем
             }
             if (dist > mMinDistance) {
                 attenuate = true;
@@ -122,7 +146,7 @@ int BlockSound::PreRender(int renderFlags, Matrix* nodeMatrix, Matrix* viewMatri
             volL        = PanChannel(dir, earLeft, mVolume);
             volR        = PanChannel(dir, earRight, mVolume);
             if (dist >= mMaxDistance) {
-                return 1;
+                return;
             }
             if (dist > mMinDistance) {
                 float att = 1.0f - (dist - mMinDistance) / (mMaxDistance - mMinDistance);
@@ -134,7 +158,7 @@ int BlockSound::PreRender(int renderFlags, Matrix* nodeMatrix, Matrix* viewMatri
             Vector3 coneDir = m.TransformDir({-mDirection.x, -mDirection.y, -mDirection.z});
             double ang      = acos(dir.x * coneDir.x + dir.y * coneDir.y + dir.z * coneDir.z);
             if (ang > mConeOuterAngle) {
-                return 1;
+                return;
             }
             float angF = (float)ang;
             if (angF > mConeInnerAngle) {
@@ -169,5 +193,4 @@ int BlockSound::PreRender(int renderFlags, Matrix* nodeMatrix, Matrix* viewMatri
         int mix = (int)((double)(volL + volR) * mFrequency * 0.5);
         UpdateSoundVoice(mSound, volL, volR, mix);
     }
-    return 1;
 }

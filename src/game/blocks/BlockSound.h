@@ -1,9 +1,10 @@
 #pragma once
 #include "BlockBase.h"
 
-// Звуковой эмиттер (файловый тип 25, внутренний 16), невидим. PreRender - покадровый апдейт: стерео-панорама по двум
+// Звуковой эмиттер (файловый тип 25, внутренний 16), невидим. Слышен звук, до которого дошёл обход света
+// главного вида: PreRender его отмечает, UpdateHeardVoices после обхода обновляет голоса. Стерео-панорама по двум
 // "ушам" слушателя (мировая ось X gWorldRight, разведённая поворотами на +-22.5 гр.: правое ухо +X, левое -X),
-// затухание по режиму, затем обновление голоса
+// затухание по режиму
 class BlockSound : public BlockBase {
 public:
     enum class Mode : int32 {
@@ -35,4 +36,10 @@ public:
 
     int ReadFromFile(FILE* f, void* data1, void* data2) override;                                        // 0x5FAD50
     int PreRender(int renderFlags, Matrix* nodeMatrix, Matrix* viewMatrix, Renderer* renderer) override; // 0x5FADF0
+
+    // Голоса звуков, отмеченных обходом
+    static void UpdateHeardVoices();
+
+private:
+    void UpdateVoice(const Matrix& m);
 };

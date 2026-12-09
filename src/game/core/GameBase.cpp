@@ -9,6 +9,7 @@
 #include "game/blocks/BlockLamp.h"
 #include "game/blocks/BlockRef.h"
 #include "game/blocks/BlockRoom.h"
+#include "game/blocks/BlockSound.h"
 #include "game/blocks/BlockSpace.h"
 #include "game/blocks/collision/BlockCollisionShape.h"
 #include "game/blocks/collision/ColPoint.h"
@@ -733,6 +734,7 @@ void GameBase::PrepareLights() {
     walk(FrameLights::Stage::Room, mCurrentRoom->GetRoom());
     walk(FrameLights::Stage::Foreground, mForegroundObject);
     renderer->SetLightPass(false);
+    BlockSound::UpdateHeardVoices();
 
     if (deferred) {
         renderer->mFarPlane  = mIniParams->mFarPlane;
