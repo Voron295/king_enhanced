@@ -33,6 +33,7 @@ void RenderModuleRooms(const SceneViewDesc& desc, Renderer* renderer, SceneViewC
     const int32 flags = desc.mFlags | BlockBase::kDrawNoPortals;
     uint32 passed     = 0;
     uint32 total      = 0;
+    renderer->BeginList();
     for (GameModule* module = desc.mModules; module; module = static_cast<GameModule*>(module->mNext)) {
         if (module->IsBackgroundLoading()) {
             continue;
@@ -48,9 +49,10 @@ void RenderModuleRooms(const SceneViewDesc& desc, Renderer* renderer, SceneViewC
             }
             ++passed;
             renderer->SetupFromGameModule(block->mModule);
-            renderer->RenderTree(block, flags);
+            renderer->CollectTree(block, flags);
         }
     }
+    renderer->ReplayList(flags);
     if (capture) {
         capture->mRooms      = passed;
         capture->mRoomsTotal = total;

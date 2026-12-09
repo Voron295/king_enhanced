@@ -189,6 +189,10 @@ public:
     // Вид рисуется в два шага: обход от block собирает список отрисовки, затем список
     // проигрывается
     void RenderTree(BlockBase* block, int renderFlags);
+    // То же по шагам: в один список можно собрать несколько деревьев с одними флагами
+    void BeginList();
+    void CollectTree(BlockBase* block, int renderFlags);
+    void ReplayList(int renderFlags);
     bool IsCollecting() const { return mCollecting; }
     // Ребёнок контейнера при сборе: корень отрисовки - в список, контейнер обходится
     void CollectChild(BlockBase* child, int renderFlags);

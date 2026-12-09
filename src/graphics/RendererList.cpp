@@ -23,11 +23,22 @@ void Renderer::RenderTree(BlockBase* block, int renderFlags) {
         block->Render(renderFlags, this);
         return;
     }
-    mRenderList.Clear();
-    mCollecting = true;
-    block->Render(renderFlags, this);
-    mCollecting = false;
+    BeginList();
+    CollectTree(block, renderFlags);
+    ReplayList(renderFlags);
+}
 
+void Renderer::BeginList() {
+    mRenderList.Clear();
+}
+
+void Renderer::CollectTree(BlockBase* block, int renderFlags) {
+    mCollecting = true;
+    CollectChild(block, renderFlags);
+    mCollecting = false;
+}
+
+void Renderer::ReplayList(int renderFlags) {
     const uint32 end = CaptureContext();
     rhi::gFrameCounters.mListRoots += static_cast<uint32>(mRenderList.mEntries.size());
     rhi::gFrameCounters.mListContexts += static_cast<uint32>(mRenderList.mContexts.size());
