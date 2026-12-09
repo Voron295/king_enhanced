@@ -213,21 +213,18 @@ void ComputeHeadlightSpots(Vehicle* veh, int32 lampCount, float spotStep, Vehicl
     }
 }
 
-// 0x4CA940 ("setLampValue") - лампы-прожекторы фар: mode 0 - погашены,
-// 1 - ближний (только lamp), 2 - дальний (обе). Каждая лампа светит в пятно
-// на земле впереди машины; пятно второй лампы дальше на шаг пятна.
-void SetHeadlightLamps(Vehicle* veh, BlockLamp* lamp, BlockLamp* lamp1, int32 mode) {
-    if (!veh) {
-        return;
-    }
-    if (!lamp && !lamp1) {
-        return;
-    }
-    if (lamp) {
-        lamp->SetFlag(BlockFlag::Hidden);
-    }
-    if (lamp1) {
-        lamp1->SetFlag(BlockFlag::Hidden);
+// 0x4CA940 ("setLampValue") - лампы-прожекторы фар в состояние экземпляра: mode 0 - погашены,
+// 1 - ближний (только lamp), 2 - дальний (обе). Каждая лампа светит в пятно на земле впереди
+// машины; пятно второй лампы дальше на шаг пятна
+void SetHeadlightLamps(Vehicle* veh, ModelInstanceState& state, const BlockLamp* lamp, const BlockLamp* lamp1, int32 mode) {
+    ModelInstanceState::LampState* const lamps[2] = {
+        lamp ? &state.AccessLamp(lamp, lamp->mLight) : nullptr,
+        lamp1 ? &state.AccessLamp(lamp1, lamp1->mLight) : nullptr,
+    };
+    for (ModelInstanceState::LampState* const l : lamps) {
+        if (l) {
+            l->mLit = false;
+        }
     }
     // Приоритет в менеджере света: у машины игрока выше.
     int32 priority  = 150;
@@ -239,11 +236,11 @@ void SetHeadlightLamps(Vehicle* veh, BlockLamp* lamp, BlockLamp* lamp1, int32 mo
         priority  = 140;
         priority1 = 130;
     }
-    if (lamp) {
-        lamp->mLight.mPriority = priority;
+    if (lamps[0]) {
+        lamps[0]->mLight.mPriority = priority;
     }
-    if (lamp1) {
-        lamp1->mLight.mPriority = priority1;
+    if (lamps[1]) {
+        lamps[1]->mLight.mPriority = priority1;
     }
 
     int32 beam = mode;
@@ -251,17 +248,9 @@ void SetHeadlightLamps(Vehicle* veh, BlockLamp* lamp, BlockLamp* lamp1, int32 mo
         case Vehicle::kHeadlightsOff:
             return;
         case Vehicle::kHeadlightsLow:
-            if (lamp) {
-                lamp->ClearFlag(BlockFlag::Hidden);
-            }
             break;
         case Vehicle::kHeadlightsHigh:
-            if (lamp) {
-                lamp->ClearFlag(BlockFlag::Hidden);
-            }
-            if (lamp1) {
-                lamp1->ClearFlag(BlockFlag::Hidden);
-            } else {
+            if (!lamps[1]) {
                 beam = Vehicle::kHeadlightsLow;
             }
             break;
@@ -278,39 +267,32 @@ void SetHeadlightLamps(Vehicle* veh, BlockLamp* lamp, BlockLamp* lamp1, int32 mo
     const float spotStep    = (float)(std::tan((outerDelta + innerCone) * 0.5f) * 30.0f);
 
     MovingBox* const task = veh->GetTask();
-    const uint32 frame    = gTheGamePtr->mPreparedFrame;
-    if (veh->mHeadlightSpotFrame != frame || veh->mHeadlightSpotCount != lampCount) {
-        veh->mHeadlightSpotFrame = frame;
-        veh->mHeadlightSpotCount = lampCount;
-        ComputeHeadlightSpots(veh, lampCount, spotStep, veh->mHeadlightSpots);
-    }
+    ComputeHeadlightSpots(veh, lampCount, spotStep, veh->mHeadlightSpots);
 
-    // При lamp == nullptr и непустой lamp1 обе ветки ниже пишут по нулевому
-    // указателю.
-    BlockLamp* const lamps[2] = {lamp, lamp1};
     for (int32 i = 0; i < lampCount; ++i) {
-        BlockLamp* const l        = lamps[i];
-        l->mLight.mOuterConeDelta = (float)outerDelta;
-        l->mLight.mInnerCone      = innerCone;
-        l->mEmitsLight            = 1;
-        l->mHidden                = 1;
-        l->mLight.mType           = LightData::kTypeSpot;
-        l->mLight.mAttenuation0   = 1.0f;
-        l->mLight.mAttenuation1   = 0.0f;
-        l->mLight.mAttenuation2   = 0.00111111114f;
-        l->mLight.mColorR         = 1.0f;
-        l->mLight.mColorG         = 1.0f;
-        l->mLight.mColorB         = 1.0f;
-
-        const Vehicle::HeadlightSpot& spot = veh->mHeadlightSpots[i];
-        if (spot.mLight > 0.0f) {
-            const Matrix body    = task->mBodyMatrix;
-            l->mLight.mPosition  = body.TransformPoint(task->GetPoseInverse().TransformPoint(spot.mHitPoint + spot.mHitNormal * 30.0f));
-            l->mLight.mDirection = body.TransformDir(task->GetPoseInverse().TransformDir(-spot.mHitNormal));
-            l->mLight.mIntensity = spot.mLight;
-        } else {
-            l->SetFlag(BlockFlag::Hidden);
+        ModelInstanceState::LampState* const l = lamps[i];
+        if (!l) {
+            continue;
         }
+        const Vehicle::HeadlightSpot& spot = veh->mHeadlightSpots[i];
+        if (!(spot.mLight > 0.0f)) {
+            continue;
+        }
+        LightData& light      = l->mLight;
+        light.mOuterConeDelta = (float)outerDelta;
+        light.mInnerCone      = innerCone;
+        light.mType           = LightData::kTypeSpot;
+        light.mAttenuation0   = 1.0f;
+        light.mAttenuation1   = 0.0f;
+        light.mAttenuation2   = 0.00111111114f;
+        light.mColorR         = 1.0f;
+        light.mColorG         = 1.0f;
+        light.mColorB         = 1.0f;
+        const Matrix body     = task->mBodyMatrix;
+        light.mPosition       = body.TransformPoint(task->GetPoseInverse().TransformPoint(spot.mHitPoint + spot.mHitNormal * 30.0f));
+        light.mDirection      = body.TransformDir(task->GetPoseInverse().TransformDir(-spot.mHitNormal));
+        light.mIntensity      = spot.mLight;
+        l->mLit               = true;
     }
 }
 
@@ -936,16 +918,29 @@ int32 Vehicle::GatherLights(int32 beamMode, VehicleLight* out) {
 
 // 0x546AF0
 int Vehicle::PreRender(int renderFlags, Matrix* nodeMatrix, Matrix* viewMatrix, Renderer* renderer) {
-    const VehicleNodes& nodes = gVehicleNodes[mTechId];
-    MovingBox* const task     = GetTask();
-
-    BlockLamp* const lamp  = static_cast<BlockLamp*>(nodes.mFaraLamp);
-    BlockLamp* const lamp1 = static_cast<BlockLamp*>(nodes.mFaraLamp1);
-    if ((lamp || lamp1) && !renderer->IsSideEffectFree()) {
-        // Ночью фары горят, пока цела зона 1 и хотя бы одна из зон 2/3.
-        const VehicleWearRecord* const wear = task->mWearRecords;
-        const bool broken                   = wear[1].mValue != 0 || (wear[2].mValue != 0 && wear[3].mValue != 0);
-        SetHeadlightLamps(this, lamp, lamp1, mHeadlightMode != kHeadlightsOff && !broken ? mHeadlightMode : kHeadlightsOff);
+    // До машины дошёл обход света вида с эффектами: следующий шаг сцены посчитает ей фары
+    if (!renderer->IsSideEffectFree()) {
+        mLightPassFrame = gTheGamePtr->mPreparedFrame;
     }
     return BlockAnmObj::PreRender(renderFlags, nodeMatrix, viewMatrix, renderer);
+}
+
+void Vehicle::UpdateHeadlightLamps() {
+    const VehicleNodes& nodes    = gVehicleNodes[mTechId];
+    const BlockLamp* const lamp  = static_cast<const BlockLamp*>(nodes.mFaraLamp);
+    const BlockLamp* const lamp1 = static_cast<const BlockLamp*>(nodes.mFaraLamp1);
+    if (!lamp && !lamp1) {
+        return;
+    }
+    // Ночью фары горят, пока цела зона 1 и хотя бы одна из зон 2/3
+    const VehicleWearRecord* const wear = mWearRecords;
+    const bool broken                   = wear[1].mValue != 0 || (wear[2].mValue != 0 && wear[3].mValue != 0);
+    const bool reached                  = mLightPassFrame + 1 == gTheGamePtr->mPreparedFrame;
+    SetHeadlightLamps(this, mModelState, lamp, lamp1, reached && !broken ? mHeadlightMode : kHeadlightsOff);
+}
+
+void Vehicle::UpdateAllHeadlightLamps() {
+    for (ListItem* link = gVehicleListHead; link; link = link->mNext) {
+        VehicleFromLink(link)->UpdateHeadlightLamps();
+    }
 }

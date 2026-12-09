@@ -430,7 +430,7 @@ void Vehicle::InitFromTechData() {
     task->mBoxFlags |= MovingItem::kBoxAutoDetail;
     mVehinMode            = kVehinNothing;
     task->mSleepRequested = 0;
-    SetCaseSwitch(gVehicleNodes[mTechId].mCollisionKey, 1);
+    mModelState.SetList(gVehicleNodes[mTechId].mCollisionKey, 1);
     mHitFlagsRoot       = nullptr;
     task->mContactFlags = 0;
     mIsDamageStateDirty = 0;
@@ -583,8 +583,9 @@ void Vehicle::InitFromTechData() {
         mNetVehIn.mWheelSpinAngle[i] = 0;
     }
     mNetVehIn.mCollisionDetail = (uint8)task->mBoxCollisionDetail;
-    mNetVehIn.mFlags           = 0;
-    mNetVehIn.mContactMask     = 0;
+    SyncCollisionKey();
+    mNetVehIn.mFlags       = 0;
+    mNetVehIn.mContactMask = 0;
     {
         const int32 n      = 3 * (mNumWheelSlots + 8);
         mNetVehIn.mComSize = n;
@@ -2458,19 +2459,18 @@ void Vehicle::ApplyWearRecords() {
 
 // --- переопределения блочной ветки ---
 
-// 0x546A60 - переключить "case" узла CollisionKey модели по детализации коллизии бокса,
-// затем BlockAnmObj::ProcessColPoint. Отображение детализации в номер case: 1 -> 2, 2 -> 0, 3 -> 1;
-// прочие значения (в т.ч. 0) узел не трогают
-int Vehicle::ProcessColPoint(int flags, ColPoint& point) {
-    const uint8 detail = mNetVehIn.mCollisionDetail;
+// 0x546A60 - список узла CollisionKey модели по детализации коллизии бокса: 1 -> 2, шар -> 0,
+// бокс -> 1; прочие значения список не меняют
+void Vehicle::SyncCollisionKey() {
+    BlockBase* const key = gVehicleNodes[mTechId].mCollisionKey;
+    const uint8 detail   = mNetVehIn.mCollisionDetail;
     if (detail == 1) {
-        SetCaseSwitch(gVehicleNodes[mTechId].mCollisionKey, 2);
+        mModelState.SetList(key, 2);
     } else if (detail == MovingBox::kBoxDetailBall) {
-        SetCaseSwitch(gVehicleNodes[mTechId].mCollisionKey, 0);
+        mModelState.SetList(key, 0);
     } else if (detail == MovingBox::kBoxDetailBox) {
-        SetCaseSwitch(gVehicleNodes[mTechId].mCollisionKey, 1);
+        mModelState.SetList(key, 1);
     }
-    return BlockAnmObj::ProcessColPoint(flags, point);
 }
 
 // --- Диспетчеры по номеру категории износа ---

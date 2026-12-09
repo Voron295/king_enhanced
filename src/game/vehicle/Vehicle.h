@@ -204,17 +204,16 @@ public:
         kHeadlightsHigh = 2
     };
     int mHeadlightMode {kHeadlightsOff}; // 0x51B8 - режим фар. У машин трафика Vehicle_Run включает ближний свет ночью (время суток > 22 или < 6, без флага &4); машине главного игрока кладётся опция сейва gSaveStatOpt1 (0..2).
-    // Пятна фар на земле за кадр: считает первая отрисовка машины в кадре (пробы
-    // сцены), прочие виды кадра берут готовые
+    // Пятна фар на земле: пробы сцены в шаге сцены
     struct HeadlightSpot {
         Vector3 mHitPoint;
         Vector3 mHitNormal;
         float mLight {}; // видимость пятна с камеры, <= 0 - лампа погашена
     };
     HeadlightSpot mHeadlightSpots[2] {};
-    int32 mHeadlightSpotCount {};
-    uint32 mHeadlightSpotFrame {}; // GameBase::mPreparedFrame расчёта пятен
-    int mIsUncoupled {1};          // 0x51C8 - = 1
+    // GameBase::mPreparedFrame последнего обхода света вида с эффектами, дошедшего до машины
+    uint32 mLightPassFrame {};
+    int mIsUncoupled {1}; // 0x51C8 - = 1
     // Значения mWantedState: 1..9 - погоня, 11..19 - тревога полиции, 21..29 - мафия,
     // 31..39 - въезд в запретную зону; единицы - стадия внутри диапазона
     enum {
@@ -596,9 +595,9 @@ public:
     bool IsOutOfView(Renderer* renderer) override;
     // Проход машину не рисует вовсе
     bool IsSkippedInPass(const Renderer* renderer) const;
-    int ProcessColPoint(int flags, ColPoint& point) override; // 0x546A60
+    void SyncCollisionKey();          // 0x546A60
     int PreRender(int renderFlags, Matrix* nodeMatrix, Matrix* viewMatrix,
-        Renderer* renderer) override;                         // 0x546AF0
+        Renderer* renderer) override; // 0x546AF0
     bool PartsIgnorePortalWindows() const override { return true; }
 
     // --- Диспетчеры по номеру категории износа (0..6) ---
@@ -668,6 +667,9 @@ public:
     void BuildShadowAndLightFlares();
     // Шаг эффектов: тени и блики машин, видимых в кадре
     static void BuildVisibleShadowsAndFlares();
+    // Лампы фар машин, до которых в прошлом кадре дошёл обход света; остальным - погашены
+    static void UpdateAllHeadlightLamps();
+    void UpdateHeadlightLamps();
     // Данные кадра: матрицы колёс машин-гостей по принятому состоянию
     static void UpdateGuestWheels();
     // Видимость машин в кадре: сфера машины против пирамид главного вида и зеркала

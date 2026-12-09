@@ -256,6 +256,7 @@ void Vehicle::RunFromNetState() {
     MovingBox* const box = GetTask();
     NetVehIn& net        = mNetVehIn;
     net.Get();
+    SyncCollisionKey();
     if (gNetSession.mIsOn) {
         SpinSlaveWheels();
     }
@@ -885,6 +886,7 @@ void Vehicle::UpdateLightsAndState() {
     UpdateCabRock(this);
 
     mNetVehIn.mCollisionDetail = static_cast<uint8>(box->mBoxCollisionDetail);
+    SyncCollisionKey();
     UpdateNetLightFlags(this);
     if (mFeatureFlags & kFeatureHitFlags) {
         UpdateHitFlags();

@@ -45,3 +45,24 @@ const Matrix* ModelInstanceState::FindMatrix(const BlockBase* space) const {
     }
     return nullptr;
 }
+
+ModelInstanceState::LampState& ModelInstanceState::AccessLamp(const BlockBase* lamp, const LightData& initial) {
+    for (LampState& entry : mLamps) {
+        if (entry.mLamp == lamp) {
+            return entry;
+        }
+    }
+    LampState& entry = mLamps.emplace_back();
+    entry.mLamp      = lamp;
+    entry.mLight     = initial;
+    return entry;
+}
+
+const ModelInstanceState::LampState* ModelInstanceState::FindLamp(const BlockBase* lamp) const {
+    for (const LampState& entry : mLamps) {
+        if (entry.mLamp == lamp) {
+            return &entry;
+        }
+    }
+    return nullptr;
+}

@@ -1,13 +1,15 @@
 #pragma once
 #include "core/common.h"
+#include "graphics/LightData.h"
 #include "math/Matrix.h"
 
+#include <deque>
 #include <vector>
 
 class BlockBase;
 
 // Состояние экземпляра разделяемой модели: какой список детей рисует и коллизит каждый
-// блок-ссылка модели у этого экземпляра и где стоят её подвижные узлы. Дерево модели одно на все экземпляры и при обходе
+// блок-ссылка модели у этого экземпляра, где стоят её подвижные узлы и чем светят лампы. Дерево модели одно на все экземпляры и при обходе
 // только читается; блок без записи здесь берёт своё значение
 class ModelInstanceState {
 public:
@@ -21,6 +23,18 @@ public:
     // nullptr - у экземпляра записи нет
     const Matrix* FindMatrix(const BlockBase* space) const;
 
+    // Лампа модели у этого экземпляра: горит ли и чем светит. Описание света своё у каждого
+    // экземпляра: менеджер света держит в нём мерцание и метки кадра
+    struct LampState {
+        const BlockBase* mLamp {};
+        bool mLit {};
+        mutable LightData mLight;
+    };
+    // Запись лампы; первая создаётся погашенной с описанием initial
+    LampState& AccessLamp(const BlockBase* lamp, const LightData& initial);
+    // nullptr - у экземпляра записи нет
+    const LampState* FindLamp(const BlockBase* lamp) const;
+
 private:
     struct KeyList {
         const BlockBase* mKey;
@@ -32,4 +46,6 @@ private:
     };
     std::vector<KeyList> mLists;
     std::vector<SpaceMatrix> mMatrices;
+    // Адреса записей постоянны: на описание света ссылается свет кадра
+    std::deque<LampState> mLamps;
 };

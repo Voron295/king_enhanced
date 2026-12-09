@@ -1045,6 +1045,7 @@ void TheGame::StepScene() {
     }
     TreeRender::PrepareFrame(static_cast<float>(mGlobalRate));
     Vehicle::BuildVisibleShadowsAndFlares();
+    Vehicle::UpdateAllHeadlightLamps();
     MovingItem::BuildContactShadows(viewPos);
     StepWeldingSparkles();
 }
