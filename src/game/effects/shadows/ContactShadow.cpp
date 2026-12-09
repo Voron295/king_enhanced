@@ -14,10 +14,16 @@
 #include "game/world/Room.h"
 #include "math/Vector3.h"
 
-// 0x4C44C0 - опоры тени на поверхностях с mHitShapeParams {1, 1/5/8/9/10} записать
+// 0x4C44C0 - опоры на поверхностях с mHitShapeParams {1, 1/5/8/9/10} записать
 // в статическую зону брызг (mSurfaceEmitter->mZoneStatic), пропуская уже записанные
-static void RecordShadowContacts(TaskDrops* drops, const ColPoint* contacts, uint32 count) {
+void RecordSplashContacts(const ColPoint* contacts, int32 contactCount) {
+    // Зоны шага снимает начало кадра, перерисовка их не пополняет
+    if (!gTaskDrops || gTheGamePtr->IsRedrawFrame()) {
+        return;
+    }
+    TaskDrops* const drops   = static_cast<TaskDrops*>(gTaskDrops);
     DropZoneTraceList& zones = drops->mSurfaceEmitter->mZoneStatic;
+    const uint32 count       = static_cast<uint32>(contactCount);
     for (uint32 i = 0; i < count; ++i) {
         const ColPoint& contact   = contacts[i];
         const ShapeParams* params = contact.mHitShapeParams;
@@ -60,8 +66,8 @@ static void RecordShadowContacts(TaskDrops* drops, const ColPoint* contacts, uin
     }
 }
 
-void RenderContactShadow(ColPoint* contacts, int32 count, Vector3* corners, float extentZ, int32 treeMaterial, const Vector3& cameraPos) {
-    // Тени кадра снимает AEffectsBeginFrame, при перерисовке в стеке тени прошлого кадра
+void AddContactShadow(ColPoint* contacts, int32 count, Vector3* corners, float extentZ, int32 treeMaterial, const Vector3& cameraPos) {
+    // Тени кадра снимает AEffectsBeginFrame, при перерисовке в списке тени прошлого кадра
     if (gTheGamePtr->IsRedrawFrame()) {
         return;
     }
@@ -78,14 +84,11 @@ void RenderContactShadow(ColPoint* contacts, int32 count, Vector3* corners, floa
     }
     Material* const material = treeMaterial ? gShadTree0 : gEffectShadowMaterial;
     GameModule* const module = treeMaterial ? gModuleCommon : gModuleTrucks;
-    gBlockShadowObj->RenderShadow(contacts, static_cast<uint32>(count), corners, quality, extentZ, material, module, cameraPos);
-    if (gTaskDrops) {
-        RecordShadowContacts(static_cast<TaskDrops*>(gTaskDrops), contacts, static_cast<uint32>(count));
-    }
+    gBlockShadowObj->AddShadow(contacts, static_cast<uint32>(count), corners, quality, extentZ, material, module, cameraPos);
 }
 
-void RenderRemoteContactShadow(ColPoint* contacts, int32 count, Vector3* corners, float extentZ, int32 treeMaterial) {
+void AddRemoteContactShadow(ColPoint* contacts, int32 count, Vector3* corners, float extentZ, int32 treeMaterial) {
     Material* const material = treeMaterial ? gShadTree0 : gEffectShadowMaterial;
     GameModule* const module = treeMaterial ? gModuleCommon : gModuleTrucks;
-    gBlockShadowObj->RenderMeshShadow(contacts, static_cast<uint32>(count), corners, extentZ, material, module);
+    gBlockShadowObj->AddMeshShadow(contacts, static_cast<uint32>(count), corners, extentZ, material, module);
 }

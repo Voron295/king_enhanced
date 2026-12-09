@@ -37,11 +37,6 @@ void TreeBox::ReceiveHitLocal(ColPoint* col, MovingItem* other, float force) {
     MovingItem::ReceiveHitLocal(col, other, force);
 }
 
-// Блочный слот 12, 0x52D6A0 - MovingBox::Render, без тени придорожного кластера.
-int TreeBox::Render(int renderFlags, Renderer* renderer) {
-    return MovingBox::Render(renderFlags, renderer);
-}
-
 // 0x52EF20. Порядок округлений воспроизводит числа оригинала: длина скорости соседа
 // сравнивается неокруглённой, а множителем идёт округлённая во float; кресты
 // считаются в double и роняются во float в указанных местах. Вектор up после зонда

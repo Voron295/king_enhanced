@@ -214,7 +214,6 @@ public:
     HeadlightSpot mHeadlightSpots[2] {};
     int32 mHeadlightSpotCount {};
     uint32 mHeadlightSpotFrame {}; // GameBase::mPreparedFrame расчёта пятен
-    int mIsSirenOn {};             // 0x51BC
     int mIsUncoupled {1};          // 0x51C8 - = 1
     // Значения mWantedState: 1..9 - погоня, 11..19 - тревога полиции, 21..29 - мафия,
     // 31..39 - въезд в запретную зону; единицы - стадия внутри диапазона
@@ -523,6 +522,13 @@ public:
 
     // --- Геттеры груза: общий гейт mCargo.mHasMassData, фолбэки разные. ---
     // Слот 34, 0x556560
+    virtual bool WantsSiren() const {
+        return false;
+    }
+    // Разбитая машина сирену не включает; NaN состояния её гасит
+    bool IsSirenOn() {
+        return WantsSiren() && GetConditionFactor() > 0.4;
+    }
     virtual float GetCargoPickLoadCur() const {
         return mCargo.mHasMassData != 0 ? mCargo.mMassCapacity : -1.0f;
     }

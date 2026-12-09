@@ -374,6 +374,11 @@ public:
     // mContactFlags |= bits; mLastContactTime = GetGameTickCount().
     void SetEventFlags(int32 bits);
 
+    // Контактная тень предмета в список теней кадра
+    virtual void BuildContactShadow(const Vector3& cameraPos) { (void)cameraPos; }
+    // Тени всех предметов реестра, стоящих в сцене
+    static void BuildContactShadows(const Vector3& cameraPos);
+
     // Статика реестра движущихся предметов; тела в MovingBox.cpp.
 
     // 0x57C930 - найти предмет в реестре gMovingBoxRegistry. Возврат - тот же указатель,

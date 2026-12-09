@@ -13,7 +13,7 @@ public:
     BlockBase* mCopLightKey; // блок "coplightkey"
     BlockBase* mCopSirenKey; // блок "copsirenkey"
     BlockBase* mRedSpace;    // блок "clredspace", ищется от нулевого корня
-    // Идёт погоня полицейской машины; PreRender копирует его в Vehicle::mIsSirenOn
+    // Идёт погоня полицейской машины
     int32 mPursuitActive {};
     // Время погони: OnPhysics копит mGlobalRate
     double mPursuitTime {};
@@ -31,7 +31,5 @@ public:
 
     // 0x4D11C0 - общее тело с Truck и Tractor: DrawCarShowOverlay, затем Vehicle::Render
     int Render(int renderFlags, Renderer* renderer) override;
-    // 0x4D25A0. При mRole == 5 копирует mPursuitActive в Vehicle::mIsSirenOn, затем
-    // Vehicle::PreRender
-    int PreRender(int renderFlags, Matrix* nodeMatrix, Matrix* viewMatrix, Renderer* renderer) override;
+    bool WantsSiren() const override;
 };

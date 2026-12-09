@@ -488,6 +488,17 @@ void MovingItem::ResetRegistry() {
     gMovingPriority    = kMovingPriorityFirst;
 }
 
+void MovingItem::BuildContactShadows(const Vector3& cameraPos) {
+    for (ListItem* link = gMovingBoxRegistry; link;) {
+        SelfListItem* const node = static_cast<SelfListItem*>(link);
+        MovingItem* const item   = static_cast<MovingItem*>(node);
+        link                     = node->mNext;
+        if (item->mRootBlock != nullptr) {
+            item->BuildContactShadow(cameraPos);
+        }
+    }
+}
+
 // Блок предмета переходит в комнату нового модуля при размещении, а комнаты физики догоняют
 // его только следующим шагом. Предмет, пересёкший границу в шаг выгрузки, переживает модуль
 // (его блок уже в другом), а комнаты остаются в удалённом: следующая трассировка от них

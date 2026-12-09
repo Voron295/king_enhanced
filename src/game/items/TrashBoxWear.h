@@ -29,9 +29,6 @@ public:
     // по записям сама.
     void ApplyWearRecords() override;
 
-    // Блочный слот 12, 0x52D5C0 - вызов тела базы.
-    int Render(int renderFlags, Renderer* renderer) override;
-
     // Блочный слот 13, 0x52D580 - переключить "case" модели по строке таблицы кластера,
     // затем BlockAnmObj::ProcessColPoint.
     int ProcessColPoint(int flags, ColPoint& point) override;

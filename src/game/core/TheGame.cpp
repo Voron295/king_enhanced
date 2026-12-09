@@ -1044,6 +1044,8 @@ void TheGame::StepScene() {
     }
     TreeRender::PrepareFrame(static_cast<float>(mGlobalRate));
     Vehicle::BuildVisibleShadowsAndFlares();
+    MovingItem::BuildContactShadows(viewPos);
+    StepWeldingSparkles();
 }
 
 // Логика слота 26 (0x4E0BD0)

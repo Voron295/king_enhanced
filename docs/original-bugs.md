@@ -222,8 +222,8 @@
 | `game/effects/shadows/BlockReflection.cpp` | BlockReflection::AddReflection | Уровень тесселяции по дистанции немонотонен: дальше 90 м снова самая подробная сетка | лишняя геометрия для далёких бликов |
 | `game/effects/shadows/BlockReflection.cpp` | BlockReflection::BlockReflection | После лога об отсутствии материалов отражения флаги правятся безусловно | нет "effect_Refl3"/"effect_Refl32"/"effect_ReflNoise" в trucks - разыменование NULL, падение |
 | `game/effects/shadows/BlockReflection.cpp` | DrawWetRoadLightReflection | Привязка hint разыменовывается без проверки на null | при записи очереди без привязки - чтение по адресу около нуля, падение |
-| `game/effects/shadows/BlockShadowObj.cpp` | BlockShadowObj::RenderShadow | Качество сетки тени по дальности немонотонно: дальше 150 снова kShadowCoarse | лишняя геометрия для далёких теней |
-| `game/effects/shadows/ContactShadow.cpp` | RecordShadowContacts | Комната вида не проверяется на null перед чтением mModule | падение при отсутствии комнаты вида |
+| `game/effects/shadows/BlockShadowObj.cpp` | BlockShadowObj::AddShadow | Качество сетки тени по дальности немонотонно: дальше 150 снова kShadowCoarse | лишняя геометрия для далёких теней |
+| `game/effects/shadows/ContactShadow.cpp` | RecordSplashContacts | Комната вида не проверяется на null перед чтением mModule | падение при отсутствии комнаты вида |
 | `game/effects/shadows/ShadowHeightSampling.cpp` | ReflNearestColPointHeight | При пустом массиве ColPoint читается records[0] | чтение неинициализированной или чужой записи |
 | `game/effects/shadows/ShadowHeightSampling.cpp` | ReflPlaneHeight | В формуле высоты плоскости прибавляется n.y вместо n.y*y | высота отражений и теней на наклонной плоскости считается неверно |
 | `game/effects/traces/TraceGround.cpp` | PointInTriangle2D | Тест точки в треугольнике принимает NaN, только одну намотку и вырожденные проекции | грань с обратной намоткой никогда не даёт высоту следа; при вырожденной проекции берётся первый треугольник веера |

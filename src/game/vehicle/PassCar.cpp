@@ -313,11 +313,7 @@ int PassCar::Render(int renderFlags, Renderer* renderer) {
     DrawCarShowOverlay(this, renderer);
     return Vehicle::Render(renderFlags, renderer);
 }
-// 0x4D25A0 - слот 14: у полиции mIsSirenOn = mPursuitActive, затем Vehicle::PreRender. Вызов базы квалифицирован,
-// иначе вернулся бы сюда
-int PassCar::PreRender(int renderFlags, Matrix* nodeMatrix, Matrix* viewMatrix, Renderer* renderer) {
-    if (mRole == kRolePolice) {
-        mIsSirenOn = mPursuitActive;
-    }
-    return Vehicle::PreRender(renderFlags, nodeMatrix, viewMatrix, renderer);
+
+bool PassCar::WantsSiren() const {
+    return mRole == kRolePolice && mPursuitActive != 0;
 }

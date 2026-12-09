@@ -30,9 +30,8 @@ public:
     // Слот 43, 0x52D880 - вызов MovingItem::ReceiveHitLocal.
     void ReceiveHitLocal(ColPoint* col, MovingItem* other, float force) override;
 
-    // Блочный слот 12, 0x52D6A0 - вызов MovingBox::Render: тень придорожного объекта у
-    // гнущегося не рисуется.
-    int Render(int renderFlags, Renderer* renderer) override;
+    // 0x52D6A0 - у гнущегося тени придорожного предмета нет
+    void BuildContactShadow(const Vector3&) override {}
 };
 
 // 0x52EF20 - создать гнущийся придорожный объект и, если рядом есть движущийся

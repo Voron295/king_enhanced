@@ -41,11 +41,6 @@ void TrashBoxWear::ApplyWearRecords() {
     ApplyWearRecordsTable(mWearRecords, mWearRecordCount);
 }
 
-// Блочный слот 12, 0x52D5C0
-int TrashBoxWear::Render(int renderFlags, Renderer* renderer) {
-    return TrashBox::Render(renderFlags, renderer);
-}
-
 // Блочный слот 13, 0x52D580
 int TrashBoxWear::ProcessColPoint(int flags, ColPoint& point) {
     SetCaseSwitch(gTBClusterRows[mTechId].mCaseNode, 1);

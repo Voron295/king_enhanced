@@ -1,4 +1,4 @@
-#include "game/effects/shadows/ShadowStackItem.h"
+#include "game/effects/shadows/ContactShadowMesh.h"
 
 #include "game/blocks/collision/BlockCollisionShape.h"
 #include "game/blocks/collision/ColPoint.h"
@@ -167,7 +167,7 @@ bool IsHeightHole(double z) {
 
 // 0x5799C0 - сетка и опоры уже построены: прозрачность пятна в отложенном освещении
 // меняет только отрисовку
-void ShadowStackItem::Draw(Renderer* renderer) {
+void ContactShadowMesh::Draw(Renderer* renderer) {
     if (!mVertexCount || !mIndexCount || !mMaterial) {
         return;
     }
@@ -199,7 +199,7 @@ void ShadowStackItem::Draw(Renderer* renderer) {
 
 // 0x579A30 - пустой запрос и запрос не короче ёмкости таблицы пространств - отказ.
 // Материал ставится до проверки разброса опор, так что отказ по разбросу оставляет его в элементе
-int ShadowStackItem::BuildHeightGrid(ColPoint* records, uint32 count, const Vector3* corners, uint32 rows, float extentZ, Material* material) {
+int ContactShadowMesh::BuildHeightGrid(ColPoint* records, uint32 count, const Vector3* corners, uint32 rows, float extentZ, Material* material) {
     if (count == 0 || count >= kSpaceCapacity) {
         return 0;
     }
@@ -402,7 +402,7 @@ int ShadowStackItem::BuildHeightGrid(ColPoint* records, uint32 count, const Vect
 
 // 0x57B260 - отказ: пустой запрос, больше 15 точек контакта или нет материала.
 // Высота вершины - терраин в режиме заезда "trial", иначе плоскость ближайшей точки контакта
-int ShadowStackItem::BuildShadowMesh(ColPoint* records, uint32 count, const Vector3* corners, uint32 rows, float extentZ, Material* material) {
+int ContactShadowMesh::BuildShadowMesh(ColPoint* records, uint32 count, const Vector3* corners, uint32 rows, float extentZ, Material* material) {
     if (count == 0 || count > 15 || !material) {
         return 0;
     }

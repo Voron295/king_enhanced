@@ -10,7 +10,17 @@
 #include "net/InetMessage.h"
 #include "ui/menu/MenuControls.h"
 
+#include <vector>
+
 namespace {
+
+struct WeldingPost {
+    Vector3 mPos;
+    Vector3 mDir;
+};
+
+// Посты, нарисованные главным видом с прошлого шага сцены
+std::vector<WeldingPost> gVisiblePosts;
 
 // Своего типа у записи в файле нет, поэтому единственный признак дескриптора - длина:
 // 6 float, [0..2] позиция поста, [3..5] единичное направление разлёта
@@ -66,7 +76,7 @@ int WeldingSparklesResourceCallback(int renderFlags, Renderer* renderer, BlockGe
     if (renderer != gMenuControls->GetTheGame()->mRenderer) {
         return 0;
     }
-    // Искра - новая частица мира, перерисовка его не двигает
+    // Перерисовка идёт без шага сцены и отметила бы пост повторно
     if (gMenuControls->GetTheGame()->IsRedrawFrame()) {
         return 1;
     }
@@ -77,29 +87,22 @@ int WeldingSparklesResourceCallback(int renderFlags, Renderer* renderer, BlockGe
     }
 
     const float* values = reinterpret_cast<const float*>(params->mValues);
-    Vector3 pos {values[0], values[1], values[2]};
-
-    const float dirX = values[3];
-    const float dirY = values[4];
-    const float dirZ = values[5];
-
-    // Одна искра за кадр и только в ~40% кадров; сравнение строгое
-    if (static_cast<double>(VisualRand()) * kKingRandScale > kSparkChance) {
-        // Разгон округляется до float до умножения на случайную долю
-        const float spreadX = dirX * kSparkSpread;
-        const float spreadY = dirY * kSparkSpread;
-        const float spreadZ = dirZ * kSparkSpread;
-
-        // Сама доля [0.2 .. 1.0] не округляется до float
-        const double speed = static_cast<double>(VisualRand()) * kSparkSpeedRand + kSparkSpeedBase;
-
-        Vector3 velocity {static_cast<float>(spreadX * speed),
-            static_cast<float>(spreadY * speed),
-            static_cast<float>(spreadZ * speed)};
-
-        EmitSparks(&pos, &velocity, 1);
-    }
-
-    // Возвращает 1 независимо от того, вылетела искра или гейт её съел
+    gVisiblePosts.push_back({{values[0], values[1], values[2]}, {values[3], values[4], values[5]}});
     return 1;
+}
+
+void StepWeldingSparkles() {
+    if (!gTaskParticles) {
+        gVisiblePosts.clear();
+        return;
+    }
+    for (WeldingPost& post : gVisiblePosts) {
+        // Одна искра за шаг и только в ~40% шагов
+        if (static_cast<double>(VisualRand()) * kKingRandScale > kSparkChance) {
+            const double speed = static_cast<double>(VisualRand()) * kSparkSpeedRand + kSparkSpeedBase;
+            Vector3 velocity   = post.mDir * static_cast<float>(kSparkSpread * speed);
+            EmitSparks(&post.mPos, &velocity, 0);
+        }
+    }
+    gVisiblePosts.clear();
 }

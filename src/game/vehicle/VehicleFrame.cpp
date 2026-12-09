@@ -902,8 +902,7 @@ void Vehicle::UpdateLightsAndState() {
     UpdateWheelShake(this);
     EmitParticles();
 
-    // NaN-состояние мигалку гасит
-    if (mIsSirenOn && gVehicleNodes[mTechId].mCopSirenKey && gCopGlowRed && gCopGlowBlue && GetConditionFactor() > 0.4) {
+    if (IsSirenOn() && gVehicleNodes[mTechId].mCopSirenKey && gCopGlowRed && gCopGlowBlue) {
         EmitSirenGlows(this);
     } else {
         mIsSirenGlowOn = 0;

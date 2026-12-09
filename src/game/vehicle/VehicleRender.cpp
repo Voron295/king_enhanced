@@ -519,7 +519,7 @@ void Vehicle::BuildShadowAndLightFlares() {
                     ++count;
                 }
             }
-            RenderRemoteContactShadow(contacts, count, corners, extentZ, 0);
+            AddRemoteContactShadow(contacts, count, corners, extentZ, 0);
         }
     } else if (mVehinMode == kVehinCarV && mCarData != nullptr && (mFeatureFlags & kFeatureContactShadow) != 0) {
         CarVBase* const car    = mCarData;
@@ -564,7 +564,8 @@ void Vehicle::BuildShadowAndLightFlares() {
                 ++count;
             }
         }
-        RenderContactShadow(contacts, count, corners, extentZ, 0, gViewerInstance->mCameraWorldMatrix.pos);
+        AddContactShadow(contacts, count, corners, extentZ, 0, gViewerInstance->mCameraWorldMatrix.pos);
+        RecordSplashContacts(contacts, count);
     }
 
     const double dayTime = gTaskWeather->mDayTime;
@@ -938,14 +939,9 @@ int32 Vehicle::GatherLights(int32 beamMode, VehicleLight* out) {
 // 0x546AF0
 int Vehicle::PreRender(int renderFlags, Matrix* nodeMatrix, Matrix* viewMatrix, Renderer* renderer) {
     const VehicleNodes& nodes = gVehicleNodes[mTechId];
-    if (mIsSirenOn != 0 && GetConditionFactor() > 0.4) {
-        BlockRef::SetActiveList(nodes.mCopSirenKey, 1);
-        BlockRef::SetActiveList(nodes.mCopLightKey, 1);
-    } else {
-        mIsSirenOn = 0;
-        BlockRef::SetActiveList(nodes.mCopSirenKey, 0);
-        BlockRef::SetActiveList(nodes.mCopLightKey, 0);
-    }
+    const int32 sirenList     = IsSirenOn() ? 1 : 0;
+    BlockRef::SetActiveList(nodes.mCopSirenKey, sirenList);
+    BlockRef::SetActiveList(nodes.mCopLightKey, sirenList);
     MovingBox* const task = GetTask();
     task->ApplyWearRecords();
 

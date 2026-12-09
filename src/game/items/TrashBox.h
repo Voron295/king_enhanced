@@ -60,10 +60,8 @@ public:
     // ("сменить LOD").
     int ReceiveNetMessage(void* msg) override;
 
-    // Блочный слот 12, 0x52C0A0 - MovingBox::Render и тень по точкам контакта бокса.
-    int Render(int renderFlags, Renderer* renderer) override;
-    // Тень по точкам контакта строится в Render и видна, когда сам ящик вне вида
-    bool IsOutOfView(Renderer* renderer) override { return false; }
+    // 0x52C0A0
+    void BuildContactShadow(const Vector3& cameraPos) override;
 
 protected:
     // Тело OnPhysics ящика и дерева; строки - теги диагностики TestAM.

@@ -42,7 +42,7 @@ enum EffectPath : uint32 {
     kEffectDynamicGlow, // $$DynamicGlow (GlowNode)
     kEffectParticle,    // частицы AnimParticleNode и наследников
     kEffectTwin,        // двойники $$StaticGlow (TwinNode): модель b3d
-    kEffectShadow,      // тени машин и TrashBox (ShadowStackItem)
+    kEffectShadow,      // тени машин и TrashBox (ContactShadowMesh)
     kEffectReflection,  // блики фар на мокрой дороге (ReflectionItem)
     kEffectTrace,       // следы колёс (BlockTraceGroup)
     kEffectPeople,      // $$People (BlockPeople)
