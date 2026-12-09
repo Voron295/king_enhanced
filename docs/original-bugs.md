@@ -341,7 +341,6 @@
 | `game/core/Ran3.h` | Ran3State::SeedCommon | посев не пишет слот 34 таблицы, а мировой экземпляр предзануляет только mTable[0] | последовательность мирового ran3 зависит от содержимого прошлой сессии |
 | `game/core/SceneElement.cpp` | OpenAndLoadModuleRes | если ни один файл ресурса не найден, LoadRes и fclose вызываются с f == nullptr | fclose(nullptr) - неопределённое поведение (в MSVC CRT - invalid parameter) |
 | `game/core/SceneElement.cpp` | SceneElement::LoadModuleAndSetRoom | после неудачной загрузки модуля nullptr разыменовывается | падение при отсутствующем модуле |
-| `game/core/SceneElement.cpp` | SceneElement::PushEvent | при переполнении кольца событие выбрасывается без диагностики | потеря событий рендера |
 | `game/core/ScreenElement.cpp` | ScreenElement::InitGraphicsRect | pGraphicsData->mFlags читается до проверки pGraphicsData на nullptr | разыменование нуля у элемента без поверхности |
 | `game/core/SyncGame.cpp` | BlendReplayAngle | при переносе разности углов через +-pi меняется её знак, результат строится от target | рывки угла позы при смешивании через границу +-pi (реплей, сеть) |
 | `game/core/SyncGame.cpp` | SyncGame::LoadGameModuleFromCurrentDir | результат GetFullPath передаётся в слот 47, который снова пишет в тот же статический буфер GetFullPath | аргумент и результат перекрываются: путь может испортиться |

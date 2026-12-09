@@ -589,6 +589,7 @@ public:
     void ReceiveClassChange(const char* data);
     void ReceiveMember(const char* data);
     void ApplyWearRecords() override; // 0x52D540
+    void UpdateModelState() override;
 
     // Блочная ветка
     int Render(int renderFlags, Renderer* renderer) override; // 0x546FC0

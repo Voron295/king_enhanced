@@ -19,6 +19,7 @@
 #include <vector>
 
 class BlockLamp;
+class ModelInstanceState;
 class GfxSurface;
 class GameModule;
 class Material;
@@ -130,6 +131,9 @@ public:
     }
     const BlockBase* GetForcedRefSource() const { return mForcedRefSource; }
     int32 GetForcedRefList() const { return mForcedRefList; }
+
+    // Состояние экземпляра, чья модель сейчас обходится
+    const ModelInstanceState* GetInstanceState() const { return mInstanceState; }
 
     // --- Трансформ-стеки ---
 
@@ -287,6 +291,26 @@ public:
         Renderer* mRenderer;
     };
 
+    // Пока область жива, модель обходится с состоянием экземпляра state; без него остаётся
+    // состояние объемлющего экземпляра
+    class InstanceStateScope {
+    public:
+        InstanceStateScope(Renderer* renderer, const ModelInstanceState* state)
+            : mRenderer(renderer),
+              mOuter(renderer->mInstanceState) {
+            if (state) {
+                mRenderer->mInstanceState = state;
+            }
+        }
+        ~InstanceStateScope() { mRenderer->mInstanceState = mOuter; }
+        InstanceStateScope(const InstanceStateScope&)            = delete;
+        InstanceStateScope& operator=(const InstanceStateScope&) = delete;
+
+    private:
+        Renderer* mRenderer;
+        const ModelInstanceState* mOuter;
+    };
+
     // Пока область жива, рисуется содержимое окна зеркальной комнаты
     class MirrorRoomScope {
     public:
@@ -416,6 +440,7 @@ private:
 
     const BlockBase* mForcedRefSource {};
     int32 mForcedRefList {};
+    const ModelInstanceState* mInstanceState {};
 
     float mOrthoHalfWidth {};
     float mOrthoHalfHeight {};

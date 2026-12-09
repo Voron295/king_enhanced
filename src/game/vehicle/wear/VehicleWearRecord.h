@@ -2,6 +2,7 @@
 #include "core/common.h"
 
 class BlockBase;
+class ModelInstanceState;
 
 // Индексы таблицы зон повреждения кузова (ключи "Damage<зона>Key")
 enum : int32 {
@@ -42,9 +43,9 @@ struct VehicleWearRecord {
     int32 Repair(float* budget, float weight);
 };
 
-// 0x546840 - применить таблицу зон повреждения: каждой зоне выставить номер
-// активного списка её блока-ключа
-void ApplyWearRecordsTable(VehicleWearRecord* records, int32 count);
+// 0x546840 - таблица зон повреждения в состояние экземпляра: блоку-ключу каждой зоны - номер
+// списка по уровню повреждения
+void ApplyWearRecordsTable(ModelInstanceState& state, const VehicleWearRecord* records, int32 count);
 
 // 0x546570 - построить таблицу зон повреждения и её счётчик (всегда 9)
 void BuildWearRecords(VehicleWearRecord** records, int32* count);

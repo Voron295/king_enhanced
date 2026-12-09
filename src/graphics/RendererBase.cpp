@@ -8,10 +8,6 @@
 #include <cstring>
 
 // 0x651718 - пустые виртуальные методы базы
-int RendererBase::NotifyEvent(intptr_t event) {
-    return 0;
-}
-
 void RendererBase::RenderOvlNode(void* ovlNode) {
     // 0x5DD230 - пусто
 }

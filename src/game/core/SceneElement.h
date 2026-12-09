@@ -17,16 +17,10 @@ class ModuleRegistry;
 class TheGame;
 
 // SceneElement - базовый экранный элемент с 3D-сценой, прямая база цепочки TheGame (vtable 0x65229C, 29 слотов).
-// Слоты 0..17 - ScreenElement и DoubleLinkedNode, 18..28 объявлены ниже: 18 HandleQueuedEvent (пустой на всех
-// уровнях), 19 ProcessEventQueue, 20 ResolveModulePortals, 21 LoadModuleStage, 22 GetPathsForModuleName,
+// Слоты 0..17 - ScreenElement и DoubleLinkedNode, 20..28 объявлены ниже: 20 ResolveModulePortals, 21 LoadModuleStage, 22 GetPathsForModuleName,
 // 23 OnModuleLoaded, 24 GetMatrixRot, 25..27 RenderRoom/RenderBackground/RenderForeground, 28 GetModuleRegistry
 class SceneElement : public ScreenElement {
 public:
-    // ---- очередь событий рендера ----
-    // Кольцо на 100 записей: пишет PushEvent (из GameRenderer::NotifyEvent), читает PopEvent из слота 19
-    intptr_t mEventQueue[100] {};
-    int mEventQueueRead {};      // индекс чтения
-    int mEventQueueWrite {};     // индекс записи
     Renderer* mRenderer;
     GameModule* mGameModules {}; // голова списка модулей
     RoomRenderParams* mIniParams;
@@ -95,13 +89,7 @@ public:
     // 0x5D9E90 - четыре именованных блока сцены в поля экрана
     void InitMainObjects();
 
-    // --- Кольцевая очередь событий ---
-    void PushEvent(intptr_t event); // 0x5DBD90
-    intptr_t PopEvent();            // 0x5DBDE0 (0 - очередь пуста)
-
     // --- Виртуалы слотов 18..28 ---
-    virtual void HandleQueuedEvent(intptr_t event) {}                                                                                  // слот 18, пустой
-    virtual int ProcessEventQueue();                                                                                                   // слот 19
     virtual int ResolveModulePortals(GameModule* module);                                                                              // слот 20
     virtual int LoadModuleStage(char* moduleName, int stage, void* ctx);                                                               // слот 21
     virtual int GetPathsForModuleName(const char* moduleName, std::string& outPath, std::string& outB3dName, std::string& outResName); // слот 22

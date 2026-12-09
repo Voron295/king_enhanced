@@ -324,20 +324,19 @@ void Vehicle::UpdateLampKeys() {
     auto intact           = [&](int32 zone) {
         return ignoreWear || GetTask()->mWearRecords[zone].mValue == 0;
     };
-    BlockRef::SetActiveList(nodes.mStopFaraL, intact(kWearZoneBackLeft) && mIsBraking != 0 ? 1 : 0);
-    BlockRef::SetActiveList(nodes.mBackFaraL, intact(kWearZoneBackLeft) && mIsReverseLightOn != 0 ? 1 : 0);
-    BlockRef::SetActiveList(nodes.mBackFaraR, intact(kWearZoneBackRight) && mIsReverseLightOn != 0 ? 1 : 0);
+    mModelState.SetList(nodes.mStopFaraL, intact(kWearZoneBackLeft) && mIsBraking != 0 ? 1 : 0);
+    mModelState.SetList(nodes.mBackFaraL, intact(kWearZoneBackLeft) && mIsReverseLightOn != 0 ? 1 : 0);
+    mModelState.SetList(nodes.mBackFaraR, intact(kWearZoneBackRight) && mIsReverseLightOn != 0 ? 1 : 0);
     // Левый стоп-сигнал выставляется второй раз, по зоне 6, и первый вызов (по
     // зоне 7) теряется.
     const int32 stopList = intact(kWearZoneBackRight) && mIsBraking != 0 ? 1 : (mIsMarkerLightsOn != 0 ? 2 : 0);
-    BlockRef::SetActiveList(nodes.mStopFaraL, stopList);
-    BlockRef::SetActiveList(nodes.mStopFaraR, stopList);
+    mModelState.SetList(nodes.mStopFaraL, stopList);
+    mModelState.SetList(nodes.mStopFaraR, stopList);
     for (int32 i = 0; i < 4; ++i) {
-        BlockRef::SetActiveList(nodes.mGlowKey[i], mIsMarkerLightsOn != 0 ? 1 : 0);
+        mModelState.SetList(nodes.mGlowKey[i], mIsMarkerLightsOn != 0 ? 1 : 0);
     }
-    BlockRef::SetActiveList(nodes.mGlowFLKey, 0);
-    BlockRef::SetActiveList(nodes.mGlowFRKey, 0);
-    BlockRef::SetActiveList(mHeadLightKey, mHeadlightMode != kHeadlightsOff || mIsMarkerLightsOn != 0 ? 1 : 0);
+    mModelState.SetList(nodes.mGlowFLKey, 0);
+    mModelState.SetList(nodes.mGlowFRKey, 0);
 }
 
 bool Vehicle::IsSkippedInPass(const Renderer* renderer) const {
@@ -355,19 +354,12 @@ bool Vehicle::IsOutOfView(Renderer* renderer) {
     if (IsSkippedInPass(renderer)) {
         return true;
     }
-    // Мигалка вертолёта шагает в его Render
-    if (mCarClass == kTechClassHelicopters) {
-        return false;
-    }
     return IsModelOutOfView(renderer);
 }
 
 // 0x546FC0
-int Vehicle::Render(int renderFlags, Renderer* renderer) {
-    if (IsSkippedInPass(renderer)) {
-        return 0;
-    }
-
+void Vehicle::UpdateModelState() {
+    MovingBox::UpdateModelState();
     MovingBox* const task = GetTask();
 
     int32 testList = 0;
@@ -383,8 +375,51 @@ int Vehicle::Render(int renderFlags, Renderer* renderer) {
         }
     }
     const VehicleNodes& nodes = gVehicleNodes[mTechId];
-    BlockRef::SetActiveList(nodes.mTestKey, testList);
+    mModelState.SetList(nodes.mTestKey, testList);
+    mModelState.SetList(mHeadLightKey, mHeadlightMode != kHeadlightsOff || mIsMarkerLightsOn != 0 ? 1 : 0);
+    if (mCarClass == kTechClassHelicopters) {
+        return;
+    }
 
+    UpdateLampKeys();
+    for (int32 i = 0; i < mNumWheels; ++i) {
+        mModelState.SetList(nodes.mDamageWheelKey[i], mDamageLevels[17 + i]);
+    }
+    mModelState.SetList(mHornKey, mResponseCurves[Vehicle::kCurveHorn].mIndex != 0 ? 1 : 0);
+
+    for (int32 i = 0; i < mNumWheelSlots; ++i) {
+        mModelState.SetMatrix(mWheelSpace[i], mWheelMatrices[i]);
+    }
+    mModelState.SetMatrix(nodes.mBoothSpace, Matrix::RotationX(mCabRoll) * Matrix::RotationY(mCabPitch) * nodes.mBoothMatrix);
+
+    if (mIsSirenGlowOn != 0) {
+        mModelState.SetList(nodes.mCopSirenKey, 1);
+        int32 light = (int32)((double)mSirenPhase * 0.954929658551372 + 1.0);
+        if (light == 7) {
+            light = 1;
+        }
+        mModelState.SetList(nodes.mCopLightKey, light);
+        const Matrix spin = Matrix::RotationZ(mSirenPhaseSigned + mSirenPhaseSigned);
+        mModelState.SetMatrix(nodes.mClRedSpace, spin * Matrix::Translation(nodes.mClRedPos.x, nodes.mClRedPos.y, nodes.mClRedPos.z));
+        mModelState.SetMatrix(nodes.mClBlueSpace, spin * Matrix::Translation(nodes.mClBluePos.x, nodes.mClBluePos.y, nodes.mClBluePos.z));
+    } else {
+        mModelState.SetList(nodes.mCopSirenKey, 0);
+        mModelState.SetList(nodes.mCopLightKey, 0);
+    }
+
+    const int32 techId = mTechId;
+    if (techId >= gTechClassFirst[1] && techId < gTechClassFirst[2] && mPlayerId != gPlayersPool.end()) {
+        mModelState.SetList(nodes.mIconKey, GetPlayerCompanyLogoSlot(mPlayerId) + 1);
+    } else if (techId < gTechClassFirstSemiTrailers || techId >= gTechClassFirstTrailers || (mCarData != nullptr && mCarData->mCabState.mHitchMode != CarVCabState::kHitchSaddleWheel)) {
+        // У полуприцепа без Car_V иконка остаётся прежней
+        mModelState.SetList(nodes.mIconKey, 0);
+    }
+}
+
+int Vehicle::Render(int renderFlags, Renderer* renderer) {
+    if (IsSkippedInPass(renderer)) {
+        return 0;
+    }
     if (mCarClass == kTechClassHelicopters) {
         if (mCopter) {
             static_cast<VehicleCopterData*>(mCopter)->UpdateLights();
@@ -392,45 +427,8 @@ int Vehicle::Render(int renderFlags, Renderer* renderer) {
         return BlockAnmObj::Render(renderFlags, renderer);
     }
 
+    MovingBox* const task                                      = GetTask();
     static_cast<BlockAnmObj*>(task->mAttachBlock)->mRenderPass = mCarClassSlot;
-    UpdateLampKeys();
-
-    for (int32 i = 0; i < mNumWheelSlots; ++i) {
-        if (mWheelSpace[i]) {
-            SetBlockSpaceMatrix(mWheelSpace[i], BlockSpace::kMatrixSet, &mWheelMatrices[i]);
-        }
-    }
-    for (int32 i = 0; i < mNumWheels; ++i) {
-        BlockRef::SetActiveList(nodes.mDamageWheelKey[i], mDamageLevels[17 + i]);
-    }
-    BlockRef::SetActiveList(mHornKey, mResponseCurves[Vehicle::kCurveHorn].mIndex != 0 ? 1 : 0);
-
-    Matrix booth = Matrix::RotationX(mCabRoll) * Matrix::RotationY(mCabPitch) * nodes.mBoothMatrix;
-    SetBlockSpaceMatrix(nodes.mBoothSpace, BlockSpace::kMatrixSet, &booth);
-
-    if (mIsSirenGlowOn != 0) {
-        BlockRef::SetActiveList(nodes.mCopSirenKey, 1);
-        int32 light = (int32)((double)mSirenPhase * 0.954929658551372 + 1.0);
-        if (light == 7) {
-            light = 1;
-        }
-        BlockRef::SetActiveList(nodes.mCopLightKey, light);
-        Matrix red = Matrix::RotationZ(mSirenPhaseSigned + mSirenPhaseSigned) * Matrix::Translation(nodes.mClRedPos.x, nodes.mClRedPos.y, nodes.mClRedPos.z);
-        SetBlockSpaceMatrix(nodes.mClRedSpace, BlockSpace::kMatrixSet, &red);
-        Matrix blue = Matrix::RotationZ(mSirenPhaseSigned + mSirenPhaseSigned) * Matrix::Translation(nodes.mClBluePos.x, nodes.mClBluePos.y, nodes.mClBluePos.z);
-        SetBlockSpaceMatrix(nodes.mClBlueSpace, BlockSpace::kMatrixSet, &blue);
-    } else {
-        BlockRef::SetActiveList(nodes.mCopSirenKey, 0);
-        BlockRef::SetActiveList(nodes.mCopLightKey, 0);
-    }
-
-    const int32 techId = mTechId;
-    if (techId >= gTechClassFirst[1] && techId < gTechClassFirst[2] && mPlayerId != gPlayersPool.end()) {
-        BlockRef::SetActiveList(nodes.mIconKey, GetPlayerCompanyLogoSlot(mPlayerId) + 1);
-    } else if (techId < gTechClassFirstSemiTrailers || techId >= gTechClassFirstTrailers || (mCarData != nullptr && mCarData->mCabState.mHitchMode != CarVCabState::kHitchSaddleWheel)) {
-        // У полуприцепа без Car_V иконка не сбрасывается.
-        BlockRef::SetActiveList(nodes.mIconKey, 0);
-    }
 
     const int result = MovingBox::Render(renderFlags, renderer);
 
@@ -939,11 +937,7 @@ int32 Vehicle::GatherLights(int32 beamMode, VehicleLight* out) {
 // 0x546AF0
 int Vehicle::PreRender(int renderFlags, Matrix* nodeMatrix, Matrix* viewMatrix, Renderer* renderer) {
     const VehicleNodes& nodes = gVehicleNodes[mTechId];
-    const int32 sirenList     = IsSirenOn() ? 1 : 0;
-    BlockRef::SetActiveList(nodes.mCopSirenKey, sirenList);
-    BlockRef::SetActiveList(nodes.mCopLightKey, sirenList);
-    MovingBox* const task = GetTask();
-    task->ApplyWearRecords();
+    MovingBox* const task     = GetTask();
 
     BlockLamp* const lamp  = static_cast<BlockLamp*>(nodes.mFaraLamp);
     BlockLamp* const lamp1 = static_cast<BlockLamp*>(nodes.mFaraLamp1);
@@ -953,6 +947,5 @@ int Vehicle::PreRender(int renderFlags, Matrix* nodeMatrix, Matrix* viewMatrix, 
         const bool broken                   = wear[1].mValue != 0 || (wear[2].mValue != 0 && wear[3].mValue != 0);
         SetHeadlightLamps(this, lamp, lamp1, mHeadlightMode != kHeadlightsOff && !broken ? mHeadlightMode : kHeadlightsOff);
     }
-    BlockRef::SetActiveList(mHeadLightKey, mHeadlightMode != kHeadlightsOff || mIsMarkerLightsOn != 0 ? 1 : 0);
     return BlockAnmObj::PreRender(renderFlags, nodeMatrix, viewMatrix, renderer);
 }

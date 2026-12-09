@@ -23,7 +23,6 @@ public:
     ~BlockCollisionShape() override;
 
     int ReadFromFile(FILE* f, void* data1, void* data2) override; // 0x5F9290
-    int Render(int renderFlags, Renderer* renderer) override;     // 0x5F9310
     int ProcessColPoint(int flags, ColPoint& point) override;     // 0x5F9360
 };
 

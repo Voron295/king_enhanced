@@ -11,9 +11,9 @@ BlockSprite::BlockSprite(const char* name)
     mMaterialId      = 0;
 }
 
-// 0x5FAAC0 - вопреки имени слота записывает переданную позицию в спрайт
+// 0x5FAAC0
 bool BlockSprite::GetPos(Vector3& pos) {
-    mPosition = pos;
+    pos = mPosition;
     return true;
 }
 

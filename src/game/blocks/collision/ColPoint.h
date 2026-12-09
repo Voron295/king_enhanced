@@ -2,6 +2,8 @@
 #include "core/common.h"
 #include "math/Matrix.h"
 
+class ModelInstanceState;
+
 class BlockRoom;
 class TaskTouch;
 struct ShapeParams;
@@ -59,9 +61,31 @@ public:
     // Владелец запроса, self-ignore: BlockAnmObj сравнивает его со своим mCollisionOwner.
     // Кладут и задачи, и саму Vehicle (не её подобъект задачи), поэтому void*.
     void* mQueryObject {};
+    // Состояние экземпляра, чья модель сейчас обходится
+    const ModelInstanceState* mInstanceState {};
     // Строка перехода комнат "roomA::roomB" (пишет BlockRoomDesc)
     char mRoomTransition[0x44] {};
     // Счётчик convex-граней запроса и глубина рекурсии; грани суммируются в глобальную статистику
     int32 mConvexFaceCount {};
     int32 mDepthCounter {};
+
+    // Пока область жива, модель обходится с состоянием экземпляра state; без него остаётся
+    // состояние объемлющего экземпляра
+    class InstanceStateScope {
+    public:
+        InstanceStateScope(ColPoint& point, const ModelInstanceState* state)
+            : mPoint(point),
+              mOuter(point.mInstanceState) {
+            if (state) {
+                mPoint.mInstanceState = state;
+            }
+        }
+        ~InstanceStateScope() { mPoint.mInstanceState = mOuter; }
+        InstanceStateScope(const InstanceStateScope&)            = delete;
+        InstanceStateScope& operator=(const InstanceStateScope&) = delete;
+
+    private:
+        ColPoint& mPoint;
+        const ModelInstanceState* mOuter;
+    };
 };

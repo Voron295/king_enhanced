@@ -29,8 +29,6 @@ public:
         kClipInside      = 0x40, // IsPointVisible: сфера целиком внутри
     };
 
-    // [0] 0x5DD230 - пусто; GameRenderer кладёт событие в очередь TheGame
-    virtual int NotifyEvent(intptr_t event);
     // [1] 0x5ED950 - рендер ovl-кластера комнаты
     virtual void RenderOvlNode(void* ovlNode);
     // [2] 0x5ED940 - GameModule::SetupRenderer

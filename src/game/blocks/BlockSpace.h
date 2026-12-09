@@ -2,13 +2,13 @@
 #include "BlockContainer.h"
 #include "math/Matrix.h"
 
-// Режим итоговой матрицы пространства. Absolute - матрица заменяет текущую,
-// Relative - домножается на текущую (GetMatrix возвращает true), ParentChain -
-// произведение с цепочкой родительских пространств
+class ModelInstanceState;
+
+// Режим матрицы пространства без родителя. Absolute - матрица заменяет текущую,
+// Relative - домножается на текущую (GetMatrix возвращает true)
 enum class BlockSpaceMode : int32 {
-    Absolute    = 0,
-    Relative    = 1,
-    ParentChain = 2,
+    Absolute = 0,
+    Relative = 1,
 };
 
 class BlockSpace : public BlockContainer {
@@ -26,12 +26,13 @@ public:
 
     int ReadFromFile(FILE* f, void* data1, void* data2) override;
 
-    // Итоговая матрица пространства по mMode; true - она относительная
-    bool GetMatrix(Matrix& out); // 0x5F2580
+    // Итоговая матрица пространства по mMode; true - она относительная. Матрицу узла, записанную
+    // в состоянии экземпляра state, пространство берёт оттуда
+    bool GetMatrix(Matrix& out, const ModelInstanceState* state = nullptr) const; // 0x5F2580
     // Преобразование "окружение -> текущее пространство" переводится в это пространство:
     // у относительного пространства домножается на обратную матрицу, абсолютное её
     // подставляет вместо него
-    void EnterSpace(Matrix& toLocal);
+    void EnterSpace(Matrix& toLocal, const ModelInstanceState* state = nullptr);
 
     // Режим MultiplyMatrix
     enum : int32 {

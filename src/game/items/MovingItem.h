@@ -378,6 +378,9 @@ public:
     virtual void BuildContactShadow(const Vector3& cameraPos) { (void)cameraPos; }
     // Тени всех предметов реестра, стоящих в сцене
     static void BuildContactShadows(const Vector3& cameraPos);
+    // Состояние экземпляра модели по состоянию предмета; раз на кадр, до обходов отрисовки
+    virtual void UpdateModelState() {}
+    static void UpdateModelStates();
 
     // Статика реестра движущихся предметов; тела в MovingBox.cpp.
 

@@ -45,7 +45,7 @@ int BlockStaticContainer::Render(int renderFlags, Renderer* renderer) {
         return 0;
     }
 
-    const bool relative = mAttachSpace->GetMatrix(local);
+    const bool relative = mAttachSpace->GetMatrix(local, renderer->GetInstanceState());
     if (!renderer->IsSphereVisible(mPos, local, relative)) {
         return 1;
     }
@@ -65,7 +65,7 @@ int BlockStaticContainer::ProcessColPoint(int colFlags, ColPoint& point) {
 
     Matrix backup = point.mMatrix;
 
-    mAttachSpace->EnterSpace(point.mMatrix);
+    mAttachSpace->EnterSpace(point.mMatrix, point.mInstanceState);
 
     int r;
     if (colFlags & kColQueryInProxy) {
@@ -95,7 +95,7 @@ int BlockStaticContainer::PreRender(int renderFlags, Matrix* nodeMatrix, Matrix*
     }
 
     Matrix local;
-    const bool relative = mAttachSpace->GetMatrix(local);
+    const bool relative = mAttachSpace->GetMatrix(local, renderer->GetInstanceState());
 
     Matrix saved = *nodeMatrix;
     *nodeMatrix  = local * (*viewMatrix);

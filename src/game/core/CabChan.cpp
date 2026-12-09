@@ -51,9 +51,21 @@ float& gFloat6D1BB8 = gMouseAxes[0].value;
 // Множитель "градусы -> радианы"
 static const float gDegToRad = 0.0174532924f; // 0x672D88
 
-// 0x696CD4 - блок-ключ "DamageFCKey" (передний центр кузова): по уровню износа этой зоны кабина
-// переключает активный список геометрии повреждений
-static BlockBase* gDamageFCKey = nullptr;
+namespace {
+
+// Узел кабины обходит её модель с состоянием машины игрока: капот берёт у неё уровень
+// повреждения передней зоны
+class CabNode : public BlockAnmObj {
+public:
+    using BlockAnmObj::BlockAnmObj;
+
+    const ModelInstanceState* GetModelState() const override {
+        const Viewer* const viewer = gViewerInstance;
+        return viewer && viewer->mAttachedVehicle ? viewer->mAttachedVehicle->GetModelState() : nullptr;
+    }
+};
+
+} // namespace
 
 // 0x4DDB40
 CabChan::CabChan(Rect rect)
@@ -88,13 +100,6 @@ void CabChan::Render() {
 }
 
 void CabChan::ApplyVehicleLook(const Vehicle* vehicle) {
-    const VehicleWearRecord* const wear = vehicle->mWearRecords;
-    int32 list                          = wear[1].mValue;
-    if (list == wear[1].mSource) {
-        list = 2;
-    }
-    BlockRef::SetActiveList(gDamageFCKey, list);
-
     callCabNode->mRenderPass = vehicle->mCarClassSlot;
     ReinitCabCluster(vehicle->mCarClassSlot + 1);
 }
@@ -240,7 +245,7 @@ void CabChan::InitCabSpaces(Vehicle* veh) {
     }
 
     // Cab не проверяется: если блок кабины не найден ни по имени, ни фолбэком, здесь падение
-    BlockAnmObj* const node = new BlockAnmObj("callCabNode", Cab);
+    BlockAnmObj* const node = new CabNode("callCabNode", Cab);
     node->mModule           = Cab->mModule;
     callCabNode             = node;
 
@@ -301,8 +306,6 @@ void CabChan::InitCabSpaces(Vehicle* veh) {
     mTiltFilter.SetDefaultValues((float)GetGameTickCount(), 0.0f);
     mSeatVertFilter.SetDefaultValues((float)GetGameTickCount(), 0.0f);
     mSeatSideFilter.SetDefaultValues((float)GetGameTickCount(), 0.0f);
-
-    gDamageFCKey = BlockContainer::FindBlockByName(nullptr, "DamageFCKey");
 
     ScreenElement* const screen = gGameApp.mRootScreen;
     const int32 width           = screen->GetWidth();

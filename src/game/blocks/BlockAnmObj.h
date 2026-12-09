@@ -2,6 +2,7 @@
 #include "BlockBase.h"
 
 class BlockSpace;
+class ModelInstanceState;
 
 // Анимированный объект (файловый тип 18, внутренний 17) - прокси-блок: ссылается на блок-модель (mModel)
 // и на BlockSpace (mSpace) с анимированной матрицей; рисует и коллизит модель через матрицу пространства.
@@ -26,6 +27,8 @@ public:
 
     bool GetPos(Vector3& pos) override;                           // 0x5F96F0
     int ReadFromFile(FILE* f, void* data1, void* data2) override; // 0x5F97E0
+    // Состояние экземпляра для обхода модели; nullptr - модель обходится со своим
+    virtual const ModelInstanceState* GetModelState() const { return nullptr; }
     // Модель в пространстве объекта скрыта или вне вида: проверка из Render
     bool IsModelOutOfView(Renderer* renderer);
     int Render(int renderFlags, Renderer* renderer) override;                                            // 0x5F9850

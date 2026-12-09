@@ -49,7 +49,7 @@ public:
     void SetIW(const Vector3* w, const char* context) override;
     void SetWMP(const Vector3* w, const char* context) override;
 
-    // 0x55EE10 - логотип компании владельца сцепленного тягача, кейс опоры, ключ зеркальной
-    // текстуры (mCarClassSlot == 2), затем Vehicle::Render.
-    int Render(int renderFlags, Renderer* renderer) override;
+    // 0x55EE10 - логотип компании владельца сцепленного тягача, опора, ключ зеркальной
+    // текстуры (mCarClassSlot == 2), затем ключи машины
+    void UpdateModelState() override;
 };

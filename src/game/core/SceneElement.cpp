@@ -165,44 +165,6 @@ void SceneElement::InitGraphicsRect(Rect rect) {
     mRenderer->mFrameMarker = marker;
 }
 
-// Кольцевая очередь событий рендера
-
-// 0x5DBD90 - положить событие в кольцо; при переполнении событие молча выбрасывается
-void SceneElement::PushEvent(intptr_t event) {
-    int next = mEventQueueWrite;
-    if (next != mEventQueueRead - 1 && (next != 99 || mEventQueueRead)) {
-        mEventQueue[next] = event;
-        if (++next >= 100) {
-            next = 0;
-        }
-        mEventQueueWrite = next;
-    }
-}
-
-// 0x5DBDE0 - снять событие с кольца (0 - очередь пуста)
-intptr_t SceneElement::PopEvent() {
-    if (mEventQueueRead == mEventQueueWrite) {
-        return 0;
-    }
-    const intptr_t event = mEventQueue[mEventQueueRead];
-    if (++mEventQueueRead >= 100) {
-        mEventQueueRead = 0;
-    }
-    return event;
-}
-
-// Виртуалы слотов 18..27
-
-// 0x5DF5E0 (слот 19) - выкачать очередь событий, каждое - в слот 18
-int SceneElement::ProcessEventQueue() {
-    intptr_t event = PopEvent();
-    while (event) {
-        HandleQueuedEvent(event); // слот 18, пустой на всех уровнях
-        event = PopEvent();
-    }
-    return 0;
-}
-
 // Контекст обхода при сшивке и расшивке порталов между модулями
 struct PortalLinkContext {
     GameModule* mModuleList = nullptr; // голова списка модулей, в нём ищется сосед по имени

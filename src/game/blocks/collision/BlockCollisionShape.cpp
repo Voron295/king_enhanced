@@ -51,24 +51,6 @@ int BlockCollisionShape::ReadFromFile(FILE* f, void* data1, void* data2) {
     return 1;
 }
 
-// 0x5F9310 - рисуется только mShape.mType == ShapeData::kShapeNone: mParams ставится в очередь рендера через
-// Renderer::NotifyEvent (указатель как событие; у GameRenderer -> TheGame::PushEvent); при kDrawSkipShapes
-// не рисуется
-int BlockCollisionShape::Render(int renderFlags, Renderer* renderer) {
-    if (!BlockBase::Render(renderFlags, renderer)) {
-        return 0;
-    }
-    if (renderFlags & kDrawSkipShapes) {
-        return 0;
-    }
-    if (mShape.mType != ShapeData::kShapeNone) {
-        return 0;
-    }
-
-    renderer->NotifyEvent(reinterpret_cast<intptr_t>(&mParams));
-    return 1;
-}
-
 // 0x5F9360 - лист коллизии: сегмент запроса переводится текущей матрицей
 // ColPoint, тестируется против формы; при попадании в ColPoint пишутся
 // точка/нормаль контакта, ссылки на mParams/mShape и код грани

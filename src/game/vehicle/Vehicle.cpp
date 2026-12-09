@@ -2457,7 +2457,7 @@ int Vehicle::ReceiveNetMessage(void* msg) {
 }
 // 0x52D540 - общее тело девяти vtable семейства Vehicle
 void Vehicle::ApplyWearRecords() {
-    ApplyWearRecordsTable(GetTask()->mWearRecords, GetTask()->mWearRecordCount);
+    ApplyWearRecordsTable(mModelState, mWearRecords, mWearRecordCount);
 }
 
 // --- переопределения блочной ветки ---

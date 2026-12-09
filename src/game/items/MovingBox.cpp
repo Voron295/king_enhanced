@@ -488,6 +488,14 @@ void MovingItem::ResetRegistry() {
     gMovingPriority    = kMovingPriorityFirst;
 }
 
+void MovingItem::UpdateModelStates() {
+    for (ListItem* link = gMovingBoxRegistry; link;) {
+        SelfListItem* const node = static_cast<SelfListItem*>(link);
+        link                     = node->mNext;
+        static_cast<MovingItem*>(node)->UpdateModelState();
+    }
+}
+
 void MovingItem::BuildContactShadows(const Vector3& cameraPos) {
     for (ListItem* link = gMovingBoxRegistry; link;) {
         SelfListItem* const node = static_cast<SelfListItem*>(link);
@@ -1778,7 +1786,6 @@ static void DrawBoxDebugMarker(const Vector3& v, int32 color) {
 // отладочные метки: точки бокса (детализация 3) либо сфера столкновения
 // (детализация 2, число меридианов от дистанции до камеры, не больше 20).
 int MovingBox::Render(int renderFlags, Renderer* renderer) {
-    ApplyWearRecords();
     const int result = MovingItem::Render(renderFlags, renderer);
     if (gConfBolvanShow != 2) {
         return result;
@@ -1874,13 +1881,12 @@ void MovingBox::ClearWearRecords() {
     mWearRecordCount = 0;
 }
 
-// 0x590C80 (слот 58) - применить записи износа: каждому блоку "Damage<зона>Key"
-// выставляется номер активного списка, равный уровню повреждения зоны. Указатель и
-// счётчик перечитываются на каждой итерации.
+// 0x590C80 (слот 58) - записи износа в состояние экземпляра: каждому блоку "Damage<зона>Key"
+// номер списка, равный уровню повреждения зоны
 void MovingBox::ApplyWearRecords() {
     for (int32 i = 0; i < mWearRecordCount; ++i) {
-        VehicleWearRecord& rec = mWearRecords[i];
-        BlockRef::SetActiveList(rec.mDamageKeyBlock, rec.mValue);
+        const VehicleWearRecord& rec = mWearRecords[i];
+        mModelState.SetList(rec.mDamageKeyBlock, rec.mValue);
     }
 }
 

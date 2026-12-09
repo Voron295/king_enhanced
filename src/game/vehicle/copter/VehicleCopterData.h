@@ -22,8 +22,6 @@ public:
     float mPitchCmd {};            // команда тангажа (UpdatePose: pi/16 * mSpeed)
     CopterWay mWay;                // маршрут (0xBBC)
     int32 mOnRoute {};             // кадр ведения по маршруту (FollowRoute: 1)
-    float mBlinkTime {};           // начало вспышки мигалки
-    int32 mBlinkOn {};
     BlockBase* mSearchLightKey {}; // узлы модели (BindKeys)
     BlockBase* mBlinkLightKey {};
     BlockBase* mStaticLightKey {};
@@ -186,7 +184,7 @@ public:
     void Fire();
 
     // 0x561BC0 - ночной свет и мигалка; зовёт Vehicle::Render.
-    void UpdateLights();
+    void UpdateLights() const;
 
     // 0x562BB0 - тормозной путь: шаги тангажа против
     // хода по 3*dt, пока продольная скорость выше 0.1 (не больше 1000 шагов).

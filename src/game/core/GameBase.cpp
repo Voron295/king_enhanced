@@ -858,8 +858,6 @@ void GameBase::OnSessionEnd() {
     mFreeCamStrafe         = 0.0;
     mYawOffset             = 0.0;
     mViewMode              = 0;
-    mEventQueueWrite       = 0;
-    mEventQueueRead        = 0;
     mLastMainPaletteId     = -1;
     // Голова списка модулей к концу сессии всегда существует
     mGameModules->mMainPaletteId = 0;

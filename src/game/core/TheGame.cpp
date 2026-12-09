@@ -1023,6 +1023,7 @@ void TheGame::PrepareScene() {
         gViewerInstance->mTaskTrafficLight->ApplyToScene();
     }
     Vehicle::UpdateGuestWheels();
+    MovingItem::UpdateModelStates();
     if (mCurrentRoom) {
         Vehicle::UpdateFrameVisibility();
     }
@@ -1051,7 +1052,6 @@ void TheGame::StepScene() {
 // Логика слота 26 (0x4E0BD0)
 void TheGame::UpdateBackgroundStage() {
     const ClockTrackScope clock(platform::ClockTrack::Logic);
-    ProcessEventQueue(); // слот 19
     GameBase::UpdateBackgroundStage();
 }
 

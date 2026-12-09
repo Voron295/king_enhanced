@@ -61,7 +61,7 @@ bool BlockAnmObj::IsModelOutOfView(Renderer* renderer) {
         return renderer->IsPointVisible(&mPos) == 0;
     }
     Matrix spaceMatrix;
-    const bool relative = mSpace->GetMatrix(spaceMatrix);
+    const bool relative = mSpace->GetMatrix(spaceMatrix, renderer->GetInstanceState());
     return !renderer->IsSphereVisible(mPos, spaceMatrix, relative);
 }
 
@@ -77,7 +77,7 @@ int BlockAnmObj::Render(int renderFlags, Renderer* renderer) {
         return 1;
     }
     Matrix spaceMatrix;
-    const bool relative = mSpace && mSpace->GetMatrix(spaceMatrix);
+    const bool relative = mSpace && mSpace->GetMatrix(spaceMatrix, renderer->GetInstanceState());
     // Сфера проверяется до входа в пространство объекта: невидимому стек матриц не нужен
     const bool visible = mSpace ? renderer->IsSphereVisible(mPos, spaceMatrix, relative) : renderer->IsPointVisible(&mPos) != 0;
     if (!visible) {
@@ -99,6 +99,7 @@ int BlockAnmObj::Render(int renderFlags, Renderer* renderer) {
         if (mRenderPass >= 0) {
             renderer->mMaterialPassSkip = mRenderPass;
         }
+        const Renderer::InstanceStateScope instance(renderer, GetModelState());
         renderer->RenderChild(mModel, renderFlags);
         renderer->mMaterialPassSkip = savedPassSkip;
     }
@@ -132,9 +133,10 @@ int BlockAnmObj::ProcessColPoint(int colFlags, ColPoint& point) {
     Vector3 savedEnd   = point.mSegEnd;
 
     if (mSpace) {
-        mSpace->EnterSpace(point.mMatrix);
+        mSpace->EnterSpace(point.mMatrix, point.mInstanceState);
     }
 
+    const ColPoint::InstanceStateScope instance(point, GetModelState());
     int r = mModel->ProcessColPoint(colFlags, point);
     if (!r) {
         point.mMatrix = backup;
@@ -167,10 +169,11 @@ int BlockAnmObj::PreRender(int renderFlags, Matrix* nodeMatrix, Matrix* viewMatr
 
     Matrix local;
     if (mSpace) {
-        renderer->SetupWorldTransform(&local, mSpace->GetMatrix(local));
+        renderer->SetupWorldTransform(&local, mSpace->GetMatrix(local, renderer->GetInstanceState()));
         *nodeMatrix = local * (*viewMatrix);
     }
 
+    const Renderer::InstanceStateScope instance(renderer, GetModelState());
     int r = mModel->PreRender(renderFlags, nodeMatrix, viewMatrix, renderer);
 
     if (mSpace) {

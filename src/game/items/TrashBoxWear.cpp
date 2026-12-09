@@ -38,7 +38,7 @@ void TrashBoxWear::ApplyImpulse(Vector3* dir, Vector3* impulse) {
 
 // Слот 58, 0x52D540
 void TrashBoxWear::ApplyWearRecords() {
-    ApplyWearRecordsTable(mWearRecords, mWearRecordCount);
+    ApplyWearRecordsTable(mModelState, mWearRecords, mWearRecordCount);
 }
 
 // Блочный слот 13, 0x52D580

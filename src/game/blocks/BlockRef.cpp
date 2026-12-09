@@ -1,5 +1,7 @@
 #include "BlockRef.h"
 
+#include "game/blocks/ModelInstanceState.h"
+#include "game/blocks/collision/ColPoint.h"
 #include "game/world/NamedResourceStorage.h"
 #include "graphics/Renderer.h"
 #include "io/GameFile.h"
@@ -31,6 +33,16 @@ int BlockRef::GetRenderList(const Renderer* renderer) {
     const int32 forced     = renderer->GetForcedRefList();
     if (source == renderer->GetForcedRefSource() && forced >= 0 && forced < source->GetSubBlocksCount()) {
         return std::min<int>(forced, BlockContainer::GetSubBlocksCount());
+    }
+    return GetInstanceList(renderer->GetInstanceState());
+}
+
+int BlockRef::GetInstanceList(const ModelInstanceState* state) {
+    if (state) {
+        const int32 list = state->FindList(mRefTarget ? mRefTarget : this);
+        if (list >= 0) {
+            return std::min<int>(list, BlockContainer::GetSubBlocksCount());
+        }
     }
     return GetEffectiveList();
 }
@@ -69,7 +81,7 @@ int BlockRef::ProcessColPoint(int colFlags, ColPoint& point) {
     if (IsFlagSet(BlockFlag::Hidden)) {
         return 0;
     }
-    return ProcessColPointChildList(GetEffectiveList(), colFlags, point);
+    return ProcessColPointChildList(GetInstanceList(point.mInstanceState), colFlags, point);
 }
 
 // 0x5F9610
@@ -77,7 +89,7 @@ int BlockRef::PreRender(int renderFlags, Matrix* nodeMatrix, Matrix* viewMatrix,
     if (!BlockBase::PreRender(renderFlags, nodeMatrix, viewMatrix, renderer)) {
         return 0;
     }
-    PreRenderChildList(GetEffectiveList(), renderFlags, nodeMatrix, viewMatrix, renderer);
+    PreRenderChildList(GetRenderList(renderer), renderFlags, nodeMatrix, viewMatrix, renderer);
     return 1;
 }
 

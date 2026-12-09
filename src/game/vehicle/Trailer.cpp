@@ -194,22 +194,16 @@ void Trailer::SetWMP(const Vector3* w, const char* context) {
 // Блочная ветка
 
 // 0x55EE10
-int Trailer::Render(int renderFlags, Renderer* renderer) {
+void Trailer::UpdateModelState() {
     if (mTractor) {
         const PlayerId owner = mTractor->mPlayerId;
         if (owner != gPlayersPool.end()) {
-            BlockRef::SetActiveList(gVehicleNodes[mTechId].mIconKey, GetPlayerCompanyLogoSlot(owner) + 1);
+            mModelState.SetList(gVehicleNodes[mTechId].mIconKey, GetPlayerCompanyLogoSlot(owner) + 1);
         } else {
-            BlockRef::SetActiveList(gVehicleNodes[mTechId].mIconKey, 0);
+            mModelState.SetList(gVehicleNodes[mTechId].mIconKey, 0);
         }
-        if (BlockBase* const supportKey = gVehicleNodes[mTechId].mSupportKey) {
-            SetCaseSwitch(supportKey, 0);
-        }
-    } else if (BlockBase* const supportKey = gVehicleNodes[mTechId].mSupportKey) {
-        SetCaseSwitch(supportKey, 1);
     }
-    if (BlockBase* const mirrorKey = gVehicleNodes[mTechId].mTextureMirrorKey) {
-        BlockRef::SetActiveList(mirrorKey, mCarClassSlot == 2 ? 1 : 0);
-    }
-    return Vehicle::Render(renderFlags, renderer);
+    mModelState.SetList(gVehicleNodes[mTechId].mSupportKey, mTractor ? 0 : 1);
+    mModelState.SetList(gVehicleNodes[mTechId].mTextureMirrorKey, mCarClassSlot == 2 ? 1 : 0);
+    Vehicle::UpdateModelState();
 }

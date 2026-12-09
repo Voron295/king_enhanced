@@ -72,7 +72,7 @@ int BlockModel6::Render(int renderFlags, Renderer* renderer) {
         return 0;
     }
 
-    const bool relative = mSpace->GetMatrix(local);
+    const bool relative = mSpace->GetMatrix(local, renderer->GetInstanceState());
     if (renderer->IsSphereVisible(mPos, local, relative)) {
         renderer->SetupWorldTransform(&local, relative);
         RenderMesh(renderFlags, renderer);
@@ -85,7 +85,7 @@ int BlockModel6::Render(int renderFlags, Renderer* renderer) {
 int BlockModel6::RenderListed(int renderFlags, Renderer* renderer) {
     Matrix local;
     gCurrentRenderingBlockContainer = this;
-    const bool relative             = mSpace->GetMatrix(local);
+    const bool relative             = mSpace->GetMatrix(local, renderer->GetInstanceState());
     renderer->SetupWorldTransform(&local, relative);
     RenderMesh(renderFlags, renderer);
     gCurrentRenderingBlockContainer = nullptr;
@@ -112,7 +112,7 @@ bool BlockModel6::IsOutOfView(Renderer* renderer) {
         return true;
     }
     Matrix local;
-    const bool relative = mSpace->GetMatrix(local);
+    const bool relative = mSpace->GetMatrix(local, renderer->GetInstanceState());
     return !renderer->IsSphereVisible(mPos, local, relative);
 }
 
@@ -125,7 +125,7 @@ int BlockModel6::ProcessColPoint(int colFlags, ColPoint& point) {
 
     Matrix backup = point.mMatrix;
 
-    mSpace->EnterSpace(point.mMatrix);
+    mSpace->EnterSpace(point.mMatrix, point.mInstanceState);
 
     int r;
     if (colFlags & kColQueryInProxy) {
@@ -152,7 +152,7 @@ int BlockModel6::PreRender(int renderFlags, Matrix* nodeMatrix, Matrix* viewMatr
     }
 
     Matrix local;
-    const bool relative = mSpace->GetMatrix(local);
+    const bool relative = mSpace->GetMatrix(local, renderer->GetInstanceState());
 
     Matrix saved = *nodeMatrix;
     *nodeMatrix  = local * (*viewMatrix);

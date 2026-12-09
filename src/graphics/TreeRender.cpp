@@ -1256,7 +1256,7 @@ static bool TreeCastsShadow(Renderer* renderer, BlockGenerator* gen) {
 //   2  - лёгкий инстанс: mParam == 1 -> целиком DrawGeneratedTree (ранний выход); иначе
 //        mParam = 0, материалы берутся из полей генератора (нет - поиск по имени каждый кадр)
 //        и общий draw-путь без ветра;
-//   10 - постройка: спека перекраивается в живой 12-int инстанс и сразу рисуется;
+//   10 - спека непостроенного дерева: не рисуется, строит её загрузка модуля;
 //   12 - живой инстанс (draw-путь с ветром); прочие -> return 0.
 // Живой mValues[12]: [0..7] - два ветровых осциллятора {offset,vel,accel,time} (X- и
 // Z-группа качания). CULLMODE не трогается, CLIPPING ставится без восстановления.
@@ -1296,16 +1296,6 @@ int TreeRender::TreeGeneratorCallback1(int renderFlags, Renderer* renderer, Bloc
             crownMat = FindTreeCrownMaterial(gen, variant);
         }
         v = values;
-    } else if (params.mValueCount == 10) {
-        // Дерево, добавленное в мир после загрузки своего модуля. Постройка
-        // заводит коллизию и пятно-тень - только в виде с логикой игры
-        if (renderer->IsSideEffectFree()) {
-            return 0;
-        }
-        BuildTree(gen);
-        trunkMat = gen->mTreeTrunkMaterial;
-        crownMat = gen->mTreeCrownMaterial;
-        v        = params.mValues;
     } else if (params.mValueCount == 12) {
         v = params.mValues; // живой инстанс
     } else {
