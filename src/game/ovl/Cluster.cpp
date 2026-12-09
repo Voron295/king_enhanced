@@ -65,33 +65,38 @@ bool Cluster::AddChild(OvlBase* child) {
 }
 
 // 0x5EDC80
+// Оверлей выгружает прежний кластер по уведомлению. Оно идёт после загрузки ресурсов:
+// общие с прежним кластером ресурсы держит счётчик ссылок, и с диска они не перечитываются.
+// При общем блоке памяти детей прежний выгружается до загрузки: иначе новый его затрёт
 bool Cluster::Reinit() {
-    bool result = OvlBase::Reinit();
-    if (result) {
-        for (int i = 0; i < mTexturesMaxCount; ++i) {
-            mTextures[i]->Load();
-            auto& cb = mGameModule->mLoadProgressCallback;
-            if (cb) {
-                cb();
-            }
-        }
-        for (int j = 0; j < mMaskMaxCount; ++j) {
-            mMasks[j]->Load();
-            auto& cb = mGameModule->mLoadProgressCallback;
-            if (cb) {
-                cb();
-            }
-        }
-        for (int k = 0; k < mSoundMaxCount; ++k) {
-            mSounds[k]->Load();
-            auto& cb = mGameModule->mLoadProgressCallback;
-            if (cb) {
-                cb();
-            }
-        }
-        return 1;
+    if (!MarkLoaded()) {
+        return false;
     }
-    return result;
+    const bool evictFirst = mParent && mParent->SharesChildMemory();
+    if (evictFirst) {
+        NotifyLoaded();
+    }
+    const auto reportProgress = [this] {
+        if (mGameModule->mLoadProgressCallback) {
+            mGameModule->mLoadProgressCallback();
+        }
+    };
+    for (int i = 0; i < mTexturesMaxCount; ++i) {
+        mTextures[i]->Load();
+        reportProgress();
+    }
+    for (int j = 0; j < mMaskMaxCount; ++j) {
+        mMasks[j]->Load();
+        reportProgress();
+    }
+    for (int k = 0; k < mSoundMaxCount; ++k) {
+        mSounds[k]->Load();
+        reportProgress();
+    }
+    if (!evictFirst) {
+        NotifyLoaded();
+    }
+    return true;
 }
 
 // 0x5EE000. Ресурсы и дети ложатся подряд с адреса ptr; при ptr == nullptr все

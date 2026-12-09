@@ -36,8 +36,6 @@ private:
     Filter mSeatVertFilter;
     Filter mSeatSideFilter;
     TheGame* m_pTheGame;
-    // Ключ кэша "какой класс кабины сейчас загружен в кластер"; -1 - форсировать перезагрузку
-    int mLoadedCabClusterKey {-1};
     Filter mHeadTurnFilter;
     BlockContainer* Panel {};
     BlockSpace* PanelSpace {};
@@ -92,9 +90,6 @@ private:
     // Пределы поворота головы из техданных, сжатые под ширину кадра
     void InitNeckAngles();
 
-    // Геометрия повреждений и кластер кабины по машине наблюдателя
-    void ApplyVehicleLook(const Vehicle* vehicle);
-
 public:
     // Накопители тряски кабины пишет и читает только Viewer::UpdateCabShake
     float GetCabShakeRotX() const { return mCabShakeRotX; }
@@ -126,9 +121,8 @@ public:
     // previousFactor - GetRaceViewWideScreenFactor до смены
     void UpdateWideScreen(float previousFactor);
 
-    // 0x4DE2B0 - перезагрузить CPU-данные кластера кабины при смене класса кабины. Зовут InitCabSpaces
-    // и Render как ReinitCabCluster(veh->mCarClassSlot + 1)
-    void ReinitCabCluster(int32 cabClassSlot);
+    // 0x4DE2B0 - загрузить кластер текстур кабины машины наблюдателя; зовёт InitCabSpaces
+    void LoadCabCluster();
 
     // 0x4DDE90 - сброс call-cab узла: удалить BlockSpace узла и сам BlockAnmObj, включить элемент (SetActive).
     // Зовут Viewer::DetachVehicle и EndLevel

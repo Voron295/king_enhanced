@@ -95,13 +95,8 @@ void CabChan::Render() {
     if (viewer->mCameraMode != Viewer::kCameraCab) {
         return;
     }
-    ApplyVehicleLook(viewer->mAttachedVehicle);
+    callCabNode->mRenderPass = viewer->mAttachedVehicle->mCarClassSlot;
     RenderCabView();
-}
-
-void CabChan::ApplyVehicleLook(const Vehicle* vehicle) {
-    callCabNode->mRenderPass = vehicle->mCarClassSlot;
-    ReinitCabCluster(vehicle->mCarClassSlot + 1);
 }
 
 void CabChan::ResetCabView() {
@@ -297,8 +292,7 @@ void CabChan::InitCabSpaces(Vehicle* veh) {
 
     InitNeckAngles();
 
-    mLoadedCabClusterKey = -1; // форсировать перезагрузку кластера
-    ReinitCabCluster(veh->mCarClassSlot + 1);
+    LoadCabCluster();
 
     bFlags |= kScreenShown;
 
@@ -316,14 +310,9 @@ void CabChan::InitCabSpaces(Vehicle* veh) {
     mHeadTurnFilter.SetDefaultValues(0.0f, 0.0f);
 }
 
-// 0x4DE2B0 - перезагрузка CPU-данных кластера кабины при смене класса кабины. Имя кластера "%s_cab_cl"
-// берётся из префикса кабины по m_dwTechId и от cabClassSlot не зависит: аргумент служит только ключом кэша
-void CabChan::ReinitCabCluster(int32 cabClassSlot) {
-    if (mLoadedCabClusterKey == cabClassSlot) {
-        return;
-    }
-    mLoadedCabClusterKey = cabClassSlot;
-
+// 0x4DE2B0 - кластер текстур кабины "%s_cab_cl" по префиксу кабины машины m_dwTechId. Кабины лежат
+// в одном оверлее: загрузка этой выгружает прежнюю
+void CabChan::LoadCabCluster() {
     char name[100];
     std::sprintf(name, "%s_cab_cl", gTechData[m_dwTechId].mResourcePrefixCab);
 
