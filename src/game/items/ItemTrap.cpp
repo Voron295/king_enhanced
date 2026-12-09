@@ -34,7 +34,6 @@ int ItemTrap::Render(int renderFlags, Renderer* renderer) {
     if (gMinesOff) {
         return 0;
     }
-    BlockRef::SetActiveList(mKeyBlock, mState);
     return BlockAnmObj::Render(renderFlags, renderer);
 }
 
@@ -43,7 +42,6 @@ int ItemTrap::ProcessColPoint(int flags, ColPoint& point) {
     if (gMinesOff) {
         return 0;
     }
-    BlockRef::SetActiveList(mKeyBlock, mState);
     const int hit = BlockAnmObj::ProcessColPoint(flags, point);
     if (hit) {
         ShapeParams* const params = point.mHitShapeParams;

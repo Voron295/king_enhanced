@@ -17,15 +17,9 @@ void ItemMine::OnWorld() {
         mTriggerTime = gTheGame->mTimePassed;
     }
     if (!(mTriggerTime + 1.0 > gTheGame->mTimePassed)) {
-        mState = kTrapSpent;
+        SetState(kTrapSpent);
         Suspend();
     }
     RecordMineState(mVrIndex, kTrapTriggered);
-    RecordMineState(mVrIndex, mState);
-}
-
-// 0x573AC0
-int ItemMine::PreRender(int renderFlags, Matrix* nodeMatrix, Matrix* viewMatrix, Renderer* renderer) {
-    BlockRef::SetActiveList(mKeyBlock, mState);
-    return BlockAnmObj::PreRender(renderFlags, nodeMatrix, viewMatrix, renderer);
+    RecordMineState(mVrIndex, GetState());
 }

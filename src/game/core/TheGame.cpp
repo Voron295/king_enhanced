@@ -523,7 +523,7 @@ struct ReplayItemStateRecord {
 
 // 0x56D060 - колбэк взрыва колонки при воспроизведении: у заправки уже есть взорванные колонки
 static int32 IsBenzoBlownReplay(int32 /*pump*/, int32 /*mode*/, ItemBenzo* benzo) {
-    return benzo->mBlownMask != 0 ? 1 : 0;
+    return benzo->GetBlownMask() != 0 ? 1 : 0;
 }
 
 // 0x56F8A0 - пересадка камеры из сообщения реплея 0x3BE. Машина уже порождена - камера садится на неё; иначе
@@ -615,7 +615,7 @@ static int ProcessReplayGameMessage(int msgId, char* data, int size) {
             if (!mine) {
                 return 0;
             }
-            mine->mState = state;
+            mine->SetState(state);
             if (state != ItemTrap::kTrapTriggered) {
                 return 0;
             }
@@ -637,12 +637,12 @@ static int ProcessReplayGameMessage(int msgId, char* data, int size) {
                 static_cast<ItemSpawnRecord*>(obj->mPayload)->mState = rec->mValue;
                 ItemPin* const pin                                   = static_cast<ItemPin*>(obj->mSpawned);
                 if (pin) {
-                    pin->mState = rec->mValue;
+                    pin->SetState(rec->mValue);
                 }
             } else {
                 ItemRadar* const radar = static_cast<ItemRadar*>(obj->mSpawned);
                 if (radar) {
-                    radar->mState = rec->mValue;
+                    radar->SetState(rec->mValue);
                 }
             }
             return 0;
@@ -658,7 +658,7 @@ static int ProcessReplayGameMessage(int msgId, char* data, int size) {
             if (!benzo) {
                 return 0;
             }
-            if (benzo->mBlownMask == 0 && mask != 0) {
+            if (benzo->GetBlownMask() == 0 && mask != 0) {
                 int32 bits = 0;
                 for (int32 m = mask; m != 0; m >>= 1) {
                     ++bits;
@@ -668,7 +668,7 @@ static int ProcessReplayGameMessage(int msgId, char* data, int size) {
                 Matrix pose      = benzo->ItemBase::GetMatrix();
                 CreateTaskBlowBenzo(&pose, pump, IsBenzoBlownReplay, benzo);
             }
-            benzo->mBlownMask = mask;
+            benzo->SetBlownMask(mask);
             return 0;
         }
         case kNetMsgVehicleSwitch: {

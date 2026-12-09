@@ -378,6 +378,9 @@ void Vehicle::UpdateModelState() {
     mModelState.SetList(nodes.mTestKey, testList);
     mModelState.SetList(mHeadLightKey, mHeadlightMode != kHeadlightsOff || mIsMarkerLightsOn != 0 ? 1 : 0);
     if (mCarClass == kTechClassHelicopters) {
+        if (mCopter) {
+            static_cast<VehicleCopterData*>(mCopter)->FillModelState(mModelState);
+        }
         return;
     }
 
@@ -421,9 +424,6 @@ int Vehicle::Render(int renderFlags, Renderer* renderer) {
         return 0;
     }
     if (mCarClass == kTechClassHelicopters) {
-        if (mCopter) {
-            static_cast<VehicleCopterData*>(mCopter)->UpdateLights();
-        }
         return BlockAnmObj::Render(renderFlags, renderer);
     }
 

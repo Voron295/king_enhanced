@@ -208,9 +208,9 @@ static int SpawnMineRecord(VrStateObj* obj) {
     ItemMine* const item       = new ItemMine(gMenuControls->GetTheGame(), container, anmObj);
 
     item->mRecordId = desc->mId;
-    item->mState    = desc->mState;
     strcpy(item->mKeyName, desc->mKeyName);
-    item->mKeyBlock          = FindKeyBlock("AnmObj0001", "MineKey");
+    item->mKeyBlock = FindKeyBlock("AnmObj0001", "MineKey");
+    item->SetState(desc->mState);
     item->mIsOutsidePlayback = desc->mIsOutsidePlayback;
 
     // Общий хвост мины и шипов - БЕЗ Task::Start.
@@ -229,9 +229,9 @@ static int SpawnPinRecord(VrStateObj* obj) {
     ItemPin* const item        = new ItemPin(gMenuControls->GetTheGame(), container, anmObj);
 
     item->mRecordId = desc->mId;
-    item->mState    = desc->mState;
     strcpy(item->mKeyName, desc->mKeyName);
-    item->mKeyBlock          = FindKeyBlock("AnmObj0002", "PinKey");
+    item->mKeyBlock = FindKeyBlock("AnmObj0002", "PinKey");
+    item->SetState(desc->mState);
     item->mIsOutsidePlayback = desc->mIsOutsidePlayback;
 
     item->mVrIndex = obj->mId;
@@ -248,9 +248,9 @@ static int SpawnRadarRecord(VrStateObj* obj) {
     ItemRadar* const item      = new ItemRadar(gMenuControls->GetTheGame(), container, anmObj);
 
     item->mRecordId = desc->mId;
-    item->mState    = ItemRadar::kRadarIdle;
     strcpy(item->mKeyName, desc->mKeyName);
     item->mKeyBlock = FindKeyBlock("AnmObj0003", "RadarKey");
+    item->SetState(ItemRadar::kRadarIdle);
 
     // Общий хвост радара и канистры - С Task::Start, в отличие от мины и шипов.
     item->Start();
@@ -268,13 +268,13 @@ static int SpawnBenzoRecord(VrStateObj* obj) {
     BlockBase* const container = BlockContainer::FindBlockByName(nullptr, desc->mBlockName);
     ItemBenzo* const item      = new ItemBenzo(gMenuControls->GetTheGame(), container, anmObj);
 
-    item->mRecordId  = desc->mId;
-    item->mBlownMask = desc->mState;
+    item->mRecordId = desc->mId;
     strcpy(item->mKeyName, desc->mKeyName);
     item->mKeyBlock  = FindKeyBlock("AnmObj0004", "BenzoKey");
     item->mKey0Block = FindKeyBlock("AnmObj0004", "Benzo0Key");
     item->mKey1Block = FindKeyBlock("AnmObj0004", "Benzo1Key");
     item->mKey2Block = FindKeyBlock("AnmObj0004", "Benzo2Key");
+    item->SetBlownMask(desc->mState);
 
     item->Start();
     item->mVrIndex = obj->mId;

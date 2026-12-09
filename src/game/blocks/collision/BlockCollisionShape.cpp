@@ -6,6 +6,7 @@
 #include "game/blocks/BlockRef.h"
 #include "game/blocks/BlockSpace.h"
 #include "game/blocks/BlockStaticContainer.h"
+#include "game/blocks/ModelInstanceState.h"
 #include "game/blocks/collision/ColPoint.h"
 #include "graphics/Renderer.h"
 #include "io/GameFile.h"
@@ -90,19 +91,19 @@ static Vector3 gShapeQueryPoint;
 static ShapeQueryCallback gShapeQueryCallback;
 static void* gShapeQueryArg;
 
-static void VisitShapesAtPointNode(BlockBase* block);
+static void VisitShapesAtPointNode(BlockBase* block, const ModelInstanceState* state);
 
 // Спуск по списку детей id
-static void VisitChildList(BlockBase* block, int id) {
+static void VisitChildList(BlockBase* block, int id, const ModelInstanceState* state) {
     for (BlockBase* child = block->GetSubBlockAt(id); child;
          child            = static_cast<BlockBase*>(child->mNext)) {
-        VisitShapesAtPointNode(child);
+        VisitShapesAtPointNode(child, state);
     }
 }
 
 // 0x5DBE80 - один узел дерева. Точка сохраняется и восстанавливается вокруг спуска в узлы со своим
 // пространством (сохранение - всегда, даже без пространства). Флаг Hidden обход не проверяет
-static void VisitShapesAtPointNode(BlockBase* block) {
+static void VisitShapesAtPointNode(BlockBase* block, const ModelInstanceState* state) {
     if (!block) {
         return;
     }
@@ -113,11 +114,11 @@ static void VisitShapesAtPointNode(BlockBase* block) {
             Vector3 saved           = gShapeQueryPoint;
             if (c->mAttachSpace) {
                 Matrix m = kIdentityMatrix;
-                c->mAttachSpace->GetMatrix(m);
+                c->mAttachSpace->GetMatrix(m, state);
                 Matrix inv = m.GetInverse();
                 inv.OffsetPoint(gShapeQueryPoint);
             }
-            VisitChildList(block, 0);
+            VisitChildList(block, 0, state);
             gShapeQueryPoint = saved;
             break;
         }
@@ -125,18 +126,18 @@ static void VisitShapesAtPointNode(BlockBase* block) {
         case BlockType::Container5:
         case BlockType::Room:
         case BlockType::Lamp:
-            VisitChildList(block, 0);
+            VisitChildList(block, 0, state);
             break;
 
         case BlockType::Container2:
-            VisitChildList(block, 0);
-            VisitChildList(block, 1);
+            VisitChildList(block, 0, state);
+            VisitChildList(block, 1, state);
             break;
 
         case BlockType::Lod: {
             // Точка внутри объема - детальный список [0], снаружи - дальний [1]
             BlockLod* lod = static_cast<BlockLod*>(block);
-            VisitChildList(block, lod->mShape.ContainsPoint(gShapeQueryPoint) ? 0 : 1);
+            VisitChildList(block, lod->mShape.ContainsPoint(gShapeQueryPoint) ? 0 : 1, state);
             break;
         }
 
@@ -156,20 +157,22 @@ static void VisitShapesAtPointNode(BlockBase* block) {
             Vector3 saved = gShapeQueryPoint;
             if (anm->mSpace) {
                 Matrix m = kIdentityMatrix;
-                anm->mSpace->GetMatrix(m);
+                anm->mSpace->GetMatrix(m, state);
                 Matrix inv = m.GetInverse();
                 inv.OffsetPoint(gShapeQueryPoint);
             }
             // Одиночный спуск в модель (без обхода mNext - это ссылка, не список)
-            VisitShapesAtPointNode(anm->mModel);
+            VisitShapesAtPointNode(anm->mModel, anm->GetModelState() ? anm->GetModelState() : state);
             gShapeQueryPoint = saved;
             break;
         }
 
         case BlockType::Ref: {
             // Без клампа GetEffectiveList: границы проверяет сам GetSubBlockAt
-            BlockRef* ref = static_cast<BlockRef*>(block);
-            VisitChildList(block, ref->mRefTarget ? ref->mRefTarget->mActiveList : ref->mActiveList);
+            BlockRef* ref          = static_cast<BlockRef*>(block);
+            BlockRef* const source = ref->mRefTarget ? ref->mRefTarget : ref;
+            const int32 own        = state ? state->FindList(source) : -1;
+            VisitChildList(block, own >= 0 ? own : source->mActiveList, state);
             break;
         }
 
@@ -185,5 +188,5 @@ void VisitShapesAtPoint(BlockBase* root, float x, float y, float z, ShapeQueryCa
     gShapeQueryPoint.z  = z;
     gShapeQueryCallback = callback;
     gShapeQueryArg      = arg;
-    VisitShapesAtPointNode(root);
+    VisitShapesAtPointNode(root, nullptr);
 }

@@ -839,10 +839,6 @@ int FindFuelEventCallback(ShapeParams* params, void* arg) {
     return 0;
 }
 
-ItemBenzo* GetBenzo(int32 vrId) {
-    return static_cast<ItemBenzo*>(gMenuControls->GetTheGame()->mModuleRegistry.GetById(vrId)->mSpawned);
-}
-
 // 0x568F90 - записать маску колонок заправки в реплей
 void RecordBenzoMask(int32 vrId, int32 mask) {
     if (gMenuControls->GetRecordPlayState() == kRecordOn) {
@@ -858,37 +854,36 @@ void RecordBenzoMask(int32 vrId, int32 mask) {
 // 0x569020 - колбэк колонки pump: mode 0 - взорвана, 1 - сгорела, 2 - только запрос.
 // Маска пишется в реплей и до, и после изменения.
 int32 UpdateBenzoPump(int32 pump, int32 mode, ItemBenzo* benzo) {
-    const int32 shift  = pump * ItemBenzo::kPumpBits;
-    const int32 wasHit = (ItemBenzo::kPumpMask << shift) & benzo->mBlownMask;
-    RecordBenzoMask(benzo->mVrIndex, benzo->mBlownMask);
+    const bool wasHit = benzo->GetPumpState(pump) != 0;
+    RecordBenzoMask(benzo->mVrIndex, benzo->GetBlownMask());
     if (mode == 0) {
-        benzo->mBlownMask |= ItemBenzo::kPumpBlown << shift;
+        benzo->AddPumpState(pump, ItemBenzo::kPumpBlown);
     } else if (mode == 1) {
-        benzo->mBlownMask |= ItemBenzo::kPumpBurnt << shift;
+        benzo->AddPumpState(pump, ItemBenzo::kPumpBurnt);
     }
-    RecordBenzoMask(benzo->mVrIndex, benzo->mBlownMask);
+    RecordBenzoMask(benzo->mVrIndex, benzo->GetBlownMask());
     VrStateObj* const obj = gTheGame->mModuleRegistry.GetById(benzo->mVrIndex);
     if (obj && obj->mPayload) {
-        static_cast<ItemSpawnRecord*>(obj->mPayload)->mState = benzo->mBlownMask;
+        static_cast<ItemSpawnRecord*>(obj->mPayload)->mState = benzo->GetBlownMask();
     }
-    return wasHit != 0 ? 1 : 0;
+    return wasHit ? 1 : 0;
 }
 
 // 0x56F0B0 - взорвать колонку pump. Первый взрыв по вине машины игрока добавляет
 // полицейское обвинение 6200 с нарушением "халатность" (бит 0x20).
 void BlowBenzoPump(int32 vrId, int32 pump, MovingItem* culprit) {
-    ItemBenzo* const benzo = GetBenzo(vrId);
+    ItemBenzo* const benzo = ItemBenzo::FromVrIndex(vrId);
     if (!benzo) {
         return;
     }
-    if (benzo->mBlownMask == 0) {
+    if (benzo->GetBlownMask() == 0) {
         Vehicle* const vehicle = VehicleFromContactItem(culprit);
         if (vehicle && vehicle == gViewerInstance->mAttachedVehicle) {
             vehicle->mPlayerId->mGuilt.mPoliceCharge.mAmount += 6200.0;
             vehicle->mPlayerId->mGuilt.mPoliceCharge.mViolationMask |= GuiltCharge::kViolationNegligence;
         }
     }
-    if ((benzo->mBlownMask & (ItemBenzo::kPumpMask << (ItemBenzo::kPumpBits * pump))) != 0) {
+    if (benzo->GetPumpState(pump) != 0) {
         return;
     }
     Matrix pose = benzo->GetMatrix();
@@ -898,12 +893,6 @@ void BlowBenzoPump(int32 vrId, int32 pump, MovingItem* culprit) {
 } // namespace
 
 } // namespace
-
-// 0x56F1A0 - маска взорванных колонок заправки (по два бита на колонку), -1 без объекта.
-int32 GetBenzoBlownMask(int32 vrId) {
-    const ItemBenzo* const benzo = GetBenzo(vrId);
-    return benzo ? benzo->mBlownMask : -1;
-}
 
 // 0x587DB0 - id узла разобран на два знаковых полуслова; дальше пространство, блок,
 // последняя записанная точка контакта и хвост параметров узла.
@@ -954,8 +943,8 @@ int32 MovingItem::MarkSharpNodeHit(int32 idLow, int32 idHigh, int32 mode, BlockS
                               "32 near the filling station");
                 break;
             }
-            const int32 blown = GetBenzoBlownMask(vrId);
-            if ((blown & (ItemBenzo::kPumpMask << (ItemBenzo::kPumpBits * pump))) == 0 && pump <= 2) {
+            const ItemBenzo* const benzo = ItemBenzo::FromVrIndex(vrId);
+            if (benzo && pump < ItemBenzo::kPumpCount && benzo->GetPumpState(pump) == 0) {
                 BlowBenzoPump(vrId, pump, this);
             }
             break;

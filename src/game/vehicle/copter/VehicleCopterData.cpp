@@ -8,6 +8,7 @@
 #include "game/blocks/BlockContainer.h"
 #include "game/blocks/BlockRef.h"
 #include "game/blocks/BlockRoom.h"
+#include "game/blocks/ModelInstanceState.h"
 #include "game/blocks/collision/ColPoint.h"
 #include "game/core/TheGame.h"
 #include "game/items/MovingBox.h"
@@ -1187,13 +1188,6 @@ void VehicleCopterData::UpdateGuns() {
     } else {
         mMuzzleFlash = 0;
     }
-    if (!(mLeftGunTime >= mRightGunTime)) {
-        BlockRef::SetActiveList(mGunRightKey, mMuzzleFlash);
-        BlockRef::SetActiveList(mGunLeftKey, 0);
-    } else {
-        BlockRef::SetActiveList(mGunRightKey, 0);
-        BlockRef::SetActiveList(mGunLeftKey, mMuzzleFlash);
-    }
 }
 
 // 0x567B40
@@ -1230,11 +1224,16 @@ void VehicleCopterData::Fire() {
 }
 
 // 0x561BC0
-void VehicleCopterData::UpdateLights() const {
+void VehicleCopterData::FillModelState(ModelInstanceState& state) const {
     const int32 hour  = static_cast<int32>(gTaskWeather->mDayTime);
     const int32 night = hour > 21 || hour < 6 ? 1 : 0;
-    SetCaseSwitch(mStaticLightKey, night);
+    state.SetList(mStaticLightKey, night);
     // Вспышка мигалки 0,2 с раз в 1,5 с игрового времени
-    SetCaseSwitch(mBlinkLightKey, std::fmod(GetGameTickCount(), 1.5) < 0.2 ? 1 : 0);
-    SetCaseSwitch(mSearchLightKey, night);
+    state.SetList(mBlinkLightKey, std::fmod(GetGameTickCount(), 1.5) < 0.2 ? 1 : 0);
+    state.SetList(mSearchLightKey, night);
+
+    // Вспышка у ствола, стрелявшего последним
+    const bool rightFiredLast = !(mLeftGunTime >= mRightGunTime);
+    state.SetList(mGunRightKey, rightFiredLast ? mMuzzleFlash : 0);
+    state.SetList(mGunLeftKey, rightFiredLast ? 0 : mMuzzleFlash);
 }

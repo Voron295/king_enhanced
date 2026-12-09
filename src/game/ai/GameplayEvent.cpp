@@ -699,14 +699,14 @@ int32 OnSpeedRadar(const ShapeParams* pkt) {
         return 1;
     }
     ItemRadar* const radar = static_cast<ItemRadar*>(obj->mSpawned);
-    if (!radar || static_cast<BlockAnmObj*>(radar)->IsFlagSet(BlockFlag::Hidden) || radar->mState != ItemRadar::kRadarIdle) {
+    if (!radar || static_cast<BlockAnmObj*>(radar)->IsFlagSet(BlockFlag::Hidden) || radar->GetState() != ItemRadar::kRadarIdle) {
         return 1;
     }
-    radar->mState     = ItemRadar::kRadarAlarm;
+    radar->SetState(ItemRadar::kRadarAlarm);
     radar->mAlarmTime = gTheGame->mTimePassed;
     radar->mSentState = ItemRadar::kRadarAlarm;
     SendItemStateMessage(radar->mVrIndex, ItemRadar::kRadarIdle);
-    SendItemStateMessage(radar->mVrIndex, radar->mState);
+    SendItemStateMessage(radar->mVrIndex, radar->GetState());
 
     gTicketSpeedLimit       = Ftol(limit) - 5;
     gTicketSpeed            = Ftol(kmh);

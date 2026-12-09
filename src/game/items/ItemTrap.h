@@ -19,7 +19,13 @@ public:
     int32 mIsOutsidePlayback {}; // 0x168 <- ItemSpawnRecord::mIsOutsidePlayback
     double mTriggerTime {};      // 0x170 - mTimePassed игры на первом тике мины
     char mKeyName[0x20] {};      // 0x178 <- ItemSpawnRecord::mKeyName (strcpy)
-    int32 mState {};             // 0x198 <- ItemSpawnRecord::mState; номер активного списка mKeyBlock
+
+    int32 GetState() const { return mState; }
+    // Состояние - номер списка ключевого узла; ключевой узел задаётся раньше состояния
+    void SetState(int32 state) {
+        mState = state;
+        mModelState.SetList(mKeyBlock, state);
+    }
 
     ItemTrap(TheGame* game, BlockBase* container, BlockBase* anmObj);
 
@@ -31,4 +37,7 @@ public:
     // Блочный слот 13, 0x573940 - не сталкиваться при MINESOFF; попадание
     // кладёт id записи в mValues[0] формы.
     int ProcessColPoint(int flags, ColPoint& point) override;
+
+private:
+    int32 mState {}; // 0x198 <- ItemSpawnRecord::mState
 };

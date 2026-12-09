@@ -1275,17 +1275,13 @@ int Vehicle::OnShapeZone(ShapeParams* zone) {
             return 1;
         }
         case 32: {
-            // По два бита на колонку, 1 - взорвана
-            const int32 mask = GetBenzoBlownMask(zone->mParam);
-            int32 pump       = -1;
-            if ((mask & ItemBenzo::kPumpMask) == ItemBenzo::kPumpBlown) {
-                pump = 0;
-            }
-            if (((mask >> 2) & ItemBenzo::kPumpMask) == ItemBenzo::kPumpBlown) {
-                pump = 1;
-            }
-            if (((mask >> 4) & ItemBenzo::kPumpMask) == ItemBenzo::kPumpBlown) {
-                pump = 2;
+            // Последняя из взорванных, но не сгоревших колонок
+            const ItemBenzo* const benzo = ItemBenzo::FromVrIndex(zone->mParam);
+            int32 pump                   = -1;
+            for (int32 i = 0; benzo && i < ItemBenzo::kPumpCount; ++i) {
+                if (benzo->GetPumpState(i) == ItemBenzo::kPumpBlown) {
+                    pump = i;
+                }
             }
             if (pump == -1) {
                 return 0;
@@ -1916,9 +1912,9 @@ void TriggerMine(int32 vrId) {
     if (mine == nullptr) {
         return;
     }
-    if (mine->mIsOutsidePlayback != 0 && mine->mState == ItemTrap::kTrapArmed) {
+    if (mine->mIsOutsidePlayback != 0 && mine->GetState() == ItemTrap::kTrapArmed) {
         RecordMineState(mine->mVrIndex, ItemTrap::kTrapArmed);
-        mine->mState = ItemTrap::kTrapTriggered;
+        mine->SetState(ItemTrap::kTrapTriggered);
         RecordMineState(mine->mVrIndex, ItemTrap::kTrapTriggered);
         mine->Start();
     }

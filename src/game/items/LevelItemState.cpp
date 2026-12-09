@@ -34,7 +34,7 @@ void SetPoliceAmbushObject(uint32 objId, int32 value) {
     }
     ItemPin* const pin = static_cast<ItemPin*>(obj->mSpawned);
     if (pin) {
-        pin->mState = value;
+        pin->SetState(value);
         RecordItemState(kNetMsgPinState, pin->mVrIndex, value ^ 1);
         RecordItemState(kNetMsgPinState, pin->mVrIndex, value);
     }
@@ -46,7 +46,7 @@ void SetMafiaAmbushObject(uint32 objId, int32 value) {
         static_cast<ItemSpawnRecord*>(obj->mPayload)->mState = value;
         ItemMine* const mine                                 = static_cast<ItemMine*>(obj->mSpawned);
         if (mine) {
-            mine->mState = value;
+            mine->SetState(value);
         }
     }
 }
@@ -61,8 +61,8 @@ void RecoverLevelObject(uint32 objectId) {
     }
     ItemBenzo* const benzo = static_cast<ItemBenzo*>(obj->mSpawned);
     if (benzo) {
-        RecordItemState(kNetMsgBenzoState, benzo->mVrIndex, benzo->mBlownMask);
-        benzo->mBlownMask = 0;
+        RecordItemState(kNetMsgBenzoState, benzo->mVrIndex, benzo->GetBlownMask());
+        benzo->SetBlownMask(0);
         RecordItemState(kNetMsgBenzoState, benzo->mVrIndex, 0);
     }
 }

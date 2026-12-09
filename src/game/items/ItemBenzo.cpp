@@ -33,21 +33,15 @@ ItemBenzo::~ItemBenzo() {
     mGame->mModuleRegistry.SetObjData(mRecordId, block->mModule->mModuleName, sizeof(rec), &rec);
 }
 
-void ItemBenzo::ApplyBlownMask() {
-    BlockRef::SetActiveList(mKeyBlock, mBlownMask != 0 ? 1 : 0);
-    BlockRef::SetActiveList(mKey0Block, (mBlownMask & kPump0Mask) ? 1 : 0);
-    BlockRef::SetActiveList(mKey1Block, (mBlownMask & kPump1Mask) ? 1 : 0);
-    BlockRef::SetActiveList(mKey2Block, (mBlownMask & kPump2Mask) ? 1 : 0);
+void ItemBenzo::SetBlownMask(int32 mask) {
+    mBlownMask = mask;
+    mModelState.SetList(mKeyBlock, mask != 0 ? 1 : 0);
+    mModelState.SetList(mKey0Block, (mask & kPump0Mask) ? 1 : 0);
+    mModelState.SetList(mKey1Block, (mask & kPump1Mask) ? 1 : 0);
+    mModelState.SetList(mKey2Block, (mask & kPump2Mask) ? 1 : 0);
 }
 
 // 0x5735C0
 int ItemBenzo::TraverseTree(BlockVisitCallback callback, void* data) {
-    ApplyBlownMask();
     return callback(static_cast<BlockAnmObj*>(this), data);
-}
-
-// 0x573520
-int ItemBenzo::Render(int renderFlags, Renderer* renderer) {
-    ApplyBlownMask();
-    return BlockAnmObj::Render(renderFlags, renderer);
 }

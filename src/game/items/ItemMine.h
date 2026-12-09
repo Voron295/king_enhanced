@@ -10,6 +10,4 @@ public:
 
     // Слот 5, 0x573B00 - сработавшая мина тикает секунду, затем состояние 3.
     void OnWorld() override;
-    // Блочный слот 14, 0x573AC0.
-    int PreRender(int renderFlags, Matrix* nodeMatrix, Matrix* viewMatrix, Renderer* renderer) override;
 };

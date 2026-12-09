@@ -17,7 +17,6 @@ public:
     int32 mRecordId {};      // 0x164 <- RadarSpawnRecord::mId
     double mAlarmTime {};    // 0x170 - момент срабатывания (mTimePassed игры), пишет HandleGameplayEvent
     char mKeyName[0x20] {};  // 0x178 <- RadarSpawnRecord::mKeyName (strcpy)
-    int32 mState {};         // 0x198 - kRadarAlarm ставит HandleGameplayEvent
     // Последнее разосланное состояние: OnWorld шлёт idle в реплей и сеть один раз за переход
     int32 mSentState {kRadarIdle};
 
@@ -28,6 +27,14 @@ public:
 
     // Слот 5, 0x5737A0 - через 3 с после срабатывания сбросить радар.
     void OnWorld() override;
-    // Блочный слот 12, 0x573770.
-    int Render(int renderFlags, Renderer* renderer) override;
+
+    int32 GetState() const { return mState; }
+    // Состояние - номер списка ключевого узла; ключевой узел задаётся раньше состояния
+    void SetState(int32 state) {
+        mState = state;
+        mModelState.SetList(mKeyBlock, state);
+    }
+
+private:
+    int32 mState {}; // 0x198 - kRadarAlarm ставит HandleGameplayEvent
 };

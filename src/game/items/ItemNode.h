@@ -1,5 +1,6 @@
 #pragma once
 #include "game/blocks/BlockAnmObj.h"
+#include "game/blocks/ModelInstanceState.h"
 #include "game/items/ItemBase.h"
 
 class TheGame;
@@ -30,8 +31,13 @@ public:
     // Предмет настраивает своё поддерево в Render и рисует его целиком
     bool CollectsChildren() const override { return false; }
     bool IsOutOfView(Renderer* renderer) override { return IsModelOutOfView(renderer); }
+    const ModelInstanceState* GetModelState() const override { return &mModelState; }
 
     // 0x5A4770 - Remove() у привязанного блока, снос собственного BlockSpace и снятие
     // задачи из планировщика.
     ~ItemNode() override;
+
+protected:
+    // Списки блоков-ключей и матрицы узлов модели у этого предмета
+    ModelInstanceState mModelState;
 };

@@ -1,5 +1,4 @@
 #pragma once
-#include "game/blocks/ModelInstanceState.h"
 #include "game/items/MovingItem.h"
 
 #include <stddef.h>
@@ -125,8 +124,6 @@ public:
     // под гейтом счётчика.
     int32 mWearRecordCount {};          // 0x252C
     VehicleWearRecord* mWearRecords {}; // 0x2530
-    // Списки блоков-ключей модели у этого предмета
-    ModelInstanceState mModelState;
 
     // 0x58B550 - база MovingItem, обнуление геометрии бокса, ColPlane::Reset по обоим
     // массивам плоскостей, конструирование mColQueries и ResetBoxState.
@@ -325,6 +322,5 @@ public:
     // Слот 58, 0x590C80 - записи износа в состояние экземпляра: блоку "Damage<зона>Key" - номер
     // списка, равный текущему уровню повреждения зоны.
     virtual void ApplyWearRecords();
-    const ModelInstanceState* GetModelState() const override { return &mModelState; }
     void UpdateModelState() override { ApplyWearRecords(); }
 };
