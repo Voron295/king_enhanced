@@ -59,11 +59,10 @@ struct RenderList {
         uint32 mLevelBegin {};
         uint32 mLevelCount {};
     };
-    // Запись исполняется в порядке обхода: переключение кластера и свет лампы
-    // действуют на всё, что нарисовано после них
+    // Запись исполняется в порядке обхода: свет лампы действует на всё, что нарисовано
+    // после него
     enum class Kind : uint8 {
         Root,
-        OvlNode,
         LightPush,
         LightPop,
     };
@@ -71,7 +70,6 @@ struct RenderList {
         Kind mKind {};
         uint32 mContext {};
         BlockBase* mBlock {};
-        void* mOvlNode {};
         // Лампа поддерева: аргументы Renderer::ApplyLight
         LightData* mLight {};
         const BoundSphere* mSubtree {};

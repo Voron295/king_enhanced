@@ -8,10 +8,6 @@
 #include <cstring>
 
 // 0x651718 - пустые виртуальные методы базы
-void RendererBase::RenderOvlNode(void* ovlNode) {
-    // 0x5DD230 - пусто
-}
-
 void RendererBase::SetupFromGameModule(GameModule* module) {
     // 0x5DD230 - пусто
 }

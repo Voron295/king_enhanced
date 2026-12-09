@@ -18,7 +18,6 @@
 #include "game/core/TheGame.h"
 #include "game/effects/AEffects.h"
 #include "game/items/TaskTouch.h"
-#include "game/ovl/OvlRoom.h"
 #include "game/tasks/Task.h"
 #include "game/vehicle/Vehicle.h"
 #include "game/world/CascadeShadows.h"
@@ -31,7 +30,6 @@
 #include "game/world/ShadowViews.h"
 #include "graphics/DisplayState.h" // gD3DTexSize
 #include "graphics/FrameLights.h"
-#include "graphics/GameRenderer.h"
 #include "graphics/GfxSurface.h"
 #include "graphics/Material.h"
 #include "graphics/RenderStats.h"
@@ -316,7 +314,7 @@ void GameBase::EndSessionIfIdle() {
 void GameBase::InitGraphicsData(int width, int height, int depth, int flags) {
     ScreenElement::InitGraphicsData(width, height, depth, flags);
     delete mRenderer;
-    mRenderer = new GameRenderer(pGraphicsData, static_cast<TheGame*>(this));
+    mRenderer = new Renderer(pGraphicsData);
 }
 
 // 0x5DBB30 (слот 11)
@@ -324,7 +322,7 @@ void GameBase::InitGraphicsRect(Rect rect) {
     ScreenElement::InitGraphicsRect(rect);
     const int marker = mRenderer->mFrameMarker;
     delete mRenderer;
-    mRenderer               = new GameRenderer(pGraphicsData, static_cast<TheGame*>(this));
+    mRenderer               = new Renderer(pGraphicsData);
     mRenderer->mFrameMarker = marker;
 }
 
@@ -530,7 +528,7 @@ void* GameBase::RenderBackground() {
 
     // Проход фона идёт по копии параметров: back-файл ovl-узла комнаты перебивает общий
     RoomRenderParams params = *mIniParams;
-    params.mBackFile        = RoomBackFile();
+    params.mBackFile        = mIniParams->mBackFile;
     // Гейт - по общим параметрам
     if (mIniParams->mBackFile >= 0) {
         mGameModules->RenderTerrainLayer(mCurrentRoom, yaw, pitch, fov, mRenderer, &params);
@@ -671,20 +669,10 @@ void GameBase::PrepareFrame() {
     PrepareCamera();
 }
 
-// Back-файл прохода фона: свой у ovl-узла комнаты перебивает общий. Пустой блок комнаты не
-// проверяется
-int32 GameBase::RoomBackFile() const {
-    BlockRoom* const room = mCurrentRoom->GetRoom();
-    if (room->mType == BlockType::Room && room->GetOvlRoom() && room->GetOvlRoom()->mBackFileId != -2) {
-        return room->GetOvlRoom()->mBackFileId;
-    }
-    return mIniParams->mBackFile;
-}
-
-// Кадр скайдома по back-файлу комнаты; купол стоит над камерой, высота - со сжатием
+// Кадр скайдома по back-файлу вида; купол стоит над камерой, высота - со сжатием
 // относительно базовой
 void GameBase::PlaceSkyDome() {
-    BlockRef::SetActiveList(mSkyDomeKey, mIniParams->mBackFile >= 0 ? RoomBackFile() + 1 : 0);
+    BlockRef::SetActiveList(mSkyDomeKey, mIniParams->mBackFile >= 0 ? mIniParams->mBackFile + 1 : 0);
 
     Matrix spaceMatrix;
     mCurrentRoom->GetSpace()->GetMatrix(spaceMatrix);

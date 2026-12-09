@@ -29,7 +29,6 @@ class TheGame;
 struct MeshVertex;
 class RendererBase;
 class Renderer;
-struct GameRenderer;
 
 class BlockBase;
 struct BlockGlowElement;
@@ -62,10 +61,7 @@ public:
         kShowFaceBlue  = 3,
     };
 
-    void RenderOvlNode(void* ovlNode) override;            // 0x5ED950
     void SetupFromGameModule(GameModule* module) override; // 0x5ED940
-    virtual void OnRenderBegin();                          // 0x5E2E30
-    virtual void OnRenderEnd();                            // 0x5E2E30
     // Объект удаляется по указателю на базу
     virtual ~Renderer() = default;
 

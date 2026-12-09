@@ -6,7 +6,6 @@
 #include "game/blocks/BlockLamp.h"
 #include "game/core/TheGame.h"
 #include "game/ovl/Cluster.h"
-#include "game/ovl/OvlRoom.h"
 #include "game/world/CascadeShadows.h"
 #include "game/world/EnvProbeLights.h"
 #include "game/world/GameModule.h"
@@ -1096,30 +1095,6 @@ void Renderer::BlitMaterialMask(int32 projectByCamera, int32 alignType, float x,
 
 // --- Виртуальные методы ---
 
-// 0x5ED950 - отрисовать ovl-узел комнаты через оверлей текущего модуля: сузить активную
-// палитровую маску модуля маской комнаты, затем реинициализировать кластер комнаты между
-// OnRenderBegin/End.
-void Renderer::RenderOvlNode(void* ovlNode) {
-    if (!ovlNode || !mCurrentGameModule) {
-        return;
-    }
-    if (mCollecting) {
-        RenderList::Entry& entry = mRenderList.mEntries.emplace_back();
-        entry.mKind              = RenderList::Kind::OvlNode;
-        entry.mContext           = CurrentContext();
-        entry.mOvlNode           = ovlNode;
-        return;
-    }
-    OverlayModule* ovl = mCurrentGameModule->mOvlFile;
-    if (!ovl) {
-        return;
-    }
-    OvlRoom* room = static_cast<OvlRoom*>(ovlNode);
-    ovl->ApplyPaletteMask(room->mPaletteMask);
-    OnRenderBegin();
-    room->mCluster->Reinit();
-    OnRenderEnd();
-}
 // 0x5ED940 - заполняет mTextureFiles/mMaterials/mMasks, счётчики и mCurrentGameModule
 // ресурсными массивами модуля
 void Renderer::SetupFromGameModule(GameModule* module) {
@@ -1130,14 +1105,6 @@ void Renderer::SetupFromGameModule(GameModule* module) {
     mMasks             = module->mMasks;
     mMasksCount        = module->mMaskCount;
     mCurrentGameModule = module;
-}
-
-void Renderer::OnRenderBegin() {
-    // 0x5E2E30 - пусто; тело у GameRenderer
-}
-
-void Renderer::OnRenderEnd() {
-    // 0x5E2E30 - пусто; тело у GameRenderer
 }
 
 // 0x5ED910

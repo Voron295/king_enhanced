@@ -2,7 +2,6 @@
 #include "BlockContainer.h"
 
 struct RoadList; // game/world/RoomRoad.h
-class OvlRoom;   // game/ovl/OvlRoom.h
 
 // Класс комнаты; обслуживает два файловых типа блоков:
 // - 19 (Room): читается виртуальным ReadFromFile
@@ -11,9 +10,6 @@ class BlockRoom : public BlockContainer {
     friend class BlockContainer; // LoadChildren пишет mRoads напрямую
 
 private:
-    // Ovl-узел комнаты (её палитровая маска + кластер). Ставится загрузчиком
-    // OverlayModule; при рендере передаётся в Renderer::RenderOvlNode
-    OvlRoom* mOvlRoom {};
     RoadList* mRoads {}; // лениво создается при загрузке way-блоков
     // Сфера статического содержимого: считается при первом запросе
     BoundSphere mContentBounds {};
@@ -45,7 +41,4 @@ public:
     // время игры, и без блоков на пространствах-аниматорах (BlockAnmObj): их сферы
     // локальные
     const BoundSphere& GetContentBounds();
-
-    void SetOvlRoom(OvlRoom* room) { mOvlRoom = room; }
-    OvlRoom* GetOvlRoom() const { return mOvlRoom; }
 };

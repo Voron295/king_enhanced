@@ -31,7 +31,6 @@
 #include "game/world/Room.h"
 #include "game/world/RoomRenderParams.h"
 #include "graphics/DisplayState.h"
-#include "graphics/GameRenderer.h"
 #include "graphics/GfxSurface.h"
 #include "graphics/Mask.h"
 #include "graphics/Material.h"
@@ -64,7 +63,7 @@ SceneElement::SceneElement(ScreenElement* parent, Rect* rect, Room* room, RoomRe
 // 0x5D9C70
 SceneElement::SceneElement(ScreenElement* parent, Rect* rect, TheGame* game)
     : ScreenElement(parent, rect, static_cast<int>(gGameApp.mDrawFlags) & GfxSurface::kZBuffer) {
-    mRenderer = new GameRenderer(pGraphicsData, game);
+    mRenderer = new Renderer(pGraphicsData);
     bFlags |= kScreenShown;
     mIniParams = &game->mIniParamsData;
 }

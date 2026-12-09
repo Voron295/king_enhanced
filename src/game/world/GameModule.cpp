@@ -228,11 +228,7 @@ void GameModule::LinkRoadsInAllRooms() {
 
 // 0x5EB220
 Room* GameModule::RenderRoom(Room* room, RoomRenderParams* ini, int32 pass, Renderer* renderer) {
-    Room* const result = ApplyIniParams(room, room->GetRoom(), ini, pass, renderer);
-    if (mOvlFile) {
-        mOvlFile->ApplyActivePalette(renderer);
-    }
-    return result;
+    return ApplyIniParams(room, room->GetRoom(), ini, pass, renderer);
 }
 
 // 0x5EACF0 - вертикальная полоса шириной width back-текстуры с горизонтальным заворотом

@@ -57,9 +57,6 @@ void Renderer::ReplayList(int renderFlags) {
             case RenderList::Kind::Root:
                 entry.mBlock->RenderListed(renderFlags, this);
                 break;
-            case RenderList::Kind::OvlNode:
-                RenderOvlNode(entry.mOvlNode);
-                break;
             case RenderList::Kind::LightPush:
                 ApplyLight(entry.mLight, entry.mSubtree, entry.mSource);
                 break;

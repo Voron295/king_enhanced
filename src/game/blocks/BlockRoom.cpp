@@ -34,15 +34,10 @@ int BlockRoom::ReadFromFile(FILE* f, void* data1, void* data2) {
     return LoadChildren(f, count, 1, data1, data2);
 }
 
-// 0x5FCB10 - рендер комнаты: ovl-кластер, затем дети
+// 0x5FCB10
 int BlockRoom::Render(int renderFlags, Renderer* renderer) {
     if (!BlockBase::Render(renderFlags, renderer)) {
         return 0;
-    }
-
-    // Узел оверлея переключает активный кластер модуля (выгружает прежний)
-    if (mOvlRoom && !renderer->IsSideEffectFree()) {
-        renderer->RenderOvlNode(mOvlRoom);
     }
 
     RenderChildList(0, renderFlags, renderer);

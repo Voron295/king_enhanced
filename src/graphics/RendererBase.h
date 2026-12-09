@@ -29,8 +29,6 @@ public:
         kClipInside      = 0x40, // IsPointVisible: сфера целиком внутри
     };
 
-    // [1] 0x5ED950 - рендер ovl-кластера комнаты
-    virtual void RenderOvlNode(void* ovlNode);
     // [2] 0x5ED940 - GameModule::SetupRenderer
     virtual void SetupFromGameModule(GameModule* module);
 
