@@ -55,17 +55,14 @@ int BlockEffectGroup::Render(int renderFlags, Renderer* renderer) {
         return 0;
     }
 
-    int noz = 0;
-    if (mName && (gRenderStateFlags & kRenderZBuffer) && !strncmp(mName, "noz", 3)) {
-        gRenderStateFlags &= ~kRenderZBuffer;
-        noz = 1;
+    const Renderer::RegionOverride oldRegion = renderer->GetRegionOverride();
+    if (mName && (renderer->GetRegionFlags() & kRenderZBuffer) && !strncmp(mName, "noz", 3)) {
+        renderer->OverrideRegionFlag(kRenderZBuffer, false);
     }
 
     RenderChildList(0, renderFlags, renderer);
 
-    if (noz) {
-        gRenderStateFlags |= kRenderZBuffer;
-    }
+    renderer->SetRegionOverride(oldRegion);
     return 1;
 }
 

@@ -234,10 +234,10 @@ MaterialDesc Renderer::BuildMaterialDesc(const Material* mat, int32 lightmapFlag
     desc.mBlend          = (flags & MATERIAL_IS_TRANSPARENT) || mFadeAlpha != 0xFF || desc.mBlendNeeded;
     desc.mBlendLayerOnly = desc.mBlendLayerOnly && !(flags & MATERIAL_IS_TRANSPARENT) && mFadeAlpha == 0xFF;
     // Туман и глубину выключает и область поддерева: BlockEnv без тумана, группа noz
-    if ((gRenderStateFlags & kRenderFog) && !(flags & MATERIAL_NOF)) {
+    if ((GetRegionFlags() & kRenderFog) && !(flags & MATERIAL_NOF)) {
         desc.mFog = scene3d::FogMode::On;
     }
-    if (gRenderStateFlags & kRenderZBuffer) {
+    if (GetRegionFlags() & kRenderZBuffer) {
         if (flags & MATERIAL_NOZ) {
             desc.mDepth = scene3d::DepthMode::Off;
         } else if (flags & MATERIAL_NOZWRITE) {
@@ -422,7 +422,7 @@ void Renderer::BuildAppliedMaterial(Material* mat, int32 lightmapFlag, int32 sho
     mAppliedPass          = gMaterialCachePass;
     mAppliedFade          = mFadeAlpha;
     mAppliedTransparency  = mat->mTransparency;
-    mAppliedRegion        = gRenderStateFlags & (kRenderFog | kRenderZBuffer);
+    mAppliedRegion        = GetRegionFlags() & (kRenderFog | kRenderZBuffer);
 }
 
 bool Renderer::PrepareStaticMaterial(Material* mat, int32 lightmapFlag, int32 showFaceMode, int32 passIdx) {
@@ -430,7 +430,7 @@ bool Renderer::PrepareStaticMaterial(Material* mat, int32 lightmapFlag, int32 sh
         ++passIdx;
         mat = &mMaterials[mat->mParentId];
     }
-    const int32 region = gRenderStateFlags & (kRenderFog | kRenderZBuffer);
+    const int32 region = GetRegionFlags() & (kRenderFog | kRenderZBuffer);
     if (!(mAppliedMaterialValid && mAppliedPass == gMaterialCachePass && mAppliedSource == mat && mAppliedLit == (lightmapFlag != 0) && mAppliedFade == mFadeAlpha && mAppliedTransparency == mat->mTransparency &&
             mAppliedRegion == region)) {
         if (!mSurface->GetPalette()) {

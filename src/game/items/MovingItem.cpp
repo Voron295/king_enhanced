@@ -891,8 +891,7 @@ void BlowBenzoPump(int32 vrId, int32 pump, MovingItem* culprit) {
     if ((benzo->mBlownMask & (ItemBenzo::kPumpMask << (ItemBenzo::kPumpBits * pump))) != 0) {
         return;
     }
-    Matrix pose;
-    benzo->GetMatrix(&pose);
+    Matrix pose = benzo->GetMatrix();
     CreateTaskBlowBenzo(&pose, pump, UpdateBenzoPump, benzo);
 }
 

@@ -13,8 +13,7 @@ namespace {
 
 // Базовые уровни стеков ставит камера вида, окна порталов и пространства объектов
 // лежат выше
-constexpr int32 kBaseLevel          = 1;
-constexpr uint32 kContextStateFlags = kRenderFog | kRenderZBuffer;
+constexpr int32 kBaseLevel = 1;
 
 } // namespace
 
@@ -32,8 +31,10 @@ void Renderer::RenderTree(BlockBase* block, int renderFlags) {
     const uint32 end = CaptureContext();
     rhi::gFrameCounters.mListRoots += static_cast<uint32>(mRenderList.mEntries.size());
     rhi::gFrameCounters.mListContexts += static_cast<uint32>(mRenderList.mContexts.size());
-    mReplaying     = true;
-    uint32 current = end;
+    rhi::gFrameCounters.mListCulled += mRenderList.mCulled;
+    mReplaying = true;
+    // Сбор в сцену ничего не ставит: первая запись восстанавливает свой контекст
+    uint32 current = UINT32_MAX;
     // Корень может добавить блоки в дерево, но не в список: по номерам, не по ссылкам
     for (size_t i = 0; i < mRenderList.mEntries.size(); ++i) {
         const RenderList::Entry entry = mRenderList.mEntries[i];
@@ -57,9 +58,7 @@ void Renderer::RenderTree(BlockBase* block, int renderFlags) {
         }
     }
     mReplaying = false;
-    if (current != end) {
-        RestoreContext(end);
-    }
+    RestoreContext(end);
 }
 
 void Renderer::RenderChild(BlockBase* child, int renderFlags) {
@@ -76,7 +75,7 @@ void Renderer::CollectChild(BlockBase* child, int renderFlags) {
         return;
     }
     if (child->IsOutOfView(this)) {
-        ++rhi::gFrameCounters.mListCulled;
+        ++mRenderList.mCulled;
         return;
     }
     RenderList::Entry& entry = mRenderList.mEntries.emplace_back();
@@ -101,7 +100,8 @@ RenderList::Key Renderer::ContextKey() const {
     key.mMaterialPassSkip   = mMaterialPassSkip;
     key.mFogColorIndex      = mFogColorIndex;
     key.mTransformStamp     = static_cast<uint32>(mTransformStamp);
-    key.mStateFlags         = gRenderStateFlags & kContextStateFlags;
+    key.mRegionOn           = mRegionOn;
+    key.mRegionOff          = mRegionOff;
     key.mFadeAlpha          = mFadeAlpha;
     key.mModule             = mCurrentGameModule;
     key.mFogStart           = mFogStart;
@@ -177,7 +177,8 @@ void Renderer::RestoreContext(uint32 index) {
         SetupFromGameModule(key.mModule);
     }
     // Флаг тумана читает SetFog
-    gRenderStateFlags = (gRenderStateFlags & ~kContextStateFlags) | key.mStateFlags;
+    mRegionOn  = key.mRegionOn;
+    mRegionOff = key.mRegionOff;
     SetFog(key.mFogStart, key.mFogEnd, key.mFogColorIndex);
     SetAmbient(key.mAmbientR, key.mAmbientG, key.mAmbientB);
     gScene3D.SetWorld(mWorldMatrixStack[mWorldMatrixTop]);

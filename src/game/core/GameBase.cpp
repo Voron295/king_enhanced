@@ -1038,7 +1038,7 @@ int GameBase::ProcessKeyEvent(ControllerData* event) {
             strcat(text, line);
             sprintf(line, "yaw: %f \n", mYawCurrent * 57.295780490442965);
             strcat(text, line);
-            sprintf(line, "test info: %d \n", gTestInfoCount);
+            sprintf(line, "test info: %d \n", mRenderer->mBlockVisits);
             strcat(text, line);
             // Пустые комната или её блок не проверяются
             BlockRoom* const room = mCurrentRoom ? mCurrentRoom->GetRoom() : nullptr;

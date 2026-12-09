@@ -136,8 +136,8 @@ BlockRoom* OrbitCamera::Reset() {
 
     Vehicle* const vehicle = gViewerInstance->mAttachedVehicle;
     mRoom                  = static_cast<BlockRoom*>(vehicle->GetTask()->GetRoot());
-    vehicle->GetTask()->GetMatrix(&mMatrix);
-    mResetPos = mMatrix.pos;
+    mMatrix                = vehicle->GetTask()->GetMatrix();
+    mResetPos              = mMatrix.pos;
     // Зум автопоезда запоминается и переживает сброс, без прицепа дистанция возвращается к исходной
     if (mRigHitched == 1) {
         mRigZoom[1] = mDistance;
@@ -220,12 +220,11 @@ BlockRoom* OrbitCamera::UpdatePose(Matrix* out, double k) {
         mYaw += 6.2831852;
     }
 
-    Matrix vehicleMatrix;
-    vehicle->GetTask()->GetMatrix(&vehicleMatrix);
-    Matrix pose       = gCameraSettings.trailerFraming ? FrameRig(&vehicleMatrix, vehicle, trailer, zoomMin, zoomMax, rate, cut) : OrbitPose(&vehicleMatrix);
-    const double keep = 1.0 - k;
-    pose.pos          = pose.pos * (float)keep + mMatrix.pos * (float)k;
-    mMatrix           = pose;
+    Matrix vehicleMatrix = vehicle->GetTask()->GetMatrix();
+    Matrix pose          = gCameraSettings.trailerFraming ? FrameRig(&vehicleMatrix, vehicle, trailer, zoomMin, zoomMax, rate, cut) : OrbitPose(&vehicleMatrix);
+    const double keep    = 1.0 - k;
+    pose.pos             = pose.pos * (float)keep + mMatrix.pos * (float)k;
+    mMatrix              = pose;
 
     Vector3 target               = vehicleMatrix.pos + GetMirrorCameraPosForVehicle(vehicle, 1);
     mRoom                        = static_cast<BlockRoom*>(vehicle->GetTask()->GetRoot());

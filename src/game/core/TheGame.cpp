@@ -620,8 +620,7 @@ static int ProcessReplayGameMessage(int msgId, char* data, int size) {
                 return 0;
             }
             // Позиция из той же развилки, что у GetMatrix
-            Matrix pose;
-            mine->ItemBase::GetMatrix(&pose);
+            Matrix pose = mine->ItemBase::GetMatrix();
             // Имя звука - пустая строка
             Task* const blast = new TaskEffectAnim(gMenuControls->GetTheGame(), static_cast<BlockAnmObj*>(mine)->GetRoot(), pose.pos, 2.0, "mineExplose", gPoolFreeListsText, 3, 0.1);
             blast->Start();
@@ -666,8 +665,7 @@ static int ProcessReplayGameMessage(int msgId, char* data, int size) {
                 }
                 // Для бита "сгорела" колонки p выходит p + 1
                 const int32 pump = bits / 2;
-                Matrix pose;
-                benzo->ItemBase::GetMatrix(&pose);
+                Matrix pose      = benzo->ItemBase::GetMatrix();
                 CreateTaskBlowBenzo(&pose, pump, IsBenzoBlownReplay, benzo);
             }
             benzo->mBlownMask = mask;

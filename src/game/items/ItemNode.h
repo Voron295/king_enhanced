@@ -29,6 +29,7 @@ public:
 
     // Предмет настраивает своё поддерево в Render и рисует его целиком
     bool CollectsChildren() const override { return false; }
+    bool IsOutOfView(Renderer* renderer) override { return IsModelOutOfView(renderer); }
 
     // 0x5A4770 - Remove() у привязанного блока, снос собственного BlockSpace и снятие
     // задачи из планировщика.

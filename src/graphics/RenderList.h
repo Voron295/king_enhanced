@@ -42,10 +42,10 @@ struct RenderList {
         int32 mMaterialPassSkip;
         int32 mFogColorIndex;
         uint32 mTransformStamp;
-        // Биты kRenderFog и kRenderZBuffer: их меняют BlockEnv и группа "noz"
-        uint32 mStateFlags;
+        // Поправки флагов области: туман BlockEnv и группа "noz"
+        uint32 mRegionOn;
+        uint32 mRegionOff;
         uint32 mFadeAlpha;
-        uint32 mPad;
         GameModule* mModule;
         double mFogStart;
         double mFogEnd;
@@ -82,9 +82,12 @@ struct RenderList {
         mLevels.clear();
         mContexts.clear();
         mEntries.clear();
+        mCulled = 0;
     }
 
     std::vector<Level> mLevels;
     std::vector<Context> mContexts;
     std::vector<Entry> mEntries;
+    // Корни, отсечённые при сборе
+    uint32 mCulled {};
 };

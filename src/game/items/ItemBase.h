@@ -61,5 +61,5 @@ public:
 
     // 0x5A3F50 - мировая матрица: из mGeometrySpace (BlockSpace::GetMatrix), иначе
     // трансляция от *mPosPtr.
-    Matrix* GetMatrix(Matrix* out);
+    Matrix GetMatrix() const;
 };

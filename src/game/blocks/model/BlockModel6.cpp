@@ -72,21 +72,21 @@ int BlockModel6::Render(int renderFlags, Renderer* renderer) {
         return 0;
     }
 
-    Matrix* world = mSpace->GetMatrix(local);
-    renderer->SetupWorldTransform(&local, world);
-    if (renderer->IsPointVisible(&mPos)) {
+    const bool relative = mSpace->GetMatrix(local);
+    if (renderer->IsSphereVisible(mPos, local, relative)) {
+        renderer->SetupWorldTransform(&local, relative);
         RenderMesh(renderFlags, renderer);
+        renderer->ResetWorldTransform();
     }
     gCurrentRenderingBlockContainer = nullptr;
-    renderer->ResetWorldTransform();
     return 1;
 }
 
 int BlockModel6::RenderListed(int renderFlags, Renderer* renderer) {
     Matrix local;
     gCurrentRenderingBlockContainer = this;
-    Matrix* world                   = mSpace->GetMatrix(local);
-    renderer->SetupWorldTransform(&local, world);
+    const bool relative             = mSpace->GetMatrix(local);
+    renderer->SetupWorldTransform(&local, relative);
     RenderMesh(renderFlags, renderer);
     gCurrentRenderingBlockContainer = nullptr;
     renderer->ResetWorldTransform();
@@ -112,11 +112,8 @@ bool BlockModel6::IsOutOfView(Renderer* renderer) {
         return true;
     }
     Matrix local;
-    Matrix* world = mSpace->GetMatrix(local);
-    renderer->SetupWorldTransform(&local, world);
-    const bool visible = renderer->IsPointVisible(&mPos);
-    renderer->ResetWorldTransform();
-    return !visible;
+    const bool relative = mSpace->GetMatrix(local);
+    return !renderer->IsSphereVisible(mPos, local, relative);
 }
 
 // 0x5F33D0 - обратная матрица mSpace, прокси mLinkedBlock при kColQueryGeometry (ColPoint получает
@@ -128,15 +125,7 @@ int BlockModel6::ProcessColPoint(int colFlags, ColPoint& point) {
 
     Matrix backup = point.mMatrix;
 
-    Matrix spaceM(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
-    int mode = (int)(intptr_t)mSpace->GetMatrix(spaceM);
-    Matrix inv;
-    inv = spaceM.GetInverse();
-    if (mode == 1) {
-        point.mMatrix = point.mMatrix * inv;
-    } else if (mode == 0) {
-        point.mMatrix = inv;
-    }
+    mSpace->EnterSpace(point.mMatrix);
 
     int r;
     if (colFlags & kColQueryInProxy) {
@@ -163,12 +152,12 @@ int BlockModel6::PreRender(int renderFlags, Matrix* nodeMatrix, Matrix* viewMatr
     }
 
     Matrix local;
-    Matrix* result = mSpace->GetMatrix(local);
+    const bool relative = mSpace->GetMatrix(local);
 
     Matrix saved = *nodeMatrix;
     *nodeMatrix  = local * (*viewMatrix);
 
-    renderer->SetupWorldTransform(&local, result);
+    renderer->SetupWorldTransform(&local, relative);
     PreRenderChildList(0, renderFlags, nodeMatrix, viewMatrix, renderer);
     renderer->ResetWorldTransform();
 

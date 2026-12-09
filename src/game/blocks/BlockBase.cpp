@@ -1,7 +1,7 @@
 #include "BlockBase.h"
 
 #include "BlockContainer.h"
-#include "graphics/RenderStats.h"
+#include "graphics/Renderer.h"
 
 #include <cstring>
 
@@ -84,7 +84,7 @@ int BlockBase::Remove() {
 
 // 0x5EF7B0
 int BlockBase::Render(int renderFlags, Renderer* renderer) {
-    ++gTestInfoCount;
+    ++renderer->mBlockVisits;
     return IsRenderable();
 }
 

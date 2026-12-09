@@ -62,6 +62,8 @@ public:
 
     // Блочный слот 12, 0x52C0A0 - MovingBox::Render и тень по точкам контакта бокса.
     int Render(int renderFlags, Renderer* renderer) override;
+    // Тень по точкам контакта строится в Render и видна, когда сам ящик вне вида
+    bool IsOutOfView(Renderer* renderer) override { return false; }
 
 protected:
     // Тело OnPhysics ящика и дерева; строки - теги диагностики TestAM.

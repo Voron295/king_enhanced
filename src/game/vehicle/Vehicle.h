@@ -586,6 +586,9 @@ public:
 
     // Блочная ветка
     int Render(int renderFlags, Renderer* renderer) override; // 0x546FC0
+    bool IsOutOfView(Renderer* renderer) override;
+    // Проход машину не рисует вовсе
+    bool IsSkippedInPass(const Renderer* renderer) const;
     int ProcessColPoint(int flags, ColPoint& point) override; // 0x546A60
     int PreRender(int renderFlags, Matrix* nodeMatrix, Matrix* viewMatrix,
         Renderer* renderer) override;                         // 0x546AF0

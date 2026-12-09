@@ -22,10 +22,12 @@ public:
     bool mFromFile = false;
 
     BlockAnmObj(const char* name);
-    BlockAnmObj(const char* name, BlockBase* model);                                                     // 0x5518B0
+    BlockAnmObj(const char* name, BlockBase* model);              // 0x5518B0
 
-    bool GetPos(Vector3& pos) override;                                                                  // 0x5F96F0
-    int ReadFromFile(FILE* f, void* data1, void* data2) override;                                        // 0x5F97E0
+    bool GetPos(Vector3& pos) override;                           // 0x5F96F0
+    int ReadFromFile(FILE* f, void* data1, void* data2) override; // 0x5F97E0
+    // Модель в пространстве объекта скрыта или вне вида: проверка из Render
+    bool IsModelOutOfView(Renderer* renderer);
     int Render(int renderFlags, Renderer* renderer) override;                                            // 0x5F9850
     bool CollectsChildren() const override { return true; }
     int ProcessColPoint(int flags, ColPoint& point) override;                                            // 0x5F9A90

@@ -16,6 +16,7 @@ BlockSpace::BlockSpace(const char* name)
 // 0x5F2600
 int BlockSpace::ReadFromFile(FILE* f, void* data1, void* data2) {
     ReadMatrixFromFile(mMatrix, f);
+    mInverseValid = false;
 
     // Режим меняется только при значениях 0 и 1, иначе остается прежним
     int32 flag = ReadIntFromFile(f);
@@ -34,16 +35,17 @@ void BlockSpace::MultiplyMatrix(Matrix* m, int32 method) {
     switch (method) {
         case kMatrixSet:
             mMatrix = *m;
-            return;
+            break;
         case kMatrixPreMultiply:
             mMatrix = (*m) * mMatrix;
-            return;
+            break;
         case kMatrixMultiplyInPlace:
             mMatrix.MultiplyInPlace(*m);
-            return;
+            break;
         default:
             return;
     }
+    mInverseValid = false;
 }
 
 // 0x5E1920
@@ -67,8 +69,9 @@ void ReplaceSpace(BlockSpace* space, int32 method, Matrix* mat) {
 
 // 0x5F2580
 // Итоговая матрица пространства. При ненулевом mParentBlock режим принудительно ParentChain: out = mMatrix *
-// матрица родителя, а родитель без проверки типа считается BlockSpace. Relative возвращает литерал 1, не указатель
-Matrix* BlockSpace::GetMatrix(Matrix& out) {
+// матрица родителя, а родитель без проверки типа считается BlockSpace. Возврат - матрица относительная:
+// домножается на текущую, а не заменяет её
+bool BlockSpace::GetMatrix(Matrix& out) {
     if (mParentBlock) {
         mMode = BlockSpaceMode::ParentChain;
     }
@@ -76,19 +79,35 @@ Matrix* BlockSpace::GetMatrix(Matrix& out) {
     switch (mMode) {
         case BlockSpaceMode::Absolute:
             out = mMatrix;
-            return nullptr;
+            return false;
         case BlockSpaceMode::Relative:
             out = mMatrix;
-            return (Matrix*)1;
+            return true;
         case BlockSpaceMode::ParentChain:
             if (mParentBlock) {
-                Matrix* result = static_cast<BlockSpace*>(mParentBlock)->GetMatrix(out);
-                out            = mMatrix * out;
-                return result;
+                const bool relative = static_cast<BlockSpace*>(mParentBlock)->GetMatrix(out);
+                out                 = mMatrix * out;
+                return relative;
             }
             out = mMatrix;
-            return nullptr;
-        default:
-            return nullptr;
+            return false;
     }
+    out = mMatrix;
+    return false;
+}
+
+void BlockSpace::EnterSpace(Matrix& toLocal) {
+    // Матрица цепочки зависит от родителей: обращается целиком
+    if (mParentBlock) {
+        Matrix total;
+        const bool relative  = GetMatrix(total);
+        const Matrix inverse = total.GetInverse();
+        toLocal              = relative ? toLocal * inverse : inverse;
+        return;
+    }
+    if (!mInverseValid) {
+        mInverse      = mMatrix.GetInverse();
+        mInverseValid = true;
+    }
+    toLocal = mMode == BlockSpaceMode::Relative ? toLocal * mInverse : mInverse;
 }

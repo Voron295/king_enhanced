@@ -70,7 +70,7 @@ void TaskTvCamera::SelectPreset(int32 id) {
     }
     mCameraId             = id;
     BlockRoom* const root = VehicleRoot();
-    gMirrorObj.GetVehicle()->GetTask()->GetMatrix(&mVehicleMatrix);
+    mVehicleMatrix        = gMirrorObj.GetVehicle()->GetTask()->GetMatrix();
     switch (mCameraId) {
         case kTvCameraFixed: {
             const Vector3 p = gWorldFront * 0.1f + gWorldRight * 1.9f + gWorldUp;
@@ -114,7 +114,7 @@ void TaskTvCamera::SetPose(int32 id, Matrix pose) {
     }
     mCameraId             = id;
     BlockRoom* const root = VehicleRoot();
-    gMirrorObj.GetVehicle()->GetTask()->GetMatrix(&mVehicleMatrix);
+    mVehicleMatrix        = gMirrorObj.GetVehicle()->GetTask()->GetMatrix();
     switch (mCameraId) {
         case kTvCameraFixed:
             mOffset = pose;
@@ -273,7 +273,7 @@ void TaskTvCamera::OnCamera() {
     if (!gMirrorObj.GetVehicle()) {
         return;
     }
-    gMirrorObj.GetVehicle()->GetTask()->GetMatrix(&mVehicleMatrix);
+    mVehicleMatrix         = gMirrorObj.GetVehicle()->GetTask()->GetMatrix();
     const MirrorView& view = gMirrorObj.GetView();
     if (view.side != MirrorSide::None) {
         mCameraId = kTvCameraFixed;

@@ -340,16 +340,31 @@ void Vehicle::UpdateLampKeys() {
     BlockRef::SetActiveList(mHeadLightKey, mHeadlightMode != kHeadlightsOff || mIsMarkerLightsOn != 0 ? 1 : 0);
 }
 
-// 0x546FC0
-int Vehicle::Render(int renderFlags, Renderer* renderer) {
+bool Vehicle::IsSkippedInPass(const Renderer* renderer) const {
     // Из кабины своя машина не видна, но тень отбрасывает
     if (mCargo.mIsCabView != 0 && renderer->GetPassKind() != Renderer::PassKind::Shadow) {
-        return 0;
+        return true;
     }
     // Проба окружения стоит в камере за своей машиной: та закрыла бы ей полкуба.
     // Полуприцеп в кубе остаётся: без него отражение мокрой дороги за краем бокса
     // параллакса берёт асфальт под пробой
-    if (renderer->GetPassKind() == Renderer::PassKind::EnvFace && !gReflectionSettings.probeSelf && IsViewerVehicle()) {
+    return renderer->GetPassKind() == Renderer::PassKind::EnvFace && !gReflectionSettings.probeSelf && IsViewerVehicle();
+}
+
+bool Vehicle::IsOutOfView(Renderer* renderer) {
+    if (IsSkippedInPass(renderer)) {
+        return true;
+    }
+    // Мигалка вертолёта шагает в его Render
+    if (mCarClass == kTechClassHelicopters) {
+        return false;
+    }
+    return IsModelOutOfView(renderer);
+}
+
+// 0x546FC0
+int Vehicle::Render(int renderFlags, Renderer* renderer) {
+    if (IsSkippedInPass(renderer)) {
         return 0;
     }
 

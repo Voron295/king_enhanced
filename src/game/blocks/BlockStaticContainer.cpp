@@ -45,11 +45,12 @@ int BlockStaticContainer::Render(int renderFlags, Renderer* renderer) {
         return 0;
     }
 
-    Matrix* world = mAttachSpace->GetMatrix(local);
-    renderer->SetupWorldTransform(&local, world);
-    if (renderer->IsPointVisible(&mPos)) {
-        RenderChildList(0, renderFlags, renderer);
+    const bool relative = mAttachSpace->GetMatrix(local);
+    if (!renderer->IsSphereVisible(mPos, local, relative)) {
+        return 1;
     }
+    renderer->SetupWorldTransform(&local, relative);
+    RenderChildList(0, renderFlags, renderer);
     renderer->ResetWorldTransform();
     return 1;
 }
@@ -64,16 +65,7 @@ int BlockStaticContainer::ProcessColPoint(int colFlags, ColPoint& point) {
 
     Matrix backup = point.mMatrix;
 
-    // Матрица пространства стартует нулевой: режим >= 3 оставит её нулевой, не identity
-    Matrix spaceM(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
-    int mode = (int)(intptr_t)mAttachSpace->GetMatrix(spaceM);
-    Matrix inv;
-    inv = spaceM.GetInverse();
-    if (mode == 1) {
-        point.mMatrix = point.mMatrix * inv;
-    } else if (mode == 0) {
-        point.mMatrix = inv;
-    }
+    mAttachSpace->EnterSpace(point.mMatrix);
 
     int r;
     if (colFlags & kColQueryInProxy) {
@@ -103,12 +95,12 @@ int BlockStaticContainer::PreRender(int renderFlags, Matrix* nodeMatrix, Matrix*
     }
 
     Matrix local;
-    Matrix* result = mAttachSpace->GetMatrix(local);
+    const bool relative = mAttachSpace->GetMatrix(local);
 
     Matrix saved = *nodeMatrix;
     *nodeMatrix  = local * (*viewMatrix);
 
-    renderer->SetupWorldTransform(&local, result);
+    renderer->SetupWorldTransform(&local, relative);
     PreRenderChildList(0, renderFlags, nodeMatrix, viewMatrix, renderer);
     renderer->ResetWorldTransform();
 

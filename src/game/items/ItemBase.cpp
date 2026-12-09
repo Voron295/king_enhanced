@@ -100,12 +100,13 @@ void ItemBase::UpdateRootBlock() {
     }
 }
 
-Matrix* ItemBase::GetMatrix(Matrix* out) {
+Matrix ItemBase::GetMatrix() const {
     if (mGeometrySpace) {
-        return mGeometrySpace->GetMatrix(*out);
+        Matrix matrix;
+        mGeometrySpace->GetMatrix(matrix);
+        return matrix;
     }
-    *out = Matrix::Translation(mPosPtr->x, mPosPtr->y, mPosPtr->z);
-    return out;
+    return Matrix::Translation(mPosPtr->x, mPosPtr->y, mPosPtr->z);
 }
 
 void ItemBase::ApplyPoseMatrix(Matrix* pose) {

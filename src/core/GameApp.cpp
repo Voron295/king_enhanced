@@ -430,8 +430,6 @@ void GameApp::PollDeviceInput() {
 
 // 0x5E1FB0 - драйвер кадра, слот +0xA4 vtable семейства GameApp
 void GameApp::DrawFrame() {
-    gTestInfoCount = 0;
-
     // Сброс mmap-дампа и метка начала кадра; mPos обнуляется до проверки буфера
     if (gConsoleEnabled) {
         MappedFile& dump = gStateDumpFile;

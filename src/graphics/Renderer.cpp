@@ -146,11 +146,10 @@ void Renderer::SetCameraTransform(Matrix* view, Matrix* proj) {
     gScene3D.SetWorld(mWorldMatrixStack[mWorldMatrixTop]);
 }
 
-// 0x5AE510 - push мировой матрицы. relative != nullptr - localMat домножается на текущую
-// вершину world-стека (иначе кладётся абсолютной); relative - только флаг, значение не
-// разыменовывается. Строит полную матрицу уровня и её инверсию. Стек на пределе - матрица не
+// 0x5AE510 - push мировой матрицы. relative - localMat домножается на текущую
+// вершину world-стека, иначе кладётся абсолютной. Строит полную матрицу уровня и её инверсию. Стек на пределе - матрица не
 // кладётся, поддерево рисуется в пространстве родителя
-bool Renderer::SetupWorldTransform(Matrix* localMat, Matrix* relative) {
+bool Renderer::SetupWorldTransform(Matrix* localMat, bool relative) {
     const int32 top = mWorldMatrixTop;
     if (top >= kMatrixStackLimit || mFullMatrixTop >= kMatrixStackLimit) {
         ++mWorldOverflowDepth;
@@ -173,7 +172,9 @@ bool Renderer::SetupWorldTransform(Matrix* localMat, Matrix* relative) {
         mUnclippedMatrixStack[mFullMatrixTop + 1] = tmp * mProjMatrixStack[1];
     }
 
-    gScene3D.SetWorld(mWorldMatrixStack[mWorldMatrixTop]);
+    if (!mCollecting) {
+        gScene3D.SetWorld(mWorldMatrixStack[mWorldMatrixTop]);
+    }
 
     mFullMatrixInvStack[mFullMatrixTop + 1] = worldViewProj.Inverse();
     ++mFullMatrixTop;
@@ -192,7 +193,9 @@ void Renderer::ResetWorldTransform() {
         --mFullMatrixTop;
         --mWorldMatrixTop;
         mTransformStamp = ++gTransformGeneration;
-        gScene3D.SetWorld(mWorldMatrixStack[mWorldMatrixTop]);
+        if (!mCollecting) {
+            gScene3D.SetWorld(mWorldMatrixStack[mWorldMatrixTop]);
+        }
     }
 }
 
@@ -533,6 +536,7 @@ uint32 Renderer::UpdateLightSet() {
 // 0x5AE940 - начало кадра/прохода: сброс всей per-frame статистики, света и кэша материала,
 // опциональный clear устройства. clearArg < 0 - без clear
 void Renderer::BeginRenderPass(int clearArg) {
+    mBlockVisits    = 0;
     gRastrCount     = 0;
     gFacesCount     = 0;
     gTextureCount   = 0;
@@ -567,7 +571,8 @@ void Renderer::SetFog(double fogStart, double fogEnd, int colorIdx) {
     mFogEnd        = fogEnd;
     mFogEndNorm    = (float)(fogEnd / mNearPlane);
     mFogStartNorm  = (float)(fogStart / mNearPlane);
-    if (!(gRenderStateFlags & kRenderFog)) {
+    // Сбор списка только запоминает туман: в сцену его ставит контекст при рисовании
+    if (mCollecting || !(GetRegionFlags() & kRenderFog)) {
         return;
     }
 
@@ -593,8 +598,11 @@ void Renderer::SetAmbient(double r, double g, double b) {
     if (b < 0.0) {
         bb = r;
     }
-    mAmbientG  = g;
-    mAmbientB  = bb;
+    mAmbientG = g;
+    mAmbientB = bb;
+    if (mCollecting) {
+        return;
+    }
     uint32 amb = (uint32)(uint8)(int)(r * 255.0) | 0xFFFFFF00u;
     amb        = (amb << 8) | (uint32)(int)(g * 255.0);
     amb        = (amb << 8) | (uint32)(int)(bb * 255.0);
@@ -614,12 +622,15 @@ int Renderer::IsCameraFrontOfPlane(Plane* plane) {
 // (cos45 * (up + front)), верх (направление (0, cos45, -cos45), повёрнутое матрицей). Каждая
 // плоскость нормируется по |n|.
 void Renderer::BuildFrustumPlanes(const Matrix& full, double farRange, double nearVal) {
-    const float gCos45 = 0.70710677f; // sqrt(2) * 0.5
-
     mFrustumMatrix = full;
     mFrustumFar    = farRange;
     mFrustumNear   = nearVal;
     mFrustumValid  = true;
+    FillFrustumPlanes(mFrustumPlanes, full, farRange, nearVal);
+}
+
+void Renderer::FillFrustumPlanes(FrustumPlane* planes, const Matrix& full, double farRange, double nearVal) const {
+    const float gCos45 = 0.70710677f; // sqrt(2) * 0.5
 
     const Matrix m = full.Transposed();
     auto make      = [](FrustumPlane& plane, Vector3 n, float d, int32 bit) {
@@ -635,50 +646,67 @@ void Renderer::BuildFrustumPlanes(const Matrix& full, double farRange, double ne
     // единицах. Ближняя плоскость - предел досягаемости отбрасывающих: что её
     // пересекает, рисуется с зажатой глубиной (каскады теней)
     if (IsOrtho()) {
-        make(mFrustumPlanes[0], -m.front, (float)(farRange - m.pos.y), kClipFar);
-        make(mFrustumPlanes[1], m.front, (float)(m.pos.y - nearVal), kClipNear);
-        make(mFrustumPlanes[2], m.right, m.pos.x + 1.0f, kClipLeft);
-        make(mFrustumPlanes[3], -m.right, 1.0f - m.pos.x, kClipRight);
-        make(mFrustumPlanes[4], m.up, m.pos.z + 1.0f, kClipBottom);
-        make(mFrustumPlanes[5], -m.up, 1.0f - m.pos.z, kClipTop);
+        make(planes[0], -m.front, (float)(farRange - m.pos.y), kClipFar);
+        make(planes[1], m.front, (float)(m.pos.y - nearVal), kClipNear);
+        make(planes[2], m.right, m.pos.x + 1.0f, kClipLeft);
+        make(planes[3], -m.right, 1.0f - m.pos.x, kClipRight);
+        make(planes[4], m.up, m.pos.z + 1.0f, kClipBottom);
+        make(planes[5], -m.up, 1.0f - m.pos.z, kClipTop);
         return;
     }
 
     // FAR: -front, d = farRange - pos.y
-    make(mFrustumPlanes[0], -m.front, (float)(farRange - m.pos.y), kClipFar);
+    make(planes[0], -m.front, (float)(farRange - m.pos.y), kClipFar);
     // NEAR: front, d = pos.y - nearVal
-    make(mFrustumPlanes[1], m.front, (float)(m.pos.y - nearVal), kClipNear);
+    make(planes[1], m.front, (float)(m.pos.y - nearVal), kClipNear);
     // Лево: cos45*(right + front), d = cos45*(pos.x + pos.y)
-    make(mFrustumPlanes[2], (m.right + m.front) * gCos45, gCos45 * (m.pos.x + m.pos.y), kClipLeft);
+    make(planes[2], (m.right + m.front) * gCos45, gCos45 * (m.pos.x + m.pos.y), kClipLeft);
     // Право: cos45*(front - right), d = cos45*(pos.y - pos.x)
-    make(mFrustumPlanes[3], (m.front - m.right) * gCos45, gCos45 * (m.pos.y - m.pos.x), kClipRight);
+    make(planes[3], (m.front - m.right) * gCos45, gCos45 * (m.pos.y - m.pos.x), kClipRight);
     // Низ: cos45*(up + front), d = cos45*(pos.z + pos.y)
-    make(mFrustumPlanes[4], (m.up + m.front) * gCos45, gCos45 * (m.pos.z + m.pos.y), kClipBottom);
+    make(planes[4], (m.up + m.front) * gCos45, gCos45 * (m.pos.z + m.pos.y), kClipBottom);
     // Верх: нормаль = направление (0, cos45, -cos45), повёрнутое матрицей m;
     // d = dot((0, cos45, -cos45), pos)
     const Vector3 axis {0.0f, gCos45, -gCos45};
-    make(mFrustumPlanes[5], m.TransformDir(axis), axis.Dot(m.pos), kClipTop);
+    make(planes[5], m.TransformDir(axis), axis.Dot(m.pos), kClipTop);
 }
 
-// 0x5B4F50 - frustum-тест bounding-сферы: знаковая дистанция сравнивается с +-radius. Радиус 0
-// -> kClipFrustumMask. Возврат: 0 - вне (сфера целиком за какой-то плоскостью), kClipInside -
-// целиком внутри, иначе маска пересекаемых плоскостей kClip* -> mClipPlaneMask
-int Renderer::IsPointVisible(BoundSphere* sphere) {
-    if (sphere->radius == 0.0f) {
-        mClipPlaneMask = kClipFrustumMask;
-        return kClipFrustumMask;
+namespace {
+
+// Во сколько раз матрица растягивает сферу: по наибольшей оси
+float MaxScale(const Matrix& m) {
+    return static_cast<float>(std::sqrt(std::max({m.right.LengthSq(), m.front.LengthSq(), m.up.LengthSq()})));
+}
+
+} // namespace
+
+// Плоскости вида в мире зависят от камеры, окна портала и границ глубины, но не от
+// пространства объекта: сфера переводится в мир одной точкой
+void Renderer::UpdateWorldPlanes() {
+    // Базовая проекция - уровень 1 стека, выше лежат окна порталов
+    const bool unclipped = mPortalWindowsIgnored > 0 && mMirrorRoomDepth == 0 && mProjMatrixTop > 1;
+    const Matrix& proj   = mProjMatrixStack[unclipped ? 1 : mProjMatrixTop];
+    const bool ortho     = IsOrtho();
+    if (mWorldPlanesValid && ortho == mWorldPlanesOrtho && memcmp(&proj, &mWorldPlanesProj, sizeof(Matrix)) == 0 && memcmp(&mViewMatrix, &mWorldPlanesView, sizeof(Matrix)) == 0 &&
+        memcmp(&mFarPlane, &mWorldPlanesFar, sizeof(double)) == 0 && memcmp(&mNearPlane, &mWorldPlanesNear, sizeof(double)) == 0) {
+        return;
     }
-    mClipPlaneMask = 0;
-    UpdateFrustumPlanes();
+    mWorldPlanesProj  = proj;
+    mWorldPlanesView  = mViewMatrix;
+    mWorldPlanesFar   = mFarPlane;
+    mWorldPlanesNear  = mNearPlane;
+    mWorldPlanesOrtho = ortho;
+    mWorldPlanesValid = true;
+    FillFrustumPlanes(mWorldPlanes, mViewMatrix * proj, mFarPlane, mNearPlane);
+}
 
-    const Vector3& c = sphere->center;
-    float radius     = sphere->radius;
-    int mask         = 0;
-
+int Renderer::TestWorldSphere(const Vector3& center, float radius) {
+    UpdateWorldPlanes();
+    int mask = 0;
     // Знаковая дистанция до сферы против +-radius: сфера целиком за плоскостью -
     // невидима, пересекает - бит плоскости в маску
-    for (const FrustumPlane& plane : mFrustumPlanes) {
-        double sd = plane.mNormal.DotD(c) + plane.mDist;
+    for (const FrustumPlane& plane : mWorldPlanes) {
+        const double sd = plane.mNormal.DotD(center) + plane.mDist;
         if (sd < -radius) {
             return 0;
         }
@@ -686,12 +714,41 @@ int Renderer::IsPointVisible(BoundSphere* sphere) {
             mask |= plane.mBit;
         }
     }
+    return mask ? mask : kClipInside;
+}
 
-    mClipPlaneMask = mask;
-    if (mask) {
-        return mask;
+float Renderer::GetWorldScale() {
+    if (mWorldScaleStamp != mTransformStamp) {
+        mWorldScaleStamp = mTransformStamp;
+        mWorldScale      = MaxScale(mWorldMatrixStack[mWorldMatrixTop]);
     }
-    return kClipInside;
+    return mWorldScale;
+}
+
+// 0x5B4F50 - frustum-тест bounding-сферы в текущем пространстве. Радиус 0 ->
+// kClipFrustumMask. Возврат: 0 - вне (сфера целиком за какой-то плоскостью), kClipInside -
+// целиком внутри, иначе маска пересекаемых плоскостей kClip* -> mClipPlaneMask
+int Renderer::IsPointVisible(BoundSphere* sphere) {
+    if (sphere->radius == 0.0f) {
+        mClipPlaneMask = kClipFrustumMask;
+        return kClipFrustumMask;
+    }
+    const int result = TestWorldSphere(mWorldMatrixStack[mWorldMatrixTop].TransformPoint(sphere->center), sphere->radius * GetWorldScale());
+    mClipPlaneMask   = result == kClipInside ? 0 : result;
+    return result;
+}
+
+bool Renderer::IsSphereVisible(const BoundSphere& sphere, const Matrix& space, bool relative) {
+    if (sphere.radius == 0.0f) {
+        return true;
+    }
+    Vector3 center = space.TransformPoint(sphere.center);
+    float radius   = sphere.radius * MaxScale(space);
+    if (relative) {
+        center = mWorldMatrixStack[mWorldMatrixTop].TransformPoint(center);
+        radius *= GetWorldScale();
+    }
+    return TestWorldSphere(center, radius) != 0;
 }
 
 void Renderer::UpdateUnclippedMatrix() {
@@ -784,7 +841,7 @@ int Renderer::PushPortalWindow(Vector3* corners, int mirrorFlag) {
             mProjMatrixStack[mProjMatrixTop + 1] = mProjMatrixStack[mProjMatrixTop];
             ++mProjMatrixTop;
             Matrix identity;
-            SetupWorldTransform(&identity, (Matrix*)1);
+            SetupWorldTransform(&identity, true);
             mViewportStackX[mViewportStackDepth]     = mViewportX;
             mViewportStackY[mViewportStackDepth]     = mViewportY;
             mViewportStackHalfW[mViewportStackDepth] = mViewportHalfW;
@@ -860,9 +917,9 @@ int Renderer::PushPortalWindow(Vector3* corners, int mirrorFlag) {
         Matrix invMirror = mirrorBase.GetInverse();
         mirrorBase       = mirrorBase * reflect * invMirror;
         worldMat         = mWorldMatrixStack[mWorldMatrixTop] * mirrorBase;
-        SetupWorldTransform(&worldMat, 0);
+        SetupWorldTransform(&worldMat, false);
     } else {
-        SetupWorldTransform(&mWorldMatrixStack[mWorldMatrixTop], 0);
+        SetupWorldTransform(&mWorldMatrixStack[mWorldMatrixTop], false);
     }
 
     // Суб-вьюпорт (fixed-point): смещение к NDC-bbox + сужение размеров

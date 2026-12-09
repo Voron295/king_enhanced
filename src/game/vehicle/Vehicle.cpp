@@ -1923,8 +1923,7 @@ void TriggerMine(int32 vrId) {
         mine->Start();
     }
     // Позиция предмета: та же развилка mGeometrySpace / mPosPtr, что у GetMatrix
-    Matrix pose;
-    mine->ItemBase::GetMatrix(&pose);
+    Matrix pose = mine->ItemBase::GetMatrix();
     // Взрыв запускается и у уже сработавшей мины - каждый кадр с mMineHitId
     Task* const blast = new TaskEffectAnim(gMenuControls->GetTheGame(), static_cast<BlockAnmObj*>(mine)->GetRoot(), pose.pos, 2.0, "mineExplose", "mineSound", 3, 0.1);
     blast->Start();

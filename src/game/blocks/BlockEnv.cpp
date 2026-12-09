@@ -48,30 +48,21 @@ int BlockEnv::ReadFromFile(FILE* f, void* data1, void* data2) {
 // Флаг тумана kRenderFog выставляется до SetFog: та его читает. Границы тумана хранятся в Renderer
 // нормированными на mNearPlane - для восстановления домножаются обратно
 int BlockEnv::Render(int renderFlags, Renderer* renderer) {
-    int oldFogBit      = gRenderStateFlags & kRenderFog;
-    int oldColorIndex  = renderer->mFogColorIndex;
-    double oldFogStart = renderer->mFogStartNorm * renderer->mNearPlane;
-    double oldFogEnd   = renderer->mFogEndNorm * renderer->mNearPlane;
-    double oldAmbientR = renderer->mAmbientR;
+    const Renderer::RegionOverride oldRegion = renderer->GetRegionOverride();
+    int oldFogBit                            = renderer->GetRegionFlags() & kRenderFog;
+    int oldColorIndex                        = renderer->mFogColorIndex;
+    double oldFogStart                       = renderer->mFogStartNorm * renderer->mNearPlane;
+    double oldFogEnd                         = renderer->mFogEndNorm * renderer->mNearPlane;
+    double oldAmbientR                       = renderer->mAmbientR;
 
-    if (mFogColorIndex >= 0) {
-        gRenderStateFlags |= kRenderFog;
-    } else {
-        gRenderStateFlags &= ~kRenderFog;
-    }
+    renderer->OverrideRegionFlag(kRenderFog, mFogColorIndex >= 0);
     renderer->SetFog(mFogStart, mFogEnd, mFogColorIndex);
     renderer->SetAmbient(mAmbientR, mAmbientG, mAmbientB);
 
     RenderChildList(0, renderFlags, renderer);
 
-    int restoreIndex;
-    if (oldFogBit) {
-        gRenderStateFlags |= kRenderFog;
-        restoreIndex = oldColorIndex;
-    } else {
-        gRenderStateFlags &= ~kRenderFog;
-        restoreIndex = -1;
-    }
+    renderer->SetRegionOverride(oldRegion);
+    const int restoreIndex = oldFogBit ? oldColorIndex : -1;
     renderer->SetFog(oldFogStart, oldFogEnd, restoreIndex);
     renderer->SetAmbient(oldAmbientR, -1.0, -1.0);
     return 1;

@@ -24,7 +24,7 @@ bool TwinNode::GetPos(Vector3& pos) {
 int TwinNode::Render(int renderFlags, Renderer* renderer) {
     rhi::CountEffectDraw(rhi::kEffectTwin, 0);
     renderer->ForceRefList(mAnimSource, kTwinRefList);
-    renderer->SetupWorldTransform(&mTransform, nullptr);
+    renderer->SetupWorldTransform(&mTransform, false);
     const int result = BlockAnmObj::Render(renderFlags, renderer);
     renderer->ResetWorldTransform();
     renderer->ForceRefList(nullptr, 0);

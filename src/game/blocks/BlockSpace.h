@@ -3,7 +3,7 @@
 #include "math/Matrix.h"
 
 // Режим итоговой матрицы пространства. Absolute - матрица заменяет текущую,
-// Relative - домножается на текущую (GetMatrix возвращает 1), ParentChain -
+// Relative - домножается на текущую (GetMatrix возвращает true), ParentChain -
 // произведение с цепочкой родительских пространств
 enum class BlockSpaceMode : int32 {
     Absolute    = 0,
@@ -15,6 +15,9 @@ class BlockSpace : public BlockContainer {
 private:
     BlockSpaceMode mMode {BlockSpaceMode::Absolute};
     Matrix mMatrix {};
+    // Обратная к mMatrix: считается при первом запросе после смены матрицы
+    Matrix mInverse {};
+    bool mInverseValid {};
 
 public:
     BlockSpace();
@@ -23,8 +26,12 @@ public:
 
     int ReadFromFile(FILE* f, void* data1, void* data2) override;
 
-    // Итоговая матрица пространства по mMode
-    Matrix* GetMatrix(Matrix& out); // 0x5F2580
+    // Итоговая матрица пространства по mMode; true - она относительная
+    bool GetMatrix(Matrix& out); // 0x5F2580
+    // Преобразование "окружение -> текущее пространство" переводится в это пространство:
+    // у относительного пространства домножается на обратную матрицу, абсолютное её
+    // подставляет вместо него
+    void EnterSpace(Matrix& toLocal);
 
     // Режим MultiplyMatrix
     enum : int32 {

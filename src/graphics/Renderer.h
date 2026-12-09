@@ -1,5 +1,6 @@
 #pragma once
 #include "core/common.h"
+#include "graphics/DisplayState.h"
 #include "graphics/FrameLights.h"
 #include "graphics/LightData.h"
 #include "graphics/RenderList.h"
@@ -137,9 +138,9 @@ public:
     // Scale(1, 1, -1)
     void SetCameraTransform(Matrix* view, Matrix* proj);
 
-    // 0x5AE510 - push мировой матрицы (relative != nullptr - домножить на текущую вершину;
-    // relative - флаг, не разыменовывается). false - стек на пределе, матрица не положена
-    bool SetupWorldTransform(Matrix* localMat, Matrix* relative);
+    // 0x5AE510 - push мировой матрицы; relative - домножить на текущую вершину. false -
+    // стек на пределе, матрица не положена
+    bool SetupWorldTransform(Matrix* localMat, bool relative);
 
     // 0x5AE830 - pop мировой матрицы парного SetupWorldTransform (уровень 1 не выталкивается)
     void ResetWorldTransform();
@@ -190,6 +191,26 @@ public:
     // Отрисовка ребёнка контейнера, который сбор обходит
     void RenderChild(BlockBase* child, int renderFlags);
 
+    // Флаги рендера области обхода: общие gRenderStateFlags с поправками контейнеров
+    // (туман BlockEnv, группа без глубины). Поправки свои у каждого рендерера
+    uint32 GetRegionFlags() const { return (gRenderStateFlags & ~mRegionOff) | mRegionOn; }
+    struct RegionOverride {
+        uint32 mOn {};
+        uint32 mOff {};
+    };
+    RegionOverride GetRegionOverride() const { return {mRegionOn, mRegionOff}; }
+    void SetRegionOverride(const RegionOverride& value) {
+        mRegionOn  = value.mOn;
+        mRegionOff = value.mOff;
+    }
+    // Бит flag области обхода включён или выключен независимо от общего значения
+    void OverrideRegionFlag(uint32 flag, bool on) {
+        mRegionOn  = on ? mRegionOn | flag : mRegionOn & ~flag;
+        mRegionOff = on ? mRegionOff & ~flag : mRegionOff | flag;
+    }
+    // Вызовы BlockBase::Render за проход: отладочный счётчик
+    int32 mBlockVisits {};
+
     // Проход света кадра главного вида: PreRender подаёт лампы в gFrameLights и в список
     // вида отложенного освещения; менеджер света и стек света не трогаются
     void SetLightPass(bool on) { mLightPass = on; }
@@ -223,6 +244,9 @@ public:
     // 0x5B4F50 - frustum-тест bounding-сферы: 0 вне, 64 целиком внутри, иначе
     // маска пересекаемых плоскостей -> mClipPlaneMask
     int IsPointVisible(BoundSphere* sphere);
+    // Сфера, заданная в пространстве space, попадает в вид; relative - space стоит в
+    // текущем пространстве, иначе в мире. Стек матриц не меняется
+    bool IsSphereVisible(const BoundSphere& sphere, const Matrix& space, bool relative);
 
     // Плоскости отсечения IsPointVisible для текущей полной матрицы уровня (после
     // SetCameraTransform - в мире); точка внутри при dot(p, normal) + dist >= 0
@@ -297,7 +321,13 @@ private:
     };
 
     void BuildFrustumPlanes(const Matrix& full, double farRange, double nearVal);
+    void FillFrustumPlanes(FrustumPlane* planes, const Matrix& full, double farRange, double nearVal) const;
     void UpdateFrustumPlanes();
+    void UpdateWorldPlanes();
+    // Маска IsPointVisible для сферы в мире
+    int TestWorldSphere(const Vector3& center, float radius);
+    // Наибольший масштаб вершины мирового стека
+    float GetWorldScale();
     // Матрица вершины стека мира с базовой проекцией вместо окна портала
     void UpdateUnclippedMatrix();
 
@@ -307,6 +337,16 @@ private:
     double mFrustumFar {};
     double mFrustumNear {};
     bool mFrustumValid {};
+    // Плоскости вида в мире и входные данные, из которых они построены
+    FrustumPlane mWorldPlanes[kFrustumPlaneCount] {};
+    Matrix mWorldPlanesProj;
+    Matrix mWorldPlanesView;
+    double mWorldPlanesFar {};
+    double mWorldPlanesNear {};
+    bool mWorldPlanesOrtho {};
+    bool mWorldPlanesValid {};
+    float mWorldScale {1.0f};
+    int32 mWorldScaleStamp {};
     int32 mPortalWindowsIgnored {};
     // Те же матрицы, что в mFullMatrixStack, но с базовой проекцией; ведутся, пока область
     // PortalWindowsIgnoredScope жива
@@ -336,6 +376,8 @@ private:
     void RestoreContext(uint32 index);
 
     RenderList mRenderList;
+    uint32 mRegionOn {};
+    uint32 mRegionOff {};
     // Аргументы последних SetFog и SetAmbient: контекст списка восстанавливает их точно
     double mFogStart {};
     double mFogEnd {};
