@@ -131,8 +131,8 @@ void MarineNode::GetSeaView(Vector3* camPos, Vector3* flatDir) const {
 // 0x60E6D0
 int MarineNode::Render(int renderFlags, Renderer* renderer) {
     // Море теней не отбрасывает
-    const Renderer::PassKind pass = renderer->GetPassKind();
-    if (pass == Renderer::PassKind::Shadow || (pass == Renderer::PassKind::EnvFace && !gReflectionSettings.probeSea) || !renderer->IsPointVisible(&mVisSphere)) {
+    const RenderPass pass = renderer->GetView().mPass;
+    if (pass == RenderPass::Shadow || (pass == RenderPass::EnvFace && !gReflectionSettings.probeSea) || !renderer->IsPointVisible(&mVisSphere)) {
         return 0;
     }
 
@@ -233,7 +233,7 @@ void MarineNode::DrawHorizonQuad(const Vector3* camPos, const Vector3* flatDir, 
         fade = 0.0f;
     }
 
-    const double farPlane = renderer->mFarPlane; // double
+    const double farPlane = renderer->GetView().mFarPlane; // double
 
     const Vector3 alongView = (dVector3(*flatDir) * farPlane).ToVector3();
     const Vector3 anchor    = alongView * kFarPlaneMargin;

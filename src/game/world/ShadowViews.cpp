@@ -393,7 +393,7 @@ void ShadowViews::Select(bool enabled) {
 
 void ShadowViews::Render(SceneElement* game) {
     // Переход идёт по времени кадра игры; кадр без расчёта завершает его сразу
-    const float step   = game && game->mRenderer ? std::min(static_cast<float>(game->mRenderer->mGlobalRate), kMaxFadeStep) : 0.0f;
+    const float step   = game && game->mRenderer ? std::min(static_cast<float>(game->mRenderer->GetView().mGlobalRate), kMaxFadeStep) : 0.0f;
     const float fade   = gShadowSettings.fadeTime > 0.0f && step > 0.0f ? step / gShadowSettings.fadeTime : 1.0f;
     const bool usable  = game && game->mRenderer && game->mIniParams && game->mGameModules && gFrameRenderer.CanLightScene();
     const bool enabled = usable && gShadowUserSettings.enabled;
@@ -522,7 +522,7 @@ void ShadowViews::CollectSource(SceneElement* game, ShadowSource& source) {
     const BeamShape shape  = gHeadlightSettings.Shape(source.mLight.mKind == VehicleLight::Kind::HighBeam);
     view.mFrustum          = IsBeam(source.mKind) ? BeamFrustum(source.mLight, shape, view.mRegion) : SpotFrustum(light, view.mRegion);
     Renderer* const main   = game->mRenderer;
-    const Matrix& mainProj = main->mProjMatrixStack[1];
+    const Matrix& mainProj = main->GetView().mProjection;
     view.mLodEye           = *main->GetWorldCameraPos();
     view.mCapture          = {};
     view.mDesc             = {};
@@ -530,7 +530,7 @@ void ShadowViews::CollectSource(SceneElement* game, ShadowSource& source) {
     desc.mModules          = game->mGameModules;
     desc.mRenderer         = view.mRenderer.get();
     desc.mParams           = game->mIniParams;
-    desc.mPass             = Renderer::PassKind::Shadow;
+    desc.mPass             = RenderPass::Shadow;
     desc.mFlags            = BlockBase::kDrawSkipShapes | BlockBase::kDrawSkipSound | BlockBase::kDrawDepthOnly;
     desc.mCamera           = view.mFrustum.mCamera;
     desc.mViewScaleX       = 2.0f * view.mFrustum.mTanX;
@@ -539,7 +539,7 @@ void ShadowViews::CollectSource(SceneElement* game, ShadowSource& source) {
     desc.mFarPlane         = view.mFrustum.mFar;
     desc.mLodEye           = &view.mLodEye;
     desc.mLodProjScale     = std::max(mainProj.right.x, mainProj.front.y);
-    desc.mTimePassed       = main->mTimePassed;
+    desc.mTimePassed       = main->GetView().mTimePassed;
     desc.mCapture          = &view.mCapture;
     CollectSceneView(desc);
     source.mRooms      = view.mCapture.mRooms;

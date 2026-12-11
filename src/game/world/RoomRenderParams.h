@@ -7,8 +7,8 @@ class RoomRenderParams : public DoubleLinkedNode {
 public:
     double mFogFar {900.0};        // SetFog arg2
     double mFogNear {300.0};       // SetFog arg1
-    double mFarPlane {100000.0};   // Renderer::mFarPlane
-    double mNearPlane {1.0};       // Renderer::mNearPlane
+    double mFarPlane {100000.0};   // RenderView::mFarPlane
+    double mNearPlane {1.0};       // RenderView::mNearPlane
     double mAmbientR {0.3};        // SetAmbient r
     double mAmbientG {-1.0};       // SetAmbient g
     double mAmbientB {-1.0};       // SetAmbient b

@@ -327,7 +327,7 @@ int MovingItem::Render(int renderFlags, Renderer* renderer) {
     }
 
     Renderer* const view = gViewProvider->mRenderer;
-    const Matrix m       = view->mFullMatrixStack[view->mFullMatrixTop];
+    const Matrix m       = view->GetFullMatrix();
     const Vector3 v      = m.TransformPoint(mPosMatrixA.pos);
     // NaN глубины прицел не рисует
     if (!(v.y >= 1.0f)) {

@@ -134,7 +134,7 @@ static void DrawMeshPrimitive(Renderer* data, MeshPrimitiveData* prim, Material*
 static void RenderFaceRun(Renderer* data, const ModelElement::FaceRun& run, bool reverse) {
     Material* mat       = &data->mMaterials[run.mMaterialId];
     const bool lit      = (run.mFormat & Face::kLit) && (gRenderStateFlags & kRenderIntensity);
-    const bool detailed = (mat->mFlags & MATERIAL_HAS_TEXTURE) && (run.mDetailThreshold < 0 || data->mDetailPercent < run.mDetailThreshold);
+    const bool detailed = (mat->mFlags & MATERIAL_HAS_TEXTURE) && (run.mDetailThreshold < 0 || data->GetView().mDetailPercent < run.mDetailThreshold);
     if (!data->mSurface->GetPalette() || !data->CanDrawStatic(run.mRange, scene3d::MeshLayoutLit(run.mRange.mLayout))) {
         return;
     }

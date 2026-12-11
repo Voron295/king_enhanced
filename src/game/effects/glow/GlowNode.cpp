@@ -500,7 +500,7 @@ int32 EmitGlowTrail(const GlowConfig& c, const Vector3& pos, const Vector3& dir)
 
 // Локальная точка блока -> мир вершиной стека мировых матриц рендерера
 Vector3 GlowWorldPos(const BlockGenerator* block, const Renderer* renderer) {
-    return renderer->mWorldMatrixStack[renderer->mWorldMatrixTop].TransformPoint(block->mPos.center);
+    return renderer->GetWorldMatrix().TransformPoint(block->mPos.center);
 }
 
 // Единичное направление "глаз -> источник"
@@ -542,7 +542,7 @@ int ReportUnknownGlowType(int32 type) {
 // В данных встречаются только типы 9 (светофоры TLGlowR/Y/G) и 6 (фонари DPGlow00 и родня)
 int DynamicGlowResourceCallback(int renderFlags, Renderer* renderer, BlockGenerator* block) {
     // Грань куба окружения берёт свечение в куб; пул не трогается, материал - только уже найденный
-    if (renderer->GetPassKind() == Renderer::PassKind::EnvFace) {
+    if (renderer->GetView().mPass == RenderPass::EnvFace) {
         if (gEnvProbeLights.IsCollecting() && block->mCachedMaterial) {
             gEnvProbeLights.AddGlow(GlowWorldPos(block, renderer), block->mCachedMaterial);
         }

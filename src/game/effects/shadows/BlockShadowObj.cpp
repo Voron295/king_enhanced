@@ -23,7 +23,7 @@ BlockShadowObj::~BlockShadowObj() {
 
 // 0x57C360 - тени рисуются от последней поставленной к первой; возврат всегда 1
 int BlockShadowObj::Render(int renderFlags, Renderer* renderer) {
-    if ((renderFlags & (kDrawDepthOnly | kDrawNoEffects)) || renderer->IsSideEffectFree()) {
+    if ((renderFlags & (kDrawDepthOnly | kDrawNoEffects)) || renderer->GetView().IsSideEffectFree()) {
         return 1;
     }
     ContactShadowList& stack = mShadows;

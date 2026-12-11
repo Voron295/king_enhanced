@@ -45,6 +45,7 @@
 #include "io/GameFile.h"
 #include "ui/menu/MenuGraphics.h" // gMenuGraphics
 
+#include <algorithm>
 #include <atomic>
 #include <cstddef>
 #include <cstdio>
@@ -158,10 +159,10 @@ void SceneElement::InitGraphicsData(int width, int height, int depth, int flags)
 // 0x5DA630 (слот 11) - пересоздать при смене rect, сохранив mFrameMarker
 void SceneElement::InitGraphicsRect(Rect rect) {
     ScreenElement::InitGraphicsRect(rect);
-    int marker = mRenderer->mFrameMarker;
+    int marker = mRenderer->GetView().mFrameMarker;
     delete mRenderer;
-    mRenderer               = new Renderer(pGraphicsData);
-    mRenderer->mFrameMarker = marker;
+    mRenderer                          = new Renderer(pGraphicsData);
+    mRenderer->EditView().mFrameMarker = marker;
 }
 
 // Контекст обхода при сшивке и расшивке порталов между модулями
@@ -444,18 +445,11 @@ Room* ApplyIniParams(Room* room, BlockBase* block, RoomRenderParams* ini, int fl
         return room;
     }
 
-    int detail = 100 - ini->mDetailLevel;
-    if (detail > 100) {
-        detail = 100;
-    }
-    renderer->mDetailPercent = detail;
-    if (renderer->mDetailPercent < 0) {
-        renderer->mDetailPercent = 0;
-    }
-
-    renderer->mScreenScale = ini->mScreenScale;
-    renderer->mFarPlane    = ini->mFarPlane;
-    renderer->mNearPlane   = ini->mNearPlane;
+    RenderView& view    = renderer->EditView();
+    view.mDetailPercent = std::clamp(100 - ini->mDetailLevel, 0, 100);
+    view.mScreenScale   = ini->mScreenScale;
+    view.mFarPlane      = ini->mFarPlane;
+    view.mNearPlane     = ini->mNearPlane;
     renderer->SetFog(ini->mFogNear, ini->mFogFar, ini->mFogMode);
     renderer->SetAmbient(ini->mAmbientR, ini->mAmbientG, ini->mAmbientB);
 
@@ -1090,10 +1084,10 @@ void SceneElement::Render() {
     }
     const ClockTrackScope clock(platform::ClockTrack::Render);
     pGraphicsData->ClearGraphicsBuffers();
-    gSceneTimeAcc           = 0.0;
-    gFacesTimeAcc           = 0.0;
-    gRasterTimeAcc          = 0.0;
-    mRenderer->mFrameMarker = mGameModules->mFrameCounter++;
+    gSceneTimeAcc                      = 0.0;
+    gFacesTimeAcc                      = 0.0;
+    gRasterTimeAcc                     = 0.0;
+    mRenderer->EditView().mFrameMarker = mGameModules->mFrameCounter++;
     mRenderer->BeginRenderPass(-1);
     RenderBackground(); // слот 26
     RenderRoom();       // слот 25

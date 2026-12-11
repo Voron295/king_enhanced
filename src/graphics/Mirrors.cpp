@@ -238,12 +238,12 @@ int32 Mirrors::RenderView(GameView view, const MirrorFrame& frame) {
         if (mIniParams->mBackFile == -1) {
             ClearDevice(8);
         }
-        BlockBase* const rainNode = gMirrorObj.GetRainNode();
-        const bool rainHidden     = rainNode && rainNode->IsFlagSet(BlockFlag::Hidden);
-        mRenderer->mTimePassed    = gMenuControls->GetTheGame()->mRenderer->mTimePassed;
+        BlockBase* const rainNode         = gMirrorObj.GetRainNode();
+        const bool rainHidden             = rainNode && rainNode->IsFlagSet(BlockFlag::Hidden);
+        mRenderer->EditView().mTimePassed = gMenuControls->GetTheGame()->mRenderer->GetView().mTimePassed;
         // Шагает только главный вид кадра
-        mRenderer->mGlobalRate = 0.0;
-        mRenderer->SetPassKind(Renderer::PassKind::Mirror);
+        mRenderer->EditView().mGlobalRate = 0.0;
+        mRenderer->EditView().mPass       = RenderPass::Mirror;
         SceneElement::Render();
         if (rainNode && rainHidden) {
             rainNode->SetFlag(BlockFlag::Hidden);

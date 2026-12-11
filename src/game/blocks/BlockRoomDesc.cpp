@@ -226,7 +226,7 @@ int BlockRoomDesc::PreRender(int renderFlags, Matrix* nodeMatrix, Matrix* viewMa
             return 1;
         }
         BlockRoom* room   = static_cast<BlockRoom*>(mLinkedBlock);
-        const int32 frame = renderer->mFrameMarker;
+        const int32 frame = renderer->GetView().mFrameMarker;
         if (room->mPortalFrameMarker == frame) {
             return 0;
         }

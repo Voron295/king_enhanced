@@ -64,7 +64,7 @@ void DebugSceneView::Render() {
     desc.mRenderer   = mRenderer;
     desc.mRoom       = game->mCurrentRoom->GetRoom();
     desc.mParams     = game->mIniParams;
-    desc.mPass       = Renderer::PassKind::Shadow;
+    desc.mPass       = RenderPass::Shadow;
     desc.mFlags      = BlockBase::kDrawSkipShapes | BlockBase::kDrawSkipSound | BlockBase::kDrawNoPortals;
     desc.mCamera     = pose;
     desc.mCamera.pos = pose.pos + pose.up * 2.0f + pose.front * 3.0f;
@@ -73,7 +73,7 @@ void DebugSceneView::Render() {
     desc.mViewScaleY     = 1.1547f;
     const Vector3 lodEye = *game->mRenderer->GetWorldCameraPos();
     desc.mLodEye         = &lodEye;
-    desc.mTimePassed     = game->mRenderer->mTimePassed;
+    desc.mTimePassed     = game->mRenderer->GetView().mTimePassed;
     gFrameRenderer.BeginOffscreenView(mTarget, kSize, kSize);
     RenderSceneView(desc);
     gFrameRenderer.EndOffscreenView();

@@ -320,10 +320,10 @@ void GameBase::InitGraphicsData(int width, int height, int depth, int flags) {
 // 0x5DBB30 (слот 11)
 void GameBase::InitGraphicsRect(Rect rect) {
     ScreenElement::InitGraphicsRect(rect);
-    const int marker = mRenderer->mFrameMarker;
+    const int marker = mRenderer->GetView().mFrameMarker;
     delete mRenderer;
-    mRenderer               = new Renderer(pGraphicsData);
-    mRenderer->mFrameMarker = marker;
+    mRenderer                          = new Renderer(pGraphicsData);
+    mRenderer->EditView().mFrameMarker = marker;
 }
 
 // 0x4E01E0 (слот 13)
@@ -440,8 +440,8 @@ void* GameBase::RenderRoom() {
     if (gRenderStateFlags & kRenderStereo) {
         mRenderer->mStereoEye = mStereoEye;
     }
-    mRenderer->mGlobalRate = mGlobalRate;
-    mRenderer->mTimePassed = mTimePassed;
+    mRenderer->EditView().mGlobalRate = mGlobalRate;
+    mRenderer->EditView().mTimePassed = mTimePassed;
 
     mGameModules->RenderRoom(mCurrentRoom, mIniParams, 1, mRenderer);
 
@@ -462,8 +462,8 @@ void* GameBase::RenderForeground() {
     if (gRenderStateFlags & kRenderStereo) {
         mRenderer->mStereoEye = mStereoEye;
     }
-    mRenderer->mGlobalRate = mGlobalRate;
-    mRenderer->mTimePassed = mTimePassed;
+    mRenderer->EditView().mGlobalRate = mGlobalRate;
+    mRenderer->EditView().mTimePassed = mTimePassed;
 
     if (mForegroundObject) {
         mRenderer->SetCameraTransform(&gIdentityMatrix, &gIdentityMatrix);
@@ -535,8 +535,8 @@ void* GameBase::RenderBackground() {
     }
     PlaceSkyDome();
 
-    mRenderer->mGlobalRate = mGlobalRate;
-    mRenderer->mTimePassed = mTimePassed;
+    mRenderer->EditView().mGlobalRate = mGlobalRate;
+    mRenderer->EditView().mTimePassed = mTimePassed;
 
     if (mBackgroundObject) {
         ApplyIniParams(mCurrentRoom, mBackgroundObject, mIniParams, 1, mRenderer);
@@ -624,8 +624,8 @@ void GameBase::DrawRoomStage() {
     }
     if (mCurrentRoom && gFrameRenderer.CanLightScene()) {
         // Источники теней и точка съёмки куба выбираются по камере главного вида
-        mRenderer->mFarPlane  = mIniParams->mFarPlane;
-        mRenderer->mNearPlane = mIniParams->mNearPlane;
+        mRenderer->EditView().mFarPlane  = mIniParams->mFarPlane;
+        mRenderer->EditView().mNearPlane = mIniParams->mNearPlane;
         mCurrentRoom->SetupCamera(mRenderer);
         gScene3D.SetViewBase(mFrameCamera);
     }
@@ -698,9 +698,9 @@ void GameBase::PrepareLights() {
     if (deferred) {
         gDeferredRenderer.BeginView();
     }
-    renderer->mFrameMarker = mGameModules->mFrameCounter++;
-    renderer->mGlobalRate  = mGlobalRate;
-    renderer->mTimePassed  = mTimePassed;
+    renderer->EditView().mFrameMarker = mGameModules->mFrameCounter++;
+    renderer->EditView().mGlobalRate  = mGlobalRate;
+    renderer->EditView().mTimePassed  = mTimePassed;
     PlaceSkyDome();
 
     Matrix viewMatrix = GetInversePoseMatrix();
@@ -725,8 +725,8 @@ void GameBase::PrepareLights() {
     BlockSound::UpdateHeardVoices();
 
     if (deferred) {
-        renderer->mFarPlane  = mIniParams->mFarPlane;
-        renderer->mNearPlane = mIniParams->mNearPlane;
+        renderer->EditView().mFarPlane  = mIniParams->mFarPlane;
+        renderer->EditView().mNearPlane = mIniParams->mNearPlane;
         mCurrentRoom->SetupCamera(renderer);
         gOffscreenLamps.Submit(mGameModules, renderer);
     }
@@ -1026,7 +1026,7 @@ int GameBase::ProcessKeyEvent(ControllerData* event) {
             strcat(text, line);
             sprintf(line, "yaw: %f \n", mYawCurrent * 57.295780490442965);
             strcat(text, line);
-            sprintf(line, "test info: %d \n", mRenderer->mBlockVisits);
+            sprintf(line, "test info: %d \n", mRenderer->GetBlockVisits());
             strcat(text, line);
             // Пустые комната или её блок не проверяются
             BlockRoom* const room = mCurrentRoom ? mCurrentRoom->GetRoom() : nullptr;
@@ -1503,7 +1503,7 @@ int GameBase::BeginFrameRender() {
     r->mStereoEyeShift = mStereoSeparation;
     r->mStereoTilt     = mStereoAngle;
 
-    r->mFrameMarker = mGameModules->mFrameCounter; // счётчик кадра
+    r->EditView().mFrameMarker = mGameModules->mFrameCounter; // счётчик кадра
     ++mGameModules->mFrameCounter;
 
     gPixelsCount = 0;

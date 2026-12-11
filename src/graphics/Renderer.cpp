@@ -38,8 +38,8 @@
 // ============================================================================
 
 // 0x5ADE30 - SetViewport (из fixed-point полей >> 20, с обрезкой окном) и проекция из
-// mProjMatrixStack[mProjMatrixTop]. Проекция строится покомпонентно: ось глубины - Y
-// (строка 2 несёт w-проекцию с 1.0, Y уходит в Z). При mNearPlane <= 0.0001 - identity
+// вершины стека проекций. Проекция строится покомпонентно: ось глубины - Y
+// (строка 2 несёт w-проекцию с 1.0, Y уходит в Z). При mView.mNearPlane <= 0.0001 - identity
 void Renderer::ApplyViewportAndProjection() {
     const ViewportOut out = BuildViewportOut();
     mViewportOutX         = out.mX;
@@ -47,16 +47,16 @@ void Renderer::ApplyViewportAndProjection() {
     mViewportOutHalfW     = out.mHalfW;
     mViewportOutHalfH     = out.mHalfH;
     gScene3D.SetViewport(&out.mRect);
-    gScene3D.SetProjection(BuildProjection(mProjMatrixStack[mProjMatrixTop], mNearPlane, mFarPlane));
+    gScene3D.SetProjection(BuildProjection(mCollector.GetProjMatrix(), mView.mNearPlane, mView.mFarPlane));
 }
 
 Renderer::ViewportOut Renderer::BuildViewportOut() const {
     const Rect wr = mSurface->GetWindowRect();
     ViewportOut out;
-    out.mX              = (mViewportX >> 20) + wr.left;
-    out.mY              = (mViewportY >> 20) + wr.top;
-    out.mHalfW          = (mViewportHalfW >> 20) + 1;
-    out.mHalfH          = (mViewportHalfH >> 20) + 1;
+    out.mX              = (mCollector.GetViewportX() >> 20) + wr.left;
+    out.mY              = (mCollector.GetViewportY() >> 20) + wr.top;
+    out.mHalfW          = (mCollector.GetViewportHalfW() >> 20) + 1;
+    out.mHalfH          = (mCollector.GetViewportHalfH() >> 20) + 1;
     const uint32 maxW   = (uint32)(wr.right - wr.left);
     const uint32 maxH   = (uint32)(wr.bottom - wr.top);
     const uint32 width  = (uint32)(2 * out.mHalfW) > maxW ? maxW : 2 * out.mHalfW;
@@ -73,11 +73,11 @@ RenderMatrix Renderer::BuildProjection(const Matrix& p, double nearPlane, double
         proj._22 = 1.0f;
         proj._33 = 1.0f;
         proj._44 = 1.0f;
-    } else if (IsOrtho()) {
+    } else if (mView.IsOrtho()) {
         // Глубина линейна от ближней до дальней плоскости, w = 1
         double range = farPlane - nearPlane;
-        proj._11     = 1.0f / mOrthoHalfWidth;
-        proj._22     = 1.0f / mOrthoHalfHeight;
+        proj._11     = 1.0f / mView.mOrthoHalfWidth;
+        proj._22     = 1.0f / mView.mOrthoHalfHeight;
         proj._33     = (float)(1.0 / range);
         proj._43     = (float)(-nearPlane / range);
         proj._44     = 1.0f;
@@ -103,7 +103,7 @@ scene3d::ViewBase Renderer::BuildSceneCamera(const Matrix& view, const Matrix& p
 }
 
 // 0x5AE070 - задаёт view+proj, сбрасывает все стеки на уровень 1, строит производные
-// (обратную view -> mProjMatrixStack[0], полные матрицы уровня 1 и их инверсии), кэширует
+// (обратную view, полные матрицы уровня 1 и их инверсии), кэширует
 // вьюпорт. В VIEW уходит view * RotationX(-pi/2) * Scale(1, 1, -1), мир - верх сброшенного
 // стека.
 void Renderer::SetCameraTransform(Matrix* view, Matrix* proj) {
@@ -112,119 +112,44 @@ void Renderer::SetCameraTransform(Matrix* view, Matrix* proj) {
 }
 
 void Renderer::SetCameraStacks(const Matrix& view, const Matrix& proj) {
-    mViewMatrix         = view;
-    mProjMatrixStack[0] = mViewMatrix.Inverse();
-    mFullMatrixTop      = 0;
-    mProjMatrixTop      = 0;
-    mViewportStackDepth = 0;
-    mWorldMatrixTop     = 0;
-    mWorldOverflowDepth = 0;
-
-    Matrix fullLvl1                         = view * proj;
-    mFullMatrixStack[mFullMatrixTop + 1]    = fullLvl1;
-    mFullMatrixInvStack[mFullMatrixTop + 1] = fullLvl1.Inverse();
-    ++mFullMatrixTop;
-    mProjMatrixStack[mProjMatrixTop + 1] = proj;
-    ++mProjMatrixTop;
-    mWorldMatrixStack[mWorldMatrixTop + 1] = kIdentityMatrix;
-    ++mWorldMatrixTop;
-
-    mViewportStackX[mViewportStackDepth]     = mViewportX;
-    mViewportStackY[mViewportStackDepth]     = mViewportY;
-    mViewportStackHalfW[mViewportStackDepth] = mViewportHalfW;
-    mViewportStackHalfH[mViewportStackDepth] = mViewportHalfH;
-    double df                                = mDetailPercent * 0.01;
-    mDetailFactor                            = df;
-    if (df > 1.0) {
-        mDetailFactor = 1.0;
-    }
-    if (mDetailFactor < 0.0) {
-        mDetailFactor = 0.0;
-    }
-    ++mViewportStackDepth;
-    mTransformStamp = ++gTransformGeneration;
+    mView.mViewMatrix    = view;
+    mView.mCameraToWorld = view.Inverse();
+    mView.mProjection    = proj;
+    mView.mDetailFactor  = std::clamp(mView.mDetailPercent * 0.01, 0.0, 1.0);
+    mCollector.SetCamera(view, proj);
 }
 
 void Renderer::ApplyCameraToScene() {
     ApplyViewportAndProjection();
-    gScene3D.SetView(SceneView(mViewMatrix));
-    gScene3D.SetWorld(mWorldMatrixStack[mWorldMatrixTop]);
+    gScene3D.SetView(SceneView(mView.mViewMatrix));
+    gScene3D.SetWorld(mCollector.GetWorldMatrix());
 }
 
-// 0x5AE510 - push мировой матрицы. relative - localMat домножается на текущую
-// вершину world-стека, иначе кладётся абсолютной. Строит полную матрицу уровня и её инверсию. Стек на пределе - матрица не
-// кладётся, поддерево рисуется в пространстве родителя
+// 0x5AE510 - сбор список только копит: мировую матрицу в сцену ставит рисование
 bool Renderer::SetupWorldTransform(Matrix* localMat, bool relative) {
-    const int32 top = mWorldMatrixTop;
-    if (top >= kMatrixStackLimit || mFullMatrixTop >= kMatrixStackLimit) {
-        ++mWorldOverflowDepth;
+    if (!mCollector.PushWorld(*localMat, relative)) {
         return false;
     }
-
-    Matrix tmp;
-    if (relative) {
-        mWorldMatrixStack[top + 1] = *localMat * mWorldMatrixStack[top];
-        ++mWorldMatrixTop;
-        tmp = mWorldMatrixStack[mWorldMatrixTop] * mViewMatrix;
-    } else {
-        mWorldMatrixStack[top + 1] = *localMat;
-        ++mWorldMatrixTop;
-        tmp = *localMat * mViewMatrix;
+    if (!mCollector.IsCollecting()) {
+        gScene3D.SetWorld(mCollector.GetWorldMatrix());
     }
-    Matrix worldViewProj                 = tmp * mProjMatrixStack[mProjMatrixTop];
-    mFullMatrixStack[mFullMatrixTop + 1] = worldViewProj;
-    if (mPortalWindowsIgnored > 0) {
-        mUnclippedMatrixStack[mFullMatrixTop + 1] = tmp * mProjMatrixStack[1];
-    }
-
-    if (!mCollecting) {
-        gScene3D.SetWorld(mWorldMatrixStack[mWorldMatrixTop]);
-    }
-
-    mFullMatrixInvStack[mFullMatrixTop + 1] = worldViewProj.Inverse();
-    ++mFullMatrixTop;
-    mTransformStamp = ++gTransformGeneration;
     return true;
 }
 
-// 0x5AE830 - pop мировой матрицы (уровень 1 не выталкивается: гейты > 1). Вершины не меняются,
-// пока стек на пределе, поэтому неудачные push вложены друг в друга и снимаются первыми
+// 0x5AE830
 void Renderer::ResetWorldTransform() {
-    if (mWorldOverflowDepth > 0) {
-        --mWorldOverflowDepth;
-        return;
-    }
-    if (mFullMatrixTop > 1 && mWorldMatrixTop > 1) {
-        --mFullMatrixTop;
-        --mWorldMatrixTop;
-        mTransformStamp = ++gTransformGeneration;
-        if (!mCollecting) {
-            gScene3D.SetWorld(mWorldMatrixStack[mWorldMatrixTop]);
-        }
+    if (mCollector.PopWorld() && !mCollector.IsCollecting()) {
+        gScene3D.SetWorld(mCollector.GetWorldMatrix());
     }
 }
 
 // 0x5AE4E0 - позиция камеры в мировых координатах (pos обратной view-матрицы)
 Vector3* Renderer::GetWorldCameraPos() {
-    return &mProjMatrixStack[0].pos;
-}
-
-// 0x5AE4F0 - позиция камеры в текущем локальном пространстве
-Vector3* Renderer::GetCameraPos() {
-    return &mFullMatrixInvStack[mFullMatrixTop].pos;
-}
-
-Vector3 Renderer::GetLodWorldPos() {
-    return HasLodEye() ? GetLodEye() : *GetWorldCameraPos();
-}
-
-float Renderer::GetLodDistance(const Vector3& local) {
-    const Vector3 world = mWorldMatrixStack[mWorldMatrixTop].TransformPoint(local);
-    return static_cast<float>((world - GetLodWorldPos()).Length());
+    return &mView.mCameraToWorld.pos;
 }
 
 float Renderer::GetLodDepth(const Vector3& local) {
-    const Vector3 world           = mWorldMatrixStack[mWorldMatrixTop].TransformPoint(local);
+    const Vector3 world           = mCollector.GetWorldMatrix().TransformPoint(local);
     const scene3d::ViewBase& base = gScene3D.GetViewBase();
     if (base.mValid) {
         const RenderMatrix& m = base.mView;
@@ -234,13 +159,6 @@ float Renderer::GetLodDepth(const Vector3& local) {
         }
     }
     return static_cast<float>((world - GetLodWorldPos()).Length());
-}
-
-Vector3 Renderer::GetLodLocalPos() {
-    if (!HasLodEye()) {
-        return *GetCameraPos();
-    }
-    return mWorldMatrixStack[mWorldMatrixTop].GetInverse().TransformPoint(GetLodEye());
 }
 
 // 0x50BD70 - отдать собранный RenderLight менеджеру света, если он есть; true - узел добавлен
@@ -312,7 +230,7 @@ float LimitBySubtree(const Matrix& wm, const Vector3& p, const BoundSphere& subt
 // Лампа под ключом фар модели техники при gDeferredHeadlightCones в список вида не идёт:
 // её заменяют лучи Vehicle::SubmitDeferredLights
 int32 Renderer::ListDeferredLight(const LightData& light, const BoundSphere* subtree, const BlockLamp* source, const Vector3& p, const Vector3& d, const RenderLight& d3d) {
-    const Matrix& wm = mWorldMatrixStack[mWorldMatrixTop];
+    const Matrix& wm = mCollector.GetWorldMatrix();
     if (source && gEnvProbeLights.IsCollecting()) {
         gEnvProbeLights.AddLamp(source, p, d, false);
     }
@@ -342,13 +260,13 @@ int32 Renderer::ListDeferredLight(const LightData& light, const BoundSphere* sub
         outcome.mDeferredId = deferredId;
     }
     if (gLightCapture.IsCapturing()) {
-        gLightCapture.Record(light, source, p, d, outcome, static_cast<uint8>(PassKind::Main));
+        gLightCapture.Record(light, source, p, d, outcome, static_cast<uint8>(RenderPass::Main));
     }
     return deferredId;
 }
 
 void Renderer::CollectLight(LightData* light, const BoundSphere* subtree, const BlockLamp* source) {
-    const Matrix& wm = mWorldMatrixStack[mWorldMatrixTop];
+    const Matrix& wm = mCollector.GetWorldMatrix();
     const Vector3 p  = wm.TransformPoint(light->mPosition);
     const Vector3 d  = wm.TransformDir(light->mDirection);
     RenderLight d3d;
@@ -392,7 +310,7 @@ void Renderer::ReplayLights(FrameLights::Stage stage) {
             outcome.mMainView     = true;
             outcome.mRange        = global.mLight.mRange;
             outcome.mLimitedRange = global.mLight.mRange;
-            gLightCapture.Record(*global.mData, global.mSource, global.mPosition, global.mDirection, outcome, static_cast<uint8>(PassKind::Main));
+            gLightCapture.Record(*global.mData, global.mSource, global.mPosition, global.mDirection, outcome, static_cast<uint8>(RenderPass::Main));
         }
         mLightStack.push_back({-1, submitted});
     }
@@ -407,10 +325,8 @@ void Renderer::ReplayLights(FrameLights::Stage stage) {
 // при отложенном освещении лампа уже стоит в списке вида после прохода света; экземпляр,
 // до которого дошёл только обход отрисовки, дописывается в список здесь
 void Renderer::ApplyLight(LightData* light, const BoundSphere* subtree, const BlockLamp* source) {
-    if (mCollecting) {
-        RenderList::Entry& entry = mRenderList.mEntries.emplace_back();
-        entry.mKind              = RenderList::Kind::LightPush;
-        entry.mContext           = CurrentContext();
+    if (mCollector.IsCollecting()) {
+        RenderList::Entry& entry = mCollector.AddEntry(RenderList::Kind::LightPush, CurrentContext());
         entry.mLight             = light;
         entry.mSubtree           = subtree;
         entry.mSource            = source;
@@ -420,10 +336,10 @@ void Renderer::ApplyLight(LightData* light, const BoundSphere* subtree, const Bl
     const bool mainView       = gFrameRenderer.InPrimaryView();
     const bool deferred       = gFrameRenderer.IsDeferredLighting() && mainView;
 
-    const Matrix& wm = mWorldMatrixStack[mWorldMatrixTop];
+    const Matrix& wm = mCollector.GetWorldMatrix();
     const Vector3 p  = wm.TransformPoint(light->mPosition);
     const Vector3 d  = wm.TransformDir(light->mDirection);
-    if (source && gEnvProbeLights.IsCollecting() && GetPassKind() == PassKind::EnvFace) {
+    if (source && gEnvProbeLights.IsCollecting() && mView.mPass == RenderPass::EnvFace) {
         gEnvProbeLights.AddLamp(source, p, d, true);
     }
     CountLight(light, subtree != nullptr);
@@ -444,7 +360,7 @@ void Renderer::ApplyLight(LightData* light, const BoundSphere* subtree, const Bl
         outcome.mSubtree      = subtree != nullptr;
         outcome.mRange        = d3d.mRange;
         outcome.mLimitedRange = subtree ? LimitBySubtree(wm, p, *subtree, d3d.mRange, outcome) : d3d.mRange;
-        captured              = gLightCapture.Record(*light, source, p, d, outcome, static_cast<uint8>(GetPassKind()));
+        captured              = gLightCapture.Record(*light, source, p, d, outcome, static_cast<uint8>(mView.mPass));
     }
     const bool submitted = SubmitLight(d3d, this, light, source && source->mVehicleHeadlight);
     if (!submitted && gLightManager) {
@@ -498,17 +414,15 @@ void Renderer::AddOffscreenLamp(const BlockLamp& lamp, const Matrix& world) {
         }
     }
     if (gLightCapture.IsCapturing()) {
-        gLightCapture.Record(light, &lamp, p, d, outcome, static_cast<uint8>(PassKind::Main));
+        gLightCapture.Record(light, &lamp, p, d, outcome, static_cast<uint8>(RenderPass::Main));
     }
 }
 
 // 0x5ADBB0 - снимает верхнюю запись стека света; узел менеджера света снимается, только если
 // он был добавлен этой записью
 void Renderer::PopLight() {
-    if (mCollecting) {
-        RenderList::Entry& entry = mRenderList.mEntries.emplace_back();
-        entry.mKind              = RenderList::Kind::LightPop;
-        entry.mContext           = CurrentContext();
+    if (mCollector.IsCollecting()) {
+        mCollector.AddEntry(RenderList::Kind::LightPop, CurrentContext());
         return;
     }
     if (mLightStack.empty()) {
@@ -541,7 +455,7 @@ uint32 Renderer::UpdateLightSet() {
 // 0x5AE940 - начало кадра/прохода: сброс всей per-frame статистики, света и кэша материала,
 // опциональный clear устройства. clearArg < 0 - без clear
 void Renderer::BeginRenderPass(int clearArg) {
-    mBlockVisits    = 0;
+    mCollector.ResetBlockVisits();
     gRastrCount     = 0;
     gFacesCount     = 0;
     gTextureCount   = 0;
@@ -568,16 +482,16 @@ void Renderer::EndRenderPass() {
 }
 
 // 0x5ADC10 - кэширует нормированные границы тумана (mFogStartNorm/EndNorm = значение /
-// mNearPlane, mFogColorIndex) и при kRenderFog задаёт цвет (палитра mColors[colorIdx] в
+// mView.mNearPlane, mFogColorIndex) и при kRenderFog задаёт цвет (палитра mColors[colorIdx] в
 // ARGB) и сырые границы. Включение тумана задаёт описание материала по kRenderFog
 void Renderer::SetFog(double fogStart, double fogEnd, int colorIdx) {
     mFogColorIndex = colorIdx;
     mFogStart      = fogStart;
     mFogEnd        = fogEnd;
-    mFogEndNorm    = (float)(fogEnd / mNearPlane);
-    mFogStartNorm  = (float)(fogStart / mNearPlane);
+    mFogEndNorm    = (float)(fogEnd / mView.mNearPlane);
+    mFogStartNorm  = (float)(fogStart / mView.mNearPlane);
     // Сбор списка только запоминает туман: в сцену его ставит контекст при рисовании
-    if (mCollecting || !(GetRegionFlags() & kRenderFog)) {
+    if (mCollector.IsCollecting() || !(GetRegionFlags() & kRenderFog)) {
         return;
     }
 
@@ -605,7 +519,7 @@ void Renderer::SetAmbient(double r, double g, double b) {
     }
     mAmbientG = g;
     mAmbientB = bb;
-    if (mCollecting) {
+    if (mCollector.IsCollecting()) {
         return;
     }
     uint32 amb = (uint32)(uint8)(int)(r * 255.0) | 0xFFFFFF00u;
@@ -614,378 +528,40 @@ void Renderer::SetAmbient(double r, double g, double b) {
     gScene3D.SetAmbient(amb);
 }
 
-// 0x5B4F00 - камера с лицевой стороны плоскости: плоскость в локальных координатах,
-// dot(camPosLocal, normal) + d > 0.001. Возврат 0/1
-int Renderer::IsCameraFrontOfPlane(Plane* plane) {
-    const Vector3& cam = mFullMatrixInvStack[mFullMatrixTop].pos;
-    double side        = cam.Dot(plane->normal) + plane->dist;
-    return side > 0.001 ? 1 : 0;
-}
-
-// 6 плоскостей frustum из транспонированной полной матрицы уровня (боковые - через cos45):
-// FAR (-front), NEAR (front), лево/право (cos45 * (+-right + front)), низ
-// (cos45 * (up + front)), верх (направление (0, cos45, -cos45), повёрнутое матрицей). Каждая
-// плоскость нормируется по |n|.
-void Renderer::BuildFrustumPlanes(const Matrix& full, double farRange, double nearVal) {
-    mFrustumMatrix = full;
-    mFrustumFar    = farRange;
-    mFrustumNear   = nearVal;
-    mFrustumValid  = true;
-    FillFrustumPlanes(mFrustumPlanes, full, farRange, nearVal);
-}
-
-void Renderer::FillFrustumPlanes(FrustumPlane* planes, const Matrix& full, double farRange, double nearVal) const {
-    const float gCos45 = 0.70710677f; // sqrt(2) * 0.5
-
-    const Matrix m = full.Transposed();
-    auto make      = [](FrustumPlane& plane, Vector3 n, float d, int32 bit) {
-        const float len = (float)n.Length();
-        n /= len;
-        d /= len;
-        plane.mNormal = n;
-        plane.mDist   = d;
-        plane.mBit    = bit;
-    };
-
-    // Орто: полная матрица приводит рамку вида к |x|, |z| <= 1, глубина в мировых
-    // единицах. Ближняя плоскость - предел досягаемости отбрасывающих: что её
-    // пересекает, рисуется с зажатой глубиной (каскады теней)
-    if (IsOrtho()) {
-        make(planes[0], -m.front, (float)(farRange - m.pos.y), kClipFar);
-        make(planes[1], m.front, (float)(m.pos.y - nearVal), kClipNear);
-        make(planes[2], m.right, m.pos.x + 1.0f, kClipLeft);
-        make(planes[3], -m.right, 1.0f - m.pos.x, kClipRight);
-        make(planes[4], m.up, m.pos.z + 1.0f, kClipBottom);
-        make(planes[5], -m.up, 1.0f - m.pos.z, kClipTop);
-        return;
-    }
-
-    // FAR: -front, d = farRange - pos.y
-    make(planes[0], -m.front, (float)(farRange - m.pos.y), kClipFar);
-    // NEAR: front, d = pos.y - nearVal
-    make(planes[1], m.front, (float)(m.pos.y - nearVal), kClipNear);
-    // Лево: cos45*(right + front), d = cos45*(pos.x + pos.y)
-    make(planes[2], (m.right + m.front) * gCos45, gCos45 * (m.pos.x + m.pos.y), kClipLeft);
-    // Право: cos45*(front - right), d = cos45*(pos.y - pos.x)
-    make(planes[3], (m.front - m.right) * gCos45, gCos45 * (m.pos.y - m.pos.x), kClipRight);
-    // Низ: cos45*(up + front), d = cos45*(pos.z + pos.y)
-    make(planes[4], (m.up + m.front) * gCos45, gCos45 * (m.pos.z + m.pos.y), kClipBottom);
-    // Верх: нормаль = направление (0, cos45, -cos45), повёрнутое матрицей m;
-    // d = dot((0, cos45, -cos45), pos)
-    const Vector3 axis {0.0f, gCos45, -gCos45};
-    make(planes[5], m.TransformDir(axis), axis.Dot(m.pos), kClipTop);
-}
-
-namespace {
-
-// Во сколько раз матрица растягивает сферу: по наибольшей оси
-float MaxScale(const Matrix& m) {
-    return static_cast<float>(std::sqrt(std::max({m.right.LengthSq(), m.front.LengthSq(), m.up.LengthSq()})));
-}
-
-} // namespace
-
-// Плоскости вида в мире зависят от камеры, окна портала и границ глубины, но не от
-// пространства объекта: сфера переводится в мир одной точкой
-void Renderer::UpdateWorldPlanes() {
-    // Базовая проекция - уровень 1 стека, выше лежат окна порталов
-    const bool unclipped = mPortalWindowsIgnored > 0 && mMirrorRoomDepth == 0 && mProjMatrixTop > 1;
-    const Matrix& proj   = mProjMatrixStack[unclipped ? 1 : mProjMatrixTop];
-    const bool ortho     = IsOrtho();
-    if (mWorldPlanesValid && ortho == mWorldPlanesOrtho && memcmp(&proj, &mWorldPlanesProj, sizeof(Matrix)) == 0 && memcmp(&mViewMatrix, &mWorldPlanesView, sizeof(Matrix)) == 0 &&
-        memcmp(&mFarPlane, &mWorldPlanesFar, sizeof(double)) == 0 && memcmp(&mNearPlane, &mWorldPlanesNear, sizeof(double)) == 0) {
-        return;
-    }
-    mWorldPlanesProj  = proj;
-    mWorldPlanesView  = mViewMatrix;
-    mWorldPlanesFar   = mFarPlane;
-    mWorldPlanesNear  = mNearPlane;
-    mWorldPlanesOrtho = ortho;
-    mWorldPlanesValid = true;
-    FillFrustumPlanes(mWorldPlanes, mViewMatrix * proj, mFarPlane, mNearPlane);
-}
-
-int Renderer::TestWorldSphere(const Vector3& center, float radius) {
-    UpdateWorldPlanes();
-    int mask = 0;
-    // Знаковая дистанция до сферы против +-radius: сфера целиком за плоскостью -
-    // невидима, пересекает - бит плоскости в маску
-    for (const FrustumPlane& plane : mWorldPlanes) {
-        const double sd = plane.mNormal.DotD(center) + plane.mDist;
-        if (sd < -radius) {
-            return 0;
-        }
-        if (sd < radius) {
-            mask |= plane.mBit;
-        }
-    }
-    return mask ? mask : kClipInside;
-}
-
-float Renderer::GetWorldScale() {
-    if (mWorldScaleStamp != mTransformStamp) {
-        mWorldScaleStamp = mTransformStamp;
-        mWorldScale      = MaxScale(mWorldMatrixStack[mWorldMatrixTop]);
-    }
-    return mWorldScale;
-}
-
-// 0x5B4F50 - frustum-тест bounding-сферы в текущем пространстве. Радиус 0 ->
-// kClipFrustumMask. Возврат: 0 - вне (сфера целиком за какой-то плоскостью), kClipInside -
-// целиком внутри, иначе маска пересекаемых плоскостей kClip* -> mClipPlaneMask
-int Renderer::IsPointVisible(BoundSphere* sphere) {
-    if (sphere->radius == 0.0f) {
-        mClipPlaneMask = kClipFrustumMask;
-        return kClipFrustumMask;
-    }
-    const int result = TestWorldSphere(mWorldMatrixStack[mWorldMatrixTop].TransformPoint(sphere->center), sphere->radius * GetWorldScale());
-    mClipPlaneMask   = result == kClipInside ? 0 : result;
-    return result;
-}
-
-bool Renderer::IsSphereVisible(const BoundSphere& sphere, const Matrix& space, bool relative) {
-    if (sphere.radius == 0.0f) {
-        return true;
-    }
-    Vector3 center = space.TransformPoint(sphere.center);
-    float radius   = sphere.radius * MaxScale(space);
-    if (relative) {
-        center = mWorldMatrixStack[mWorldMatrixTop].TransformPoint(center);
-        radius *= GetWorldScale();
-    }
-    return TestWorldSphere(center, radius) != 0;
-}
-
-void Renderer::UpdateUnclippedMatrix() {
-    mUnclippedMatrixStack[mFullMatrixTop] = mWorldMatrixStack[mWorldMatrixTop] * mViewMatrix * mProjMatrixStack[1];
-}
-
-// Плоскости зависят только от матрицы вида (полной или без окон порталов) и границ: подряд
-// идущие сферы одного объекта проверяются без пересчёта. Сравнение побитовое
-void Renderer::UpdateFrustumPlanes() {
-    // Базовая проекция - уровень 1 стека, выше лежат окна порталов
-    const bool unclipped = mPortalWindowsIgnored > 0 && mMirrorRoomDepth == 0 && mProjMatrixTop > 1;
-    const Matrix& full   = unclipped ? mUnclippedMatrixStack[mFullMatrixTop] : mFullMatrixStack[mFullMatrixTop];
-    if (!mFrustumValid || memcmp(&full, &mFrustumMatrix, sizeof(Matrix)) != 0 || memcmp(&mFarPlane, &mFrustumFar, sizeof(double)) != 0 ||
-        memcmp(&mNearPlane, &mFrustumNear, sizeof(double)) != 0) {
-        BuildFrustumPlanes(full, mFarPlane, mNearPlane);
-    }
-}
-
-void Renderer::GetFrustumPlanes(Plane (&planes)[kFrustumPlaneCount]) {
-    UpdateFrustumPlanes();
-    for (uint32 i = 0; i < kFrustumPlaneCount; ++i) {
-        planes[i].normal = mFrustumPlanes[i].mNormal;
-        planes[i].dist   = mFrustumPlanes[i].mDist;
-    }
-}
-
-const Vector3& Renderer::GetInverseOrigin(const Matrix& m) {
-    if (!mInverseOriginValid || memcmp(&m, &mInverseOriginMatrix, sizeof(Matrix)) != 0) {
-        mInverseOriginMatrix = m;
-        mInverseOrigin       = m.GetInverse().pos;
-        mInverseOriginValid  = true;
-    }
-    return mInverseOrigin;
-}
-
-// 0x5B56A0 - push портального окна. Проецирует 4 угла портала полной матрицей уровня в
-// mClipVertices, клипает квад 4 плоскостями frustum, считает NDC-bbox. Вершина ближе near
-// (y < 0.1) -> вырожденный путь (identity-проекция и полный вьюпорт). Иначе bbox клампится к
-// [-1,1], отсекается вне экрана, строится суб-проекция (сдвиг центра + масштаб 2/размер) и
-// суб-вьюпорт (fixed-point). mirrorFlag добавляет матрицу отражения в world-стек. Возврат
-// 1 - окно запушено, 0 - портал не виден или стеки на пределе
+// 0x5B56A0 - сбор окно только копит: мировую матрицу в сцену ставит рисование
 int Renderer::PushPortalWindow(Vector3* corners, int mirrorFlag) {
-    if (mProjMatrixTop >= kMatrixStackLimit || mFullMatrixTop >= kMatrixStackLimit || mWorldMatrixTop >= kMatrixStackLimit) {
-        return 0;
+    const int pushed = mCollector.PushPortalWindow(corners, mirrorFlag);
+    if (pushed && !mCollector.IsCollecting()) {
+        gScene3D.SetWorld(mCollector.GetWorldMatrix());
     }
-    Matrix mirrorBase; // базовый ориентир зеркала (identity, если не mirror)
-
-    // Проекция 4 углов + инициализация клип-workspace
-    const Matrix& fm = mFullMatrixStack[mFullMatrixTop];
-    for (int i = 0; i < 4; ++i) {
-        mClipVertices[i]   = fm.TransformPoint(corners[i]);
-        mClipIndices[0][i] = i;
-    }
-
-    // Зеркало: ориентир плоскости портала (RotationX(-pitch) применяется последним)
-    if (mirrorFlag) {
-        const Vector3 e1 = corners[2] - corners[1];
-        const Vector3 e0 = corners[0] - corners[1];
-        Vector3 n        = e0.Cross(e1);
-        float yaw;
-        float pitch;
-        ExtractYawPitch(n, &yaw, &pitch);
-        Matrix pos; // SetMatrixPos: identity + трансляция
-        pos.pos    = -corners[0];
-        mirrorBase = pos * Matrix::RotationZ(-yaw) * Matrix::RotationX(-pitch);
-    }
-
-    // Клип квада 4 фрустум-плоскостями (финальные индексы -> mClipIndices[0])
-    mClipVertexCount = 4;
-    int cnt          = 4;
-    cnt              = ClipPolyByFrustumPlane(cnt, mClipIndices[1], mClipIndices[0], kClipTop);
-    cnt              = ClipPolyByFrustumPlane(cnt, mClipIndices[0], mClipIndices[1], kClipRight);
-    cnt              = ClipPolyByFrustumPlane(cnt, mClipIndices[1], mClipIndices[0], kClipBottom);
-    cnt              = ClipPolyByFrustumPlane(cnt, mClipIndices[0], mClipIndices[1], kClipLeft);
-    if (!cnt) {
-        return 0;
-    }
-    mClipVertexCount = cnt;
-
-    // NDC-bbox; вырождение при вершине ближе near (y < 0.1)
-    float minX = 1.0f;
-    float maxX = -1.0f;
-    float minY = 1.0f;
-    float maxY = -1.0f;
-    int32* idx = mClipIndices[0];
-    for (int i = 0; i < cnt; ++i) {
-        const Vector3& v = mClipVertices[idx[i]];
-        if (v.y < 0.1f) {
-            // Вырожденный путь: копия текущей проекции + полный вьюпорт
-            mProjMatrixStack[mProjMatrixTop + 1] = mProjMatrixStack[mProjMatrixTop];
-            ++mProjMatrixTop;
-            Matrix identity;
-            SetupWorldTransform(&identity, true);
-            mViewportStackX[mViewportStackDepth]     = mViewportX;
-            mViewportStackY[mViewportStackDepth]     = mViewportY;
-            mViewportStackHalfW[mViewportStackDepth] = mViewportHalfW;
-            mViewportStackHalfH[mViewportStackDepth] = mViewportHalfH;
-            ++mViewportStackDepth;
-            return 1;
-        }
-        float px = v.x / v.y;
-        float py = v.z / v.y;
-        if (minX > px) {
-            minX = px;
-        }
-        if (maxX < px) {
-            maxX = px;
-        }
-        if (minY > py) {
-            minY = py;
-        }
-        if (maxY < py) {
-            maxY = py;
-        }
-    }
-
-    // Отсев вне экрана + кламп bbox к [-1, 1]
-    if (minX > 1.0f) {
-        return 0;
-    }
-    if (minY > 1.0f) {
-        return 0;
-    }
-    if (maxX < -1.0f) {
-        return 0;
-    }
-    if (maxY < -1.0f) {
-        return 0;
-    }
-    if (minX < -1.0f) {
-        minX = -1.0f;
-    }
-    if (maxX > 1.0f) {
-        maxX = 1.0f;
-    }
-    if (minY < -1.0f) {
-        minY = -1.0f;
-    }
-    if (maxY > 1.0f) {
-        maxY = 1.0f;
-    }
-    if (!(minX < maxX)) {
-        return 0;
-    }
-    if (minY >= maxY) {
-        return 0;
-    }
-
-    // Суб-проекция: сдвиг центра bbox в 0 + масштаб 2/размер
-    float centerY = (maxY + minY) * 0.5f;
-    Matrix shift(1.0f, 0.0f, 0.0f, -((maxX + minX) * 0.5f), 1.0f, -centerY, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f);
-    float scaleX = (float)(2.0 / (maxX - minX));
-    float scaleY = (float)(2.0 / (maxY - minY));
-    shift.MultiplyInPlace(Matrix::Scale(scaleX, 1.0f, scaleY));
-
-    Matrix subProj                       = mProjMatrixStack[mProjMatrixTop] * shift;
-    mProjMatrixStack[mProjMatrixTop + 1] = subProj;
-    ++mProjMatrixTop;
-
-    // World-трансформ: зеркало отражает мировую матрицу относительно портала
-    Matrix worldMat;
-    if (mirrorFlag) {
-        Matrix reflect(-1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f);
-        // Именно GetInverse, а не Inverse: у него строка pos считается по уже округлённым элементам
-        // поворота.
-        Matrix invMirror = mirrorBase.GetInverse();
-        mirrorBase       = mirrorBase * reflect * invMirror;
-        worldMat         = mWorldMatrixStack[mWorldMatrixTop] * mirrorBase;
-        SetupWorldTransform(&worldMat, false);
-    } else {
-        SetupWorldTransform(&mWorldMatrixStack[mWorldMatrixTop], false);
-    }
-
-    // Суб-вьюпорт (fixed-point): смещение к NDC-bbox + сужение размеров
-    int32 halfW    = mViewportHalfW;
-    int32 offX     = (int32)(int64)((minX + 1.0) * (double)halfW);
-    int32 halfH    = mViewportHalfH;
-    int32 offY     = (int32)(int64)((1.0 - maxY) * (float)halfH);
-    int32 newHalfW = 0x8000 - (int32)(int64)((double)halfW * (maxX - minX) * -0.5);
-    int32 newHalfH = 0x8000 - (int32)(int64)((float)halfH * (maxY - minY) * -0.5);
-    if (offX + 2 * newHalfW > 2 * halfW) {
-        newHalfW = halfW - (offX >> 1);
-    }
-    if (offY + 2 * newHalfH > 2 * halfH) {
-        newHalfH = halfH - (offY >> 1);
-    }
-    mViewportHalfH                           = newHalfH;
-    mViewportX                               = offX + mViewportX;
-    mViewportHalfW                           = newHalfW;
-    mViewportY                               = offY + mViewportY;
-    mViewportStackX[mViewportStackDepth]     = mViewportX;
-    mViewportStackY[mViewportStackDepth]     = mViewportY;
-    mViewportStackHalfW[mViewportStackDepth] = mViewportHalfW;
-    mViewportStackHalfH[mViewportStackDepth] = mViewportHalfH;
-    ++mViewportStackDepth;
-    return 1;
+    return pushed;
 }
 
-// 0x5B60B0 - pop портального окна: pop world-трансформа, декремент проекции и вьюпорт-стека,
-// восстановление вьюпорта из стека
-int Renderer::PopPortalWindow() {
-    ResetWorldTransform();
-    --mProjMatrixTop;
-    --mViewportStackDepth;
-    int d          = mViewportStackDepth;
-    mViewportX     = mViewportStackX[d - 1];
-    mViewportY     = mViewportStackY[d - 1];
-    mViewportHalfW = mViewportStackHalfW[d - 1];
-    mViewportHalfH = mViewportStackHalfH[d - 1];
-    return d;
+// 0x5B60B0
+void Renderer::PopPortalWindow() {
+    if (mCollector.PopPortalWindow() && !mCollector.IsCollecting()) {
+        gScene3D.SetWorld(mCollector.GetWorldMatrix());
+    }
 }
 
 // 0x5B4970. kClipNear клипается безусловно, остальные плоскости - по биту маски, перечитываемой
 // перед каждой плоскостью. Проекция в double с усечением; ось глубины - Y.
 void Renderer::DrawLine3D(Vector3 from, Vector3 to, int32 color) {
-    mFullMatrixStack[mFullMatrixTop].OffsetPoint(from);
-    mClipVertices[0]   = from;
-    mClipIndices[0][0] = 0;
-    mFullMatrixStack[mFullMatrixTop].OffsetPoint(to);
-    mClipIndices[0][1] = 1;
-    mClipVertices[1]   = to;
-    mClipVertexCount   = 2;
-    mClipPlaneMask |= kClipFrustumMask;
-
-    int32 count                  = ClipPolyByFrustumPlane(2, mClipIndices[1], mClipIndices[0], kClipNear);
+    const Matrix& full = mCollector.GetFullMatrix();
+    full.OffsetPoint(from);
+    full.OffsetPoint(to);
+    PolyClipper& clip            = mLineClipper;
+    clip.mVertices[0]            = from;
+    clip.mVertices[1]            = to;
+    clip.mIndices[0][0]          = 0;
+    clip.mIndices[0][1]          = 1;
+    clip.mVertexCount            = 2;
+    int32 count                  = clip.ClipPolyByFrustumPlane(2, clip.mIndices[1], clip.mIndices[0], kClipNear);
     int32 cur                    = 1;
     static const int32 kPlanes[] = {kClipTop, kClipRight, kClipBottom, kClipLeft};
     for (int32 plane : kPlanes) {
-        if (mClipPlaneMask & plane) {
-            count = ClipPolyByFrustumPlane(count, mClipIndices[cur ^ 1], mClipIndices[cur], plane);
-            cur ^= 1;
-        }
+        count = clip.ClipPolyByFrustumPlane(count, clip.mIndices[cur ^ 1], clip.mIndices[cur], plane);
+        cur ^= 1;
     }
     if (!count) {
         return;
@@ -994,7 +570,7 @@ void Renderer::DrawLine3D(Vector3 from, Vector3 to, int32 color) {
     const double width  = mSurface->mWidth;
     const double height = mSurface->mHeight;
     for (int32 i = 0; i < count; ++i) {
-        const Vector3& v      = mClipVertices[mClipIndices[cur][i]];
+        const Vector3& v      = clip.mVertices[clip.mIndices[cur][i]];
         const double invDepth = 1.0 / v.y;
         mScreenPoints[i].mX   = static_cast<int32>((invDepth * v.x + 1.0f) * width * 0.5f);
         mScreenPoints[i].mY   = static_cast<int32>((1.0f - invDepth * v.z) * height * 0.5f);
@@ -1005,12 +581,12 @@ void Renderer::DrawLine3D(Vector3 from, Vector3 to, int32 color) {
 }
 
 // 0x5B4CD0 - блит маски по id блиттером DrawMask2. projectByCamera == 1 - точка проецируется
-// полной матрицей (глубина - ось Y, отсев ближе 1.0 и дальше mFarPlane; flags блиттера =
+// полной матрицей (глубина - ось Y, отсев ближе 1.0 и дальше mView.mFarPlane; flags блиттера =
 // (int)(1/depth * 0xFFFFFF)), иначе x/y - готовые экранные координаты (flags = 0). alignType
 // kAlign* - привязка относительно ширины и высоты маски; вне вьюпорта не рисуется
 void Renderer::BlitMask(int32 projectByCamera, int32 alignType, float x, float y, float z, int32 maskId) {
     // Блит идёт в 2D кадра, мимо цели вида: виды вне кадра его не рисуют
-    if (!mSurface || IsSideEffectFree()) {
+    if (!mSurface || mView.IsSideEffectFree()) {
         return;
     }
     if (maskId < 0 || maskId >= mMasksCount) {
@@ -1026,15 +602,15 @@ void Renderer::BlitMask(int32 projectByCamera, int32 alignType, float x, float y
     uint32 depthFlags;
     if (projectByCamera == 1) {
         Vector3 p {x, y, z};
-        mFullMatrixStack[mFullMatrixTop].OffsetPoint(p);
-        if (p.y <= 1.0f || p.y > mFarPlane) {
+        mCollector.GetFullMatrix().OffsetPoint(p);
+        if (p.y <= 1.0f || p.y > mView.mFarPlane) {
             return;
         }
         depthFlags = (uint32)(1.0f / p.y * 16777215.0f);
         float px   = p.x / p.y;
         float pz   = p.z / p.y;
-        sx         = ((int32)((double)mViewportHalfW * (px + 1.0f)) + mViewportX + 0x80) >> 20;
-        sy         = ((int32)((double)mViewportHalfH * (1.0f - pz)) + mViewportY + 0x80) >> 20;
+        sx         = ((int32)((double)mCollector.GetViewportHalfW() * (px + 1.0f)) + mCollector.GetViewportX() + 0x80) >> 20;
+        sy         = ((int32)((double)mCollector.GetViewportHalfH() * (1.0f - pz)) + mCollector.GetViewportY() + 0x80) >> 20;
     } else {
         depthFlags = 0;
         sx         = (int32)x;
@@ -1074,13 +650,17 @@ void Renderer::BlitMask(int32 projectByCamera, int32 alignType, float x, float y
             break;
     }
 
-    if (sx >= (mViewportX + 2 * mViewportHalfW) >> 20) {
+    const int32 viewportX     = mCollector.GetViewportX();
+    const int32 viewportY     = mCollector.GetViewportY();
+    const int32 viewportHalfW = mCollector.GetViewportHalfW();
+    const int32 viewportHalfH = mCollector.GetViewportHalfH();
+    if (sx >= (viewportX + 2 * viewportHalfW) >> 20) {
         return;
     }
-    if (sy >= (mViewportY + 2 * mViewportHalfH) >> 20) {
+    if (sy >= (viewportY + 2 * viewportHalfH) >> 20) {
         return;
     }
-    if (sx + w <= mViewportX >> 20 || sy + h <= mViewportY >> 20) {
+    if (sx + w <= viewportX >> 20 || sy + h <= viewportY >> 20) {
         return;
     }
     DrawMask2(mSurface, sx, sy, mask, static_cast<int>(depthFlags));
@@ -1115,4 +695,6 @@ void Renderer::SetupFromGameModule(GameModule* module) {
 
 // 0x5ED910
 Renderer::Renderer(GfxSurface* surface)
-    : RendererBase(surface) {}
+    : RendererBase(surface) {
+    mCollector.SetBaseViewport(surface->mWidth, surface->mHeight);
+}

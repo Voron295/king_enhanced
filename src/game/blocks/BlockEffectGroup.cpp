@@ -55,7 +55,7 @@ int BlockEffectGroup::Render(int renderFlags, Renderer* renderer) {
         return 0;
     }
 
-    const Renderer::RegionOverride oldRegion = renderer->GetRegionOverride();
+    const RenderCollector::RegionOverride oldRegion = renderer->GetRegionOverride();
     if (mName && (renderer->GetRegionFlags() & kRenderZBuffer) && !strncmp(mName, "noz", 3)) {
         renderer->OverrideRegionFlag(kRenderZBuffer, false);
     }

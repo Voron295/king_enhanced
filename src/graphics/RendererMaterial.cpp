@@ -120,7 +120,7 @@ MaterialDesc Renderer::BuildMaterialDesc(const Material* mat, int32 lightmapFlag
                 st.mColorOp   = TEXOP_BUMPENVMAP;
                 st.mAlphaOp   = TEXOP_SELECTARG1;
                 st.mAlphaArg1 = TEXARG_CURRENT;
-                double angle  = mTimePassed * 9.0;
+                double angle  = mView.mTimePassed * 9.0;
                 float m01     = (float)(sin(angle) * 0.03999999910593033);
                 float m00     = (float)(cos(angle) * 0.03999999910593033);
                 st.mBump[0]   = m00;
@@ -349,12 +349,12 @@ bool Renderer::DrawStatic(const StaticMeshRange& range, uint32 firstIndex, uint3
     draw.mFade         = mFadeAlpha;
     draw.mOpaqueAlpha  = (float)opaqueAlpha;
     draw.mTransparency = mAppliedSource->mTransparency;
-    gScene3D.SetTime((float)mTimePassed);
+    gScene3D.SetTime((float)mView.mTimePassed);
     scene3d::UvAnimation uvAnimation;
     if (animation && BuildUvAnimation(animation, faceAnimation, &uvAnimation)) {
         draw.mUvAnimation = &uvAnimation;
         if (uvAnimation.mEnv) {
-            gScene3D.SetEnvironmentTransform(&mFullMatrixStack[mFullMatrixTop].right.x, &mFullMatrixInvStack[mFullMatrixTop].pos.x);
+            gScene3D.SetEnvironmentTransform(&mCollector.GetFullMatrix().right.x, &mCollector.GetFullInverse().pos.x);
         }
     }
     // Блок на отрисовку: отладочная раскраска; анимация чужой цепочки (материал

@@ -48,12 +48,12 @@ int BlockEnv::ReadFromFile(FILE* f, void* data1, void* data2) {
 // Флаг тумана kRenderFog выставляется до SetFog: та его читает. Границы тумана хранятся в Renderer
 // нормированными на mNearPlane - для восстановления домножаются обратно
 int BlockEnv::Render(int renderFlags, Renderer* renderer) {
-    const Renderer::RegionOverride oldRegion = renderer->GetRegionOverride();
-    int oldFogBit                            = renderer->GetRegionFlags() & kRenderFog;
-    int oldColorIndex                        = renderer->mFogColorIndex;
-    double oldFogStart                       = renderer->mFogStartNorm * renderer->mNearPlane;
-    double oldFogEnd                         = renderer->mFogEndNorm * renderer->mNearPlane;
-    double oldAmbientR                       = renderer->mAmbientR;
+    const RenderCollector::RegionOverride oldRegion = renderer->GetRegionOverride();
+    int oldFogBit                                   = renderer->GetRegionFlags() & kRenderFog;
+    int oldColorIndex                               = renderer->mFogColorIndex;
+    double oldFogStart                              = renderer->mFogStartNorm * renderer->GetView().mNearPlane;
+    double oldFogEnd                                = renderer->mFogEndNorm * renderer->GetView().mNearPlane;
+    double oldAmbientR                              = renderer->mAmbientR;
 
     renderer->OverrideRegionFlag(kRenderFog, mFogColorIndex >= 0);
     renderer->SetFog(mFogStart, mFogEnd, mFogColorIndex);

@@ -67,19 +67,19 @@ int BlockLodFade::Render(int renderFlags, Renderer* renderer) {
     float metric;
     // Вид с глазом LOD (тени): уровень тот же, что в главном виде - глубина вида
     // главной камеры, у блоков за её спиной - расстояние от глаза
-    const bool lodEye = renderer->HasLodEye();
+    const bool lodEye = renderer->GetView().mLodEyeSet;
     if (lodEye && mProjMode != kMetricPlane) {
         metric = renderer->GetLodDepth(mLodOrigin.xyz());
     } else if (lodEye) {
         Plane plane;
         plane.normal = mLodOrigin.xyz();
         plane.dist   = mLodOrigin.w;
-        renderer->mWorldMatrixStack[renderer->mWorldMatrixTop].TransformPlane(plane);
+        renderer->GetWorldMatrix().TransformPlane(plane);
         const Vector3 eye = renderer->GetLodWorldPos();
         metric            = (float)((plane.normal.Dot(eye) + plane.dist) / plane.normal.Length());
     } else if (mProjMode == kMetricScreen) {
         // w-глубина: скалярное произведение с y-столбцом полной матрицы
-        const Matrix& full = renderer->mFullMatrixStack[renderer->mFullMatrixTop];
+        const Matrix& full = renderer->GetFullMatrix();
         metric             = full.up.y * mLodOrigin.xyz().z + mLodOrigin.xyz().y * full.front.y + full.right.y * mLodOrigin.xyz().x + full.pos.y;
     } else if (mProjMode) {
         // kMetricPlane: mLodOrigin трактуется как плоскость, переводится
@@ -87,28 +87,28 @@ int BlockLodFade::Render(int renderFlags, Renderer* renderer) {
         Plane plane;
         plane.normal     = mLodOrigin.xyz();
         plane.dist       = mLodOrigin.w;
-        Matrix worldView = renderer->mWorldMatrixStack[renderer->mWorldMatrixTop] * renderer->mViewMatrix;
+        Matrix worldView = renderer->GetWorldMatrix() * renderer->GetView().mViewMatrix;
         worldView.TransformPlane(plane);
         double len = sqrt((double)plane.normal.x * plane.normal.x + (double)plane.normal.y * plane.normal.y + (double)plane.normal.z * plane.normal.z);
         metric     = (float)(plane.dist / len);
     } else {
         // kMetricViewDepth: view-глубина точки (y-компонента origin * world * view)
-        Vector3 p          = renderer->mWorldMatrixStack[renderer->mWorldMatrixTop].TransformPoint(mLodOrigin.xyz());
-        const Matrix& view = renderer->mViewMatrix;
+        Vector3 p          = renderer->GetWorldMatrix().TransformPoint(mLodOrigin.xyz());
+        const Matrix& view = renderer->GetView().mViewMatrix;
         metric             = p.z * view.up.y + p.y * view.front.y + p.x * view.right.y + view.pos.y;
     }
 
     int level;
     if (mProjMode == kMetricScreen) {
-        const Matrix& proj = renderer->mProjMatrixStack[renderer->mProjMatrixTop];
+        const Matrix& proj = renderer->GetProjMatrix();
         float projScale    = proj.right.x;
         if (proj.front.y > projScale) {
             projScale = proj.front.y;
         }
-        if (lodEye && renderer->GetLodProjScale() > 0.0f) {
-            projScale = renderer->GetLodProjScale();
+        if (lodEye && renderer->GetView().mLodProjScale > 0.0f) {
+            projScale = renderer->GetView().mLodProjScale;
         }
-        double scaledRadius = projScale * ((double)(100 - renderer->mDetailPercent) * mLodOrigin.w) * 0.01;
+        double scaledRadius = projScale * ((double)(100 - renderer->GetView().mDetailPercent) * mLodOrigin.w) * 0.01;
         if (metric + scaledRadius <= 1.0) {
             return 0;
         }
@@ -116,7 +116,7 @@ int BlockLodFade::Render(int renderFlags, Renderer* renderer) {
             level = count - 1;
         } else {
             // Экранный размер в пикселях: полуширина вьюпорта * (2r / w)
-            int halfWidth = ((renderer->mViewportHalfW >> 19) + 1) / 2;
+            int halfWidth = ((renderer->GetViewportHalfW() >> 19) + 1) / 2;
             metric        = (float)((double)halfWidth * ((scaledRadius + scaledRadius) / metric));
             level         = count - 1;
             if (level < 0) {
@@ -129,7 +129,7 @@ int BlockLodFade::Render(int renderFlags, Renderer* renderer) {
             }
         }
     } else {
-        metric = (float)((double)(100 - renderer->mDetailPercent) * metric * 0.01);
+        metric = (float)((double)(100 - renderer->GetView().mDetailPercent) * metric * 0.01);
         level  = 0;
         while (level < count && mLodDistances[level] <= metric) {
             ++level;

@@ -50,7 +50,7 @@ struct SceneViewDesc {
     // глубина цели вида вне кадра очищается
     BlockBase* mBackground {};
     int32 mBackgroundFlags {};
-    Renderer::PassKind mPass {Renderer::PassKind::Shadow};
+    RenderPass mPass {RenderPass::Shadow};
     // Биты BlockBase::kDraw*
     int32 mFlags {};
     // Блоки вне обхода комнат (море переднего плана): после комнат камерой вида и

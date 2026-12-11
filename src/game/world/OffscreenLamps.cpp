@@ -79,7 +79,7 @@ void OffscreenLamps::Submit(GameModule* modules, Renderer* renderer) {
     }
     std::sort(mVisits.begin(), mVisits.end(), [](const Visit& a, const Visit& b) { return LessLamp(a.mLamp, b.mLamp); });
 
-    Plane planes[Renderer::kFrustumPlaneCount];
+    Plane planes[RenderCollector::kFrustumPlaneCount];
     renderer->GetFrustumPlanes(planes);
     const Vector3 camera = *renderer->GetWorldCameraPos();
 

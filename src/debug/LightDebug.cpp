@@ -227,14 +227,14 @@ void FormatView(const LightRecord& record, char* out, size_t size) {
             break;
     }
     const char* pass = "";
-    switch (static_cast<Renderer::PassKind>(record.mPass)) {
-        case Renderer::PassKind::Mirror:
+    switch (static_cast<RenderPass>(record.mPass)) {
+        case RenderPass::Mirror:
             pass = ", проход зеркала";
             break;
-        case Renderer::PassKind::Shadow:
+        case RenderPass::Shadow:
             pass = ", проход теней";
             break;
-        case Renderer::PassKind::EnvFace:
+        case RenderPass::EnvFace:
             pass = ", грань окружения";
             break;
         default:

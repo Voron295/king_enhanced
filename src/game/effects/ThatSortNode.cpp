@@ -38,7 +38,7 @@ int ThatSortNode::Render(int renderFlags, Renderer* renderer) {
     }
     SyncViewBlocks();
 
-    const Matrix& view = renderer->mFullMatrixStack[renderer->mFullMatrixTop];
+    const Matrix& view = renderer->GetFullMatrix();
     mSortBuffer.clear();
     const auto addEntry = [&](BlockBase* block) {
         Vector3 pos {};

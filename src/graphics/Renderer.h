@@ -3,7 +3,9 @@
 #include "graphics/DisplayState.h"
 #include "graphics/FrameLights.h"
 #include "graphics/LightData.h"
+#include "graphics/RenderCollector.h"
 #include "graphics/RenderList.h"
+#include "graphics/RenderView.h"
 #include "graphics/RendererBase.h"
 #include "graphics/rhi/FrameCounters.h"
 #include "graphics/scene3d/ColorVertex.h"
@@ -36,8 +38,9 @@ struct BlockGlowElement;
 struct EffectMaterialOverride;
 struct GlowOutline;
 
-// 0x652760 - игровой 3D-рендерер (vtable). Держит методы, которые работают с полями
-// RendererBase; свои данные - только кэши IsPointVisible и GetInverseOrigin.
+// 0x652760 - игровой 3D-рендерер (vtable). Описание вида - RenderView, состояние обхода
+// (стеки матриц, окна порталов, видимость) - RenderCollector; рендерер ставит по ним
+// камеру и мировую матрицу в Scene3D и рисует.
 class Renderer : public RendererBase {
 public:
     // Привязка маски BlitMask относительно точки
@@ -121,20 +124,21 @@ public:
 
     // Блок-ссылка source на время отрисовки рисует список детей list вместо своего
     // активного; nullptr снимает подмену. Активный список самого блока не меняется
-    void ForceRefList(const BlockBase* source, int32 list) {
-        mForcedRefSource = source;
-        mForcedRefList   = list;
-    }
-    const BlockBase* GetForcedRefSource() const { return mForcedRefSource; }
-    int32 GetForcedRefList() const { return mForcedRefList; }
+    void ForceRefList(const BlockBase* source, int32 list) { mCollector.ForceRefList(source, list); }
+    const BlockBase* GetForcedRefSource() const { return mCollector.GetForcedRefSource(); }
+    int32 GetForcedRefList() const { return mCollector.GetForcedRefList(); }
+
+    // Описание вида: настраивается до SetCameraTransform, при обходе только читается
+    const RenderView& GetView() const { return mView; }
+    RenderView& EditView() { return mView; }
 
     // Состояние экземпляра, чья модель сейчас обходится
-    const ModelInstanceState* GetInstanceState() const { return mInstanceState; }
+    const ModelInstanceState* GetInstanceState() const { return mCollector.GetInstanceState(); }
 
     // --- Трансформ-стеки ---
 
     // 0x5AE070 - задаёт view+proj, сбрасывает стеки на уровень 1, строит обратную view
-    // (mProjMatrixStack[0]) и полные матрицы; в VIEW уходит view * RotationX(-pi/2) *
+    // и полные матрицы; в VIEW уходит view * RotationX(-pi/2) *
     // Scale(1, 1, -1)
     void SetCameraTransform(Matrix* view, Matrix* proj);
     // Две его половины: стеки рендерера (хватает для сбора списка) и камера Scene3D по ним
@@ -148,35 +152,34 @@ public:
     // 0x5AE830 - pop мировой матрицы парного SetupWorldTransform (уровень 1 не выталкивается)
     void ResetWorldTransform();
 
-    // 0x5ADE30 - вьюпорт и проекция из вершины mProjMatrixStack (ось глубины - Y). Зовётся только
+    // Вершины стеков обхода
+    const Matrix& GetWorldMatrix() const { return mCollector.GetWorldMatrix(); }
+    const Matrix& GetFullMatrix() const { return mCollector.GetFullMatrix(); }
+    const Matrix& GetProjMatrix() const { return mCollector.GetProjMatrix(); }
+    int32 GetViewportHalfW() const { return mCollector.GetViewportHalfW(); }
+
+    // 0x5ADE30 - вьюпорт и проекция из вершины стека проекций (ось глубины - Y). Зовётся только
     // из SetCameraTransform
     void ApplyViewportAndProjection();
     // Камера Scene3D, которую дал бы SetCameraTransform(view, proj) при этих плоскостях
     // отсечения; состояние рендерера не меняется
     scene3d::ViewBase BuildSceneCamera(const Matrix& view, const Matrix& proj, double nearPlane, double farPlane) const;
 
-    // 0x5AE4E0 - позиция камеры в мировых координатах (&mProjMatrixStack[0].pos)
+    // 0x5AE4E0 - позиция камеры в мировых координатах
     Vector3* GetWorldCameraPos();
 
     // 0x5AE4F0 - позиция камеры в текущем локальном пространстве
-    Vector3* GetCameraPos();
-    // Глаз LOD (RendererBase::SetLodEye, иначе камера) в мире и в текущем
+    Vector3* GetCameraPos() { return mCollector.GetCameraPos(); }
+    // Глаз LOD вида (иначе камера) в мире и в текущем
     // локальном пространстве
-    Vector3 GetLodWorldPos();
-    Vector3 GetLodLocalPos();
+    Vector3 GetLodWorldPos() const { return mCollector.GetLodWorldPos(); }
+    Vector3 GetLodLocalPos() { return mCollector.GetLodLocalPos(); }
     // Расстояние от глаза LOD до точки текущего локального пространства
-    float GetLodDistance(const Vector3& local);
+    float GetLodDistance(const Vector3& local) const { return mCollector.GetLodDistance(local); }
     // Глубина точки текущего локального пространства в виде главной камеры
     // (Scene3D::GetViewBase), как её меряет LOD главного вида; точка не перед
     // главной камерой или вида нет - расстояние от глаза LOD
     float GetLodDepth(const Vector3& local);
-    // Ортографическая проекция следующих SetCameraTransform: полуширина и
-    // полувысота вида в мире; 0 - перспектива
-    void SetOrtho(float halfWidth, float halfHeight) {
-        mOrthoHalfWidth  = halfWidth;
-        mOrthoHalfHeight = halfHeight;
-    }
-    bool IsOrtho() const { return mOrthoHalfWidth > 0.0f; }
 
     // 0x5AD110 - регистрирует источник света и кладёт запись в стек света: mPosition/mDirection
     // переводятся текущей мировой матрицей, собранный RenderLight отдаётся менеджеру света.
@@ -194,31 +197,21 @@ public:
     void CollectTree(BlockBase* block, int renderFlags);
     void EndList();
     void ReplayList(int renderFlags);
-    bool IsCollecting() const { return mCollecting; }
+    bool IsCollecting() const { return mCollector.IsCollecting(); }
     // Ребёнок контейнера при сборе: корень отрисовки - в список, контейнер обходится
     void CollectChild(BlockBase* child, int renderFlags);
     // Отрисовка ребёнка контейнера, который сбор обходит
     void RenderChild(BlockBase* child, int renderFlags);
 
     // Флаги рендера области обхода: общие gRenderStateFlags с поправками контейнеров
-    // (туман BlockEnv, группа без глубины). Поправки свои у каждого рендерера
-    uint32 GetRegionFlags() const { return (gRenderStateFlags & ~mRegionOff) | mRegionOn; }
-    struct RegionOverride {
-        uint32 mOn {};
-        uint32 mOff {};
-    };
-    RegionOverride GetRegionOverride() const { return {mRegionOn, mRegionOff}; }
-    void SetRegionOverride(const RegionOverride& value) {
-        mRegionOn  = value.mOn;
-        mRegionOff = value.mOff;
-    }
-    // Бит flag области обхода включён или выключен независимо от общего значения
-    void OverrideRegionFlag(uint32 flag, bool on) {
-        mRegionOn  = on ? mRegionOn | flag : mRegionOn & ~flag;
-        mRegionOff = on ? mRegionOff & ~flag : mRegionOff | flag;
-    }
+    // (туман BlockEnv, группа без глубины)
+    uint32 GetRegionFlags() const { return mCollector.GetRegionFlags(); }
+    RenderCollector::RegionOverride GetRegionOverride() const { return mCollector.GetRegionOverride(); }
+    void SetRegionOverride(const RenderCollector::RegionOverride& value) { mCollector.SetRegionOverride(value); }
+    void OverrideRegionFlag(uint32 flag, bool on) { mCollector.OverrideRegionFlag(flag, on); }
     // Вызовы BlockBase::Render за проход: отладочный счётчик
-    int32 mBlockVisits {};
+    void CountBlockVisit() { mCollector.CountBlockVisit(); }
+    int32 GetBlockVisits() const { return mCollector.GetBlockVisits(); }
 
     // Проход света кадра главного вида: PreRender подаёт лампы в gFrameLights и в список
     // вида отложенного освещения; менеджер света и стек света не трогаются
@@ -248,30 +241,29 @@ public:
 
     // 0x5B4F00 - камера с лицевой стороны плоскости (в локальных координатах):
     // dot(camPosLocal, normal) + dist > 0.001. Возврат 0/1
-    int IsCameraFrontOfPlane(Plane* plane);
+    int IsCameraFrontOfPlane(Plane* plane) { return mCollector.IsCameraFrontOfPlane(plane); }
 
-    // 0x5B4F50 - frustum-тест bounding-сферы: 0 вне, 64 целиком внутри, иначе
-    // маска пересекаемых плоскостей -> mClipPlaneMask
-    int IsPointVisible(BoundSphere* sphere);
+    // 0x5B4F50 - frustum-тест bounding-сферы: 0 вне, kClipInside целиком внутри, иначе
+    // маска пересекаемых плоскостей
+    int IsPointVisible(BoundSphere* sphere) { return mCollector.IsPointVisible(sphere); }
     // Сфера, заданная в пространстве space, попадает в вид; relative - space стоит в
     // текущем пространстве, иначе в мире. Стек матриц не меняется
-    bool IsSphereVisible(const BoundSphere& sphere, const Matrix& space, bool relative);
+    bool IsSphereVisible(const BoundSphere& sphere, const Matrix& space, bool relative) { return mCollector.IsSphereVisible(sphere, space, relative); }
 
     // Плоскости отсечения IsPointVisible для текущей полной матрицы уровня (после
     // SetCameraTransform - в мире); точка внутри при dot(p, normal) + dist >= 0
-    static constexpr uint32 kFrustumPlaneCount = 6;
-    void GetFrustumPlanes(Plane (&planes)[kFrustumPlaneCount]);
+    void GetFrustumPlanes(Plane (&planes)[RenderCollector::kFrustumPlaneCount]) { mCollector.GetFrustumPlanes(planes); }
 
     // pos аффинной инверсии (GetInverse) матрицы m - начало вида в системе
     // узла. Соседние и вложенные LOD одного объекта спрашивают одну матрицу
-    const Vector3& GetInverseOrigin(const Matrix& m);
+    const Vector3& GetInverseOrigin(const Matrix& m) { return mCollector.GetInverseOrigin(m); }
 
     // 0x5B56A0 - push портального окна: клип квада 4 угла, NDC-bbox, суб-проекция
     // + суб-вьюпорт (mirrorFlag - матрица отражения в world). 0 = портал не виден или стеки на пределе
     int PushPortalWindow(Vector3* corners, int mirrorFlag);
 
     // 0x5B60B0 - pop портального окна (снимает проекцию, вьюпорт, world-трансформ)
-    int PopPortalWindow();
+    void PopPortalWindow();
 
     // Окно портала сужает проверку видимости до проёма. Машина, кузов которой торчит из своей комнаты
     // в комнату камеры, этим окном обрезается, хотя на экране видна целиком. Пока область жива,
@@ -284,11 +276,9 @@ public:
     public:
         explicit PortalWindowsIgnoredScope(Renderer* renderer)
             : mRenderer(renderer) {
-            if (mRenderer->mPortalWindowsIgnored++ == 0) {
-                mRenderer->UpdateUnclippedMatrix();
-            }
+            mRenderer->mCollector.BeginPortalWindowsIgnored();
         }
-        ~PortalWindowsIgnoredScope() { --mRenderer->mPortalWindowsIgnored; }
+        ~PortalWindowsIgnoredScope() { mRenderer->mCollector.EndPortalWindowsIgnored(); }
         PortalWindowsIgnoredScope(const PortalWindowsIgnoredScope&)            = delete;
         PortalWindowsIgnoredScope& operator=(const PortalWindowsIgnoredScope&) = delete;
 
@@ -302,12 +292,12 @@ public:
     public:
         InstanceStateScope(Renderer* renderer, const ModelInstanceState* state)
             : mRenderer(renderer),
-              mOuter(renderer->mInstanceState) {
+              mOuter(renderer->mCollector.GetInstanceState()) {
             if (state) {
-                mRenderer->mInstanceState = state;
+                mRenderer->mCollector.SetInstanceState(state);
             }
         }
-        ~InstanceStateScope() { mRenderer->mInstanceState = mOuter; }
+        ~InstanceStateScope() { mRenderer->mCollector.SetInstanceState(mOuter); }
         InstanceStateScope(const InstanceStateScope&)            = delete;
         InstanceStateScope& operator=(const InstanceStateScope&) = delete;
 
@@ -321,9 +311,9 @@ public:
     public:
         explicit MirrorRoomScope(Renderer* renderer)
             : mRenderer(renderer) {
-            ++mRenderer->mMirrorRoomDepth;
+            mRenderer->mCollector.BeginMirrorRoom();
         }
-        ~MirrorRoomScope() { --mRenderer->mMirrorRoomDepth; }
+        ~MirrorRoomScope() { mRenderer->mCollector.EndMirrorRoom(); }
         MirrorRoomScope(const MirrorRoomScope&)            = delete;
         MirrorRoomScope& operator=(const MirrorRoomScope&) = delete;
 
@@ -331,7 +321,7 @@ public:
         Renderer* mRenderer;
     };
 
-    // 0x5B4970 - 3D-отрезок: обе точки через mFullMatrixStack[top], клип frustum, проекция на
+    // 0x5B4970 - 3D-отрезок: обе точки через полную матрицу вершины стека, клип frustum, проекция на
     // mSurface и DrawLine
     void DrawLine3D(Vector3 from, Vector3 to, int32 color);
 
@@ -343,50 +333,6 @@ public:
     void EndRenderPass();
 
 private:
-    struct FrustumPlane {
-        Vector3 mNormal;
-        float mDist {};
-        int32 mBit {};
-    };
-
-    void BuildFrustumPlanes(const Matrix& full, double farRange, double nearVal);
-    void FillFrustumPlanes(FrustumPlane* planes, const Matrix& full, double farRange, double nearVal) const;
-    void UpdateFrustumPlanes();
-    void UpdateWorldPlanes();
-    // Маска IsPointVisible для сферы в мире
-    int TestWorldSphere(const Vector3& center, float radius);
-    // Наибольший масштаб вершины мирового стека
-    float GetWorldScale();
-    // Матрица вершины стека мира с базовой проекцией вместо окна портала
-    void UpdateUnclippedMatrix();
-
-    // Плоскости IsPointVisible и входные данные, из которых они построены
-    FrustumPlane mFrustumPlanes[kFrustumPlaneCount] {};
-    Matrix mFrustumMatrix;
-    double mFrustumFar {};
-    double mFrustumNear {};
-    bool mFrustumValid {};
-    // Плоскости вида в мире и входные данные, из которых они построены
-    FrustumPlane mWorldPlanes[kFrustumPlaneCount] {};
-    Matrix mWorldPlanesProj;
-    Matrix mWorldPlanesView;
-    double mWorldPlanesFar {};
-    double mWorldPlanesNear {};
-    bool mWorldPlanesOrtho {};
-    bool mWorldPlanesValid {};
-    float mWorldScale {1.0f};
-    int32 mWorldScaleStamp {};
-    int32 mPortalWindowsIgnored {};
-    // Те же матрицы, что в mFullMatrixStack, но с базовой проекцией; ведутся, пока область
-    // PortalWindowsIgnoredScope жива
-    Matrix mUnclippedMatrixStack[kMatrixStackSize];
-    int32 mMirrorRoomDepth {};
-
-    // Последний ответ GetInverseOrigin и его матрица
-    Matrix mInverseOriginMatrix;
-    Vector3 mInverseOrigin;
-    bool mInverseOriginValid {};
-
     // Возврат - номер установленного набора ламп
     uint32 UpdateLightSet();
     // Источник главного вида в список вида отложенного освещения, предложения теням и
@@ -401,18 +347,13 @@ private:
     // Номер контекста текущего состояния в списке отрисовки
     uint32 CurrentContext();
     RenderList::Key ContextKey() const;
-    uint32 CaptureContext();
     void RestoreContext(uint32 index);
 
-    RenderList mRenderList;
-    uint32 mRegionOn {};
-    uint32 mRegionOff {};
     // Аргументы последних SetFog и SetAmbient: контекст списка восстанавливает их точно
     double mFogStart {};
     double mFogEnd {};
     double mAmbientG {};
     double mAmbientB {};
-    bool mCollecting {};
     bool mReplaying {};
 
     // Запись стека света (BlockLamp: ApplyLight -> дети -> PopLight; скрытые лампы держат
@@ -440,15 +381,10 @@ private:
     // Матрица вида в осях Scene3D
     static Matrix SceneView(const Matrix& view);
 
-    // Число неудачных SetupWorldTransform, ещё не снятых парным ResetWorldTransform
-    int32 mWorldOverflowDepth {};
-
-    const BlockBase* mForcedRefSource {};
-    int32 mForcedRefList {};
-    const ModelInstanceState* mInstanceState {};
-
-    float mOrthoHalfWidth {};
-    float mOrthoHalfHeight {};
+    RenderView mView;
+    RenderCollector mCollector {mView};
+    // Отрезки DrawLine3D
+    PolyClipper mLineClipper;
 
     // Вершины и индексы билборда RenderGlowElement
     std::vector<scene3d::ColorVertex> mGlowVertices;

@@ -102,8 +102,8 @@ TerrainDetailChunkLayer::TerrainDetailChunkLayer(TheGame* game, int32 count, con
 // gTheGamePtr. Отсутствие материала не фатально: отчёт один раз, слой не рисуется
 void TerrainDetailChunkLayer::Render(Renderer* renderer) {
     // Растительность теней не отбрасывает; в отражении она мелочь
-    const Renderer::PassKind pass = renderer->GetPassKind();
-    if (mVerts.empty() || pass == Renderer::PassKind::Shadow || (pass == Renderer::PassKind::EnvFace && !gReflectionSettings.Active().probeGrass)) {
+    const RenderPass pass = renderer->GetView().mPass;
+    if (mVerts.empty() || pass == RenderPass::Shadow || (pass == RenderPass::EnvFace && !gReflectionSettings.Active().probeGrass)) {
         return;
     }
     if (!mMaterial) {

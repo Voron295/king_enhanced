@@ -139,7 +139,7 @@ void DrawRoadDebugOverlay(GfxSurface* surface) {
     Renderer* const renderer = gTheGame->mRenderer;
     GfxSurface* const screen = gTheGame->pGraphicsData;
     gTheGame->mCurrentRoom->SetupCamera(renderer);
-    const Vector3 target = renderer->mFullMatrixStack[renderer->mFullMatrixTop].TransformPoint(gRoadDebugTarget);
+    const Vector3 target = renderer->GetFullMatrix().TransformPoint(gRoadDebugTarget);
     const int32 halfH    = screen->mHeight >> 1;
     if (target.y > 1.0f) {
         const int32 halfW = screen->mWidth >> 1;

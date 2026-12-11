@@ -84,7 +84,7 @@ int BlockBase::Remove() {
 
 // 0x5EF7B0
 int BlockBase::Render(int renderFlags, Renderer* renderer) {
-    ++renderer->mBlockVisits;
+    renderer->CountBlockVisit();
     return IsRenderable();
 }
 

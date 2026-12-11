@@ -233,29 +233,29 @@ ShadowCascade CascadeShadows::FitSlice(float start, float end, const Matrix& bas
 }
 
 void CascadeShadows::CollectCascade(SceneElement* game, uint32 index, const ShadowCascade& fit) {
-    Renderer* const main   = game->mRenderer;
-    const Matrix& mainProj = main->mProjMatrixStack[1];
-    CascadeView& view      = mViews[index];
-    view.mFit              = fit;
-    view.mLodEye           = *main->GetWorldCameraPos();
-    view.mCapture          = {};
-    view.mDesc             = {};
-    SceneViewDesc& desc    = view.mDesc;
-    desc.mModules          = game->mGameModules;
-    desc.mRenderer         = view.mRenderer.get();
-    desc.mParams           = game->mIniParams;
-    desc.mPass             = Renderer::PassKind::Shadow;
-    desc.mFlags            = BlockBase::kDrawSkipShapes | BlockBase::kDrawSkipSound | BlockBase::kDrawDepthOnly;
-    desc.mCamera           = fit.mCamera;
-    desc.mOrthoHalfWidth   = fit.mHalfSize;
-    desc.mOrthoHalfHeight  = fit.mHalfSize;
-    desc.mNearPlane        = fit.mNear;
-    desc.mFarPlane         = fit.mFar;
-    desc.mLodEye           = &view.mLodEye;
-    desc.mLodProjScale     = std::max(mainProj.right.x, mainProj.front.y);
-    desc.mTimePassed       = main->mTimePassed;
-    desc.mCapture          = &view.mCapture;
-    view.mRenderer->SetTerrainSkipped(!gShadowSettings.terrainShadows);
+    Renderer* const main                       = game->mRenderer;
+    const Matrix& mainProj                     = main->GetView().mProjection;
+    CascadeView& view                          = mViews[index];
+    view.mFit                                  = fit;
+    view.mLodEye                               = *main->GetWorldCameraPos();
+    view.mCapture                              = {};
+    view.mDesc                                 = {};
+    SceneViewDesc& desc                        = view.mDesc;
+    desc.mModules                              = game->mGameModules;
+    desc.mRenderer                             = view.mRenderer.get();
+    desc.mParams                               = game->mIniParams;
+    desc.mPass                                 = RenderPass::Shadow;
+    desc.mFlags                                = BlockBase::kDrawSkipShapes | BlockBase::kDrawSkipSound | BlockBase::kDrawDepthOnly;
+    desc.mCamera                               = fit.mCamera;
+    desc.mOrthoHalfWidth                       = fit.mHalfSize;
+    desc.mOrthoHalfHeight                      = fit.mHalfSize;
+    desc.mNearPlane                            = fit.mNear;
+    desc.mFarPlane                             = fit.mFar;
+    desc.mLodEye                               = &view.mLodEye;
+    desc.mLodProjScale                         = std::max(mainProj.right.x, mainProj.front.y);
+    desc.mTimePassed                           = main->GetView().mTimePassed;
+    desc.mCapture                              = &view.mCapture;
+    view.mRenderer->EditView().mTerrainSkipped = !gShadowSettings.terrainShadows;
     CollectSceneView(desc);
 }
 
@@ -303,7 +303,7 @@ void CascadeShadows::Render(SceneElement* game) {
     const ShadowSettings& s    = gShadowSettings;
     const ShadowPreset& preset = s.Active();
     // Переход идёт по времени кадра игры; кадр без расчёта завершает его сразу
-    const float step = game && game->mRenderer ? std::min(static_cast<float>(game->mRenderer->mGlobalRate), kMaxFadeStep) : 0.0f;
+    const float step = game && game->mRenderer ? std::min(static_cast<float>(game->mRenderer->GetView().mGlobalRate), kMaxFadeStep) : 0.0f;
     ++mFrame;
     for (ShadowCascade& cascade : mCascades) {
         cascade.mDrawn = false;

@@ -11,7 +11,7 @@
 // 0x5FB6D0 - позиция для сортировки: при flag != 0 точка дополнительно переводится верхней мировой матрицей рендера
 static void SortTransformPos(Vector3& io, bool flag, Renderer* data) {
     if (flag) {
-        data->mWorldMatrixStack[data->mWorldMatrixTop].OffsetPoint(io);
+        data->GetWorldMatrix().OffsetPoint(io);
     }
 }
 
@@ -48,7 +48,7 @@ int BlockSortedContainer::Render(int renderFlags, Renderer* renderer) {
         return 0;
     }
     // В карту теней пишется только глубина: порядок не важен
-    if (renderer->GetPassKind() == Renderer::PassKind::Shadow) {
+    if (renderer->GetView().mPass == RenderPass::Shadow) {
         RenderChildList(0, renderFlags, renderer);
         return 1;
     }

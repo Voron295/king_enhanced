@@ -66,7 +66,7 @@ void BlockPeople::Destroy() {
 // иначе кадр без отрисовки оставил бы позади старые квады
 int BlockPeople::Render(int renderFlags, Renderer* renderer) {
     // Квады копит и обнуляет главный вид
-    if (renderer->IsSideEffectFree()) {
+    if (renderer->GetView().IsSideEffectFree()) {
         return 0;
     }
     if (!BlockEffectGroup::Render(renderFlags, renderer) || mCount == 0) {
@@ -74,7 +74,7 @@ int BlockPeople::Render(int renderFlags, Renderer* renderer) {
         return 0;
     }
 
-    const Matrix toLocal = renderer->mWorldMatrixStack[renderer->mWorldMatrixTop].GetInverse();
+    const Matrix toLocal = renderer->GetWorldMatrix().GetInverse();
     for (int32 i = 0; i < 4 * mCount; ++i) {
         EffectVertex& vertex = mVertices[i];
         vertex.pos           = toLocal.TransformPoint(vertex.pos);
@@ -117,7 +117,7 @@ int PeopleResourceCallback(int renderFlags, Renderer* renderer, BlockGenerator* 
     }
     // Проход без побочных эффектов накопитель не рисует и не обнуляет: его квады, развёрнутые к
     // камере тени или пробы, ушли бы в следующий главный вид
-    if (renderer->IsSideEffectFree()) {
+    if (renderer->GetView().IsSideEffectFree()) {
         return 0;
     }
 
@@ -145,7 +145,7 @@ int PeopleResourceCallback(int renderFlags, Renderer* renderer, BlockGenerator* 
 
     // Направление на камеру в локальном пространстве блока: forward камерного пространства через
     // inverse(world * view)
-    Matrix inv = (renderer->mWorldMatrixStack[renderer->mWorldMatrixTop] * renderer->mViewMatrix)
+    Matrix inv = (renderer->GetWorldMatrix() * renderer->GetView().mViewMatrix)
                      .GetInverse();
     Vector3 t {
         gWorldFront.z * inv.up.x + gWorldFront.y * inv.front.x + gWorldFront.x * inv.right.x,
@@ -167,7 +167,7 @@ int PeopleResourceCallback(int renderFlags, Renderer* renderer, BlockGenerator* 
     Vector3 normal = -viewDir;
 
     // Квад уходит блоку в мировых координатах: блок рисуется в своём пространстве
-    const Matrix& toWorld = renderer->mWorldMatrixStack[renderer->mWorldMatrixTop];
+    const Matrix& toWorld = renderer->GetWorldMatrix();
     EffectVertex quad[4];
     for (int32 i = 0; i < 4; ++i) {
         const PeopleQuadCorner& c = desc->mCorners[i];

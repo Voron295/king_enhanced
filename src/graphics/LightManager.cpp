@@ -297,7 +297,7 @@ void LightManager::ResortAndReprogram(Renderer* renderer) {
             Matrix m; // identity; GetMatrix перезаписывает
             gTheGamePtr->mCurrentRoom->GetSpace()->GetMatrix(m);
             Vector3 d {m.pos.x - node->mLight.mPosition.x, m.pos.y - node->mLight.mPosition.y, 0.0f};
-            key = (1.0 - d.Length() / renderer->mFarPlane) * 75.0 + key;
+            key = (1.0 - d.Length() / renderer->GetView().mFarPlane) * 75.0 + key;
         }
         node->mSortKey = (float)((double)node->mPriority * 0.39215687 + key);
     }

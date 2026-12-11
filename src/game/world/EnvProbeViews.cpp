@@ -240,7 +240,7 @@ void EnvProbeViews::Render(SceneElement* game) {
         const SceneViewCapture capture = RenderFace(game, mNextFace);
         const uint64 lights0           = platform::PerfCounter();
         // Огни гаснут в тумане грани: туман рендерера после её обхода
-        const float nearPlane    = static_cast<float>(mRenderer->mNearPlane);
+        const float nearPlane    = static_cast<float>(mRenderer->GetView().mNearPlane);
         const EnvFaceLights list = gEnvProbeLights.Gather(mPending.mPosition, mPending.mBoxMin.z, FaceFarPlane(), mRenderer->mFogStartNorm * nearPlane, mRenderer->mFogEndNorm * nearPlane);
         env.mLightTicks += platform::PerfCounter() - lights0;
         env.mLightSources += list.mCount;
@@ -274,7 +274,7 @@ SceneViewCapture EnvProbeViews::RenderFace(SceneElement* game, uint32 face) {
     // Порядок детей - как у главного вида: прозрачное и слои неба без глубины
     // смешиваются в том же порядке
     desc.mBackgroundFlags = BlockBase::kDrawReverse | BlockBase::kDrawSkipShapes | BlockBase::kDrawSkipSound;
-    desc.mPass            = Renderer::PassKind::EnvFace;
+    desc.mPass            = RenderPass::EnvFace;
     desc.mFlags           = BlockBase::kDrawReverse | BlockBase::kDrawSkipShapes | BlockBase::kDrawSkipSound | BlockBase::kDrawNoEffects;
     // Море висит в переднем плане главного вида, а не в комнатах
     BlockBase* const sea  = gMarineNode;
@@ -289,7 +289,7 @@ SceneViewCapture EnvProbeViews::RenderFace(SceneElement* game, uint32 face) {
     desc.mFarPlane        = FaceFarPlane();
     desc.mLodEye          = &mPending.mPosition;
     desc.mLodProjScale    = kFaceLodProjScale;
-    desc.mTimePassed      = main->mTimePassed;
+    desc.mTimePassed      = main->GetView().mTimePassed;
     desc.mCapture         = &capture;
 
     const uint32 size   = gEnvProbe.GetSize();

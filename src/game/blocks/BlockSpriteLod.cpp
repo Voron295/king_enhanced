@@ -58,9 +58,9 @@ int BlockSpriteLod::Render(int renderFlags, Renderer* renderer) {
         return 0;
     }
 
-    const Matrix& full = renderer->mFullMatrixStack[renderer->mFullMatrixTop];
+    const Matrix& full = renderer->GetFullMatrix();
     float depth        = full.up.y * mAnchor.center.z + mAnchor.center.y * full.front.y + full.right.y * mAnchor.center.x + full.pos.y;
-    double scaledSize  = renderer->mProjMatrixStack[renderer->mProjMatrixTop].right.x * mAnchor.radius;
+    double scaledSize  = renderer->GetProjMatrix().right.x * mAnchor.radius;
     if (depth + scaledSize <= 1.0) {
         return 0;
     }
@@ -69,7 +69,7 @@ int BlockSpriteLod::Render(int renderFlags, Renderer* renderer) {
     if (depth <= 0.01f) {
         idx = mMaskCount - 1;
     } else {
-        int width = (renderer->mViewportHalfW >> 19) + 1;
+        int width = (renderer->GetViewportHalfW() >> 19) + 1;
         idx       = mMaskCount - 1;
         if (idx < 0) {
             return 0;

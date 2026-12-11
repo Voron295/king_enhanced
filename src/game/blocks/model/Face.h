@@ -39,7 +39,7 @@ struct Face {
     // Нормаль грани (по первым трем вершинам)
     Plane mNormal;
     int32 mMaterialId {};
-    // >= 0 - детальный путь, пока Renderer::mDetailPercent < значения;
+    // >= 0 - детальный путь, пока RenderView::mDetailPercent < значения;
     // < 0 - порог по дальности (100 - detail) * значение / -100
     int16 mDetailThreshold {};
     MeshPrimitiveData mPrimData;

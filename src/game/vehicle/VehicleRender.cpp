@@ -323,13 +323,13 @@ void Vehicle::UpdateLampKeys() {
 
 bool Vehicle::IsSkippedInPass(const Renderer* renderer) const {
     // Из кабины своя машина не видна, но тень отбрасывает
-    if (mCargo.mIsCabView != 0 && renderer->GetPassKind() != Renderer::PassKind::Shadow) {
+    if (mCargo.mIsCabView != 0 && renderer->GetView().mPass != RenderPass::Shadow) {
         return true;
     }
     // Проба окружения стоит в камере за своей машиной: та закрыла бы ей полкуба.
     // Полуприцеп в кубе остаётся: без него отражение мокрой дороги за краем бокса
     // параллакса берёт асфальт под пробой
-    return renderer->GetPassKind() == Renderer::PassKind::EnvFace && !gReflectionSettings.probeSelf && IsViewerVehicle();
+    return renderer->GetView().mPass == RenderPass::EnvFace && !gReflectionSettings.probeSelf && IsViewerVehicle();
 }
 
 bool Vehicle::IsOutOfView(Renderer* renderer) {
@@ -414,10 +414,10 @@ int Vehicle::Render(int renderFlags, Renderer* renderer) {
 
     const int result = MovingBox::Render(renderFlags, renderer);
 
-    if (gConfBolvanShow > 1 && mCarData != nullptr && !renderer->IsSideEffectFree()) {
+    if (gConfBolvanShow > 1 && mCarData != nullptr && !renderer->GetView().IsSideEffectFree()) {
         Renderer* const view   = gViewProvider->mRenderer;
         GfxSurface* const surf = view->mSurface;
-        const Matrix full      = view->mFullMatrixStack[view->mFullMatrixTop];
+        const Matrix full      = view->GetFullMatrix();
         if (gConfBolvanShow == 3) {
             for (int32 i = 0; i < mNumWheels; ++i) {
                 DrawProjectedMarker(full.TransformPoint(mCarData->mCurrentWheelWorldPos[i]), surf, 0, 4);
@@ -919,7 +919,7 @@ int32 Vehicle::GatherLights(int32 beamMode, VehicleLight* out) {
 // 0x546AF0
 int Vehicle::PreRender(int renderFlags, Matrix* nodeMatrix, Matrix* viewMatrix, Renderer* renderer) {
     // До машины дошёл обход света вида с эффектами: следующий шаг сцены посчитает ей фары
-    if (!renderer->IsSideEffectFree()) {
+    if (!renderer->GetView().IsSideEffectFree()) {
         mLightPassFrame = gTheGamePtr->mPreparedFrame;
     }
     return BlockAnmObj::PreRender(renderFlags, nodeMatrix, viewMatrix, renderer);

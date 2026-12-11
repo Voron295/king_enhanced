@@ -1792,7 +1792,7 @@ int MovingBox::Render(int renderFlags, Renderer* renderer) {
     }
 
     Renderer* const view = gViewProvider->mRenderer;
-    const Matrix m       = view->mFullMatrixStack[view->mFullMatrixTop];
+    const Matrix m       = view->GetFullMatrix();
     Vector3 point;
     if (mBoxCollisionDetail == kBoxDetailBox) {
         while (NextBoxPoint(&point)) {

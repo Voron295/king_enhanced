@@ -126,7 +126,7 @@ int BlockLamp::Render(int renderFlags, Renderer* renderer) {
     }
 
     // Проход теней света не ставит
-    const bool emits = mEmitsLight && renderer->GetPassKind() != Renderer::PassKind::Shadow;
+    const bool emits = mEmitsLight && renderer->GetView().mPass != RenderPass::Shadow;
     if (emits) {
         renderer->ApplyLight(&mLight, &mPos, this);
     }
@@ -153,7 +153,7 @@ int BlockLamp::PreRender(int renderFlags, Matrix* nodeMatrix, Matrix* viewMatrix
         if (!own->mLit) {
             return 0;
         }
-        if (renderer->GetPassKind() == Renderer::PassKind::Shadow) {
+        if (renderer->GetView().mPass == RenderPass::Shadow) {
             return 1;
         }
         if (renderer->InLightPass()) {
@@ -168,7 +168,7 @@ int BlockLamp::PreRender(int renderFlags, Matrix* nodeMatrix, Matrix* viewMatrix
     }
     PreRenderChildList(0, renderFlags, nodeMatrix, viewMatrix, renderer);
 
-    if (!mEmitsLight || renderer->GetPassKind() == Renderer::PassKind::Shadow) {
+    if (!mEmitsLight || renderer->GetView().mPass == RenderPass::Shadow) {
         return 1;
     }
     if (renderer->InLightPass()) {

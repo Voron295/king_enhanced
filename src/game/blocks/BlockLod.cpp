@@ -114,7 +114,7 @@ int BlockLod::Render(int renderFlags, Renderer* renderer) {
     if (!BlockBase::Render(renderFlags, renderer)) {
         return 0;
     }
-    RenderChildList(SelectList(renderer->GetLodLocalPos(), renderer->IsSideEffectFree()), renderFlags, renderer);
+    RenderChildList(SelectList(renderer->GetLodLocalPos(), renderer->GetView().IsSideEffectFree()), renderFlags, renderer);
     return 1;
 }
 

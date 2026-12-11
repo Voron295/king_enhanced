@@ -114,7 +114,7 @@ static void BeginTreeDraw(Renderer* renderer, Material* trunk, scene3d::CullOver
 static void BeginTreeLighting(Renderer* renderer) {
     sTreeDraw.mLit = gScene3D.GetDeferredPhase() == scene3d::DeferredPhase::GBuffer;
     if (sTreeDraw.mLit) {
-        sTreeDraw.mEye = renderer->mWorldMatrixStack[renderer->mWorldMatrixTop].GetInverse().TransformPoint(renderer->GetLodWorldPos());
+        sTreeDraw.mEye = renderer->GetWorldMatrix().GetInverse().TransformPoint(renderer->GetLodWorldPos());
     }
 }
 
@@ -512,7 +512,7 @@ static void DrawTreeCrown(Renderer* renderer, Material* material, Vector3* spine
     if (!flag) {
         // Дистанционный фейд от камеры: за пределом (dist>1) крона не рисуется.
         Vector3 worldBase = *spine;
-        renderer->mWorldMatrixStack[renderer->mWorldMatrixTop].OffsetPoint(worldBase);
+        renderer->GetWorldMatrix().OffsetPoint(worldBase);
         const Vector3 eye  = renderer->GetLodWorldPos();
         const Vector3* cam = &eye;
         Vector3 d {cam->x - worldBase.x, cam->y - worldBase.y, cam->z - worldBase.z};
@@ -680,7 +680,7 @@ static int DrawGeneratedTree(int /*unused*/, Renderer* renderer, BlockGenerator*
 
     // Цвета кадра - от мировой позиции дерева (вершина стека мировых матриц)
     Vector3 worldPos = gen->mPos.center;
-    renderer->mWorldMatrixStack[renderer->mWorldMatrixTop].OffsetPoint(worldPos);
+    renderer->GetWorldMatrix().OffsetPoint(worldPos);
     BeginTreeLighting(renderer);
     UpdateTreeColors(&worldPos);
 
@@ -1231,18 +1231,18 @@ static bool InsideMainView(const Vector3& center, float radius) {
 // его нет. Дерево вне пирамиды (сзади, сбоку) тень даёт
 static bool TreeCastsShadow(Renderer* renderer, BlockGenerator* gen) {
     const uint32 serial = gDeferredRenderer.GetViewSerial();
-    if (renderer->GetPassKind() == Renderer::PassKind::Main) {
+    if (renderer->GetView().mPass == RenderPass::Main) {
         if (gFrameRenderer.InGBufferPhase()) {
             gen->mMainViewSerial = serial;
         }
         return true;
     }
-    if (renderer->GetPassKind() != Renderer::PassKind::Shadow || !gShadowSettings.treesMainView || serial - gen->mMainViewSerial <= 1) {
+    if (renderer->GetView().mPass != RenderPass::Shadow || !gShadowSettings.treesMainView || serial - gen->mMainViewSerial <= 1) {
         return true;
     }
     // Шар с центром в основании и радиусом-высотой покрывает ствол и крону
     Vector3 base = gen->mPos.center;
-    renderer->mWorldMatrixStack[renderer->mWorldMatrixTop].OffsetPoint(base);
+    renderer->GetWorldMatrix().OffsetPoint(base);
     if (!InsideMainView(base, gen->mPos.radius)) {
         return true;
     }
@@ -1264,7 +1264,7 @@ int TreeRender::TreeGeneratorCallback1(int renderFlags, Renderer* renderer, Bloc
     if (!TreeCastsShadow(renderer, gen)) {
         return 0;
     }
-    if (renderer->GetPassKind() == Renderer::PassKind::EnvFace && !gReflectionSettings.Active().probeTrees) {
+    if (renderer->GetView().mPass == RenderPass::EnvFace && !gReflectionSettings.Active().probeTrees) {
         return 0;
     }
     ShapeParams& params = gen->mParams;
@@ -1307,7 +1307,7 @@ int TreeRender::TreeGeneratorCallback1(int renderFlags, Renderer* renderer, Bloc
     // камеры - от мировой позиции (вершина стека мировых матриц)
     Vector3 pos      = gen->mPos.center;
     Vector3 worldPos = pos;
-    renderer->mWorldMatrixStack[renderer->mWorldMatrixTop].OffsetPoint(worldPos);
+    renderer->GetWorldMatrix().OffsetPoint(worldPos);
     BeginTreeLighting(renderer);
     UpdateTreeColors(&worldPos);
 
@@ -1487,7 +1487,7 @@ int TreeRender::TreeGeneratorCallback1(int renderFlags, Renderer* renderer, Bloc
             tip     = trunkSpine[3];
             base    = trunkSpine[0];
             w1      = (variant & 1) ? 0.5f : 0.0f;
-            invView = renderer->mViewMatrix.GetInverse();
+            invView = renderer->GetView().mViewMatrix.GetInverse();
             axis    = invView.TransformDir(-gWorldFront);
             TreeDrawBillboardPair(flip, base.x, base.y, base.z, tip.x, tip.y, tip.z, axis.x, axis.y, axis.z, w1, 2.0f, 0.2f);
             if (!(params.mFlags & kTreeHasCrown)) {
@@ -1505,7 +1505,7 @@ int TreeRender::TreeGeneratorCallback1(int renderFlags, Renderer* renderer, Bloc
             tip     = trunkSpine[3] + (trunkSpine[3] - trunkSpine[2]) * 0.5f;
             base    = trunkSpine[1];
             w1      = (variant & 1) ? 0.5f : 0.0f;
-            invView = renderer->mViewMatrix.GetInverse();
+            invView = renderer->GetView().mViewMatrix.GetInverse();
             axis    = invView.TransformDir(-gWorldFront);
             TreeDrawBillboardPair(flip, base.x, base.y, base.z, tip.x, tip.y, tip.z, axis.x, axis.y, axis.z, w1, 2.0f, 0.2f);
             if (!(params.mFlags & kTreeHasCrown)) {
@@ -1522,7 +1522,7 @@ int TreeRender::TreeGeneratorCallback1(int renderFlags, Renderer* renderer, Bloc
             tip     = trunkSpine[3] + (trunkSpine[3] - trunkSpine[2]) * 0.5f;
             base    = trunkSpine[0] + (trunkSpine[1] - trunkSpine[0]) * 0.5f;
             w1      = (variant & 1) ? 0.5f : 0.0f;
-            invView = renderer->mViewMatrix.GetInverse();
+            invView = renderer->GetView().mViewMatrix.GetInverse();
             axis    = invView.TransformDir(-gWorldFront);
             TreeDrawBillboardPair(flip, base.x, base.y, base.z, tip.x, tip.y, tip.z, axis.x, axis.y, axis.z, w1, 1.5f, 0.30000001f);
             if (!(params.mFlags & kTreeHasCrown)) {
@@ -1537,7 +1537,7 @@ int TreeRender::TreeGeneratorCallback1(int renderFlags, Renderer* renderer, Bloc
             }
             tip     = trunkSpine[3] + (trunkSpine[3] - trunkSpine[2]) * 0.5f;
             base    = trunkSpine[0] + (trunkSpine[1] - trunkSpine[0]) * 0.5f;
-            invView = renderer->mViewMatrix.GetInverse();
+            invView = renderer->GetView().mViewMatrix.GetInverse();
             axis    = invView.TransformDir(-gWorldFront);
             TreeDrawBillboardPair(flip, base.x, base.y, base.z, tip.x, tip.y, tip.z, axis.x, axis.y, axis.z, -1.0f, 1.0f, 0.30000001f);
             if (!(params.mFlags & kTreeHasCrown)) {
@@ -1549,7 +1549,7 @@ int TreeRender::TreeGeneratorCallback1(int renderFlags, Renderer* renderer, Bloc
         case kTreeWideBillboard: { // без ствола: широкий билборд на всю высоту
             tip     = trunkSpine[3];
             base    = trunkSpine[0];
-            invView = renderer->mViewMatrix.GetInverse();
+            invView = renderer->GetView().mViewMatrix.GetInverse();
             axis    = invView.TransformDir(-gWorldFront);
             TreeDrawBillboardPair(flip, base.x, base.y, base.z, tip.x, tip.y, tip.z, axis.x, axis.y, axis.z, -1.0f, 1.0f, 0.30000001f);
             if (params.mFlags & kTreeHasCrown) {
@@ -1561,7 +1561,7 @@ int TreeRender::TreeGeneratorCallback1(int renderFlags, Renderer* renderer, Bloc
             TreeDrawTrunkA(trunkSpine, 2, width * 1.5600001f, segLen, driftX, driftY, 0.5f);
             tip     = trunkSpine[3] + (trunkSpine[3] - trunkSpine[2]) * 0.5f;
             base    = trunkSpine[1] + (trunkSpine[2] - trunkSpine[1]) * 0.5f;
-            invView = renderer->mViewMatrix.GetInverse();
+            invView = renderer->GetView().mViewMatrix.GetInverse();
             axis    = invView.TransformDir(-gWorldFront);
             TreeDrawBillboard(flip, &base, &tip, &axis, 1.0f, 0.5f);
             if (!(params.mFlags & kTreeHasCrown)) {
@@ -1574,7 +1574,7 @@ int TreeRender::TreeGeneratorCallback1(int renderFlags, Renderer* renderer, Bloc
             TreeDrawTrunkA(trunkSpine, 1, width * 3.0f, segLen, driftX, driftY, 0.5f);
             tip     = trunkSpine[3] + (trunkSpine[3] - trunkSpine[2]) / 2.0f;
             base    = trunkSpine[0] + (trunkSpine[3] - trunkSpine[0]) / 4.0f;
-            invView = renderer->mViewMatrix.GetInverse();
+            invView = renderer->GetView().mViewMatrix.GetInverse();
             axis    = invView.TransformDir(-gWorldFront);
             TreeDrawBillboard(flip, &base, &tip, &axis, 1.0f, 0.40000001f);
             if (!(params.mFlags & kTreeHasCrown)) {

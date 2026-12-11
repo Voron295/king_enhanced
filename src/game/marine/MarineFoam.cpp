@@ -210,7 +210,7 @@ void MarineFoam::Draw(Renderer* renderer, Material* material) {
         rhi::CountEffectDraw(rhi::kEffectFoam, gScene3D.IsFrameCurrent(mFrameVertices) ? 0 : draw.mVertexCount);
         gScene3D.DrawDynamic(desc, draw);
     }
-    gScene3D.SetWorld(renderer->mWorldMatrixStack[renderer->mWorldMatrixTop]);
+    gScene3D.SetWorld(renderer->GetWorldMatrix());
 }
 
 // Хвост 0x6130E0: swap-remove истёкших и утонувших, затем advance. На место удалённой

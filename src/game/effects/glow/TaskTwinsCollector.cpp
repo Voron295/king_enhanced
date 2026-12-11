@@ -84,7 +84,7 @@ int StaticGlowResourceCallback(int renderFlags, Renderer* renderer, BlockGenerat
     (void)renderFlags;
 
     TaskTwinsCollector* collector = gTaskTwinsCollector;
-    if (!collector || renderer->IsSideEffectFree()) {
+    if (!collector || renderer->GetView().IsSideEffectFree()) {
         return 1;
     }
 
@@ -99,7 +99,7 @@ int StaticGlowResourceCallback(int renderFlags, Renderer* renderer, BlockGenerat
     TwinNode* twin    = &collector->mItems[index];
     twin->mModel      = parent;
     twin->mAnimSource = parent;
-    twin->mTransform  = renderer->mWorldMatrixStack[renderer->mWorldMatrixTop];
+    twin->mTransform  = renderer->GetWorldMatrix();
     twin->mPos        = parent->mPos;
 
     collector->mSortNode->AddViewBlock(twin);

@@ -301,7 +301,7 @@ void MarineSurface::Draw(Renderer* renderer) {
 
     const MarineVertex* vertices   = mVertexBuffer;
     scene3d::FrameVertices* source = &mFrameVertices;
-    if (renderer->GetPassKind() == Renderer::PassKind::EnvFace) {
+    if (renderer->GetView().mPass == RenderPass::EnvFace) {
         vertices = PrepareEnvVertices(*renderer->GetWorldCameraPos());
         source   = &mEnvFrameVertices;
     }

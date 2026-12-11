@@ -7,6 +7,7 @@
 #include "graphics/frame/FrameRenderer.h"
 #include "graphics/scene3d/Scene3D.h"
 
+#include <algorithm>
 #include <cassert>
 
 namespace {
@@ -30,7 +31,7 @@ void CollectModuleRooms(const SceneViewDesc& desc, Renderer* renderer, SceneView
     ViewVolume frustum;
     const ViewVolume* volume = desc.mVolume;
     if (!volume) {
-        Plane planes[Renderer::kFrustumPlaneCount];
+        Plane planes[RenderCollector::kFrustumPlaneCount];
         renderer->GetFrustumPlanes(planes);
         for (const Plane& plane : planes) {
             frustum.mPlanes[frustum.mCount++] = plane;
@@ -66,17 +67,17 @@ void CollectModuleRooms(const SceneViewDesc& desc, Renderer* renderer, SceneView
 
 // Свойства вида, от которых зависит обход
 void SetupViewState(const SceneViewDesc& desc) {
-    Renderer* const renderer       = desc.mRenderer;
     const RoomRenderParams& params = *desc.mParams;
-    renderer->SetPassKind(desc.mPass);
-    renderer->SetLodEye(desc.mLodEye, desc.mLodProjScale);
-    renderer->mFrameMarker   = ++gSceneViewMarker;
-    renderer->mTimePassed    = desc.mTimePassed;
-    renderer->mGlobalRate    = 0.0;
-    int32 detail             = 100 - params.mDetailLevel;
-    renderer->mDetailPercent = detail > 100 ? 100 : (detail < 0 ? 0 : detail);
-    renderer->mScreenScale   = params.mScreenScale;
-    renderer->SetOrtho(desc.mOrthoHalfWidth, desc.mOrthoHalfHeight);
+    RenderView& view               = desc.mRenderer->EditView();
+    view.mPass                     = desc.mPass;
+    view.SetLodEye(desc.mLodEye, desc.mLodProjScale);
+    view.mFrameMarker     = ++gSceneViewMarker;
+    view.mTimePassed      = desc.mTimePassed;
+    view.mGlobalRate      = 0.0;
+    view.mDetailPercent   = std::clamp(100 - params.mDetailLevel, 0, 100);
+    view.mScreenScale     = params.mScreenScale;
+    view.mOrthoHalfWidth  = desc.mOrthoHalfWidth;
+    view.mOrthoHalfHeight = desc.mOrthoHalfHeight;
 }
 
 Matrix ViewProjection(const SceneViewDesc& desc) {
@@ -86,9 +87,9 @@ Matrix ViewProjection(const SceneViewDesc& desc) {
 }
 
 void SetViewPlanes(const SceneViewDesc& desc) {
-    const RoomRenderParams& params = *desc.mParams;
-    desc.mRenderer->mFarPlane      = desc.mFarPlane > 0.0f ? desc.mFarPlane : params.mFarPlane;
-    desc.mRenderer->mNearPlane     = desc.mNearPlane > 0.0f ? desc.mNearPlane : params.mNearPlane;
+    const RoomRenderParams& params        = *desc.mParams;
+    desc.mRenderer->EditView().mFarPlane  = desc.mFarPlane > 0.0f ? desc.mFarPlane : params.mFarPlane;
+    desc.mRenderer->EditView().mNearPlane = desc.mNearPlane > 0.0f ? desc.mNearPlane : params.mNearPlane;
 }
 
 } // namespace
@@ -168,8 +169,8 @@ void RenderSceneView(const SceneViewDesc& desc) {
     Matrix proj = ViewProjection(desc);
     // Купол неба больше дальней плоскости вида: свои плоскости и глубина
     if (desc.mBackground) {
-        renderer->mFarPlane  = params.mFarPlane;
-        renderer->mNearPlane = params.mNearPlane;
+        renderer->EditView().mFarPlane  = params.mFarPlane;
+        renderer->EditView().mNearPlane = params.mNearPlane;
         renderer->SetFog(params.mFogNear, params.mFogFar, params.mFogMode);
         renderer->SetAmbient(params.mAmbientR, params.mAmbientG, params.mAmbientB);
         renderer->SetCameraTransform(&view, &proj);

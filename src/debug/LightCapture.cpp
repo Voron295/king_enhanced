@@ -155,7 +155,7 @@ void LightCapture::RecordVehicleLight(const Vehicle* vehicle, LightOrigin origin
     record.mOccurrence        = occurrence;
     record.mOrigin            = origin;
     record.mView              = gFrameRenderer.GetViewLabel();
-    record.mPass              = static_cast<uint8>(Renderer::PassKind::Main);
+    record.mPass              = static_cast<uint8>(RenderPass::Main);
     record.mType              = LightData::kTypeSpot;
     record.mIntensity         = 1.0f;
     record.mFadeLevel         = 1.0f;
