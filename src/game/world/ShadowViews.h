@@ -1,9 +1,11 @@
 #pragma once
+#include "game/world/SceneView.h"
 #include "graphics/frame/DeferredRenderer.h"
 #include "graphics/frame/ShadowMaps.h"
 #include "graphics/frame/VehicleLight.h"
 #include "math/Matrix.h"
 
+#include <memory>
 #include <vector>
 
 class BlockLamp;
@@ -112,19 +114,33 @@ private:
         ShadowSource* mSource {};
     };
 
+    // Вид кадра между сбором и рисованием. Виды рисуются в порядке сбора: от него
+    // зависят номера видов атласа
+    struct SourceView {
+        std::unique_ptr<Renderer> mRenderer;
+        SceneViewDesc mDesc;
+        SceneViewCapture mCapture;
+        Vector3 mLodEye;
+        ShadowSource* mSource {};
+        Rect mRegion;
+        ShadowFrustum mFrustum;
+        bool mReuse {};
+    };
+
     ShadowSource* Find(const Offer& offer);
     ShadowSource* Take(Offer& offer);
     void Release(ShadowSource& source);
     void Select(bool enabled);
-    bool PrepareRenderer(SceneElement* game);
-    void RenderSource(SceneElement* game, ShadowSource& source);
+    void CollectSource(SceneElement* game, ShadowSource& source);
+    void DrawView(SourceView& view);
     bool CanReuse(const ShadowSource& source, const rhi::DeferredLightConstants& light) const;
 
     std::vector<Offer> mOffers;
     // Кандидаты выбора: вклад и номер предложения
     std::vector<std::pair<float, uint32>> mCandidates;
     ShadowSource mSources[kMaxSources];
-    Renderer* mRenderer {};
+    SourceView mViews[rhi::kShadowMaxViews];
+    uint32 mViewCount {};
     float mStep {};
     Vector3 mCameraPos {};
 };

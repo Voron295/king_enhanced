@@ -391,17 +391,6 @@ void ShadowViews::Select(bool enabled) {
     }
 }
 
-bool ShadowViews::PrepareRenderer(SceneElement* game) {
-    if (mRenderer && mRenderer->mSurface != game->pGraphicsData) {
-        delete mRenderer;
-        mRenderer = nullptr;
-    }
-    if (!mRenderer && game->pGraphicsData) {
-        mRenderer = new Renderer(game->pGraphicsData);
-    }
-    return mRenderer != nullptr;
-}
-
 void ShadowViews::Render(SceneElement* game) {
     // Переход идёт по времени кадра игры; кадр без расчёта завершает его сразу
     const float step   = game && game->mRenderer ? std::min(static_cast<float>(game->mRenderer->mGlobalRate), kMaxFadeStep) : 0.0f;
@@ -463,12 +452,18 @@ void ShadowViews::Render(SceneElement* game) {
         }
         any = any || source.mStrength > 0.0f;
     }
-    if (!any || !usable || !gShadowMaps.PrepareAtlas() || !PrepareRenderer(game)) {
+    if (!any || !usable || !gShadowMaps.PrepareAtlas() || !game->pGraphicsData) {
         return;
+    }
+    for (SourceView& view : mViews) {
+        if (view.mRenderer && view.mRenderer->mSurface != game->pGraphicsData) {
+            view.mRenderer.reset();
+        }
     }
     const uint64 start            = platform::PerfCounter();
     rhi::ShadowCounters& counters = rhi::gFrameCounters.mShadows;
     // Номера видов: фары игрока, держатели мест, гаснущие - при нехватке видов теряются последние
+    mViewCount = 0;
     for (uint32 pass = 0; pass < 3; ++pass) {
         for (ShadowSource& source : mSources) {
             if (!source.mActive || source.mStrength <= 0.0f) {
@@ -476,9 +471,12 @@ void ShadowViews::Render(SceneElement* game) {
             }
             const uint32 order = source.mKind == ShadowSourceKind::PlayerBeam ? 0 : (source.mHeld ? 1 : 2);
             if (order == pass) {
-                RenderSource(game, source);
+                CollectSource(game, source);
             }
         }
+    }
+    for (uint32 i = 0; i < mViewCount; ++i) {
+        DrawView(mViews[i]);
     }
     // Виды источников идут в атлас одним проходом
     gFrameRenderer.ClosePass(gShadowMaps.GetAtlasTarget());
@@ -501,46 +499,67 @@ bool ShadowViews::CanReuse(const ShadowSource& source, const rhi::DeferredLightC
     return samePose && !VehicleInFrustum(source.mFrustum);
 }
 
-void ShadowViews::RenderSource(SceneElement* game, ShadowSource& source) {
+void ShadowViews::CollectSource(SceneElement* game, ShadowSource& source) {
     // Видов кадра больше нет: обход сцены пропал бы впустую
-    if (gShadowMaps.GetViewCount() >= rhi::kShadowMaxViews) {
+    if (gShadowMaps.GetViewCount() + mViewCount >= rhi::kShadowMaxViews) {
         return;
     }
+    SourceView& view = mViews[mViewCount++];
+    view.mSource     = &source;
+    if (source.mKind == ShadowSourceKind::PlayerBeam) {
+        view.mRegion = gShadowMaps.PlayerBeamRegion(source.mSlot);
+    } else {
+        view.mRegion = gShadowMaps.SharedRegion(source.mStrip, !IsBeam(source.mKind));
+    }
+    const rhi::DeferredLightConstants& light = gDeferredRenderer.GetLight(static_cast<uint32>(source.mLightIndex));
+    view.mReuse                              = CanReuse(source, light);
+    if (view.mReuse) {
+        return;
+    }
+    if (!view.mRenderer) {
+        view.mRenderer = std::make_unique<Renderer>(game->pGraphicsData);
+    }
+    const BeamShape shape  = gHeadlightSettings.Shape(source.mLight.mKind == VehicleLight::Kind::HighBeam);
+    view.mFrustum          = IsBeam(source.mKind) ? BeamFrustum(source.mLight, shape, view.mRegion) : SpotFrustum(light, view.mRegion);
+    Renderer* const main   = game->mRenderer;
+    const Matrix& mainProj = main->mProjMatrixStack[1];
+    view.mLodEye           = *main->GetWorldCameraPos();
+    view.mCapture          = {};
+    view.mDesc             = {};
+    SceneViewDesc& desc    = view.mDesc;
+    desc.mModules          = game->mGameModules;
+    desc.mRenderer         = view.mRenderer.get();
+    desc.mParams           = game->mIniParams;
+    desc.mPass             = Renderer::PassKind::Shadow;
+    desc.mFlags            = BlockBase::kDrawSkipShapes | BlockBase::kDrawSkipSound | BlockBase::kDrawDepthOnly;
+    desc.mCamera           = view.mFrustum.mCamera;
+    desc.mViewScaleX       = 2.0f * view.mFrustum.mTanX;
+    desc.mViewScaleY       = 2.0f * view.mFrustum.mTanY;
+    desc.mNearPlane        = view.mFrustum.mNear;
+    desc.mFarPlane         = view.mFrustum.mFar;
+    desc.mLodEye           = &view.mLodEye;
+    desc.mLodProjScale     = std::max(mainProj.right.x, mainProj.front.y);
+    desc.mTimePassed       = main->mTimePassed;
+    desc.mCapture          = &view.mCapture;
+    CollectSceneView(desc);
+    source.mRooms      = view.mCapture.mRooms;
+    source.mRoomsTotal = view.mCapture.mRoomsTotal;
+}
+
+void ShadowViews::DrawView(SourceView& sourceView) {
+    ShadowSource& source                     = *sourceView.mSource;
+    const Rect& region                       = sourceView.mRegion;
     const rhi::DeferredLightConstants& light = gDeferredRenderer.GetLight(static_cast<uint32>(source.mLightIndex));
     const bool beam                          = IsBeam(source.mKind);
     const BeamShape shape                    = gHeadlightSettings.Shape(source.mLight.mKind == VehicleLight::Kind::HighBeam);
-    Rect region;
-    if (source.mKind == ShadowSourceKind::PlayerBeam) {
-        region = gShadowMaps.PlayerBeamRegion(source.mSlot);
-    } else {
-        region = gShadowMaps.SharedRegion(source.mStrip, !beam);
-    }
-    rhi::ShadowCounters& counters = rhi::gFrameCounters.mShadows;
-    int32 view                    = -1;
-    if (CanReuse(source, light)) {
+    rhi::ShadowCounters& counters            = rhi::gFrameCounters.mShadows;
+    int32 view                               = -1;
+    if (sourceView.mReuse) {
         view = gShadowMaps.AddView(source.mMap);
         ++counters.mReused;
     } else {
-        const ShadowFrustum frustum = beam ? BeamFrustum(source.mLight, shape, region) : SpotFrustum(light, region);
-        Renderer* const main        = game->mRenderer;
-        const Vector3 lodEye        = *main->GetWorldCameraPos();
-        const Matrix& mainProj      = main->mProjMatrixStack[1];
-        SceneViewCapture capture;
-        SceneViewDesc desc;
-        desc.mModules      = game->mGameModules;
-        desc.mRenderer     = mRenderer;
-        desc.mParams       = game->mIniParams;
-        desc.mPass         = Renderer::PassKind::Shadow;
-        desc.mFlags        = BlockBase::kDrawSkipShapes | BlockBase::kDrawSkipSound | BlockBase::kDrawDepthOnly;
-        desc.mCamera       = frustum.mCamera;
-        desc.mViewScaleX   = 2.0f * frustum.mTanX;
-        desc.mViewScaleY   = 2.0f * frustum.mTanY;
-        desc.mNearPlane    = frustum.mNear;
-        desc.mFarPlane     = frustum.mFar;
-        desc.mLodEye       = &lodEye;
-        desc.mLodProjScale = std::max(mainProj.right.x, mainProj.front.y);
-        desc.mTimePassed   = main->mTimePassed;
-        desc.mCapture      = &capture;
+        const ShadowFrustum& frustum    = sourceView.mFrustum;
+        const SceneViewCapture& capture = sourceView.mCapture;
 
         OffscreenView offscreen;
         offscreen.mTarget   = gShadowMaps.GetAtlasTarget();
@@ -552,12 +571,10 @@ void ShadowViews::RenderSource(SceneElement* game, ShadowSource& source) {
         const uint32 draws0 = rhi::gFrameCounters.mDraws3D;
         gFrameRenderer.BeginOffscreenView(offscreen);
         gScene3D.SetShadowRaster(gShadowSettings.depthBias, gShadowSettings.slopeBias, true, gShadowSettings.twoSided);
-        RenderSceneView(desc);
+        DrawSceneView(sourceView.mDesc);
         gScene3D.ResetShadowRaster();
         gFrameRenderer.EndOffscreenView();
-        source.mDraws      = rhi::gFrameCounters.mDraws3D - draws0;
-        source.mRooms      = capture.mRooms;
-        source.mRoomsTotal = capture.mRoomsTotal;
+        source.mDraws = rhi::gFrameCounters.mDraws3D - draws0;
         ++counters.mViews;
         counters.mDraws += source.mDraws;
 
@@ -595,8 +612,11 @@ void ShadowViews::RenderSource(SceneElement* game, ShadowSource& source) {
 }
 
 void ShadowViews::Shutdown() {
-    delete mRenderer;
-    mRenderer = nullptr;
+    for (SourceView& view : mViews) {
+        view.mRenderer.reset();
+        view.mSource = nullptr;
+    }
+    mViewCount = 0;
     for (ShadowSource& source : mSources) {
         if (source.mActive) {
             Release(source);
