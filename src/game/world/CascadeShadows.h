@@ -1,7 +1,9 @@
 #pragma once
+#include "game/world/SceneView.h"
 #include "graphics/frame/ShadowMaps.h"
 #include "math/Matrix.h"
 
+#include <memory>
 #include <vector>
 
 class BlockLamp;
@@ -124,12 +126,22 @@ private:
     // Камера каскада по срезу [start, end] глубины вида главной камеры (глаз eye,
     // взгляд forward, tanSq - сумма квадратов тангенсов половин углов обзора)
     ShadowCascade FitSlice(float start, float end, const Matrix& basis, float tanSq, const Vector3& eye, const Vector3& forward, float margin) const;
-    void RenderCascade(SceneElement* game, uint32 index, const ShadowCascade& fit);
+    // Каскад рисуется в два шага: сбор списка своим рендерером, затем рисование в свою цель
+    void CollectCascade(SceneElement* game, uint32 index, const ShadowCascade& fit);
+    void DrawCascade(uint32 index);
 
     std::vector<Offer> mOffers;
     uint32 mOfferSerial {};
     std::vector<Candidate> mCandidates;
-    Renderer* mRenderer {};
+    // Вид каскада между сбором и рисованием
+    struct CascadeView {
+        std::unique_ptr<Renderer> mRenderer;
+        SceneViewDesc mDesc;
+        SceneViewCapture mCapture;
+        ShadowCascade mFit;
+        Vector3 mLodEye;
+    };
+    CascadeView mViews[kMaxCascades];
     uint32 mFrame {};
 
     // Источник с каскадами и доля его тени при смене источника

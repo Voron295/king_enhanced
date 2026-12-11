@@ -25,16 +25,20 @@ void Renderer::RenderTree(BlockBase* block, int renderFlags) {
     }
     BeginList();
     CollectTree(block, renderFlags);
+    EndList();
     ReplayList(renderFlags);
 }
 
 void Renderer::BeginList() {
     mRenderList.Clear();
+    mCollecting = true;
 }
 
 void Renderer::CollectTree(BlockBase* block, int renderFlags) {
-    mCollecting = true;
     CollectChild(block, renderFlags);
+}
+
+void Renderer::EndList() {
     mCollecting = false;
 }
 

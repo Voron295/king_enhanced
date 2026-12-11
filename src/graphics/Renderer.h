@@ -137,6 +137,9 @@ public:
     // (mProjMatrixStack[0]) и полные матрицы; в VIEW уходит view * RotationX(-pi/2) *
     // Scale(1, 1, -1)
     void SetCameraTransform(Matrix* view, Matrix* proj);
+    // Две его половины: стеки рендерера (хватает для сбора списка) и камера Scene3D по ним
+    void SetCameraStacks(const Matrix& view, const Matrix& proj);
+    void ApplyCameraToScene();
 
     // 0x5AE510 - push мировой матрицы; relative - домножить на текущую вершину. false -
     // стек на пределе, матрица не положена
@@ -185,9 +188,11 @@ public:
     // Вид рисуется в два шага: обход от block собирает список отрисовки, затем список
     // проигрывается
     void RenderTree(BlockBase* block, int renderFlags);
-    // То же по шагам: в один список можно собрать несколько деревьев с одними флагами
+    // То же по шагам: в один список можно собрать несколько деревьев с одними флагами.
+    // Между BeginList и EndList рендерер в сцену и устройство ничего не ставит
     void BeginList();
     void CollectTree(BlockBase* block, int renderFlags);
+    void EndList();
     void ReplayList(int renderFlags);
     bool IsCollecting() const { return mCollecting; }
     // Ребёнок контейнера при сборе: корень отрисовки - в список, контейнер обходится

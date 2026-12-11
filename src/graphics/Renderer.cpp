@@ -107,7 +107,12 @@ scene3d::ViewBase Renderer::BuildSceneCamera(const Matrix& view, const Matrix& p
 // вьюпорт. В VIEW уходит view * RotationX(-pi/2) * Scale(1, 1, -1), мир - верх сброшенного
 // стека.
 void Renderer::SetCameraTransform(Matrix* view, Matrix* proj) {
-    mViewMatrix         = *view;
+    SetCameraStacks(*view, *proj);
+    ApplyCameraToScene();
+}
+
+void Renderer::SetCameraStacks(const Matrix& view, const Matrix& proj) {
+    mViewMatrix         = view;
     mProjMatrixStack[0] = mViewMatrix.Inverse();
     mFullMatrixTop      = 0;
     mProjMatrixTop      = 0;
@@ -115,11 +120,11 @@ void Renderer::SetCameraTransform(Matrix* view, Matrix* proj) {
     mWorldMatrixTop     = 0;
     mWorldOverflowDepth = 0;
 
-    Matrix fullLvl1                         = *view * *proj;
+    Matrix fullLvl1                         = view * proj;
     mFullMatrixStack[mFullMatrixTop + 1]    = fullLvl1;
     mFullMatrixInvStack[mFullMatrixTop + 1] = fullLvl1.Inverse();
     ++mFullMatrixTop;
-    mProjMatrixStack[mProjMatrixTop + 1] = *proj;
+    mProjMatrixStack[mProjMatrixTop + 1] = proj;
     ++mProjMatrixTop;
     mWorldMatrixStack[mWorldMatrixTop + 1] = kIdentityMatrix;
     ++mWorldMatrixTop;
@@ -138,10 +143,11 @@ void Renderer::SetCameraTransform(Matrix* view, Matrix* proj) {
     }
     ++mViewportStackDepth;
     mTransformStamp = ++gTransformGeneration;
+}
 
+void Renderer::ApplyCameraToScene() {
     ApplyViewportAndProjection();
-
-    gScene3D.SetView(SceneView(*view));
+    gScene3D.SetView(SceneView(mViewMatrix));
     gScene3D.SetWorld(mWorldMatrixStack[mWorldMatrixTop]);
 }
 

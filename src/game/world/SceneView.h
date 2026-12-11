@@ -78,3 +78,7 @@ struct SceneViewDesc {
 };
 
 void RenderSceneView(const SceneViewDesc& desc);
+// То же двумя шагами для вида без фона и добавочных блоков. Сбор только читает сцену и
+// пишет в рендерер вида; между сбором и рисованием рендерер вида не трогается
+void CollectSceneView(const SceneViewDesc& desc);
+void DrawSceneView(const SceneViewDesc& desc);
