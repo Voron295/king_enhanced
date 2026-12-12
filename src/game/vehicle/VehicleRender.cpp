@@ -417,10 +417,10 @@ void Vehicle::Collect(int renderFlags, RenderCollector& collector) {
     }
 }
 
-void Vehicle::DrawDebugMarkers(const RenderView& renderView) {
-    MovingBox::DrawDebugMarkers(renderView);
+void Vehicle::DrawDebugMarkers(Renderer* renderer) {
+    MovingBox::DrawDebugMarkers(renderer);
     MovingBox* const task = GetTask();
-    if (gConfBolvanShow > 1 && mCarData != nullptr && !renderView.IsSideEffectFree()) {
+    if (gConfBolvanShow > 1 && mCarData != nullptr && !renderer->GetView().IsSideEffectFree()) {
         Renderer* const view   = gViewProvider->mRenderer;
         GfxSurface* const surf = view->mSurface;
         const Matrix full      = view->GetFullMatrix();

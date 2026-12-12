@@ -1,5 +1,6 @@
 #pragma once
 #include "BlockContainer.h"
+#include "graphics/RenderCollector.h"
 
 // Контейнер, дети которого рисуются по дальности от камеры (файловый тип 3,
 // внутренний 10): сортировка прозрачности. Порядок детей в дереве не меняется
@@ -17,5 +18,5 @@ public:
 private:
     // Дети по дальности от камеры cam; world - мировая матрица обхода
     template <class Visit>
-    void VisitSorted(int renderFlags, const Vector3& cam, const Matrix& world, Visit visit);
+    void VisitSorted(RenderCollector::SortBuffer& buffer, int renderFlags, const Vector3& cam, const Matrix& world, Visit visit);
 };

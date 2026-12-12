@@ -1310,9 +1310,13 @@ void Tractor::AttachToContainer(void* container, const char* moduleName) {
     static_cast<BlockBase*>(container)->PushBlock(static_cast<BlockAnmObj*>(this));
 }
 // 0x4D11C0 - слот 12, общее тело Truck/PassCar/Tractor
-void Tractor::DrawDebugMarkers(const RenderView& view) {
-    DrawCarShowOverlay(this, view);
-    Vehicle::DrawDebugMarkers(view);
+bool Tractor::HasDebugOverlay() const {
+    return Vehicle::HasDebugOverlay() || IsCarShowEnabled();
+}
+
+void Tractor::DrawDebugMarkers(Renderer* renderer) {
+    DrawCarShowOverlay(this, renderer);
+    Vehicle::DrawDebugMarkers(renderer);
 }
 
 // 0x558EB0 - физика связанной пары "тягач + полуприцеп" (vehin-состояние 3). Особенности: при полном кольце

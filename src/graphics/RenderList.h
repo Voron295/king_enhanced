@@ -1,7 +1,10 @@
 #pragma once
 #include "core/common.h"
+#include "graphics/rhi/FrameCounters.h"
 #include "math/Matrix.h"
 
+#include <algorithm>
+#include <iterator>
 #include <vector>
 
 class BlockBase;
@@ -62,6 +65,8 @@ struct RenderList {
         Root,
         LightPush,
         LightPop,
+        // Отладочный оверлей блока (BlockBase::RenderOverlay)
+        Overlay,
     };
     struct Entry {
         Kind mKind {};
@@ -82,6 +87,7 @@ struct RenderList {
         mContexts.clear();
         mEntries.clear();
         mCulled = 0;
+        std::fill(std::begin(mEffectDraws), std::end(mEffectDraws), 0u);
     }
 
     std::vector<Level> mLevels;
@@ -89,4 +95,6 @@ struct RenderList {
     std::vector<Entry> mEntries;
     // Корни, отсечённые при сборе
     uint32 mCulled {};
+    // Эффекты, учтённые при сборе: проигрывание добавляет их в счётчики кадра
+    uint32 mEffectDraws[rhi::kEffectPathCount] {};
 };

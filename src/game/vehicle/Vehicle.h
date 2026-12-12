@@ -22,6 +22,7 @@
 class BlockBase;
 class BlockContainer;
 class BlockSpace;
+struct RenderView;
 class CarVBase;
 class Car_V;
 class Sound;
@@ -593,7 +594,7 @@ public:
     // Блочная ветка
     int Render(int renderFlags, Renderer* renderer) override; // 0x546FC0
     void Collect(int renderFlags, RenderCollector& collector) override;
-    void DrawDebugMarkers(const RenderView& view) override;
+    void DrawDebugMarkers(Renderer* renderer) override;
     // Вид машину не рисует вовсе
     bool IsSkippedInPass(const RenderView& view) const;
     void SyncCollisionKey();          // 0x546A60

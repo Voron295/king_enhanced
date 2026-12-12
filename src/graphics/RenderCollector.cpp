@@ -2,7 +2,6 @@
 
 #include "graphics/DisplayState.h"
 #include "graphics/RenderView.h"
-#include "graphics/RendererInternal.h"
 #include "math/EngineAxes.h"
 
 #include <algorithm>
@@ -23,8 +22,7 @@ float MaxScale(const Matrix& m) {
 } // namespace
 
 RenderCollector::RenderCollector(const RenderView& view)
-    : mView(view),
-      mTransformStamp(gTransformGeneration) {}
+    : mView(view) {}
 
 void RenderCollector::SetBaseViewport(uint32 width, uint32 height) {
     mViewportX     = 0;
@@ -59,8 +57,8 @@ void RenderCollector::SetCamera(const Matrix& view, const Matrix& proj) {
     mWorldMatrixStack[mWorldMatrixTop + 1] = kIdentityMatrix;
     ++mWorldMatrixTop;
     PushViewport();
-    mAcceptance     = {};
-    mTransformStamp = ++gTransformGeneration;
+    mAcceptance = {};
+    ++mTransformStamp;
 }
 
 // 0x5AE510 - push мировой матрицы. relative - local домножается на текущую вершину
@@ -90,7 +88,7 @@ bool RenderCollector::PushWorld(const Matrix& local, bool relative) {
     }
     mFullMatrixInvStack[mFullMatrixTop + 1] = worldViewProj.Inverse();
     ++mFullMatrixTop;
-    mTransformStamp = ++gTransformGeneration;
+    ++mTransformStamp;
     return true;
 }
 
@@ -106,7 +104,7 @@ bool RenderCollector::PopWorld() {
     }
     --mFullMatrixTop;
     --mWorldMatrixTop;
-    mTransformStamp = ++gTransformGeneration;
+    ++mTransformStamp;
     return true;
 }
 
@@ -611,5 +609,5 @@ void RenderCollector::RestoreLevels(const RenderList::Context& context) {
     mViewportHalfW      = key.mViewportHalfW;
     mViewportHalfH      = key.mViewportHalfH;
     mMirrorRoomDepth    = key.mMirrorRoomDepth;
-    mTransformStamp     = ++gTransformGeneration;
+    ++mTransformStamp;
 }

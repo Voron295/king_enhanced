@@ -1,9 +1,7 @@
 #include "game/vehicle/CarShowOverlay.h"
 
 #include "core/GameApp.h"
-#include "game/core/TheGame.h"
 #include "game/vehicle/Vehicle.h"
-#include "game/vehicle/VehicleGlobals.h"
 #include "game/vehicle/carv/Car_V.h"
 #include "graphics/Renderer.h"
 #include "io/Ini.h"
@@ -11,28 +9,22 @@
 
 #include <cstring>
 
-// 0x672980 - кэш ключа carshow: -1 - ещё не прочитан, 0 - выключен, 1 - включен
-static int32 gCarShowState = -1;
-
-void DrawCarShowOverlay(Vehicle* veh, const RenderView& view) {
-    if (gCarShowState == -1) {
+// 0x672980 - кэш ключа carshow
+bool IsCarShowEnabled() {
+    static const bool enabled = [] {
         char value[80];
         IniReadString("EFFECTS", "carshow", "off", value, 0x32, gGameApp.mConfigFileName);
-        if (std::strcmp(value, "on") != 0) {
-            gCarShowState = 0;
-            return;
-        }
-        gCarShowState = 1;
-    } else if (gCarShowState == 0) {
-        return;
-    }
+        return std::strcmp(value, "on") == 0;
+    }();
+    return enabled;
+}
 
-    if (view.IsSideEffectFree()) {
+void DrawCarShowOverlay(Vehicle* veh, Renderer* renderer) {
+    if (!IsCarShowEnabled() || renderer->GetView().IsSideEffectFree()) {
         return;
     }
-    Renderer* const renderer = gViewProvider->mRenderer;
-    Car_V* const cv          = static_cast<Car_V*>(veh->mCarData);
-    Vector3 pos              = veh->GetTaskPosMatrix().pos;
+    Car_V* const cv = static_cast<Car_V*>(veh->mCarData);
+    Vector3 pos     = veh->GetTaskPosMatrix().pos;
 
     const Vector3 throttleTop = pos + gWorldUp * cv->mCabState.mThrottleInput;
     renderer->DrawLine3D(pos + gWorldRight, throttleTop + gWorldRight, 5);

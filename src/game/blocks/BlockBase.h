@@ -150,6 +150,8 @@ public:
     // Отрисовка корня из списка: GetViewVisibility уже ответил при том же состоянии
     // рендерера
     virtual int RenderListed(int renderFlags, Renderer* renderer) { return Render(renderFlags, renderer); }
+    // Отладочный оверлей поверх вида: запись ставит Collect, рисует проигрывание списка
+    virtual void RenderOverlay(Renderer* renderer) {}
     virtual int ProcessColPoint(int flags, ColPoint& point) { return 0; }                               // 0x50D130
     virtual int PreRender(int renderFlags, Matrix* nodeMatrix, Matrix* viewMatrix, Renderer* renderer); // 0x5EF7D0
     virtual int GetSubBlocksCount() { return -1; }                                                      // 0x4BD670

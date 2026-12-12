@@ -311,14 +311,24 @@ void MovingItem::OnPhysics() {
 int MovingItem::Render(int renderFlags, Renderer* renderer) {
     LogShow();
     const int result = BlockAnmObj::Render(renderFlags, renderer);
-    DrawDebugMarkers(renderer->GetView());
+    DrawDebugMarkers(renderer);
     return result;
 }
 
 void MovingItem::Collect(int renderFlags, RenderCollector& collector) {
-    LogShow();
     BlockAnmObj::Collect(renderFlags, collector);
-    DrawDebugMarkers(collector.GetView());
+    if (HasDebugOverlay()) {
+        collector.AddOverlay(this);
+    }
+}
+
+void MovingItem::RenderOverlay(Renderer* renderer) {
+    LogShow();
+    DrawDebugMarkers(renderer);
+}
+
+bool MovingItem::HasDebugOverlay() const {
+    return gConfBolvanShow > 1 || gPrintSlave;
 }
 
 void MovingItem::LogShow() {
@@ -335,7 +345,7 @@ void MovingItem::LogShow() {
     }
 }
 
-void MovingItem::DrawDebugMarkers(const RenderView& /*view*/) {
+void MovingItem::DrawDebugMarkers(Renderer* /*renderer*/) {
     if (gConfBolvanShow <= 1) {
         return;
     }

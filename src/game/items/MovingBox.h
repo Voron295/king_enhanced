@@ -309,7 +309,7 @@ public:
     // Слот 55, 0x58FB20 - форвардер в базу.
     Vector3 ProbeGroundBelow() override;
     // Блочный слот 12, 0x590CC0: при gConfBolvanShow == 2 - отладочные метки бокса
-    void DrawDebugMarkers(const RenderView& view) override;
+    void DrawDebugMarkers(Renderer* renderer) override;
 
     // --- собственные слоты MovingBox ---
 

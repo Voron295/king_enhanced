@@ -5,8 +5,7 @@
 
 #include <algorithm>
 #include <cmath>
-#include <utility>
-#include <vector>
+#include <limits>
 
 // 0x5FB6D0 - позиция для сортировки: при flag != 0 точка дополнительно переводится верхней мировой матрицей рендера
 static void SortTransformPos(Vector3& io, bool flag, const Matrix& world) {
@@ -53,7 +52,7 @@ int BlockSortedContainer::Render(int renderFlags, Renderer* renderer) {
         return 1;
     }
 
-    VisitSorted(renderFlags, *renderer->GetWorldCameraPos(), renderer->GetWorldMatrix(), [&](BlockBase* child) { child->Render(renderFlags, renderer); });
+    VisitSorted(renderer->GetSortBuffer(), renderFlags, *renderer->GetWorldCameraPos(), renderer->GetWorldMatrix(), [&](BlockBase* child) { child->Render(renderFlags, renderer); });
     return 1;
 }
 
@@ -66,29 +65,22 @@ void BlockSortedContainer::Collect(int renderFlags, RenderCollector& collector) 
         CollectChildList(0, renderFlags, collector);
         return;
     }
-    VisitSorted(renderFlags, view.mCameraToWorld.pos, collector.GetWorldMatrix(), [&](BlockBase* child) { child->Collect(renderFlags, collector); });
+    VisitSorted(collector.GetSortBuffer(), renderFlags, view.mCameraToWorld.pos, collector.GetWorldMatrix(), [&](BlockBase* child) { child->Collect(renderFlags, collector); });
 }
 
 template <class Visit>
-void BlockSortedContainer::VisitSorted(int renderFlags, const Vector3& cam, const Matrix& world, Visit visit) {
-    std::vector<std::pair<double, BlockBase*>> order;
+void BlockSortedContainer::VisitSorted(RenderCollector::SortBuffer& buffer, int renderFlags, const Vector3& cam, const Matrix& world, Visit visit) {
+    const size_t begin = buffer.size();
+    uint32 order       = 0;
     for (BlockBase* child = GetSubBlockAt(0); child; child = static_cast<BlockBase*>(child->mNext)) {
         Vector3 p {};
         const bool local = child->GetPos(p);
         SortTransformPos(p, local, world);
-        order.emplace_back(DistTo(cam, p), child);
+        const double dist = DistTo(cam, p);
+        // NaN нарушил бы порядок сортировки: такой ребёнок считается дальним
+        buffer.push_back({std::isnan(dist) ? std::numeric_limits<double>::infinity() : dist, order++, child});
     }
-    std::stable_sort(order.begin(), order.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
-
-    if (renderFlags & kDrawReverse) {
-        for (auto it = order.rbegin(); it != order.rend(); ++it) {
-            visit(it->second);
-        }
-    } else {
-        for (const auto& entry : order) {
-            visit(entry.second);
-        }
-    }
+    RenderCollector::VisitSorted(buffer, begin, (renderFlags & kDrawReverse) != 0, visit);
 }
 
 // 0x5F3D10

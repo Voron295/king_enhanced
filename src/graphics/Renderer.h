@@ -190,6 +190,7 @@ public:
     float GetLodDepth(const Vector3& local) const { return mCollector.GetLodDepth(local); }
     // Состояние обхода, по которому рисует рендерер
     const RenderCollector& GetCollector() const { return mCollector; }
+    RenderCollector::SortBuffer& GetSortBuffer() { return mCollector.GetSortBuffer(); }
 
     // 0x5AD110 - регистрирует источник света и кладёт запись в стек света: mPosition/mDirection
     // переводятся текущей мировой матрицей, собранный RenderLight отдаётся менеджеру света.

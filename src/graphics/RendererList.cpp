@@ -37,6 +37,9 @@ void Renderer::ReplayList(int renderFlags) {
     rhi::gFrameCounters.mListRoots += static_cast<uint32>(list.mEntries.size());
     rhi::gFrameCounters.mListContexts += static_cast<uint32>(list.mContexts.size());
     rhi::gFrameCounters.mListCulled += list.mCulled;
+    for (uint32 path = 0; path < rhi::kEffectPathCount; ++path) {
+        rhi::gFrameCounters.mEffects.mDraws[path] += list.mEffectDraws[path];
+    }
     mReplaying       = true;
     const uint8 fade = GetFadeAlpha();
     // Сбор в сцену ничего не ставит: первая запись восстанавливает свой контекст
@@ -66,6 +69,9 @@ void Renderer::ReplayList(int renderFlags) {
                 break;
             case RenderList::Kind::LightPop:
                 PopLight();
+                break;
+            case RenderList::Kind::Overlay:
+                entry.mBlock->RenderOverlay(this);
                 break;
         }
     }

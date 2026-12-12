@@ -1,13 +1,8 @@
 #pragma once
 #include "game/blocks/BlockContainer.h"
+#include "graphics/RenderCollector.h"
 
 #include <vector>
-
-// Элемент буфера сортировки: блок и его глубина в пространстве вида
-struct ThatSortEntry {
-    BlockBase* mBlock;
-    float mDepth; // y позиции блока после матрицы вида
-};
 
 // Контейнер-сортировщик "__ThatSortNode" (glow/фары, частицы): рисует свой
 // единственный список детей и блоки текущего вида по глубине этого вида;
@@ -33,11 +28,12 @@ public:
 private:
     // Сбросить блоки вида, если они поставлены за другой вид
     void SyncViewBlocks();
+    // Блоки вида, поставленные за текущий вид
+    bool HasCurrentViewBlocks() const;
     // Дети и блоки вида по глубине вида с полной матрицей full; false - сортировать нечего
     template <class Visit>
-    bool VisitSorted(int renderFlags, const Matrix& full, Visit visit);
+    bool VisitSorted(RenderCollector::SortBuffer& buffer, int renderFlags, const Matrix& full, Visit visit);
 
-    std::vector<ThatSortEntry> mSortBuffer;
     std::vector<BlockBase*> mViewBlocks;
     uint32 mViewSerial {};
 };

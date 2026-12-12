@@ -148,7 +148,8 @@ public:
     // Переопределение блочной ветки (подобъект BlockAnmObj).
 
     // 0x4D11C0 - общее тело Truck/PassCar/Tractor: оверлей carshow, затем метки машины
-    void DrawDebugMarkers(const RenderView& view) override;
+    bool HasDebugOverlay() const override;
+    void DrawDebugMarkers(Renderer* renderer) override;
 
     // Тик сцепки и тела, которые зовёт только он.
 

@@ -7,6 +7,9 @@
 #include "math/Plane.h"
 #include "math/Vector3.h"
 
+#include <algorithm>
+#include <vector>
+
 class BlockBase;
 class ModelInstanceState;
 struct RenderView;
@@ -156,6 +159,30 @@ public:
     const ModelInstanceState* GetInstanceState() const { return mInstanceState; }
     void SetInstanceState(const ModelInstanceState* state) { mInstanceState = state; }
 
+    // Порядок обхода детей, отсортированных по ключу: элементы одного контейнера лежат в общем
+    // буфере с begin до конца, вложенные сортировки дописывают свои после них. Буфер растёт до
+    // наибольшего набора и дальше память не выделяет
+    struct SortItem {
+        double mKey;
+        uint32 mOrder; // порядок постановки: при равных ключах раньше поставленный идёт первым
+        BlockBase* mBlock;
+    };
+    using SortBuffer = std::vector<SortItem>;
+    SortBuffer& GetSortBuffer() { return mSortBuffer; }
+    // Сортирует элементы буфера с begin, обходит их (reverse - от большего ключа) и снимает
+    template <class Visit>
+    static void VisitSorted(SortBuffer& buffer, size_t begin, bool reverse, Visit visit) {
+        std::sort(buffer.begin() + begin, buffer.end(), [](const SortItem& a, const SortItem& b) {
+            return a.mKey < b.mKey || (a.mKey == b.mKey && a.mOrder < b.mOrder);
+        });
+        const size_t end = buffer.size();
+        for (size_t i = 0; i < end - begin; ++i) {
+            // Обход ребёнка может дописать буфер и переложить его: элемент читается по номеру
+            visit(buffer[reverse ? end - 1 - i : begin + i].mBlock);
+        }
+        buffer.resize(begin);
+    }
+
     // Вызовы BlockBase::Render за проход: отладочный счётчик
     void CountBlockVisit() { ++mBlockVisits; }
     void ResetBlockVisits() { mBlockVisits = 0; }
@@ -172,6 +199,9 @@ public:
     // Свет лампы source на записи до парного AddLightPop; аргументы Renderer::ApplyLight
     void AddLightPush(LightData* light, const BoundSphere* subtree, const BlockLamp* source);
     void AddLightPop() { AddEntry(RenderList::Kind::LightPop, CurrentContext()); }
+    // Отладочный оверлей блока в текущем контексте
+    void AddOverlay(BlockBase* block) { AddEntry(RenderList::Kind::Overlay, CurrentContext()).mBlock = block; }
+    void CountEffect(rhi::EffectPath path) { ++mList.mEffectDraws[path]; }
     void CountCulled() { ++mList.mCulled; }
     // Номер контекста текущего состояния: последний, если состояние то же, иначе новый
     uint32 CurrentContext();
@@ -230,8 +260,8 @@ private:
     int32 mViewportStackHalfH[kMatrixStackSize] {};
     int32 mViewportStackDepth {};
 
-    // Снимок gTransformGeneration: меняется при каждом изменении мирового стека
-    int32 mTransformStamp {};
+    // Поколение мирового стека: растёт при каждом его изменении
+    int32 mTransformStamp {1};
     PolyClipper mClipper;
 
     // Плоскости IsPointVisible и входные данные, из которых они построены
@@ -272,4 +302,5 @@ private:
 
     RenderList mList;
     bool mCollecting {};
+    SortBuffer mSortBuffer;
 };

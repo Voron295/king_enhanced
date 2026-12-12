@@ -23,6 +23,10 @@ void ThatSortNode::SyncViewBlocks() {
     }
 }
 
+bool ThatSortNode::HasCurrentViewBlocks() const {
+    return mViewSerial == gFrameRenderer.GetViewSerial();
+}
+
 void ThatSortNode::AddViewBlock(BlockBase* block) {
     SyncViewBlocks();
     block->mModule = mModule;
@@ -36,26 +40,26 @@ int ThatSortNode::Render(int renderFlags, Renderer* renderer) {
     if ((renderFlags & (kDrawDepthOnly | kDrawNoEffects)) || !BlockBase::Render(renderFlags, renderer)) {
         return 0;
     }
-    return VisitSorted(renderFlags, renderer->GetFullMatrix(), [&](BlockBase* block) { block->Render(renderFlags, renderer); }) ? 1 : 0;
+    return VisitSorted(renderer->GetSortBuffer(), renderFlags, renderer->GetFullMatrix(), [&](BlockBase* block) { block->Render(renderFlags, renderer); }) ? 1 : 0;
 }
 
 void ThatSortNode::Collect(int renderFlags, RenderCollector& collector) {
     if ((renderFlags & (kDrawDepthOnly | kDrawNoEffects)) || !BeginCollect(collector)) {
         return;
     }
-    VisitSorted(renderFlags, collector.GetFullMatrix(), [&](BlockBase* block) { block->Collect(renderFlags, collector); });
+    VisitSorted(collector.GetSortBuffer(), renderFlags, collector.GetFullMatrix(), [&](BlockBase* block) { block->Collect(renderFlags, collector); });
 }
 
 template <class Visit>
-bool ThatSortNode::VisitSorted(int renderFlags, const Matrix& view, Visit visit) {
-    SyncViewBlocks();
-    mSortBuffer.clear();
-    const auto addEntry = [&](BlockBase* block) {
+bool ThatSortNode::VisitSorted(RenderCollector::SortBuffer& buffer, int renderFlags, const Matrix& view, Visit visit) {
+    const size_t begin = buffer.size();
+    uint32 order       = 0;
+    const auto add     = [&](BlockBase* block) {
         Vector3 pos {};
         block->GetPos(pos);
         view.OffsetPoint(pos);
         const float depth = std::isnan(pos.y) ? -std::numeric_limits<float>::infinity() : pos.y;
-        mSortBuffer.push_back({block, depth});
+        buffer.push_back({depth, order++, block});
     };
 
     BlockBase* tail = GetChildListHead(0);
@@ -65,27 +69,16 @@ bool ThatSortNode::VisitSorted(int renderFlags, const Matrix& view, Visit visit)
         }
     }
     for (BlockBase* block = tail; block; block = static_cast<BlockBase*>(block->mPrev)) {
-        addEntry(block);
+        add(block);
     }
-    for (BlockBase* block : mViewBlocks) {
-        addEntry(block);
+    if (HasCurrentViewBlocks()) {
+        for (BlockBase* block : mViewBlocks) {
+            add(block);
+        }
     }
-    if (mSortBuffer.empty()) {
+    if (buffer.size() == begin) {
         return false;
     }
-
-    std::stable_sort(mSortBuffer.begin(), mSortBuffer.end(), [](const ThatSortEntry& a, const ThatSortEntry& b) {
-        return a.mDepth < b.mDepth;
-    });
-
-    if (renderFlags & kDrawReverse) {
-        for (auto it = mSortBuffer.rbegin(); it != mSortBuffer.rend(); ++it) {
-            visit(it->mBlock);
-        }
-    } else {
-        for (const ThatSortEntry& entry : mSortBuffer) {
-            visit(entry.mBlock);
-        }
-    }
+    RenderCollector::VisitSorted(buffer, begin, (renderFlags & kDrawReverse) != 0, visit);
     return true;
 }

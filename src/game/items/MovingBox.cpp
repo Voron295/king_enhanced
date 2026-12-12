@@ -1785,8 +1785,8 @@ static void DrawBoxDebugMarker(const Vector3& v, int32 color) {
 // Износ (слот 58), MovingItem::Render, затем при gConfBolvanShow == 2 -
 // отладочные метки: точки бокса (детализация 3) либо сфера столкновения
 // (детализация 2, число меридианов от дистанции до камеры, не больше 20).
-void MovingBox::DrawDebugMarkers(const RenderView& view) {
-    MovingItem::DrawDebugMarkers(view);
+void MovingBox::DrawDebugMarkers(Renderer* renderer) {
+    MovingItem::DrawDebugMarkers(renderer);
     if (gConfBolvanShow != 2) {
         return;
     }

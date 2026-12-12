@@ -30,6 +30,7 @@ public:
     void AttachToContainer(void* a1, const char* moduleName) override;
 
     // 0x4D11C0 - общее тело Truck/PassCar/Tractor: оверлей carshow, затем метки машины
-    void DrawDebugMarkers(const RenderView& view) override;
+    bool HasDebugOverlay() const override;
+    void DrawDebugMarkers(Renderer* renderer) override;
     bool WantsSiren() const override;
 };
