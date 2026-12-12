@@ -8,6 +8,10 @@ private:
     BlockBase** mChildren;
     int mChildrenCount;
 
+    // Дети списка id в порядке обхода (при kDrawReverse - от хвоста к голове)
+    template <class Visit>
+    void VisitChildList(int id, int renderFlags, Visit visit);
+
 protected:
     BlockBase* GetChildListHead(int id) const { return mChildren[id]; }
 
@@ -28,6 +32,8 @@ public:
 
     // Рисует список детей id (при kDrawReverse - от хвоста к голове)
     void RenderChildList(int id, int renderFlags, Renderer* data); // 0x5F2040
+    // Собирает список детей id в том же порядке
+    void CollectChildList(int id, int renderFlags, RenderCollector& collector);
     // Коллизия по списку детей id; при colFlags & 8 из всех попаданий выбирается
     // ближайшее (плюс статистика времени в ColPoint/глобалах)
     int ProcessColPointChildList(int id, int colFlags, ColPoint& point); // 0x5F21A0

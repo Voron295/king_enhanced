@@ -4,6 +4,7 @@
 #include "core/Log.h"
 #include "debug/LightCapture.h"
 #include "game/blocks/BlockLamp.h"
+#include "game/blocks/ModelInstanceState.h"
 #include "game/core/TheGame.h"
 #include "game/ovl/Cluster.h"
 #include "game/world/CascadeShadows.h"
@@ -146,19 +147,6 @@ void Renderer::ResetWorldTransform() {
 // 0x5AE4E0 - позиция камеры в мировых координатах (pos обратной view-матрицы)
 Vector3* Renderer::GetWorldCameraPos() {
     return &mView.mCameraToWorld.pos;
-}
-
-float Renderer::GetLodDepth(const Vector3& local) {
-    const Vector3 world           = mCollector.GetWorldMatrix().TransformPoint(local);
-    const scene3d::ViewBase& base = gScene3D.GetViewBase();
-    if (base.mValid) {
-        const RenderMatrix& m = base.mView;
-        const float depth     = world.x * m._13 + world.y * m._23 + world.z * m._33 + m._43;
-        if (depth > 0.0f) {
-            return depth;
-        }
-    }
-    return static_cast<float>((world - GetLodWorldPos()).Length());
 }
 
 // 0x50BD70 - отдать собранный RenderLight менеджеру света, если он есть; true - узел добавлен
@@ -326,10 +314,7 @@ void Renderer::ReplayLights(FrameLights::Stage stage) {
 // до которого дошёл только обход отрисовки, дописывается в список здесь
 void Renderer::ApplyLight(LightData* light, const BoundSphere* subtree, const BlockLamp* source) {
     if (mCollector.IsCollecting()) {
-        RenderList::Entry& entry = mCollector.AddEntry(RenderList::Kind::LightPush, CurrentContext());
-        entry.mLight             = light;
-        entry.mSubtree           = subtree;
-        entry.mSource            = source;
+        mCollector.AddLightPush(light, subtree, source);
         return;
     }
     rhi::LightCounters& stats = rhi::gFrameCounters.mLights;
@@ -422,7 +407,7 @@ void Renderer::AddOffscreenLamp(const BlockLamp& lamp, const Matrix& world) {
 // он был добавлен этой записью
 void Renderer::PopLight() {
     if (mCollector.IsCollecting()) {
-        mCollector.AddEntry(RenderList::Kind::LightPop, CurrentContext());
+        mCollector.AddLightPop();
         return;
     }
     if (mLightStack.empty()) {
@@ -481,50 +466,50 @@ void Renderer::EndRenderPass() {
     }
 }
 
-// 0x5ADC10 - кэширует нормированные границы тумана (mFogStartNorm/EndNorm = значение /
-// mView.mNearPlane, mFogColorIndex) и при kRenderFog задаёт цвет (палитра mColors[colorIdx] в
-// ARGB) и сырые границы. Включение тумана задаёт описание материала по kRenderFog
+// 0x5ADC10 - туман вида; при сборе в сцену не ставится
 void Renderer::SetFog(double fogStart, double fogEnd, int colorIdx) {
-    mFogColorIndex = colorIdx;
-    mFogStart      = fogStart;
-    mFogEnd        = fogEnd;
-    mFogEndNorm    = (float)(fogEnd / mView.mNearPlane);
-    mFogStartNorm  = (float)(fogStart / mView.mNearPlane);
-    // Сбор списка только запоминает туман: в сцену его ставит контекст при рисовании
-    if (mCollector.IsCollecting() || !(GetRegionFlags() & kRenderFog)) {
+    mView.mFogColorIndex = colorIdx;
+    mView.mFogStart      = fogStart;
+    mView.mFogEnd        = fogEnd;
+    mView.mFogEndNorm    = (float)(fogEnd / mView.mNearPlane);
+    mView.mFogStartNorm  = (float)(fogStart / mView.mNearPlane);
+    if (!mCollector.IsCollecting()) {
+        ApplyFogToScene();
+    }
+}
+
+// При kRenderFog в сцену - цвет (палитра mColors[colorIdx] в ARGB) и сырые границы. Включение
+// тумана задаёт описание материала по kRenderFog
+void Renderer::ApplyFogToScene() {
+    if (!(GetRegionFlags() & kRenderFog)) {
         return;
     }
-
     GraphicsPalette* pal = mSurface->GetPalette();
     if (pal) {
-        const RGB& c    = pal->mColors[colorIdx];
+        const RGB& c    = pal->mColors[mView.mFogColorIndex];
         uint32 fogColor = (uint32)(int)((double)c.r * 0.00392156862745098 * 255.0) | 0xFFFFFF00u;
         fogColor        = (fogColor << 8) | (uint32)(int)((double)c.g * 0.00392156862745098 * 255.0);
         fogColor        = (fogColor << 8) | (uint32)(int)((double)c.b * 0.00392156862745098 * 255.0);
         gScene3D.SetFogColor(fogColor);
     }
-    gScene3D.SetFogRange((float)fogStart, (float)fogEnd);
+    gScene3D.SetFogRange((float)mView.mFogStart, (float)mView.mFogEnd);
 }
 
-// 0x5ADD80 - ambient-подсветка: кэш R в mAmbientR, g/b < 0 означает "как r"; в сцену - ARGB
-// (компоненты * 255)
+// 0x5ADD80 - фоновый свет вида, g/b < 0 означает "как r"; при сборе в сцену не ставится
 void Renderer::SetAmbient(double r, double g, double b) {
-    mAmbientR = r;
-    if (g < 0.0) {
-        g = r;
+    mView.mAmbientR = r;
+    mView.mAmbientG = g < 0.0 ? r : g;
+    mView.mAmbientB = b < 0.0 ? r : b;
+    if (!mCollector.IsCollecting()) {
+        ApplyAmbientToScene();
     }
-    double bb = b;
-    if (b < 0.0) {
-        bb = r;
-    }
-    mAmbientG = g;
-    mAmbientB = bb;
-    if (mCollector.IsCollecting()) {
-        return;
-    }
-    uint32 amb = (uint32)(uint8)(int)(r * 255.0) | 0xFFFFFF00u;
-    amb        = (amb << 8) | (uint32)(int)(g * 255.0);
-    amb        = (amb << 8) | (uint32)(int)(bb * 255.0);
+}
+
+// ARGB, компоненты * 255
+void Renderer::ApplyAmbientToScene() {
+    uint32 amb = (uint32)(uint8)(int)(mView.mAmbientR * 255.0) | 0xFFFFFF00u;
+    amb        = (amb << 8) | (uint32)(int)(mView.mAmbientG * 255.0);
+    amb        = (amb << 8) | (uint32)(int)(mView.mAmbientB * 255.0);
     gScene3D.SetAmbient(amb);
 }
 
@@ -677,6 +662,11 @@ void Renderer::BlitMaterialMask(int32 projectByCamera, int32 alignType, float x,
     if (mat->mFlags & MATERIAL_HAS_MASK) {
         BlitMask(projectByCamera, alignType, x, y, z, mat->mMaskId);
     }
+}
+
+int32 Renderer::GetPaint() const {
+    const ModelInstanceState* const state = mCollector.GetInstanceState();
+    return state ? state->GetPaint() : 0;
 }
 
 // --- Виртуальные методы ---

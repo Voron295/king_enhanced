@@ -71,13 +71,17 @@ void SetupViewState(const SceneViewDesc& desc) {
     RenderView& view               = desc.mRenderer->EditView();
     view.mPass                     = desc.mPass;
     view.SetLodEye(desc.mLodEye, desc.mLodProjScale);
-    view.mFrameMarker     = ++gSceneViewMarker;
-    view.mTimePassed      = desc.mTimePassed;
-    view.mGlobalRate      = 0.0;
-    view.mDetailPercent   = std::clamp(100 - params.mDetailLevel, 0, 100);
-    view.mScreenScale     = params.mScreenScale;
-    view.mOrthoHalfWidth  = desc.mOrthoHalfWidth;
-    view.mOrthoHalfHeight = desc.mOrthoHalfHeight;
+    const scene3d::ViewBase& base = gScene3D.GetViewBase();
+    view.mLodDepthSet             = base.mValid;
+    view.mLodDepthAxis            = {base.mView._13, base.mView._23, base.mView._33};
+    view.mLodDepthOffset          = base.mView._43;
+    view.mFrameMarker             = ++gSceneViewMarker;
+    view.mTimePassed              = desc.mTimePassed;
+    view.mGlobalRate              = 0.0;
+    view.mDetailPercent           = std::clamp(100 - params.mDetailLevel, 0, 100);
+    view.mScreenScale             = params.mScreenScale;
+    view.mOrthoHalfWidth          = desc.mOrthoHalfWidth;
+    view.mOrthoHalfHeight         = desc.mOrthoHalfHeight;
 }
 
 Matrix ViewProjection(const SceneViewDesc& desc) {
@@ -93,6 +97,12 @@ void SetViewPlanes(const SceneViewDesc& desc) {
 }
 
 } // namespace
+
+void SetViewEnvironment(Renderer* renderer, const RoomRenderParams& params) {
+    renderer->EditView().mFogOverride = params.mFogOverride;
+    renderer->SetFog(params.mFogNear, params.mFogFar, params.mFogMode);
+    renderer->SetAmbient(params.mAmbientR, params.mAmbientG, params.mAmbientB);
+}
 
 bool ViewVolume::Intersects(const BoundSphere& sphere, float margin) const {
     const double reach = static_cast<double>(sphere.radius) + margin;
@@ -119,8 +129,7 @@ void CollectSceneView(const SceneViewDesc& desc) {
     SetupViewState(desc);
     SetViewPlanes(desc);
     renderer->BeginList();
-    renderer->SetFog(params.mFogNear, params.mFogFar, params.mFogMode);
-    renderer->SetAmbient(params.mAmbientR, params.mAmbientG, params.mAmbientB);
+    SetViewEnvironment(renderer, params);
     renderer->SetCameraStacks(desc.mCamera.GetInverse(), ViewProjection(desc));
     if (desc.mModules) {
         CollectModuleRooms(desc, renderer, desc.mCapture);
@@ -135,10 +144,8 @@ void DrawSceneView(const SceneViewDesc& desc) {
     if (!IsSceneViewDrawable(desc)) {
         return;
     }
-    Renderer* const renderer       = desc.mRenderer;
-    const RoomRenderParams& params = *desc.mParams;
-    renderer->SetFog(params.mFogNear, params.mFogFar, params.mFogMode);
-    renderer->SetAmbient(params.mAmbientR, params.mAmbientG, params.mAmbientB);
+    Renderer* const renderer = desc.mRenderer;
+    SetViewEnvironment(renderer, *desc.mParams);
     renderer->ApplyCameraToScene();
     if (desc.mCapture) {
         SceneViewCapture& capture = *desc.mCapture;
@@ -171,8 +178,7 @@ void RenderSceneView(const SceneViewDesc& desc) {
     if (desc.mBackground) {
         renderer->EditView().mFarPlane  = params.mFarPlane;
         renderer->EditView().mNearPlane = params.mNearPlane;
-        renderer->SetFog(params.mFogNear, params.mFogFar, params.mFogMode);
-        renderer->SetAmbient(params.mAmbientR, params.mAmbientG, params.mAmbientB);
+        SetViewEnvironment(renderer, desc.mBackgroundParams ? *desc.mBackgroundParams : params);
         renderer->SetCameraTransform(&view, &proj);
         gScene3D.SetCull(rhi::CullMode::Front);
         renderer->SetupFromGameModule(desc.mBackground->mModule);
@@ -180,8 +186,7 @@ void RenderSceneView(const SceneViewDesc& desc) {
         gFrameRenderer.ClearOffscreenDepth(1.0f);
     }
     SetViewPlanes(desc);
-    renderer->SetFog(params.mFogNear, params.mFogFar, params.mFogMode);
-    renderer->SetAmbient(params.mAmbientR, params.mAmbientG, params.mAmbientB);
+    SetViewEnvironment(renderer, params);
     renderer->SetCameraTransform(&view, &proj);
     if (desc.mCapture) {
         SceneViewCapture& capture = *desc.mCapture;

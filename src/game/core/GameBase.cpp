@@ -539,7 +539,8 @@ void* GameBase::RenderBackground() {
     mRenderer->EditView().mTimePassed = mTimePassed;
 
     if (mBackgroundObject) {
-        ApplyIniParams(mCurrentRoom, mBackgroundObject, mIniParams, 1, mRenderer);
+        RoomRenderParams backgroundParams = WithSkyEnvironment(*mIniParams);
+        ApplyIniParams(mCurrentRoom, mBackgroundObject, &backgroundParams, 1, mRenderer);
     }
     if (mBackgroundObject) {
         mRenderer->SetCameraTransform(&gIdentityMatrix, &gIdentityMatrix);

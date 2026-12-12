@@ -47,8 +47,10 @@ struct SceneViewDesc {
     // Туман, фоновый свет, детализация; плоскости - если свои не заданы
     const RoomRenderParams* mParams {};
     // Фон (купол неба) до обхода: камерой вида с плоскостями из mParams, после него
-    // глубина цели вида вне кадра очищается
+    // глубина цели вида вне кадра очищается. Туман и фоновый свет фона - из
+    // mBackgroundParams, без них - из mParams
     BlockBase* mBackground {};
+    const RoomRenderParams* mBackgroundParams {};
     int32 mBackgroundFlags {};
     RenderPass mPass {RenderPass::Shadow};
     // Биты BlockBase::kDraw*
@@ -78,6 +80,8 @@ struct SceneViewDesc {
 };
 
 void RenderSceneView(const SceneViewDesc& desc);
+// Туман и фоновый свет вида из параметров
+void SetViewEnvironment(Renderer* renderer, const RoomRenderParams& params);
 // То же двумя шагами для вида без фона и добавочных блоков. Сбор только читает сцену и
 // пишет в рендерер вида; между сбором и рисованием рендерер вида не трогается
 void CollectSceneView(const SceneViewDesc& desc);

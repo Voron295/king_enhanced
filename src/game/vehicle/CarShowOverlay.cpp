@@ -1,7 +1,9 @@
 #include "game/vehicle/CarShowOverlay.h"
 
 #include "core/GameApp.h"
+#include "game/core/TheGame.h"
 #include "game/vehicle/Vehicle.h"
+#include "game/vehicle/VehicleGlobals.h"
 #include "game/vehicle/carv/Car_V.h"
 #include "graphics/Renderer.h"
 #include "io/Ini.h"
@@ -12,7 +14,7 @@
 // 0x672980 - кэш ключа carshow: -1 - ещё не прочитан, 0 - выключен, 1 - включен
 static int32 gCarShowState = -1;
 
-void DrawCarShowOverlay(Vehicle* veh, Renderer* renderer) {
+void DrawCarShowOverlay(Vehicle* veh, const RenderView& view) {
     if (gCarShowState == -1) {
         char value[80];
         IniReadString("EFFECTS", "carshow", "off", value, 0x32, gGameApp.mConfigFileName);
@@ -25,8 +27,12 @@ void DrawCarShowOverlay(Vehicle* veh, Renderer* renderer) {
         return;
     }
 
-    Car_V* const cv = static_cast<Car_V*>(veh->mCarData);
-    Vector3 pos     = veh->GetTaskPosMatrix().pos;
+    if (view.IsSideEffectFree()) {
+        return;
+    }
+    Renderer* const renderer = gViewProvider->mRenderer;
+    Car_V* const cv          = static_cast<Car_V*>(veh->mCarData);
+    Vector3 pos              = veh->GetTaskPosMatrix().pos;
 
     const Vector3 throttleTop = pos + gWorldUp * cv->mCabState.mThrottleInput;
     renderer->DrawLine3D(pos + gWorldRight, throttleTop + gWorldRight, 5);

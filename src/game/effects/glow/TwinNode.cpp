@@ -30,3 +30,12 @@ int TwinNode::Render(int renderFlags, Renderer* renderer) {
     renderer->ForceRefList(nullptr, 0);
     return result;
 }
+
+void TwinNode::Collect(int renderFlags, RenderCollector& collector) {
+    rhi::CountEffectDraw(rhi::kEffectTwin, 0);
+    collector.ForceRefList(mAnimSource, kTwinRefList);
+    collector.PushWorld(mTransform, false);
+    BlockAnmObj::Collect(renderFlags, collector);
+    collector.PopWorld();
+    collector.ForceRefList(nullptr, 0);
+}

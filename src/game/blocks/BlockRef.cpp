@@ -28,13 +28,13 @@ int BlockRef::GetEffectiveList() {
     return id;
 }
 
-int BlockRef::GetRenderList(const Renderer* renderer) {
+int BlockRef::GetRenderList(const RenderCollector& collector) {
     BlockRef* const source = mRefTarget ? mRefTarget : this;
-    const int32 forced     = renderer->GetForcedRefList();
-    if (source == renderer->GetForcedRefSource() && forced >= 0 && forced < source->GetSubBlocksCount()) {
+    const int32 forced     = collector.GetForcedRefList();
+    if (source == collector.GetForcedRefSource() && forced >= 0 && forced < source->GetSubBlocksCount()) {
         return std::min<int>(forced, BlockContainer::GetSubBlocksCount());
     }
-    return GetInstanceList(renderer->GetInstanceState());
+    return GetInstanceList(collector.GetInstanceState());
 }
 
 int BlockRef::GetInstanceList(const ModelInstanceState* state) {
@@ -72,8 +72,14 @@ int BlockRef::Render(int renderFlags, Renderer* renderer) {
     if (!BlockBase::Render(renderFlags, renderer)) {
         return 0;
     }
-    RenderChildList(GetRenderList(renderer), renderFlags, renderer);
+    RenderChildList(GetRenderList(renderer->GetCollector()), renderFlags, renderer);
     return 1;
+}
+
+void BlockRef::Collect(int renderFlags, RenderCollector& collector) {
+    if (BeginCollect(collector)) {
+        CollectChildList(GetRenderList(collector), renderFlags, collector);
+    }
 }
 
 // 0x5F9670
@@ -89,7 +95,7 @@ int BlockRef::PreRender(int renderFlags, Matrix* nodeMatrix, Matrix* viewMatrix,
     if (!BlockBase::PreRender(renderFlags, nodeMatrix, viewMatrix, renderer)) {
         return 0;
     }
-    PreRenderChildList(GetRenderList(renderer), renderFlags, nodeMatrix, viewMatrix, renderer);
+    PreRenderChildList(GetRenderList(renderer->GetCollector()), renderFlags, nodeMatrix, viewMatrix, renderer);
     return 1;
 }
 

@@ -147,9 +147,8 @@ public:
 
     // Переопределение блочной ветки (подобъект BlockAnmObj).
 
-    // 0x4D11C0 - DrawCarShowOverlay, затем Vehicle::Render. Общее тело с Truck
-    // и PassCar.
-    int Render(int renderFlags, Renderer* renderer) override;
+    // 0x4D11C0 - общее тело Truck/PassCar/Tractor: оверлей carshow, затем метки машины
+    void DrawDebugMarkers(const RenderView& view) override;
 
     // Тик сцепки и тела, которые зовёт только он.
 

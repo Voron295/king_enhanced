@@ -44,8 +44,9 @@ private:
     float FaceFarPlane() const;
 
     Renderer* mRenderer {};
-    // Параметры главного вида с детализацией пробы
+    // Параметры главного вида с детализацией пробы; у фона - с туманом и светом неба
     RoomRenderParams mParams;
+    RoomRenderParams mBackgroundParams;
     EnvProbeCapture mPending;
     // Точка съёмки прошлого кадра с пробой
     Vector3 mLastCamera {};

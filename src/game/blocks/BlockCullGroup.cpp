@@ -44,6 +44,12 @@ int BlockCullGroup::Render(int renderFlags, Renderer* renderer) {
     return 1;
 }
 
+void BlockCullGroup::Collect(int renderFlags, RenderCollector& collector) {
+    if (BeginCollect(collector)) {
+        CollectChildList(0, renderFlags, collector);
+    }
+}
+
 // 0x5F3D10
 int BlockCullGroup::ProcessColPoint(int colFlags, ColPoint& point) {
     if (IsFlagSet(BlockFlag::Hidden)) {

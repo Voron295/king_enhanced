@@ -51,9 +51,11 @@ int BlockEffectGroup::Render(int renderFlags, Renderer* renderer) {
     if (!BlockBase::Render(renderFlags, renderer)) {
         return 0;
     }
-    if (!renderer->IsPointVisible(&mPos)) {
+    const int visibility = renderer->IsPointVisible(&mPos);
+    if (!visibility) {
         return 0;
     }
+    const Renderer::SubtreeAcceptScope accept(renderer, visibility);
 
     const RenderCollector::RegionOverride oldRegion = renderer->GetRegionOverride();
     if (mName && (renderer->GetRegionFlags() & kRenderZBuffer) && !strncmp(mName, "noz", 3)) {
@@ -64,6 +66,24 @@ int BlockEffectGroup::Render(int renderFlags, Renderer* renderer) {
 
     renderer->SetRegionOverride(oldRegion);
     return 1;
+}
+
+void BlockEffectGroup::Collect(int renderFlags, RenderCollector& collector) {
+    if (!BeginCollect(collector)) {
+        return;
+    }
+    const int visibility = collector.IsPointVisible(&mPos);
+    if (!visibility) {
+        return;
+    }
+    const RenderCollector::SubtreeAcceptScope accept(collector, visibility);
+
+    const RenderCollector::RegionOverride oldRegion = collector.GetRegionOverride();
+    if (mName && (collector.GetRegionFlags() & kRenderZBuffer) && !strncmp(mName, "noz", 3)) {
+        collector.OverrideRegionFlag(kRenderZBuffer, false);
+    }
+    CollectChildList(0, renderFlags, collector);
+    collector.SetRegionOverride(oldRegion);
 }
 
 // 0x5F3820 - с kColQueryGeometry коллизия делегируется прокси (бит 1 добавляется), при попадании

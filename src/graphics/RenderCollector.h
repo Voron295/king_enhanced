@@ -28,6 +28,8 @@ public:
     RenderCollector(const RenderCollector&)            = delete;
     RenderCollector& operator=(const RenderCollector&) = delete;
 
+    const RenderView& GetView() const { return mView; }
+
     // Вьюпорт вида в fixed-point 12.20: X/Y = 0, HalfW/HalfH = ((w-1)/2) << 20. Проекция:
     // x = X + HalfW * (1 + x/y), y = Y + HalfH * (1 - z/y)
     void SetBaseViewport(uint32 width, uint32 height);
@@ -64,15 +66,47 @@ public:
     Vector3 GetLodLocalPos();
     // Расстояние от глаза LOD до точки текущего локального пространства
     float GetLodDistance(const Vector3& local) const;
+    // Глубина точки текущего локального пространства в виде главной камеры, как её меряет
+    // LOD главного вида; точка не перед главной камерой или вида нет - расстояние от глаза LOD
+    float GetLodDepth(const Vector3& local) const;
 
     // Камера с лицевой стороны плоскости в локальных координатах: 0/1
     int IsCameraFrontOfPlane(Plane* plane);
     // Сфера в текущем пространстве: 0 вне, kClipInside целиком внутри, иначе маска
     // пересекаемых плоскостей
     int IsPointVisible(BoundSphere* sphere);
-    // Сфера, заданная в пространстве space, попадает в вид; relative - space стоит в
-    // текущем пространстве, иначе в мире
-    bool IsSphereVisible(const BoundSphere& sphere, const Matrix& space, bool relative);
+    // То же для сферы, заданной в пространстве space; relative - space стоит в текущем
+    // пространстве, иначе в мире
+    int IsSphereVisible(const BoundSphere& sphere, const Matrix& space, bool relative);
+
+    // Контейнер, чья сфера целиком в виде, принимает поддерево: сферы под ним считаются
+    // внутри без проверки. Принятие держится, пока пирамида вида не сузилась: окно портала
+    // его снимает, проверка без окон порталов сохраняет
+    struct Acceptance {
+        int32 mProjTop {-1};
+        bool mUnclipped {};
+    };
+    void AcceptSubtree() { mAcceptance = {mProjMatrixTop, UsesUnclippedPlanes()}; }
+    bool IsSubtreeAccepted() const;
+    // Пока область жива, поддерево контейнера с ответом проверки видимости visibility
+    // принято, если сфера целиком в виде
+    class SubtreeAcceptScope {
+    public:
+        SubtreeAcceptScope(RenderCollector& collector, int visibility)
+            : mCollector(collector),
+              mOuter(collector.mAcceptance) {
+            if (visibility == kClipInside) {
+                mCollector.AcceptSubtree();
+            }
+        }
+        ~SubtreeAcceptScope() { mCollector.mAcceptance = mOuter; }
+        SubtreeAcceptScope(const SubtreeAcceptScope&)            = delete;
+        SubtreeAcceptScope& operator=(const SubtreeAcceptScope&) = delete;
+
+    private:
+        RenderCollector& mCollector;
+        Acceptance mOuter;
+    };
     // Плоскости отсечения IsPointVisible для текущей полной матрицы уровня; точка внутри при
     // dot(p, normal) + dist >= 0
     void GetFrustumPlanes(Plane (&planes)[kFrustumPlaneCount]);
@@ -87,8 +121,8 @@ public:
     void BeginMirrorRoom() { ++mMirrorRoomDepth; }
     void EndMirrorRoom() { --mMirrorRoomDepth; }
 
-    // Флаги рендера области обхода: общие gRenderStateFlags с поправками контейнеров
-    // (туман BlockEnv, группа без глубины)
+    // Флаги рендера области обхода: общие gRenderStateFlags с туманом вида и поправками
+    // контейнеров (группа без глубины)
     uint32 GetRegionFlags() const;
     struct RegionOverride {
         uint32 mOn {};
@@ -104,6 +138,10 @@ public:
         mRegionOn  = on ? mRegionOn | flag : mRegionOn & ~flag;
         mRegionOff = on ? mRegionOff & ~flag : mRegionOff | flag;
     }
+
+    // Прозрачность уровня плавного LOD 0..255: уходит в запись списка
+    uint8 GetFadeAlpha() const { return mFadeAlpha; }
+    void SetFadeAlpha(uint8 alpha) { mFadeAlpha = alpha; }
 
     // Блок-ссылка source рисует список детей list вместо своего активного; nullptr
     // снимает подмену. Активный список самого блока не меняется
@@ -129,13 +167,16 @@ public:
     bool IsCollecting() const { return mCollecting; }
     const RenderList& GetList() const { return mList; }
     RenderList::Entry& AddEntry(RenderList::Kind kind, uint32 context);
+    // Корень отрисовки в текущем контексте; inside - целиком в виде
+    void AddRoot(BlockBase* block, bool inside);
+    // Свет лампы source на записи до парного AddLightPop; аргументы Renderer::ApplyLight
+    void AddLightPush(LightData* light, const BoundSphere* subtree, const BlockLamp* source);
+    void AddLightPop() { AddEntry(RenderList::Kind::LightPop, CurrentContext()); }
     void CountCulled() { ++mList.mCulled; }
-    // Ключ контекста из состояния обхода; поля рисования заполняет вызывающий
-    void FillKey(RenderList::Key& key) const;
-    // Номер контекста с ключом key: последний, если ключ совпал, иначе новый
-    uint32 CurrentContext(const RenderList::Key& key);
-    uint32 CaptureContext(const RenderList::Key& key);
-    // Стеки и поправки области контекста index; возврат - его ключ
+    // Номер контекста текущего состояния: последний, если состояние то же, иначе новый
+    uint32 CurrentContext();
+    uint32 CaptureContext();
+    // Стеки, поправки и состояние области контекста index; возврат - его ключ
     const RenderList::Key& RestoreContext(uint32 index);
 
 private:
@@ -145,6 +186,8 @@ private:
         int32 mBit {};
     };
 
+    // Проверка видимости идёт по базовой проекции, без окон порталов
+    bool UsesUnclippedPlanes() const { return mPortalWindowsIgnored > 0 && mMirrorRoomDepth == 0 && mProjMatrixTop > 1; }
     void BuildFrustumPlanes(const Matrix& full, double farRange, double nearVal);
     void FillFrustumPlanes(FrustumPlane* planes, const Matrix& full, double farRange, double nearVal) const;
     void UpdateFrustumPlanes();
@@ -156,6 +199,7 @@ private:
     // Матрица вершины стека мира с базовой проекцией вместо окна портала
     void UpdateUnclippedMatrix();
     void PushViewport();
+    RenderList::Key ContextKey() const;
     void SaveLevels(RenderList::Context& context);
     void RestoreLevels(const RenderList::Context& context);
 
@@ -211,6 +255,7 @@ private:
     // проверка видимости идёт без окон порталов
     Matrix mUnclippedMatrixStack[kMatrixStackSize];
     int32 mMirrorRoomDepth {};
+    Acceptance mAcceptance;
 
     // Последний ответ GetInverseOrigin и его матрица
     Matrix mInverseOriginMatrix;
@@ -219,6 +264,7 @@ private:
 
     uint32 mRegionOn {};
     uint32 mRegionOff {};
+    uint8 mFadeAlpha {0xFF};
     const BlockBase* mForcedRefSource {};
     int32 mForcedRefList {};
     const ModelInstanceState* mInstanceState {};

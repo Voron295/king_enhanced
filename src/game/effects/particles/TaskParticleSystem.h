@@ -22,7 +22,7 @@ public:
     void OnEffects() override;
     // 0x5CF280
     int Render(int renderFlags, Renderer* renderer) override;
-    bool CollectsChildren() const override { return false; }
+    void Collect(int renderFlags, RenderCollector& collector) override { CollectAsRoot(collector); }
 
     // 0x56EF50 - комья грязи из-под колеса; variant 0 - серые, иначе оливковые
     static void Create(Vector3 pos, Vector3 dir, double speed, int32 variant);

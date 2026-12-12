@@ -6,7 +6,6 @@
 #include "math/EngineAxes.h"
 
 #include <algorithm>
-#include <cassert>
 #include <cmath>
 #include <cstring>
 
@@ -60,6 +59,7 @@ void RenderCollector::SetCamera(const Matrix& view, const Matrix& proj) {
     mWorldMatrixStack[mWorldMatrixTop + 1] = kIdentityMatrix;
     ++mWorldMatrixTop;
     PushViewport();
+    mAcceptance     = {};
     mTransformStamp = ++gTransformGeneration;
 }
 
@@ -116,6 +116,18 @@ Vector3 RenderCollector::GetLodWorldPos() const {
 
 float RenderCollector::GetLodDistance(const Vector3& local) const {
     const Vector3 world = GetWorldMatrix().TransformPoint(local);
+    return static_cast<float>((world - GetLodWorldPos()).Length());
+}
+
+float RenderCollector::GetLodDepth(const Vector3& local) const {
+    const Vector3 world = GetWorldMatrix().TransformPoint(local);
+    if (mView.mLodDepthSet) {
+        const Vector3& axis = mView.mLodDepthAxis;
+        const float depth   = world.x * axis.x + world.y * axis.y + world.z * axis.z + mView.mLodDepthOffset;
+        if (depth > 0.0f) {
+            return depth;
+        }
+    }
     return static_cast<float>((world - GetLodWorldPos()).Length());
 }
 
@@ -191,9 +203,8 @@ void RenderCollector::FillFrustumPlanes(FrustumPlane* planes, const Matrix& full
 // пространства объекта: сфера переводится в мир одной точкой
 void RenderCollector::UpdateWorldPlanes() {
     // Базовая проекция - уровень 1 стека, выше лежат окна порталов
-    const bool unclipped = mPortalWindowsIgnored > 0 && mMirrorRoomDepth == 0 && mProjMatrixTop > 1;
-    const Matrix& proj   = mProjMatrixStack[unclipped ? 1 : mProjMatrixTop];
-    const bool ortho     = mView.IsOrtho();
+    const Matrix& proj = mProjMatrixStack[UsesUnclippedPlanes() ? 1 : mProjMatrixTop];
+    const bool ortho   = mView.IsOrtho();
     if (mWorldPlanesValid && ortho == mWorldPlanesOrtho && memcmp(&proj, &mWorldPlanesProj, sizeof(Matrix)) == 0 && memcmp(&mView.mViewMatrix, &mWorldPlanesView, sizeof(Matrix)) == 0 &&
         memcmp(&mView.mFarPlane, &mWorldPlanesFar, sizeof(double)) == 0 && memcmp(&mView.mNearPlane, &mWorldPlanesNear, sizeof(double)) == 0) {
         return;
@@ -232,17 +243,28 @@ float RenderCollector::GetWorldScale() {
     return mWorldScale;
 }
 
+bool RenderCollector::IsSubtreeAccepted() const {
+    // Без окон порталов пирамида шире: принятое с окном остаётся внутри
+    return mAcceptance.mProjTop == mProjMatrixTop && (!mAcceptance.mUnclipped || UsesUnclippedPlanes());
+}
+
 // 0x5B4F50 - радиус 0 -> kClipFrustumMask
 int RenderCollector::IsPointVisible(BoundSphere* sphere) {
+    if (IsSubtreeAccepted()) {
+        return kClipInside;
+    }
     if (sphere->radius == 0.0f) {
         return kClipFrustumMask;
     }
     return TestWorldSphere(GetWorldMatrix().TransformPoint(sphere->center), sphere->radius * GetWorldScale());
 }
 
-bool RenderCollector::IsSphereVisible(const BoundSphere& sphere, const Matrix& space, bool relative) {
+int RenderCollector::IsSphereVisible(const BoundSphere& sphere, const Matrix& space, bool relative) {
+    if (IsSubtreeAccepted()) {
+        return kClipInside;
+    }
     if (sphere.radius == 0.0f) {
-        return true;
+        return kClipFrustumMask;
     }
     Vector3 center = space.TransformPoint(sphere.center);
     float radius   = sphere.radius * MaxScale(space);
@@ -250,7 +272,7 @@ bool RenderCollector::IsSphereVisible(const BoundSphere& sphere, const Matrix& s
         center = GetWorldMatrix().TransformPoint(center);
         radius *= GetWorldScale();
     }
-    return TestWorldSphere(center, radius) != 0;
+    return TestWorldSphere(center, radius);
 }
 
 void RenderCollector::BeginPortalWindowsIgnored() {
@@ -266,9 +288,7 @@ void RenderCollector::UpdateUnclippedMatrix() {
 // Плоскости зависят только от матрицы вида (полной или без окон порталов) и границ: подряд
 // идущие сферы одного объекта проверяются без пересчёта. Сравнение побитовое
 void RenderCollector::UpdateFrustumPlanes() {
-    // Базовая проекция - уровень 1 стека, выше лежат окна порталов
-    const bool unclipped = mPortalWindowsIgnored > 0 && mMirrorRoomDepth == 0 && mProjMatrixTop > 1;
-    const Matrix& full   = unclipped ? mUnclippedMatrixStack[mFullMatrixTop] : mFullMatrixStack[mFullMatrixTop];
+    const Matrix& full = UsesUnclippedPlanes() ? mUnclippedMatrixStack[mFullMatrixTop] : mFullMatrixStack[mFullMatrixTop];
     if (!mFrustumValid || memcmp(&full, &mFrustumMatrix, sizeof(Matrix)) != 0 || memcmp(&mView.mFarPlane, &mFrustumFar, sizeof(double)) != 0 ||
         memcmp(&mView.mNearPlane, &mFrustumNear, sizeof(double)) != 0) {
         BuildFrustumPlanes(full, mView.mFarPlane, mView.mNearPlane);
@@ -456,7 +476,13 @@ bool RenderCollector::PopPortalWindow() {
 }
 
 uint32 RenderCollector::GetRegionFlags() const {
-    return (gRenderStateFlags & ~mRegionOff) | mRegionOn;
+    uint32 flags = gRenderStateFlags;
+    if (mView.mFogOverride == FogOverride::On) {
+        flags |= kRenderFog;
+    } else if (mView.mFogOverride == FogOverride::Off) {
+        flags &= ~kRenderFog;
+    }
+    return (flags & ~mRegionOff) | mRegionOn;
 }
 
 void RenderCollector::BeginList() {
@@ -468,19 +494,36 @@ RenderList::Entry& RenderCollector::AddEntry(RenderList::Kind kind, uint32 conte
     RenderList::Entry& entry = mList.mEntries.emplace_back();
     entry.mKind              = kind;
     entry.mContext           = context;
+    entry.mFadeAlpha         = mFadeAlpha;
     return entry;
 }
 
-uint32 RenderCollector::CurrentContext(const RenderList::Key& key) {
-    if (!mList.mContexts.empty() && memcmp(&key, &mList.mContexts.back().mKey, sizeof(key)) == 0) {
-        return static_cast<uint32>(mList.mContexts.size() - 1);
-    }
-    return CaptureContext(key);
+void RenderCollector::AddRoot(BlockBase* block, bool inside) {
+    RenderList::Entry& entry = AddEntry(RenderList::Kind::Root, CurrentContext());
+    entry.mBlock             = block;
+    entry.mInside            = inside;
 }
 
-uint32 RenderCollector::CaptureContext(const RenderList::Key& key) {
+void RenderCollector::AddLightPush(LightData* light, const BoundSphere* subtree, const BlockLamp* source) {
+    RenderList::Entry& entry = AddEntry(RenderList::Kind::LightPush, CurrentContext());
+    entry.mLight             = light;
+    entry.mSubtree           = subtree;
+    entry.mSource            = source;
+}
+
+uint32 RenderCollector::CurrentContext() {
+    if (!mList.mContexts.empty()) {
+        const RenderList::Key key = ContextKey();
+        if (memcmp(&key, &mList.mContexts.back().mKey, sizeof(key)) == 0) {
+            return static_cast<uint32>(mList.mContexts.size() - 1);
+        }
+    }
+    return CaptureContext();
+}
+
+uint32 RenderCollector::CaptureContext() {
     RenderList::Context context;
-    context.mKey = key;
+    context.mKey = ContextKey();
     SaveLevels(context);
     mList.mContexts.push_back(context);
     return static_cast<uint32>(mList.mContexts.size() - 1);
@@ -488,31 +531,46 @@ uint32 RenderCollector::CaptureContext(const RenderList::Key& key) {
 
 const RenderList::Key& RenderCollector::RestoreContext(uint32 index) {
     const RenderList::Context& context = mList.mContexts[index];
+    const RenderList::Key& key         = context.mKey;
     RestoreLevels(context);
-    mRegionOn  = context.mKey.mRegionOn;
-    mRegionOff = context.mKey.mRegionOff;
-    return context.mKey;
+    mRegionOn             = key.mRegionOn;
+    mRegionOff            = key.mRegionOff;
+    mInstanceState        = key.mInstanceState;
+    mPortalWindowsIgnored = key.mPortalWindowsIgnored;
+    if (mPortalWindowsIgnored > 0) {
+        UpdateUnclippedMatrix();
+    }
+    if (key.mAccepted) {
+        AcceptSubtree();
+    } else {
+        mAcceptance = {};
+    }
+    return key;
 }
 
-void RenderCollector::FillKey(RenderList::Key& key) const {
-    key.mFullTop            = mFullMatrixTop;
-    key.mProjTop            = mProjMatrixTop;
-    key.mWorldTop           = mWorldMatrixTop;
-    key.mViewportDepth      = mViewportStackDepth;
-    key.mWorldOverflowDepth = mWorldOverflowDepth;
-    key.mViewportX          = mViewportX;
-    key.mViewportY          = mViewportY;
-    key.mViewportHalfW      = mViewportHalfW;
-    key.mViewportHalfH      = mViewportHalfH;
-    key.mMirrorRoomDepth    = mMirrorRoomDepth;
-    key.mTransformStamp     = static_cast<uint32>(mTransformStamp);
-    key.mRegionOn           = mRegionOn;
-    key.mRegionOff          = mRegionOff;
+RenderList::Key RenderCollector::ContextKey() const {
+    RenderList::Key key;
+    memset(&key, 0, sizeof(key));
+    key.mFullTop              = mFullMatrixTop;
+    key.mProjTop              = mProjMatrixTop;
+    key.mWorldTop             = mWorldMatrixTop;
+    key.mViewportDepth        = mViewportStackDepth;
+    key.mWorldOverflowDepth   = mWorldOverflowDepth;
+    key.mViewportX            = mViewportX;
+    key.mViewportY            = mViewportY;
+    key.mViewportHalfW        = mViewportHalfW;
+    key.mViewportHalfH        = mViewportHalfH;
+    key.mMirrorRoomDepth      = mMirrorRoomDepth;
+    key.mTransformStamp       = static_cast<uint32>(mTransformStamp);
+    key.mRegionOn             = mRegionOn;
+    key.mRegionOff            = mRegionOff;
+    key.mPortalWindowsIgnored = mPortalWindowsIgnored;
+    key.mInstanceState        = mInstanceState;
+    key.mAccepted             = IsSubtreeAccepted() ? 1 : 0;
+    return key;
 }
 
 void RenderCollector::SaveLevels(RenderList::Context& context) {
-    // Области Vehicle сбор не открывает: машина - корень отрисовки
-    assert(mPortalWindowsIgnored == 0);
     const int32 top     = std::max({mFullMatrixTop, mProjMatrixTop, mWorldMatrixTop, mViewportStackDepth});
     context.mLevelBegin = static_cast<uint32>(mList.mLevels.size());
     context.mLevelCount = static_cast<uint32>(std::max(top - kBaseLevel, 0));

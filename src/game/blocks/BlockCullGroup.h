@@ -12,7 +12,7 @@ public:
 
     int ReadFromFile(FILE* f, void* data1, void* data2) override;                                        // 0x5FA2F0
     int Render(int renderFlags, Renderer* renderer) override;                                            // 0x5FA440
-    bool CollectsChildren() const override { return true; }
+    void Collect(int renderFlags, RenderCollector& collector) override;
     int ProcessColPoint(int flags, ColPoint& point) override;                                            // 0x5F3D10
     int PreRender(int renderFlags, Matrix* nodeMatrix, Matrix* viewMatrix, Renderer* renderer) override; // 0x5FCBE0
 };

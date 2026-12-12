@@ -1785,14 +1785,13 @@ static void DrawBoxDebugMarker(const Vector3& v, int32 color) {
 // Износ (слот 58), MovingItem::Render, затем при gConfBolvanShow == 2 -
 // отладочные метки: точки бокса (детализация 3) либо сфера столкновения
 // (детализация 2, число меридианов от дистанции до камеры, не больше 20).
-int MovingBox::Render(int renderFlags, Renderer* renderer) {
-    const int result = MovingItem::Render(renderFlags, renderer);
+void MovingBox::DrawDebugMarkers(const RenderView& view) {
+    MovingItem::DrawDebugMarkers(view);
     if (gConfBolvanShow != 2) {
-        return result;
+        return;
     }
 
-    Renderer* const view = gViewProvider->mRenderer;
-    const Matrix m       = view->GetFullMatrix();
+    const Matrix m = gViewProvider->mRenderer->GetFullMatrix();
     Vector3 point;
     if (mBoxCollisionDetail == kBoxDetailBox) {
         while (NextBoxPoint(&point)) {
@@ -1800,7 +1799,7 @@ int MovingBox::Render(int renderFlags, Renderer* renderer) {
         }
     }
     if (mBoxCollisionDetail != kBoxDetailBall) {
-        return result;
+        return;
     }
 
     const Matrix viewMatrix = gViewProvider->GetViewMatrix();
@@ -1823,7 +1822,6 @@ int MovingBox::Render(int renderFlags, Renderer* renderer) {
             DrawBoxDebugMarker(m.TransformPoint(p), color);
         }
     }
-    return result;
 }
 
 // 0x5907B0 (слот 56). Посадить бокс в точку pos с нормалью dir: поза сдвигается

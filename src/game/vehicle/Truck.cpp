@@ -62,7 +62,7 @@ void Truck::AttachToContainer(void* a1, const char* moduleName) {
     static_cast<BlockBase*>(a1)->PushBlock(static_cast<BlockAnmObj*>(this));
 }
 // 0x4D11C0 - общее тело Truck/PassCar/Tractor
-int Truck::Render(int renderFlags, Renderer* renderer) {
-    DrawCarShowOverlay(this, renderer);
-    return Vehicle::Render(renderFlags, renderer);
+void Truck::DrawDebugMarkers(const RenderView& view) {
+    DrawCarShowOverlay(this, view);
+    Vehicle::DrawDebugMarkers(view);
 }

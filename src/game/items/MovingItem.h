@@ -7,6 +7,7 @@
 
 #include <stddef.h>
 
+struct RenderView;
 class BlockBase;
 class BlockContainer;
 class BlockSpace;
@@ -434,6 +435,11 @@ public:
     // Блочный слот 12, 0x57D500. Хвост под gConfBolvanShow > 1 - отладочный прицел (ini
     // "bolvan_show" даёт 0/1, значения 2/3 ставит Viewer::ProcessPlayerInput с клавиатуры).
     int Render(int renderFlags, Renderer* renderer) override;
+    void Collect(int renderFlags, RenderCollector& collector) override;
+    // Отладочные метки gConfBolvanShow поверх кадра вида view, рисуются сразу при обходе
+    virtual void DrawDebugMarkers(const RenderView& view);
+    // Позиция модели в warn-лог при обходе (gPrintSlave)
+    void LogShow();
 
     // Слот 12, 0x57E0C0. Запрос коллизии отрезком "поза прошлого кадра -> поза текущая"
     // по блоку прошлого кадра (mPrevBlock): ColPoint с радиусом mRadius и обратной

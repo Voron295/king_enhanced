@@ -309,9 +309,9 @@ void PassCar::AttachToContainer(void* a1, const char* moduleName) {
 }
 
 // 0x4D11C0 - слот 12, общее тело Truck/PassCar/Tractor
-int PassCar::Render(int renderFlags, Renderer* renderer) {
-    DrawCarShowOverlay(this, renderer);
-    return Vehicle::Render(renderFlags, renderer);
+void PassCar::DrawDebugMarkers(const RenderView& view) {
+    DrawCarShowOverlay(this, view);
+    Vehicle::DrawDebugMarkers(view);
 }
 
 bool PassCar::WantsSiren() const {

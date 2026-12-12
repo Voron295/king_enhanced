@@ -38,7 +38,7 @@ public:
 
     int ReadFromFile(FILE* f, void* data1, void* data2) override;                                        // 0x5F9510
     int Render(int renderFlags, Renderer* renderer) override;                                            // 0x5F95C0
-    bool CollectsChildren() const override { return true; }
+    void Collect(int renderFlags, RenderCollector& collector) override;
     int ProcessColPoint(int flags, ColPoint& point) override;                                            // 0x5F9670
     int PreRender(int renderFlags, Matrix* nodeMatrix, Matrix* viewMatrix, Renderer* renderer) override; // 0x5F9610
 
@@ -49,5 +49,5 @@ public:
     int GetInstanceList(const ModelInstanceState* state);
     // Номер списка для отрисовки: подмена рендерера (Renderer::ForceRefList) для источника номера,
     // иначе список экземпляра, чья модель обходится
-    int GetRenderList(const Renderer* renderer);
+    int GetRenderList(const RenderCollector& collector);
 };

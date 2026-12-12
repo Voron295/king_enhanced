@@ -17,8 +17,6 @@ public:
     // Задача-владелец блока (TaskTouch::AttachBlock): уходит в ColPoint::mHitOwner,
     // а запрос этого же владельца блок пропускает
     TaskTouch* mCollisionOwner;
-    // Переопределение прохода рендера; -1 = не задано
-    int32 mRenderPass;
     // Прочитан из .b3d; машины, предметы и кабина создаются в игре
     bool mFromFile = false;
 
@@ -29,10 +27,8 @@ public:
     int ReadFromFile(FILE* f, void* data1, void* data2) override; // 0x5F97E0
     // Состояние экземпляра для обхода модели; nullptr - модель обходится со своим
     virtual const ModelInstanceState* GetModelState() const { return nullptr; }
-    // Модель в пространстве объекта скрыта или вне вида: проверка из Render
-    bool IsModelOutOfView(Renderer* renderer);
     int Render(int renderFlags, Renderer* renderer) override;                                            // 0x5F9850
-    bool CollectsChildren() const override { return true; }
+    void Collect(int renderFlags, RenderCollector& collector) override;
     int ProcessColPoint(int flags, ColPoint& point) override;                                            // 0x5F9A90
     int PreRender(int renderFlags, Matrix* nodeMatrix, Matrix* viewMatrix, Renderer* renderer) override; // 0x5F9CB0
 

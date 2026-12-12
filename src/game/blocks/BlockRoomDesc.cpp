@@ -108,7 +108,7 @@ int BlockRoomDesc::Render(int renderFlags, Renderer* renderer) {
                 if (mIsMirror) {
                     mirrorRoom.emplace(renderer);
                 }
-                renderer->RenderChild(mLinkedBlock, renderFlags);
+                mLinkedBlock->Render(renderFlags, renderer);
             }
 
             if (mLinkedBlock->mModule != mModule) {
@@ -119,6 +119,25 @@ int BlockRoomDesc::Render(int renderFlags, Renderer* renderer) {
         }
     }
     return 1;
+}
+
+void BlockRoomDesc::Collect(int renderFlags, RenderCollector& collector) {
+    if (!BeginCollect(collector) || !mLinkedBlock || (renderFlags & kDrawNoPortals) || !collector.IsPointVisible(&mCenter)) {
+        return;
+    }
+    const Vector3& cam = collector.GetView().GetWorldCameraPos();
+    const float side   = mPlaneNormal.z * (mCorners[0].z - cam.z) + mPlaneNormal.y * (mCorners[0].y - cam.y) + mPlaneNormal.x * (mCorners[0].x - cam.x);
+    if (!(side > 0.0f) || !collector.PushPortalWindow(mCorners, mIsMirror)) {
+        return;
+    }
+    if (mIsMirror) {
+        collector.BeginMirrorRoom();
+    }
+    mLinkedBlock->Collect(renderFlags, collector);
+    if (mIsMirror) {
+        collector.EndMirrorRoom();
+    }
+    collector.PopPortalWindow();
 }
 
 // 0x5FBD60

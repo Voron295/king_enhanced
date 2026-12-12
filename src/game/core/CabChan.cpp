@@ -95,7 +95,6 @@ void CabChan::Render() {
     if (viewer->mCameraMode != Viewer::kCameraCab) {
         return;
     }
-    callCabNode->mRenderPass = viewer->mAttachedVehicle->mCarClassSlot;
     RenderCabView();
 }
 

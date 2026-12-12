@@ -152,7 +152,7 @@ bool OffscreenLamps::EvaluatePath(const Entry& entry, Renderer* renderer, const 
                 }
                 break;
             case StepKind::RefList:
-                if (static_cast<BlockRef*>(step.mBlock)->GetRenderList(renderer) != step.mList) {
+                if (static_cast<BlockRef*>(step.mBlock)->GetRenderList(renderer->GetCollector()) != step.mList) {
                     return false;
                 }
                 break;

@@ -12,6 +12,7 @@ class BlockSpace;
 class Room;
 class BlockContainer;
 class BlockAnmObj;
+class BlockEnv;
 class BlockBase;
 class ModuleRegistry;
 class TheGame;
@@ -33,6 +34,9 @@ public:
     double mRasterTime {};
     BlockContainer* mForegroundObject {};
     BlockAnmObj* mBackgroundObject {};
+    // Туман и фоновый свет фона: первая зона окружения в его дереве (в поставке - sky_env,
+    // её каждый кадр пишет погода)
+    BlockEnv* mSkyEnvironment {};
     BlockAnmObj* mViewerObject {};
     void (*mDrawLoadingBarFunc)() {};
 
@@ -88,6 +92,8 @@ public:
 
     // 0x5D9E90 - четыре именованных блока сцены в поля экрана
     void InitMainObjects();
+    // Параметры вида base с туманом и фоновым светом фона
+    RoomRenderParams WithSkyEnvironment(const RoomRenderParams& base) const;
 
     // --- Виртуалы слотов 18..28 ---
     virtual int ResolveModulePortals(GameModule* module);                                                                              // слот 20

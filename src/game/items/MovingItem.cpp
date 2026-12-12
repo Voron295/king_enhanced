@@ -309,6 +309,19 @@ void MovingItem::OnPhysics() {
 // 0x57D500 (блочный слот 12). Диагностика "Show" под gPrintSlave, база, затем при
 // gConfBolvanShow > 1 - экранный прицел на mPosMatrixA.pos.
 int MovingItem::Render(int renderFlags, Renderer* renderer) {
+    LogShow();
+    const int result = BlockAnmObj::Render(renderFlags, renderer);
+    DrawDebugMarkers(renderer->GetView());
+    return result;
+}
+
+void MovingItem::Collect(int renderFlags, RenderCollector& collector) {
+    LogShow();
+    BlockAnmObj::Collect(renderFlags, collector);
+    DrawDebugMarkers(collector.GetView());
+}
+
+void MovingItem::LogShow() {
     if (gPrintSlave) {
         Matrix local;
         static_cast<BlockAnmObj*>(mAttachBlock)->mSpace->CopyMatrix(&local);
@@ -320,10 +333,11 @@ int MovingItem::Render(int renderFlags, Renderer* renderer) {
         std::sprintf(dest, "  %s_M %6.3f %6.3f %6.3f ", modelName, mPosMatrixA.pos.x, mPosMatrixA.pos.y, mPosMatrixA.pos.z);
         WriteWarnLog(dest);
     }
+}
 
-    const int result = BlockAnmObj::Render(renderFlags, renderer);
+void MovingItem::DrawDebugMarkers(const RenderView& /*view*/) {
     if (gConfBolvanShow <= 1) {
-        return result;
+        return;
     }
 
     Renderer* const view = gViewProvider->mRenderer;
@@ -331,7 +345,7 @@ int MovingItem::Render(int renderFlags, Renderer* renderer) {
     const Vector3 v      = m.TransformPoint(mPosMatrixA.pos);
     // NaN глубины прицел не рисует
     if (!(v.y >= 1.0f)) {
-        return result;
+        return;
     }
 
     GfxSurface* const surface = view->mSurface;
@@ -343,7 +357,6 @@ int MovingItem::Render(int renderFlags, Renderer* renderer) {
     DrawLine(gViewProvider->mRenderer->mSurface, sx - 4, sy, sx + 4, sy, SurfaceColor::Index(0));
     DrawLine(gViewProvider->mRenderer->mSurface, sx - 3, sy - 3, sx + 3, sy + 3, SurfaceColor::Index(4));
     DrawLine(gViewProvider->mRenderer->mSurface, sx + 3, sy - 3, sx - 3, sy + 3, SurfaceColor::Index(4));
-    return result;
 }
 
 // 0x57E0C0 (слот 12) - запрос коллизии отрезком "прошлая поза -> текущая" по блоку

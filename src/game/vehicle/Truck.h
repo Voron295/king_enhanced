@@ -16,6 +16,6 @@ public:
     // либо уходит в базовое тело, либо вписывает блок машины в блок-приёмник. Тело общее с
     // PassCar и Tractor.
     void AttachToContainer(void* a1, const char* moduleName) override;
-    // 0x4D11C0 - общее тело с PassCar и Tractor: DrawCarShowOverlay, затем Vehicle::Render.
-    int Render(int renderFlags, Renderer* renderer) override;
+    // 0x4D11C0 - общее тело Truck/PassCar/Tractor: оверлей carshow, затем метки машины
+    void DrawDebugMarkers(const RenderView& view) override;
 };

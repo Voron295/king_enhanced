@@ -34,7 +34,7 @@ public:
     bool GetPos(Vector3& pos) override;                           // 0x5F2E30
     int ReadFromFile(FILE* f, void* data1, void* data2) override; // 0x5F3150
     int Render(int renderFlags, Renderer* renderer) override;     // 0x5F2F00
-    bool IsOutOfView(Renderer* renderer) override;
+    int GetViewVisibility(RenderCollector& collector) override;
     int RenderListed(int renderFlags, Renderer* renderer) override;
     // Дети под контекстом меша; у модели с пространством - под её мировой матрицей
     void RenderMesh(int renderFlags, Renderer* renderer);

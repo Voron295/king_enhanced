@@ -56,9 +56,11 @@ int BlockModel7::Render(int renderFlags, Renderer* renderer) {
     if (!BlockBase::Render(renderFlags, renderer)) {
         return 0;
     }
-    if (!renderer->IsPointVisible(&mPos)) {
+    const int visibility = renderer->IsPointVisible(&mPos);
+    if (!visibility) {
         return 0;
     }
+    const Renderer::SubtreeAcceptScope accept(renderer, visibility);
     RenderMesh(renderFlags, renderer);
     gCurrentRenderingBlockContainer = nullptr;
     return 1;
@@ -85,8 +87,8 @@ void BlockModel7::RenderMesh(int renderFlags, Renderer* renderer) {
     gPrimData       = nullptr;
 }
 
-bool BlockModel7::IsOutOfView(Renderer* renderer) {
-    return !IsRenderable() || !renderer->IsPointVisible(&mPos);
+int BlockModel7::GetViewVisibility(RenderCollector& collector) {
+    return IsRenderable() ? collector.IsPointVisible(&mPos) : 0;
 }
 
 // 0x5F2DC0 - без трансформации матрицы: с kColQueryGeometry коллизия делегируется прокси mLinkedBlock

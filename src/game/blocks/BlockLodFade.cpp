@@ -63,23 +63,43 @@ int BlockLodFade::Render(int renderFlags, Renderer* renderer) {
         return 0;
     }
 
-    int count = BlockContainer::GetSubBlocksCount();
     float metric;
+    const int level = SelectLevel(renderer->GetCollector(), metric);
+    if (level < 0) {
+        return 0;
+    }
+    VisitLevels(renderFlags, level, metric, *renderer, [&](int list) { RenderChildList(list, renderFlags, renderer); });
+    return 1;
+}
+
+void BlockLodFade::Collect(int renderFlags, RenderCollector& collector) {
+    if (!BeginCollect(collector)) {
+        return;
+    }
+    float metric;
+    const int level = SelectLevel(collector, metric);
+    if (level >= 0) {
+        VisitLevels(renderFlags, level, metric, collector, [&](int list) { CollectChildList(list, renderFlags, collector); });
+    }
+}
+
+int BlockLodFade::SelectLevel(const RenderCollector& collector, float& metric) {
+    int count = BlockContainer::GetSubBlocksCount();
     // Вид с глазом LOD (тени): уровень тот же, что в главном виде - глубина вида
     // главной камеры, у блоков за её спиной - расстояние от глаза
-    const bool lodEye = renderer->GetView().mLodEyeSet;
+    const bool lodEye = collector.GetView().mLodEyeSet;
     if (lodEye && mProjMode != kMetricPlane) {
-        metric = renderer->GetLodDepth(mLodOrigin.xyz());
+        metric = collector.GetLodDepth(mLodOrigin.xyz());
     } else if (lodEye) {
         Plane plane;
         plane.normal = mLodOrigin.xyz();
         plane.dist   = mLodOrigin.w;
-        renderer->GetWorldMatrix().TransformPlane(plane);
-        const Vector3 eye = renderer->GetLodWorldPos();
+        collector.GetWorldMatrix().TransformPlane(plane);
+        const Vector3 eye = collector.GetLodWorldPos();
         metric            = (float)((plane.normal.Dot(eye) + plane.dist) / plane.normal.Length());
     } else if (mProjMode == kMetricScreen) {
         // w-глубина: скалярное произведение с y-столбцом полной матрицы
-        const Matrix& full = renderer->GetFullMatrix();
+        const Matrix& full = collector.GetFullMatrix();
         metric             = full.up.y * mLodOrigin.xyz().z + mLodOrigin.xyz().y * full.front.y + full.right.y * mLodOrigin.xyz().x + full.pos.y;
     } else if (mProjMode) {
         // kMetricPlane: mLodOrigin трактуется как плоскость, переводится
@@ -87,68 +107,73 @@ int BlockLodFade::Render(int renderFlags, Renderer* renderer) {
         Plane plane;
         plane.normal     = mLodOrigin.xyz();
         plane.dist       = mLodOrigin.w;
-        Matrix worldView = renderer->GetWorldMatrix() * renderer->GetView().mViewMatrix;
+        Matrix worldView = collector.GetWorldMatrix() * collector.GetView().mViewMatrix;
         worldView.TransformPlane(plane);
         double len = sqrt((double)plane.normal.x * plane.normal.x + (double)plane.normal.y * plane.normal.y + (double)plane.normal.z * plane.normal.z);
         metric     = (float)(plane.dist / len);
     } else {
         // kMetricViewDepth: view-глубина точки (y-компонента origin * world * view)
-        Vector3 p          = renderer->GetWorldMatrix().TransformPoint(mLodOrigin.xyz());
-        const Matrix& view = renderer->GetView().mViewMatrix;
+        Vector3 p          = collector.GetWorldMatrix().TransformPoint(mLodOrigin.xyz());
+        const Matrix& view = collector.GetView().mViewMatrix;
         metric             = p.z * view.up.y + p.y * view.front.y + p.x * view.right.y + view.pos.y;
     }
 
     int level;
     if (mProjMode == kMetricScreen) {
-        const Matrix& proj = renderer->GetProjMatrix();
+        const Matrix& proj = collector.GetProjMatrix();
         float projScale    = proj.right.x;
         if (proj.front.y > projScale) {
             projScale = proj.front.y;
         }
-        if (lodEye && renderer->GetView().mLodProjScale > 0.0f) {
-            projScale = renderer->GetView().mLodProjScale;
+        if (lodEye && collector.GetView().mLodProjScale > 0.0f) {
+            projScale = collector.GetView().mLodProjScale;
         }
-        double scaledRadius = projScale * ((double)(100 - renderer->GetView().mDetailPercent) * mLodOrigin.w) * 0.01;
+        double scaledRadius = projScale * ((double)(100 - collector.GetView().mDetailPercent) * mLodOrigin.w) * 0.01;
         if (metric + scaledRadius <= 1.0) {
-            return 0;
+            return -1;
         }
         if (metric < 0.01) {
             level = count - 1;
         } else {
             // Экранный размер в пикселях: полуширина вьюпорта * (2r / w)
-            int halfWidth = ((renderer->GetViewportHalfW() >> 19) + 1) / 2;
+            int halfWidth = ((collector.GetViewportHalfW() >> 19) + 1) / 2;
             metric        = (float)((double)halfWidth * ((scaledRadius + scaledRadius) / metric));
             level         = count - 1;
             if (level < 0) {
-                return 0;
+                return -1;
             }
             while (mLodDistances[level] >= metric) {
                 if (--level < 0) {
-                    return 0;
+                    return -1;
                 }
             }
         }
     } else {
-        metric = (float)((double)(100 - renderer->GetView().mDetailPercent) * metric * 0.01);
+        metric = (float)((double)(100 - collector.GetView().mDetailPercent) * metric * 0.01);
         level  = 0;
         while (level < count && mLodDistances[level] <= metric) {
             ++level;
         }
     }
     if (level < 0 || level >= count) {
-        return 0;
+        return -1;
     }
+    return level;
+}
 
+template <class Fade, class Visit>
+void BlockLodFade::VisitLevels(int renderFlags, int level, float metric, Fade& fade, Visit visit) {
     // Только глубина: соседние уровни кроссфейда прозрачны и в карту не пишутся
     if (!(mFadeFlags & kFadeCrossfade) || (renderFlags & kDrawDepthOnly)) {
-        RenderChildList(level, renderFlags, renderer);
-        return 1;
+        visit(level);
+        return;
     }
+    const int count = BlockContainer::GetSubBlocksCount();
 
     // Кроссфейд: t - позиция метрики между порогами уровней level-1 и level; у уровня 0 нижний порог - 0
-    uint8 savedAlpha  = renderer->mFadeAlpha;
-    const float lower = level > 0 ? mLodDistances[level - 1] : 0.0f;
-    double t          = (metric - lower) / (mLodDistances[level] - lower);
+    const uint8 savedAlpha = fade.GetFadeAlpha();
+    const float lower      = level > 0 ? mLodDistances[level - 1] : 0.0f;
+    double t               = (metric - lower) / (mLodDistances[level] - lower);
     if (t < 0.0) {
         t = 0.0;
     } else if (t > 1.0) {
@@ -156,17 +181,16 @@ int BlockLodFade::Render(int renderFlags, Renderer* renderer) {
     }
 
     if (level > 0 && t < 0.5) {
-        renderer->mFadeAlpha = (uint8)(int64)((1.0 - (t + t)) * 255.0);
-        RenderChildList(level - 1, renderFlags, renderer);
+        fade.SetFadeAlpha((uint8)(int64)((1.0 - (t + t)) * 255.0));
+        visit(level - 1);
     }
-    renderer->mFadeAlpha = 0xFF;
-    RenderChildList(level, renderFlags, renderer);
+    fade.SetFadeAlpha(0xFF);
+    visit(level);
     if (level < count - 1 && t > 0.5) {
-        renderer->mFadeAlpha = (uint8)(int64)((t - 0.5) * 510.0);
-        RenderChildList(level + 1, renderFlags, renderer);
+        fade.SetFadeAlpha((uint8)(int64)((t - 0.5) * 510.0));
+        visit(level + 1);
     }
-    renderer->mFadeAlpha = savedAlpha;
-    return 1;
+    fade.SetFadeAlpha(savedAlpha);
 }
 
 // 0x5F3D10

@@ -592,9 +592,10 @@ public:
 
     // Блочная ветка
     int Render(int renderFlags, Renderer* renderer) override; // 0x546FC0
-    bool IsOutOfView(Renderer* renderer) override;
-    // Проход машину не рисует вовсе
-    bool IsSkippedInPass(const Renderer* renderer) const;
+    void Collect(int renderFlags, RenderCollector& collector) override;
+    void DrawDebugMarkers(const RenderView& view) override;
+    // Вид машину не рисует вовсе
+    bool IsSkippedInPass(const RenderView& view) const;
     void SyncCollisionKey();          // 0x546A60
     int PreRender(int renderFlags, Matrix* nodeMatrix, Matrix* viewMatrix,
         Renderer* renderer) override; // 0x546AF0

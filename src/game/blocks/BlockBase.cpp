@@ -88,6 +88,24 @@ int BlockBase::Render(int renderFlags, Renderer* renderer) {
     return IsRenderable();
 }
 
+void BlockBase::Collect(int renderFlags, RenderCollector& collector) {
+    CollectAsRoot(collector);
+}
+
+void BlockBase::CollectAsRoot(RenderCollector& collector) {
+    const int visibility = GetViewVisibility(collector);
+    if (!visibility) {
+        collector.CountCulled();
+        return;
+    }
+    collector.AddRoot(this, visibility == kClipInside);
+}
+
+bool BlockBase::BeginCollect(RenderCollector& collector) {
+    collector.CountBlockVisit();
+    return IsRenderable();
+}
+
 // 0x5EF7D0
 int BlockBase::PreRender(int renderFlags, Matrix* nodeMatrix, Matrix* viewMatrix, Renderer* renderer) {
     return IsRenderable();

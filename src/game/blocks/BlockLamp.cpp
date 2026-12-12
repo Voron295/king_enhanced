@@ -109,8 +109,8 @@ int BlockLamp::ReadFromFile(FILE* f, void* data1, void* data2) {
     return LoadChildren(f, count, 1, data1, data2);
 }
 
-const ModelInstanceState::LampState* BlockLamp::FindInstanceLamp(const Renderer* renderer) const {
-    const ModelInstanceState* const state = renderer->GetInstanceState();
+const ModelInstanceState::LampState* BlockLamp::FindInstanceLamp(const RenderCollector& collector) const {
+    const ModelInstanceState* const state = collector.GetInstanceState();
     return state ? state->FindLamp(this) : nullptr;
 }
 
@@ -118,7 +118,7 @@ const ModelInstanceState::LampState* BlockLamp::FindInstanceLamp(const Renderer*
 // вокруг отрисовки детей ставится ApplyLight / PopLight
 int BlockLamp::Render(int renderFlags, Renderer* renderer) {
     // Лампа экземпляра светит из обхода света, своего поддерева не рисует
-    if (mHidden || FindInstanceLamp(renderer)) {
+    if (mHidden || FindInstanceLamp(renderer->GetCollector())) {
         return 0;
     }
     if (!BlockBase::Render(renderFlags, renderer)) {
@@ -137,6 +137,20 @@ int BlockLamp::Render(int renderFlags, Renderer* renderer) {
     return 1;
 }
 
+void BlockLamp::Collect(int renderFlags, RenderCollector& collector) {
+    if (mHidden || FindInstanceLamp(collector) || !BeginCollect(collector)) {
+        return;
+    }
+    const bool emits = mEmitsLight && collector.GetView().mPass != RenderPass::Shadow;
+    if (emits) {
+        collector.AddLightPush(&mLight, &mPos, this);
+    }
+    CollectChildList(0, renderFlags, collector);
+    if (emits) {
+        collector.AddLightPop();
+    }
+}
+
 // 0x5F3D10
 int BlockLamp::ProcessColPoint(int colFlags, ColPoint& point) {
     if (IsFlagSet(BlockFlag::Hidden)) {
@@ -149,7 +163,7 @@ int BlockLamp::ProcessColPoint(int colFlags, ColPoint& point) {
 // скрытой лампы не рисуется в Render, но свет в кадр попадает. В проходе света кадра лампа
 // отдаётся в лампы кадра, видимая - со сферой своего поддерева
 int BlockLamp::PreRender(int renderFlags, Matrix* nodeMatrix, Matrix* viewMatrix, Renderer* renderer) {
-    if (const ModelInstanceState::LampState* const own = FindInstanceLamp(renderer)) {
+    if (const ModelInstanceState::LampState* const own = FindInstanceLamp(renderer->GetCollector())) {
         if (!own->mLit) {
             return 0;
         }

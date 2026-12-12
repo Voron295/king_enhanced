@@ -1,5 +1,6 @@
 #pragma once
 #include "core/DoubleLinkedNode.h"
+#include "graphics/PolyClipper.h"
 #include "math/BoundSphere.h"
 #include "math/Plane.h"
 #include "math/Vector4.h"
@@ -8,6 +9,7 @@ class GameModule;
 class BlockBase;
 class BlockContainer;
 class Renderer;
+class RenderCollector;
 class ColPoint;
 class Matrix;
 
@@ -138,13 +140,14 @@ public:
     };
     virtual int ReadFromFile(FILE* f, void* data1, void* data2) { return 1; } // 0x592FB0
     virtual int Render(int renderFlags, Renderer* renderer);                  // 0x5EF7B0
-    // Сбор списка отрисовки вида обходит блок и кладёт в список его детей. false - блок
-    // сам встаёт в список корнем отрисовки и рисует своё поддерево
-    virtual bool CollectsChildren() const { return false; }
-    // Корень отрисовки при текущем состоянии рендерера ничего не нарисует: сбор не кладёт
-    // его в список
-    virtual bool IsOutOfView(Renderer* renderer) { return false; }
-    // Отрисовка корня из списка: IsOutOfView уже ответил false при том же состоянии
+    // Сбор списка отрисовки вида: корень отрисовки (по умолчанию) встаёт в список, если
+    // виден, и рисует своё поддерево сам; контейнер ставит своё состояние обхода и собирает
+    // детей
+    virtual void Collect(int renderFlags, RenderCollector& collector);
+    // Видимость корня отрисовки в текущем состоянии обхода: 0 - ничего не нарисует, сбор
+    // не кладёт его в список; kClipInside - целиком в виде, его части проверку не проходят
+    virtual int GetViewVisibility(RenderCollector& collector) { return kClipFrustumMask; }
+    // Отрисовка корня из списка: GetViewVisibility уже ответил при том же состоянии
     // рендерера
     virtual int RenderListed(int renderFlags, Renderer* renderer) { return Render(renderFlags, renderer); }
     virtual int ProcessColPoint(int flags, ColPoint& point) { return 0; }                               // 0x50D130
@@ -162,6 +165,10 @@ public:
     // Рендерится ли блок в этом кадре (бит Hidden снят) - по нему база
     // Render/PreRender гейтит всю иерархию
     bool IsRenderable() const { return !IsFlagSet(BlockFlag::Hidden); }
+    // Начало Collect контейнера: учёт в счётчике обхода; false - блок скрыт
+    bool BeginCollect(RenderCollector& collector);
+    // Collect корня отрисовки: в список, если виден
+    void CollectAsRoot(RenderCollector& collector);
 
     char* mName;
     BlockType mType;

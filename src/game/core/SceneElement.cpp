@@ -10,6 +10,7 @@
 #include "game/blocks/BlockAnmObj.h"
 #include "game/blocks/BlockBase.h"
 #include "game/blocks/BlockContainer.h"
+#include "game/blocks/BlockEnv.h"
 #include "game/blocks/BlockRef.h"
 #include "game/blocks/BlockRoom.h"
 #include "game/blocks/BlockRoomDesc.h"
@@ -30,6 +31,7 @@
 #include "game/world/OverlayModule.h"
 #include "game/world/Room.h"
 #include "game/world/RoomRenderParams.h"
+#include "game/world/SceneView.h"
 #include "graphics/DisplayState.h"
 #include "graphics/GfxSurface.h"
 #include "graphics/Mask.h"
@@ -450,8 +452,7 @@ Room* ApplyIniParams(Room* room, BlockBase* block, RoomRenderParams* ini, int fl
     view.mScreenScale   = ini->mScreenScale;
     view.mFarPlane      = ini->mFarPlane;
     view.mNearPlane     = ini->mNearPlane;
-    renderer->SetFog(ini->mFogNear, ini->mFogFar, ini->mFogMode);
-    renderer->SetAmbient(ini->mAmbientR, ini->mAmbientG, ini->mAmbientB);
+    SetViewEnvironment(renderer, *ini);
 
     room->SetupCamera(renderer);
 
@@ -514,7 +515,8 @@ void* SceneElement::RenderBackground() {
     if (!bg) {
         return nullptr;
     }
-    ApplyIniParams(mCurrentRoom, bg, mIniParams, 1, mRenderer);
+    RoomRenderParams params = WithSkyEnvironment(*mIniParams);
+    ApplyIniParams(mCurrentRoom, bg, &params, 1, mRenderer);
     bg->PreRender(BlockBase::kDrawSkipSound, &gIdentityMatrix, &gIdentityMatrix, mRenderer);
     return nullptr;
 }
@@ -986,6 +988,32 @@ void SceneElement::InitMainObjects() {
     mBackgroundObject = BlockContainer::FindBlockByName<BlockAnmObj>(nullptr, "Background_object");
     mSkyDomeSpace     = BlockContainer::FindBlockByName<BlockSpace>(nullptr, "SkyDomeSpace");
     mSkyDomeKey       = BlockContainer::FindBlockByName<BlockContainer>(nullptr, "SkyDomeKey");
+    mSkyEnvironment   = nullptr;
+    if (mBackgroundObject) {
+        mBackgroundObject->TraverseTree(
+            [](BlockBase* block, void* data) {
+                BlockEnv*& found = *static_cast<BlockEnv**>(data);
+                if (!found && block->mType == BlockType::Env) {
+                    found = static_cast<BlockEnv*>(block);
+                }
+                return 0;
+            },
+            &mSkyEnvironment);
+    }
+}
+
+RoomRenderParams SceneElement::WithSkyEnvironment(const RoomRenderParams& base) const {
+    RoomRenderParams params = base;
+    if (const BlockEnv* const env = mSkyEnvironment) {
+        params.mFogNear     = env->mFogStart;
+        params.mFogFar      = env->mFogEnd;
+        params.mFogMode     = env->mFogColorIndex;
+        params.mFogOverride = env->mFogColorIndex >= 0 ? FogOverride::On : FogOverride::Off;
+        params.mAmbientR    = env->mAmbientR;
+        params.mAmbientG    = env->mAmbientG;
+        params.mAmbientB    = env->mAmbientB;
+    }
+    return params;
 }
 
 // 0x510970 - грузит ресурс-модуль <moduleName>15.res/16.res (по режиму глубины) в GameModule и добавляет

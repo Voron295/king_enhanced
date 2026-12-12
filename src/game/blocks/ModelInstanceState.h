@@ -35,6 +35,11 @@ public:
     // nullptr - у экземпляра записи нет
     const LampState* FindLamp(const BlockBase* lamp) const;
 
+    // Раскраска: сколько шагов пройти по цепочке родителей материала (par в .res) от
+    // материала модели; 0 - материал модели
+    void SetPaint(int32 paint) { mPaint = paint; }
+    int32 GetPaint() const { return mPaint; }
+
 private:
     struct KeyList {
         const BlockBase* mKey;
@@ -48,4 +53,5 @@ private:
     std::vector<SpaceMatrix> mMatrices;
     // Адреса записей постоянны: на описание света ссылается свет кадра
     std::deque<LampState> mLamps;
+    int32 mPaint {};
 };

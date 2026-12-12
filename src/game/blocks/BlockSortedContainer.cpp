@@ -9,9 +9,9 @@
 #include <vector>
 
 // 0x5FB6D0 - позиция для сортировки: при flag != 0 точка дополнительно переводится верхней мировой матрицей рендера
-static void SortTransformPos(Vector3& io, bool flag, Renderer* data) {
+static void SortTransformPos(Vector3& io, bool flag, const Matrix& world) {
     if (flag) {
-        data->GetWorldMatrix().OffsetPoint(io);
+        world.OffsetPoint(io);
     }
 }
 
@@ -53,26 +53,42 @@ int BlockSortedContainer::Render(int renderFlags, Renderer* renderer) {
         return 1;
     }
 
-    const Vector3 cam = *renderer->GetWorldCameraPos();
+    VisitSorted(renderFlags, *renderer->GetWorldCameraPos(), renderer->GetWorldMatrix(), [&](BlockBase* child) { child->Render(renderFlags, renderer); });
+    return 1;
+}
+
+void BlockSortedContainer::Collect(int renderFlags, RenderCollector& collector) {
+    if (!BeginCollect(collector)) {
+        return;
+    }
+    const RenderView& view = collector.GetView();
+    if (view.mPass == RenderPass::Shadow) {
+        CollectChildList(0, renderFlags, collector);
+        return;
+    }
+    VisitSorted(renderFlags, view.mCameraToWorld.pos, collector.GetWorldMatrix(), [&](BlockBase* child) { child->Collect(renderFlags, collector); });
+}
+
+template <class Visit>
+void BlockSortedContainer::VisitSorted(int renderFlags, const Vector3& cam, const Matrix& world, Visit visit) {
     std::vector<std::pair<double, BlockBase*>> order;
     for (BlockBase* child = GetSubBlockAt(0); child; child = static_cast<BlockBase*>(child->mNext)) {
         Vector3 p {};
         const bool local = child->GetPos(p);
-        SortTransformPos(p, local, renderer);
+        SortTransformPos(p, local, world);
         order.emplace_back(DistTo(cam, p), child);
     }
     std::stable_sort(order.begin(), order.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
 
     if (renderFlags & kDrawReverse) {
         for (auto it = order.rbegin(); it != order.rend(); ++it) {
-            renderer->RenderChild(it->second, renderFlags);
+            visit(it->second);
         }
     } else {
         for (const auto& entry : order) {
-            renderer->RenderChild(entry.second, renderFlags);
+            visit(entry.second);
         }
     }
-    return 1;
 }
 
 // 0x5F3D10

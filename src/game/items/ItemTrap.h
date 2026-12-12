@@ -34,6 +34,7 @@ public:
 
     // Блочный слот 12, 0x5738F0 - не рисовать при чите MINESOFF.
     int Render(int renderFlags, Renderer* renderer) override;
+    void Collect(int renderFlags, RenderCollector& collector) override;
     // Блочный слот 13, 0x573940 - не сталкиваться при MINESOFF; попадание
     // кладёт id записи в mValues[0] формы.
     int ProcessColPoint(int flags, ColPoint& point) override;

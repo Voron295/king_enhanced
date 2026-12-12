@@ -1,5 +1,6 @@
 #pragma once
 #include "core/DoubleLinkedNode.h"
+#include "graphics/RenderView.h"
 
 // Параметры рендера комнаты или вида: GameBase::mIniParamsData и у каждого вида (в т.ч. Mirrors).
 // Раскладывает поля в Renderer ApplyIniParams, копирует по значению GameBase::RenderBackground
@@ -13,6 +14,7 @@ public:
     double mAmbientG {-1.0};       // SetAmbient g
     double mAmbientB {-1.0};       // SetAmbient b
     int mFogMode {8};              // SetFog arg3 (режим, плотность)
+    FogOverride mFogOverride {FogOverride::None};
     int mBackFile {};              // индекс back-file (перебивается mBackFile комнаты; Mirrors ставит 1)
     int mBackOffsetY {};           // вертикальный сдвиг back-слоя на экране
     int mBackFillColorTop {-1};    // цвет заливки полосы над back-текстурой (-1 - нет, 0 - пиксель края)

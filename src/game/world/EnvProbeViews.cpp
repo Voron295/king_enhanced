@@ -220,6 +220,7 @@ void EnvProbeViews::Render(SceneElement* game) {
     // Детализация - доля детализации главного вида
     const int32 mainDetail = std::clamp(kFullDetail - game->mIniParams->mDetailLevel, 0, kFullDetail);
     mParams.mDetailLevel   = kFullDetail - mainDetail * preset.probeDetail / kFullDetail;
+    mBackgroundParams      = game->WithSkyEnvironment(mParams);
     // Сетка рельефа главного вида уточнена только в клине его камеры: у граней своя,
     // у точки съёмки первой грани кадра
     const Vector3 terrainPoint = mNextFace == 0 ? camera : mPending.mPosition;
@@ -241,7 +242,7 @@ void EnvProbeViews::Render(SceneElement* game) {
         const uint64 lights0           = platform::PerfCounter();
         // Огни гаснут в тумане грани: туман рендерера после её обхода
         const float nearPlane    = static_cast<float>(mRenderer->GetView().mNearPlane);
-        const EnvFaceLights list = gEnvProbeLights.Gather(mPending.mPosition, mPending.mBoxMin.z, FaceFarPlane(), mRenderer->mFogStartNorm * nearPlane, mRenderer->mFogEndNorm * nearPlane);
+        const EnvFaceLights list = gEnvProbeLights.Gather(mPending.mPosition, mPending.mBoxMin.z, FaceFarPlane(), mRenderer->GetView().mFogStartNorm * nearPlane, mRenderer->GetView().mFogEndNorm * nearPlane);
         env.mLightTicks += platform::PerfCounter() - lights0;
         env.mLightSources += list.mCount;
         env.mLights += gEnvProbe.StoreFace(mNextFace, capture.mProjection._33, capture.mProjection._43, list);
@@ -268,9 +269,10 @@ SceneViewCapture EnvProbeViews::RenderFace(SceneElement* game, uint32 face) {
     } else {
         desc.mRoom = mProbeRoom;
     }
-    desc.mRenderer   = mRenderer;
-    desc.mParams     = &mParams;
-    desc.mBackground = game->mBackgroundObject;
+    desc.mRenderer         = mRenderer;
+    desc.mParams           = &mParams;
+    desc.mBackground       = game->mBackgroundObject;
+    desc.mBackgroundParams = &mBackgroundParams;
     // Порядок детей - как у главного вида: прозрачное и слои неба без глубины
     // смешиваются в том же порядке
     desc.mBackgroundFlags = BlockBase::kDrawReverse | BlockBase::kDrawSkipShapes | BlockBase::kDrawSkipSound;

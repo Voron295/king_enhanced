@@ -37,6 +37,12 @@ int ItemTrap::Render(int renderFlags, Renderer* renderer) {
     return BlockAnmObj::Render(renderFlags, renderer);
 }
 
+void ItemTrap::Collect(int renderFlags, RenderCollector& collector) {
+    if (!gMinesOff) {
+        BlockAnmObj::Collect(renderFlags, collector);
+    }
+}
+
 // 0x573940
 int ItemTrap::ProcessColPoint(int flags, ColPoint& point) {
     if (gMinesOff) {

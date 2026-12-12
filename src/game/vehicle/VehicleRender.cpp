@@ -321,22 +321,15 @@ void Vehicle::UpdateLampKeys() {
     mModelState.SetList(nodes.mGlowFRKey, 0);
 }
 
-bool Vehicle::IsSkippedInPass(const Renderer* renderer) const {
+bool Vehicle::IsSkippedInPass(const RenderView& view) const {
     // Из кабины своя машина не видна, но тень отбрасывает
-    if (mCargo.mIsCabView != 0 && renderer->GetView().mPass != RenderPass::Shadow) {
+    if (mCargo.mIsCabView != 0 && view.mPass != RenderPass::Shadow) {
         return true;
     }
     // Проба окружения стоит в камере за своей машиной: та закрыла бы ей полкуба.
     // Полуприцеп в кубе остаётся: без него отражение мокрой дороги за краем бокса
     // параллакса берёт асфальт под пробой
-    return renderer->GetView().mPass == RenderPass::EnvFace && !gReflectionSettings.probeSelf && IsViewerVehicle();
-}
-
-bool Vehicle::IsOutOfView(Renderer* renderer) {
-    if (IsSkippedInPass(renderer)) {
-        return true;
-    }
-    return IsModelOutOfView(renderer);
+    return view.mPass == RenderPass::EnvFace && !gReflectionSettings.probeSelf && IsViewerVehicle();
 }
 
 // 0x546FC0
@@ -367,6 +360,7 @@ void Vehicle::UpdateModelState() {
     }
 
     UpdateLampKeys();
+    mModelState.SetPaint(mCarClassSlot);
     for (int32 i = 0; i < mNumWheels; ++i) {
         mModelState.SetList(nodes.mDamageWheelKey[i], mDamageLevels[17 + i]);
     }
@@ -402,19 +396,31 @@ void Vehicle::UpdateModelState() {
 }
 
 int Vehicle::Render(int renderFlags, Renderer* renderer) {
-    if (IsSkippedInPass(renderer)) {
+    if (IsSkippedInPass(renderer->GetView())) {
         return 0;
     }
     if (mCarClass == kTechClassHelicopters) {
         return BlockAnmObj::Render(renderFlags, renderer);
     }
 
-    MovingBox* const task                                      = GetTask();
-    static_cast<BlockAnmObj*>(task->mAttachBlock)->mRenderPass = mCarClassSlot;
+    return MovingItem::Render(renderFlags, renderer);
+}
 
-    const int result = MovingBox::Render(renderFlags, renderer);
+void Vehicle::Collect(int renderFlags, RenderCollector& collector) {
+    if (IsSkippedInPass(collector.GetView())) {
+        return;
+    }
+    if (mCarClass == kTechClassHelicopters) {
+        BlockAnmObj::Collect(renderFlags, collector);
+    } else {
+        MovingItem::Collect(renderFlags, collector);
+    }
+}
 
-    if (gConfBolvanShow > 1 && mCarData != nullptr && !renderer->GetView().IsSideEffectFree()) {
+void Vehicle::DrawDebugMarkers(const RenderView& renderView) {
+    MovingBox::DrawDebugMarkers(renderView);
+    MovingBox* const task = GetTask();
+    if (gConfBolvanShow > 1 && mCarData != nullptr && !renderView.IsSideEffectFree()) {
         Renderer* const view   = gViewProvider->mRenderer;
         GfxSurface* const surf = view->mSurface;
         const Matrix full      = view->GetFullMatrix();
@@ -456,8 +462,6 @@ int Vehicle::Render(int renderFlags, Renderer* renderer) {
             }
         }
     }
-
-    return result;
 }
 
 // 0x5528D0

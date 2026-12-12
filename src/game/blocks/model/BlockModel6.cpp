@@ -73,7 +73,8 @@ int BlockModel6::Render(int renderFlags, Renderer* renderer) {
     }
 
     const bool relative = mSpace->GetMatrix(local, renderer->GetInstanceState());
-    if (renderer->IsSphereVisible(mPos, local, relative)) {
+    if (const int visibility = renderer->IsSphereVisible(mPos, local, relative)) {
+        const Renderer::SubtreeAcceptScope accept(renderer, visibility);
         renderer->SetupWorldTransform(&local, relative);
         RenderMesh(renderFlags, renderer);
         renderer->ResetWorldTransform();
@@ -107,13 +108,13 @@ void BlockModel6::RenderMesh(int renderFlags, Renderer* renderer) {
     gPrimData       = nullptr;
 }
 
-bool BlockModel6::IsOutOfView(Renderer* renderer) {
+int BlockModel6::GetViewVisibility(RenderCollector& collector) {
     if (!IsRenderable()) {
-        return true;
+        return 0;
     }
     Matrix local;
-    const bool relative = mSpace->GetMatrix(local, renderer->GetInstanceState());
-    return !renderer->IsSphereVisible(mPos, local, relative);
+    const bool relative = mSpace->GetMatrix(local, collector.GetInstanceState());
+    return collector.IsSphereVisible(mPos, local, relative);
 }
 
 // 0x5F33D0 - обратная матрица mSpace, прокси mLinkedBlock при kColQueryGeometry (ColPoint получает

@@ -22,6 +22,7 @@ public:
     int AddBlock(int id, BlockBase* block) override;
     // 0x5930A0
     int Render(int renderFlags, Renderer* renderer) override;
+    void Collect(int renderFlags, RenderCollector& collector) override;
 
     // Блок только для текущего вида: в список не вешается, рисуется и сортируется
     // вместе с детьми, пока не сменится вид
@@ -32,6 +33,9 @@ public:
 private:
     // Сбросить блоки вида, если они поставлены за другой вид
     void SyncViewBlocks();
+    // Дети и блоки вида по глубине вида с полной матрицей full; false - сортировать нечего
+    template <class Visit>
+    bool VisitSorted(int renderFlags, const Matrix& full, Visit visit);
 
     std::vector<ThatSortEntry> mSortBuffer;
     std::vector<BlockBase*> mViewBlocks;

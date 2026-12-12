@@ -182,7 +182,7 @@ MaterialDesc Renderer::BuildMaterialDesc(const Material* mat, int32 lightmapFlag
     if (effect && effect->mHasColor) {
         color = effect->mColor;
     }
-    double alpha = (1.0f - transparency) * (double)mFadeAlpha * 0.0039215689f;
+    double alpha = (1.0f - transparency) * (double)mDrawFade * 0.0039215689f;
     if (alpha > 0.99) {
         alpha = 1.0;
     }
@@ -231,8 +231,8 @@ MaterialDesc Renderer::BuildMaterialDesc(const Material* mat, int32 lightmapFlag
         material.mAmbient = material.mDiffuse;
     }
 
-    desc.mBlend          = (flags & MATERIAL_IS_TRANSPARENT) || mFadeAlpha != 0xFF || desc.mBlendNeeded;
-    desc.mBlendLayerOnly = desc.mBlendLayerOnly && !(flags & MATERIAL_IS_TRANSPARENT) && mFadeAlpha == 0xFF;
+    desc.mBlend          = (flags & MATERIAL_IS_TRANSPARENT) || mDrawFade != 0xFF || desc.mBlendNeeded;
+    desc.mBlendLayerOnly = desc.mBlendLayerOnly && !(flags & MATERIAL_IS_TRANSPARENT) && mDrawFade == 0xFF;
     // Туман и глубину выключает и область поддерева: BlockEnv без тумана, группа noz
     if ((GetRegionFlags() & kRenderFog) && !(flags & MATERIAL_NOF)) {
         desc.mFog = scene3d::FogMode::On;
@@ -341,12 +341,12 @@ bool Renderer::DrawStatic(const StaticMeshRange& range, uint32 firstIndex, uint3
         draw.mBounds[2] = mDrawBounds->center.z;
         draw.mBounds[3] = mDrawBounds->radius;
     }
-    // Альфа материала без прозрачности объекта - та же формула при mFadeAlpha 255
+    // Альфа материала без прозрачности объекта - та же формула при mDrawFade 255
     double opaqueAlpha = (1.0f - mAppliedSource->mTransparency) * 255.0 * 0.0039215689f;
     if (opaqueAlpha > 0.99) {
         opaqueAlpha = 1.0;
     }
-    draw.mFade         = mFadeAlpha;
+    draw.mFade         = mDrawFade;
     draw.mOpaqueAlpha  = (float)opaqueAlpha;
     draw.mTransparency = mAppliedSource->mTransparency;
     gScene3D.SetTime((float)mView.mTimePassed);
@@ -378,7 +378,7 @@ void Renderer::CountMeshDraw(uint32 path, const Material* mat, bool cullCcw) {
     if (flags & (MATERIAL_MOVE | MATERIAL_HAS_ROTATION | MATERIAL_ENV)) {
         ++counters.mAnimated;
     }
-    if (mFadeAlpha != 0xFF) {
+    if (mDrawFade != 0xFF) {
         ++counters.mFaded;
     }
     if (flags & MATERIAL_HAS_BUMP) {
@@ -391,7 +391,7 @@ void Renderer::CountMeshDraw(uint32 path, const Material* mat, bool cullCcw) {
 
 bool Renderer::DescribeMaterial(Material* mat, int32 lightmapFlag, MaterialDesc* desc, const EffectMaterialOverride* effect) {
     const Material* const own = mat;
-    for (int32 pass = 0; mMaterialPassSkip > pass && mat->mParentId >= 0; ++pass) {
+    for (int32 pass = 0; GetPaint() > pass && mat->mParentId >= 0; ++pass) {
         mat = &mMaterials[mat->mParentId];
     }
     if (!mSurface->GetPalette()) {
@@ -420,18 +420,18 @@ void Renderer::BuildAppliedMaterial(Material* mat, int32 lightmapFlag, int32 sho
     mAppliedLit           = lightmapFlag != 0;
     mAppliedShowFace      = showFaceMode != 0;
     mAppliedPass          = gMaterialCachePass;
-    mAppliedFade          = mFadeAlpha;
+    mAppliedFade          = mDrawFade;
     mAppliedTransparency  = mat->mTransparency;
     mAppliedRegion        = GetRegionFlags() & (kRenderFog | kRenderZBuffer);
 }
 
 bool Renderer::PrepareStaticMaterial(Material* mat, int32 lightmapFlag, int32 showFaceMode, int32 passIdx) {
-    while (mMaterialPassSkip > passIdx && mat->mParentId >= 0) {
+    while (GetPaint() > passIdx && mat->mParentId >= 0) {
         ++passIdx;
         mat = &mMaterials[mat->mParentId];
     }
     const int32 region = GetRegionFlags() & (kRenderFog | kRenderZBuffer);
-    if (!(mAppliedMaterialValid && mAppliedPass == gMaterialCachePass && mAppliedSource == mat && mAppliedLit == (lightmapFlag != 0) && mAppliedFade == mFadeAlpha && mAppliedTransparency == mat->mTransparency &&
+    if (!(mAppliedMaterialValid && mAppliedPass == gMaterialCachePass && mAppliedSource == mat && mAppliedLit == (lightmapFlag != 0) && mAppliedFade == mDrawFade && mAppliedTransparency == mat->mTransparency &&
             mAppliedRegion == region)) {
         if (!mSurface->GetPalette()) {
             mAppliedMaterialValid = false;

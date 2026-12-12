@@ -24,7 +24,7 @@ public:
 
     int ReadFromFile(FILE* f, void* data1, void* data2) override; // 0x5F27C0
     int Render(int renderFlags, Renderer* renderer) override;     // 0x5F2660
-    bool IsOutOfView(Renderer* renderer) override;
+    int GetViewVisibility(RenderCollector& collector) override;
     int RenderListed(int renderFlags, Renderer* renderer) override;
     // Дети под контекстом меша; у модели с пространством - под её мировой матрицей
     void RenderMesh(int renderFlags, Renderer* renderer);

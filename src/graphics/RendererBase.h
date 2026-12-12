@@ -42,9 +42,6 @@ public:
     Material* mMaterials {};     // 0x2044 (стек материалов модуля)
     Texture** mTextureFiles {};  // 0x2048
     Mask** mMasks {};            // 0x204C
-    // Минимум проходов цепочки материалов (BlockAnmObj::mRenderPass): пропускаются первые N
-    // материалов цепочки
-    int32 mMaterialPassSkip {}; // 0x2054
     // --- Статистика кадра ---
     int32 mStatSwFaces {}; // 0x2058 (треугольники SW/per-face пути)
     // Строка "old" профайлера; только зануляется, всегда 0
@@ -62,25 +59,15 @@ public:
     // DrawProfilerStats
     int32 mColFacesTested {}; // 0x20EC
 
-    // Глобальная fade-альфа 0..255. BlockLodFade::Render ставит на время отрисовки уровня;
-    // подготовка материала умножает на альфу материала и при != 0xFF включает смешивание
-    uint8 mFadeAlpha {0xFF}; // 0x20F8
     // Индекс глаза для стерео-рендера (0/1, меняет знак сдвига/наклона)
     int32 mStereoEye {};       // 0x210C
     double mStereoEyeShift {}; // 0x2130
     double mStereoTilt {};     // 0x2138
-    // Текущий ambient (R-компонента) - кэш SetAmbient для восстановления
-    double mAmbientR {0.3}; // 0x2140
-    // Туман: нормированные на mNearPlane границы (кэш SetFog для
-    // восстановления)
-    float mFogEndNorm {1000.0f};   // 0x2158
-    float mFogStartNorm {1000.0f}; // 0x215C
-    // Индекс цвета тумана в палитре GfxSurface (+8), -1 = выключен
-    int32 mFogColorIndex {-1}; // 0x2160
     // Вьюпорт в пикселях (из fixed-point полей >> 20)
-    int32 mViewportOutX {};            // 0x2164
-    int32 mViewportOutY {};            // 0x2168
-    int32 mViewportOutHalfW {};        // 0x216C
-    int32 mViewportOutHalfH {};        // 0x2170
+    int32 mViewportOutX {};     // 0x2164
+    int32 mViewportOutY {};     // 0x2168
+    int32 mViewportOutHalfW {}; // 0x216C
+    int32 mViewportOutHalfH {}; // 0x2170
+    // Модуль, чьи ресурсы стоят в mMaterials/mTextureFiles/mMasks
     GameModule* mCurrentGameModule {}; // 0x21B0
 };

@@ -173,8 +173,8 @@ void BlockContainer::UpdateBoundingSphere() {
     }
 }
 
-// 0x5F2040
-void BlockContainer::RenderChildList(int id, int renderFlags, Renderer* data) {
+template <class Visit>
+void BlockContainer::VisitChildList(int id, int renderFlags, Visit visit) {
     if (id >= mChildrenCount || id < 0) {
         return;
     }
@@ -183,28 +183,28 @@ void BlockContainer::RenderChildList(int id, int renderFlags, Renderer* data) {
     if (!child) {
         return;
     }
-
-    const bool collecting = data->IsCollecting();
-    const auto render     = [&](BlockBase* block) {
-        if (collecting) {
-            data->CollectChild(block, renderFlags);
-        } else {
-            block->Render(renderFlags, data);
-        }
-    };
     if (renderFlags & kDrawReverse) {
         // Обратный порядок: от хвоста к голове
         while (child->mNext) {
             child = static_cast<BlockBase*>(child->mNext);
         }
         for (; child; child = static_cast<BlockBase*>(child->mPrev)) {
-            render(child);
+            visit(child);
         }
     } else {
         for (; child; child = static_cast<BlockBase*>(child->mNext)) {
-            render(child);
+            visit(child);
         }
     }
+}
+
+// 0x5F2040
+void BlockContainer::RenderChildList(int id, int renderFlags, Renderer* data) {
+    VisitChildList(id, renderFlags, [&](BlockBase* block) { block->Render(renderFlags, data); });
+}
+
+void BlockContainer::CollectChildList(int id, int renderFlags, RenderCollector& collector) {
+    VisitChildList(id, renderFlags, [&](BlockBase* block) { block->Collect(renderFlags, collector); });
 }
 
 // 0x5F21A0 - обход списка детей id виртуальным ProcessColPoint. При kColQueryNearest обходятся все дети

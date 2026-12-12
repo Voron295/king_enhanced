@@ -79,8 +79,8 @@ public:
     // MATERIAL_HAS_MASK)
     void BlitMaterialMask(int32 projectByCamera, int32 alignType, float x, float y, float z, int32 materialId);
 
-    // 0x5B0FB0 - материал отрисовки из арены: цепочка родителей mParentId
-    // пропускается mMaterialPassSkip раз (от passIdx), lightmapFlag - освещение
+    // 0x5B0FB0 - материал отрисовки из арены: по цепочке родителей mParentId
+    // проходится раскраска экземпляра (от passIdx), lightmapFlag - освещение
     // нормалями, showFaceMode kShowFace* - отладочный R/G/B диффуз. Описание для
     // Scene3D пересобирается при смене материала, прохода, прозрачности или флагов
     // тумана и глубины области. false - палитры нет, рисовать нечем
@@ -152,6 +152,17 @@ public:
     // 0x5AE830 - pop мировой матрицы парного SetupWorldTransform (уровень 1 не выталкивается)
     void ResetWorldTransform();
 
+    // Раскраска экземпляра, чья модель обходится: шагов по цепочке родителей материала
+    int32 GetPaint() const;
+    // Прозрачность уровня плавного LOD в обходе; вне сбора она же у рисования
+    uint8 GetFadeAlpha() const { return mCollector.GetFadeAlpha(); }
+    void SetFadeAlpha(uint8 alpha) {
+        mCollector.SetFadeAlpha(alpha);
+        if (!mCollector.IsCollecting()) {
+            mDrawFade = alpha;
+        }
+    }
+
     // Вершины стеков обхода
     const Matrix& GetWorldMatrix() const { return mCollector.GetWorldMatrix(); }
     const Matrix& GetFullMatrix() const { return mCollector.GetFullMatrix(); }
@@ -176,10 +187,9 @@ public:
     Vector3 GetLodLocalPos() { return mCollector.GetLodLocalPos(); }
     // Расстояние от глаза LOD до точки текущего локального пространства
     float GetLodDistance(const Vector3& local) const { return mCollector.GetLodDistance(local); }
-    // Глубина точки текущего локального пространства в виде главной камеры
-    // (Scene3D::GetViewBase), как её меряет LOD главного вида; точка не перед
-    // главной камерой или вида нет - расстояние от глаза LOD
-    float GetLodDepth(const Vector3& local);
+    float GetLodDepth(const Vector3& local) const { return mCollector.GetLodDepth(local); }
+    // Состояние обхода, по которому рисует рендерер
+    const RenderCollector& GetCollector() const { return mCollector; }
 
     // 0x5AD110 - регистрирует источник света и кладёт запись в стек света: mPosition/mDirection
     // переводятся текущей мировой матрицей, собранный RenderLight отдаётся менеджеру света.
@@ -198,10 +208,6 @@ public:
     void EndList();
     void ReplayList(int renderFlags);
     bool IsCollecting() const { return mCollector.IsCollecting(); }
-    // Ребёнок контейнера при сборе: корень отрисовки - в список, контейнер обходится
-    void CollectChild(BlockBase* child, int renderFlags);
-    // Отрисовка ребёнка контейнера, который сбор обходит
-    void RenderChild(BlockBase* child, int renderFlags);
 
     // Флаги рендера области обхода: общие gRenderStateFlags с поправками контейнеров
     // (туман BlockEnv, группа без глубины)
@@ -232,11 +238,10 @@ public:
     // 0x5ADBB0 - снимает верхнюю запись стека света
     void PopLight();
 
-    // 0x5ADC10 - кэш нормированных границ тумана; при kRenderFog - цвет из палитры
-    // и границы в Scene3D
+    // 0x5ADC10 - туман вида; при kRenderFog - цвет из палитры и границы в Scene3D
     void SetFog(double fogStart, double fogEnd, int colorIdx);
 
-    // 0x5ADD80 - ambient (кэш R в mAmbientR); g/b < 0 - "как r"; ARGB в сцену
+    // 0x5ADD80 - фоновый свет вида; g/b < 0 - "как r"; ARGB в сцену
     void SetAmbient(double r, double g, double b);
 
     // 0x5B4F00 - камера с лицевой стороны плоскости (в локальных координатах):
@@ -246,9 +251,9 @@ public:
     // 0x5B4F50 - frustum-тест bounding-сферы: 0 вне, kClipInside целиком внутри, иначе
     // маска пересекаемых плоскостей
     int IsPointVisible(BoundSphere* sphere) { return mCollector.IsPointVisible(sphere); }
-    // Сфера, заданная в пространстве space, попадает в вид; relative - space стоит в
-    // текущем пространстве, иначе в мире. Стек матриц не меняется
-    bool IsSphereVisible(const BoundSphere& sphere, const Matrix& space, bool relative) { return mCollector.IsSphereVisible(sphere, space, relative); }
+    // То же для сферы, заданной в пространстве space; relative - space стоит в текущем
+    // пространстве, иначе в мире. Стек матриц не меняется
+    int IsSphereVisible(const BoundSphere& sphere, const Matrix& space, bool relative) { return mCollector.IsSphereVisible(sphere, space, relative); }
 
     // Плоскости отсечения IsPointVisible для текущей полной матрицы уровня (после
     // SetCameraTransform - в мире); точка внутри при dot(p, normal) + dist >= 0
@@ -306,6 +311,17 @@ public:
         const ModelInstanceState* mOuter;
     };
 
+    // Пока область жива, поддерево контейнера с ответом проверки видимости visibility
+    // принято, если сфера целиком в виде
+    class SubtreeAcceptScope {
+    public:
+        SubtreeAcceptScope(Renderer* renderer, int visibility)
+            : mScope(renderer->mCollector, visibility) {}
+
+    private:
+        RenderCollector::SubtreeAcceptScope mScope;
+    };
+
     // Пока область жива, рисуется содержимое окна зеркальной комнаты
     class MirrorRoomScope {
     public:
@@ -346,14 +362,8 @@ private:
 
     // Номер контекста текущего состояния в списке отрисовки
     uint32 CurrentContext();
-    RenderList::Key ContextKey() const;
     void RestoreContext(uint32 index);
 
-    // Аргументы последних SetFog и SetAmbient: контекст списка восстанавливает их точно
-    double mFogStart {};
-    double mFogEnd {};
-    double mAmbientG {};
-    double mAmbientB {};
     bool mReplaying {};
 
     // Запись стека света (BlockLamp: ApplyLight -> дети -> PopLight; скрытые лампы держат
@@ -380,6 +390,8 @@ private:
     RenderMatrix BuildProjection(const Matrix& proj, double nearPlane, double farPlane) const;
     // Матрица вида в осях Scene3D
     static Matrix SceneView(const Matrix& view);
+    void ApplyFogToScene();
+    void ApplyAmbientToScene();
 
     RenderView mView;
     RenderCollector mCollector {mView};
@@ -402,6 +414,8 @@ private:
     // и материала, флаги тумана и глубины области
     uint32 mAppliedPass {};
     uint8 mAppliedFade {};
+    // Прозрачность рисуемого: из записи списка или прямого обхода
+    uint8 mDrawFade {0xFF};
     float mAppliedTransparency {};
     int32 mAppliedRegion {};
 

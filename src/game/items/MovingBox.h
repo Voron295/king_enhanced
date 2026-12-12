@@ -308,8 +308,8 @@ public:
     void SendHit(MovingItem* target, ColPoint* col, float force) override;
     // Слот 55, 0x58FB20 - форвардер в базу.
     Vector3 ProbeGroundBelow() override;
-    // Блочный слот 12, 0x590CC0. Хвост под gConfBolvanShow == 2 - отладочные метки бокса.
-    int Render(int renderFlags, Renderer* renderer) override;
+    // Блочный слот 12, 0x590CC0: при gConfBolvanShow == 2 - отладочные метки бокса
+    void DrawDebugMarkers(const RenderView& view) override;
 
     // --- собственные слоты MovingBox ---
 

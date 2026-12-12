@@ -44,6 +44,12 @@ int BlockRoom::Render(int renderFlags, Renderer* renderer) {
     return 1;
 }
 
+void BlockRoom::Collect(int renderFlags, RenderCollector& collector) {
+    if (BeginCollect(collector)) {
+        CollectChildList(0, renderFlags, collector);
+    }
+}
+
 // 0x5FCC90 - тонкая обертка над списком 0
 int BlockRoom::ProcessColPoint(int colFlags, ColPoint& point) {
     if (IsFlagSet(BlockFlag::Hidden)) {

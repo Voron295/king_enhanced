@@ -13,6 +13,13 @@ enum class RenderPass : uint8 {
     EnvFace,
 };
 
+// Туман вида независимо от общего флага kRenderFog: небо со своим туманом включает его всегда
+enum class FogOverride : uint8 {
+    None,
+    On,
+    Off,
+};
+
 // Описание вида: задаётся до обхода и при обходе только читается. Система координат:
 // матрицы row-vector (v' = v * M), ось глубины - Y (деление на y даёт NDC)
 struct RenderView {
@@ -37,6 +44,11 @@ struct RenderView {
     bool mLodEyeSet {};
     Vector3 mLodEye;
     float mLodProjScale {};
+    // Глубина в виде главной камеры кадра: dot(мир, mLodDepthAxis) + mLodDepthOffset; ею
+    // LOD с глазом меряет уровень, как в главном виде
+    bool mLodDepthSet {};
+    Vector3 mLodDepthAxis;
+    float mLodDepthOffset {};
 
     // Детализация 0..100 (= 100 - ini.mDetailLevel) и она же долей 0..1
     int32 mDetailPercent {};
@@ -46,6 +58,19 @@ struct RenderView {
     // Маркер кадра (id прохода): BlockRoomDesc::PreRender сравнивает его с
     // room->mPortalFrameMarker (защита портальной рекурсии)
     int32 mFrameMarker {};
+    // Туман: индекс цвета в палитре (-1 - выключен), границы и они же, нормированные на
+    // ближнюю плоскость вида
+    int32 mFogColorIndex {-1};
+    double mFogStart {};
+    double mFogEnd {};
+    float mFogStartNorm {1000.0f};
+    float mFogEndNorm {1000.0f};
+    FogOverride mFogOverride {FogOverride::None};
+    // Фоновый свет
+    double mAmbientR {0.3};
+    double mAmbientG {};
+    double mAmbientB {};
+
     // Время игры и его шаг за кадр; у видов, которые не двигают анимацию, шаг 0
     double mTimePassed {};
     double mGlobalRate {0.1};

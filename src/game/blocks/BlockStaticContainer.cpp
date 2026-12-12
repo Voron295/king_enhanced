@@ -45,14 +45,32 @@ int BlockStaticContainer::Render(int renderFlags, Renderer* renderer) {
         return 0;
     }
 
-    const bool relative = mAttachSpace->GetMatrix(local, renderer->GetInstanceState());
-    if (!renderer->IsSphereVisible(mPos, local, relative)) {
+    const bool relative  = mAttachSpace->GetMatrix(local, renderer->GetInstanceState());
+    const int visibility = renderer->IsSphereVisible(mPos, local, relative);
+    if (!visibility) {
         return 1;
     }
+    const Renderer::SubtreeAcceptScope accept(renderer, visibility);
     renderer->SetupWorldTransform(&local, relative);
     RenderChildList(0, renderFlags, renderer);
     renderer->ResetWorldTransform();
     return 1;
+}
+
+void BlockStaticContainer::Collect(int renderFlags, RenderCollector& collector) {
+    if (!BeginCollect(collector)) {
+        return;
+    }
+    Matrix local;
+    const bool relative  = mAttachSpace->GetMatrix(local, collector.GetInstanceState());
+    const int visibility = collector.IsSphereVisible(mPos, local, relative);
+    if (!visibility) {
+        return;
+    }
+    const RenderCollector::SubtreeAcceptScope accept(collector, visibility);
+    collector.PushWorld(local, relative);
+    CollectChildList(0, renderFlags, collector);
+    collector.PopWorld();
 }
 
 // 0x5F4360 - матрица запроса домножается на обратную матрицу пространства; восстанавливается только при промахе,

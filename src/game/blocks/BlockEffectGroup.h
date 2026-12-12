@@ -18,7 +18,7 @@ public:
     int PushBlock(BlockBase* block) override;                                                            // 0x5F3770
     int ReadFromFile(FILE* f, void* data1, void* data2) override;                                        // 0x5F37C0
     int Render(int renderFlags, Renderer* renderer) override;                                            // 0x5F3690
-    bool CollectsChildren() const override { return true; }
+    void Collect(int renderFlags, RenderCollector& collector) override;
     int ProcessColPoint(int flags, ColPoint& point) override;                                            // 0x5F3820
     int PreRender(int renderFlags, Matrix* nodeMatrix, Matrix* viewMatrix, Renderer* renderer) override; // 0x5FCBE0
     BlockBase* GetLinkedBlock() override;                                                                // 0x5F0670 - возвращает mCollisionProxy

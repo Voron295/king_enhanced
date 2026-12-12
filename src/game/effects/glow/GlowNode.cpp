@@ -176,7 +176,7 @@ int GlowNode::Render(int renderFlags, Renderer* renderer) {
     }
 
     // Затухание в тумане: 1 у ближней границы, 0 за дальней
-    const double fog = ClampUnit((std::sqrt(static_cast<double>(dist2)) - renderer->mFogStartNorm * 0.5f) / (renderer->mFogEndNorm - renderer->mFogStartNorm * 0.5f));
+    const double fog = ClampUnit((std::sqrt(static_cast<double>(dist2)) - renderer->GetView().mFogStartNorm * 0.5f) / (renderer->GetView().mFogEndNorm - renderer->GetView().mFogStartNorm * 0.5f));
 
     const BlockGlowElement& elem = mElements[0];
     GlowOutline outline;

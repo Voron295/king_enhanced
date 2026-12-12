@@ -36,9 +36,19 @@ int ThatSortNode::Render(int renderFlags, Renderer* renderer) {
     if ((renderFlags & (kDrawDepthOnly | kDrawNoEffects)) || !BlockBase::Render(renderFlags, renderer)) {
         return 0;
     }
-    SyncViewBlocks();
+    return VisitSorted(renderFlags, renderer->GetFullMatrix(), [&](BlockBase* block) { block->Render(renderFlags, renderer); }) ? 1 : 0;
+}
 
-    const Matrix& view = renderer->GetFullMatrix();
+void ThatSortNode::Collect(int renderFlags, RenderCollector& collector) {
+    if ((renderFlags & (kDrawDepthOnly | kDrawNoEffects)) || !BeginCollect(collector)) {
+        return;
+    }
+    VisitSorted(renderFlags, collector.GetFullMatrix(), [&](BlockBase* block) { block->Collect(renderFlags, collector); });
+}
+
+template <class Visit>
+bool ThatSortNode::VisitSorted(int renderFlags, const Matrix& view, Visit visit) {
+    SyncViewBlocks();
     mSortBuffer.clear();
     const auto addEntry = [&](BlockBase* block) {
         Vector3 pos {};
@@ -61,7 +71,7 @@ int ThatSortNode::Render(int renderFlags, Renderer* renderer) {
         addEntry(block);
     }
     if (mSortBuffer.empty()) {
-        return 0;
+        return false;
     }
 
     std::stable_sort(mSortBuffer.begin(), mSortBuffer.end(), [](const ThatSortEntry& a, const ThatSortEntry& b) {
@@ -70,12 +80,12 @@ int ThatSortNode::Render(int renderFlags, Renderer* renderer) {
 
     if (renderFlags & kDrawReverse) {
         for (auto it = mSortBuffer.rbegin(); it != mSortBuffer.rend(); ++it) {
-            it->mBlock->Render(renderFlags, renderer);
+            visit(it->mBlock);
         }
     } else {
         for (const ThatSortEntry& entry : mSortBuffer) {
-            entry.mBlock->Render(renderFlags, renderer);
+            visit(entry.mBlock);
         }
     }
-    return 1;
+    return true;
 }

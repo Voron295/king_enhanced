@@ -118,6 +118,12 @@ int BlockLod::Render(int renderFlags, Renderer* renderer) {
     return 1;
 }
 
+void BlockLod::Collect(int renderFlags, RenderCollector& collector) {
+    if (BeginCollect(collector)) {
+        CollectChildList(SelectList(collector.GetLodLocalPos(), collector.GetView().IsSideEffectFree()), renderFlags, collector);
+    }
+}
+
 // 0x5F8F80 - порядок обхода списков по положению сегмента запроса относительно
 // границы объема: целиком внутри - только список 0; целиком снаружи - только
 // список 1; пересекает границу - оба, порядок по стартовой точке (внутри ->

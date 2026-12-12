@@ -29,7 +29,7 @@ public:
     // 0x4D0F70 - общее тело с Truck и Tractor
     void AttachToContainer(void* a1, const char* moduleName) override;
 
-    // 0x4D11C0 - общее тело с Truck и Tractor: DrawCarShowOverlay, затем Vehicle::Render
-    int Render(int renderFlags, Renderer* renderer) override;
+    // 0x4D11C0 - общее тело Truck/PassCar/Tractor: оверлей carshow, затем метки машины
+    void DrawDebugMarkers(const RenderView& view) override;
     bool WantsSiren() const override;
 };

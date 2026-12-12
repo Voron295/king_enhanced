@@ -54,18 +54,29 @@ int BlockBspNode::Render(int renderFlags, Renderer* renderer) {
         return 0;
     }
 
+    VisitOrdered(renderFlags, renderer->IsCameraFrontOfPlane(&mSplitPlane), [&](int list) { RenderChildList(list, renderFlags, renderer); });
+    return 1;
+}
+
+void BlockBspNode::Collect(int renderFlags, RenderCollector& collector) {
+    if (BeginCollect(collector)) {
+        VisitOrdered(renderFlags, collector.IsCameraFrontOfPlane(&mSplitPlane), [&](int list) { CollectChildList(list, renderFlags, collector); });
+    }
+}
+
+template <class Visit>
+void BlockBspNode::VisitOrdered(int renderFlags, int cameraFront, Visit visit) {
     int farList, nearList;
-    if ((renderFlags & kDrawReverse) != renderer->IsCameraFrontOfPlane(&mSplitPlane)) {
+    if ((renderFlags & kDrawReverse) != cameraFront) {
         farList  = kListFront;
         nearList = kListBack;
     } else {
         farList  = kListBack;
         nearList = kListFront;
     }
-    RenderChildList(farList, renderFlags, renderer);
-    RenderChildList(nearList, renderFlags, renderer);
-    RenderChildList(kListCoplanar, renderFlags, renderer);
-    return 1;
+    visit(farList);
+    visit(nearList);
+    visit(kListCoplanar);
 }
 
 // 0x5F4930 - всегда сначала список 1 (coplanar), затем оба полупространства:

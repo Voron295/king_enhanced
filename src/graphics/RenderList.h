@@ -6,8 +6,8 @@
 
 class BlockBase;
 class BlockLamp;
+class ModelInstanceState;
 class BoundSphere;
-class GameModule;
 struct LightData;
 
 // Список отрисовки вида. Обход дерева в режиме сбора проходит контейнеры (комнаты,
@@ -39,19 +39,16 @@ struct RenderList {
         int32 mViewportHalfW;
         int32 mViewportHalfH;
         int32 mMirrorRoomDepth;
-        int32 mMaterialPassSkip;
-        int32 mFogColorIndex;
         uint32 mTransformStamp;
-        // Поправки флагов области: туман BlockEnv и группа "noz"
+        // Поправки флагов области: группа "noz"
         uint32 mRegionOn;
         uint32 mRegionOff;
-        uint32 mFadeAlpha;
-        GameModule* mModule;
-        double mFogStart;
-        double mFogEnd;
-        double mAmbientR;
-        double mAmbientG;
-        double mAmbientB;
+        // Проверка видимости без окон порталов (машина, торчащая из комнаты)
+        int32 mPortalWindowsIgnored;
+        // Состояние экземпляра, чья модель обходилась
+        const ModelInstanceState* mInstanceState;
+        // Поддерево принято контейнером целиком в виде
+        int32 mAccepted;
     };
     struct Context {
         Key mKey;
@@ -70,6 +67,10 @@ struct RenderList {
         Kind mKind {};
         uint32 mContext {};
         BlockBase* mBlock {};
+        // Прозрачность уровня плавного LOD, на котором обход дошёл до корня
+        uint8 mFadeAlpha {0xFF};
+        // Корень целиком в виде: его части проверку видимости не проходят
+        bool mInside {};
         // Лампа поддерева: аргументы Renderer::ApplyLight
         LightData* mLight {};
         const BoundSphere* mSubtree {};
