@@ -183,10 +183,7 @@ public:
         buffer.resize(begin);
     }
 
-    // Вызовы BlockBase::Render за проход: отладочный счётчик
-    void CountBlockVisit() { ++mBlockVisits; }
-    void ResetBlockVisits() { mBlockVisits = 0; }
-    int32 GetBlockVisits() const { return mBlockVisits; }
+    void CountBlockVisit() { ++mList.mBlockVisits; }
 
     // Список отрисовки вида. Между BeginList и EndList идёт сбор
     void BeginList();
@@ -206,8 +203,11 @@ public:
     // Номер контекста текущего состояния: последний, если состояние то же, иначе новый
     uint32 CurrentContext();
     uint32 CaptureContext();
-    // Стеки, поправки и состояние области контекста index; возврат - его ключ
-    const RenderList::Key& RestoreContext(uint32 index);
+    // Стеки, поправки и состояние области контекста index списка list (своего или
+    // чужого сборщика того же вида); возврат - его ключ
+    const RenderList::Key& RestoreContext(const RenderList& list, uint32 index);
+    // Текущее состояние - единственным контекстом списка state, который очищается
+    void SaveState(RenderList& state);
 
 private:
     struct FrustumPlane {
@@ -230,8 +230,8 @@ private:
     void UpdateUnclippedMatrix();
     void PushViewport();
     RenderList::Key ContextKey() const;
-    void SaveLevels(RenderList::Context& context);
-    void RestoreLevels(const RenderList::Context& context);
+    void SaveLevels(RenderList& list, RenderList::Context& context) const;
+    void RestoreLevels(const RenderList& list, const RenderList::Context& context);
 
     const RenderView& mView;
 
@@ -298,7 +298,6 @@ private:
     const BlockBase* mForcedRefSource {};
     int32 mForcedRefList {};
     const ModelInstanceState* mInstanceState {};
-    int32 mBlockVisits {};
 
     RenderList mList;
     bool mCollecting {};

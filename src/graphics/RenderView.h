@@ -3,6 +3,8 @@
 #include "math/Matrix.h"
 #include "math/Vector3.h"
 
+#include <algorithm>
+
 // Назначение прохода. Логика игры, которую исполняет обход сцены (видимость машин,
 // пробы фар, порядок детей, свет, двойники свечений, люди), идёт только в главном виде
 // и в зеркалах; проходы без побочных эффектов (тени, грани кубов окружения) её не трогают
@@ -78,6 +80,28 @@ struct RenderView {
     bool IsSideEffectFree() const { return mPass == RenderPass::Shadow || mPass == RenderPass::EnvFace; }
     bool IsOrtho() const { return mOrthoHalfWidth > 0.0f; }
     const Vector3& GetWorldCameraPos() const { return mCameraToWorld.pos; }
+
+    // Камера: мир -> камера и матрица пропорций
+    void SetCamera(const Matrix& view, const Matrix& proj) {
+        mViewMatrix    = view;
+        mCameraToWorld = view.Inverse();
+        mProjection    = proj;
+        mDetailFactor  = std::clamp(mDetailPercent * 0.01, 0.0, 1.0);
+    }
+    // 0x5ADC10 - туман: границы в мире и нормированные на ближнюю плоскость, цвет из палитры
+    void SetFog(double fogStart, double fogEnd, int colorIdx) {
+        mFogColorIndex = colorIdx;
+        mFogStart      = fogStart;
+        mFogEnd        = fogEnd;
+        mFogEndNorm    = (float)(fogEnd / mNearPlane);
+        mFogStartNorm  = (float)(fogStart / mNearPlane);
+    }
+    // 0x5ADD80 - фоновый свет, g/b < 0 означает "как r"
+    void SetAmbient(double r, double g, double b) {
+        mAmbientR = r;
+        mAmbientG = g < 0.0 ? r : g;
+        mAmbientB = b < 0.0 ? r : b;
+    }
 
     void SetLodEye(const Vector3* eye, float projScale = 0.0f) {
         mLodEyeSet = eye != nullptr;

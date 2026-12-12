@@ -113,10 +113,7 @@ void Renderer::SetCameraTransform(Matrix* view, Matrix* proj) {
 }
 
 void Renderer::SetCameraStacks(const Matrix& view, const Matrix& proj) {
-    mView.mViewMatrix    = view;
-    mView.mCameraToWorld = view.Inverse();
-    mView.mProjection    = proj;
-    mView.mDetailFactor  = std::clamp(mView.mDetailPercent * 0.01, 0.0, 1.0);
+    mView.SetCamera(view, proj);
     mCollector.SetCamera(view, proj);
 }
 
@@ -126,20 +123,18 @@ void Renderer::ApplyCameraToScene() {
     gScene3D.SetWorld(mCollector.GetWorldMatrix());
 }
 
-// 0x5AE510 - сбор список только копит: мировую матрицу в сцену ставит рисование
+// 0x5AE510
 bool Renderer::SetupWorldTransform(Matrix* localMat, bool relative) {
     if (!mCollector.PushWorld(*localMat, relative)) {
         return false;
     }
-    if (!mCollector.IsCollecting()) {
-        gScene3D.SetWorld(mCollector.GetWorldMatrix());
-    }
+    gScene3D.SetWorld(mCollector.GetWorldMatrix());
     return true;
 }
 
 // 0x5AE830
 void Renderer::ResetWorldTransform() {
-    if (mCollector.PopWorld() && !mCollector.IsCollecting()) {
+    if (mCollector.PopWorld()) {
         gScene3D.SetWorld(mCollector.GetWorldMatrix());
     }
 }
@@ -313,10 +308,6 @@ void Renderer::ReplayLights(FrameLights::Stage stage) {
 // при отложенном освещении лампа уже стоит в списке вида после прохода света; экземпляр,
 // до которого дошёл только обход отрисовки, дописывается в список здесь
 void Renderer::ApplyLight(LightData* light, const BoundSphere* subtree, const BlockLamp* source) {
-    if (mCollector.IsCollecting()) {
-        mCollector.AddLightPush(light, subtree, source);
-        return;
-    }
     rhi::LightCounters& stats = rhi::gFrameCounters.mLights;
     const bool mainView       = gFrameRenderer.InPrimaryView();
     const bool deferred       = gFrameRenderer.IsDeferredLighting() && mainView;
@@ -406,10 +397,6 @@ void Renderer::AddOffscreenLamp(const BlockLamp& lamp, const Matrix& world) {
 // 0x5ADBB0 - снимает верхнюю запись стека света; узел менеджера света снимается, только если
 // он был добавлен этой записью
 void Renderer::PopLight() {
-    if (mCollector.IsCollecting()) {
-        mCollector.AddLightPop();
-        return;
-    }
     if (mLightStack.empty()) {
         return;
     }
@@ -440,7 +427,7 @@ uint32 Renderer::UpdateLightSet() {
 // 0x5AE940 - начало кадра/прохода: сброс всей per-frame статистики, света и кэша материала,
 // опциональный clear устройства. clearArg < 0 - без clear
 void Renderer::BeginRenderPass(int clearArg) {
-    mCollector.ResetBlockVisits();
+    mBlockVisits    = 0;
     gRastrCount     = 0;
     gFacesCount     = 0;
     gTextureCount   = 0;
@@ -466,18 +453,6 @@ void Renderer::EndRenderPass() {
     }
 }
 
-// 0x5ADC10 - туман вида; при сборе в сцену не ставится
-void Renderer::SetFog(double fogStart, double fogEnd, int colorIdx) {
-    mView.mFogColorIndex = colorIdx;
-    mView.mFogStart      = fogStart;
-    mView.mFogEnd        = fogEnd;
-    mView.mFogEndNorm    = (float)(fogEnd / mView.mNearPlane);
-    mView.mFogStartNorm  = (float)(fogStart / mView.mNearPlane);
-    if (!mCollector.IsCollecting()) {
-        ApplyFogToScene();
-    }
-}
-
 // При kRenderFog в сцену - цвет (палитра mColors[colorIdx] в ARGB) и сырые границы. Включение
 // тумана задаёт описание материала по kRenderFog
 void Renderer::ApplyFogToScene() {
@@ -495,16 +470,6 @@ void Renderer::ApplyFogToScene() {
     gScene3D.SetFogRange((float)mView.mFogStart, (float)mView.mFogEnd);
 }
 
-// 0x5ADD80 - фоновый свет вида, g/b < 0 означает "как r"; при сборе в сцену не ставится
-void Renderer::SetAmbient(double r, double g, double b) {
-    mView.mAmbientR = r;
-    mView.mAmbientG = g < 0.0 ? r : g;
-    mView.mAmbientB = b < 0.0 ? r : b;
-    if (!mCollector.IsCollecting()) {
-        ApplyAmbientToScene();
-    }
-}
-
 // ARGB, компоненты * 255
 void Renderer::ApplyAmbientToScene() {
     uint32 amb = (uint32)(uint8)(int)(mView.mAmbientR * 255.0) | 0xFFFFFF00u;
@@ -513,10 +478,10 @@ void Renderer::ApplyAmbientToScene() {
     gScene3D.SetAmbient(amb);
 }
 
-// 0x5B56A0 - сбор окно только копит: мировую матрицу в сцену ставит рисование
+// 0x5B56A0
 int Renderer::PushPortalWindow(Vector3* corners, int mirrorFlag) {
     const int pushed = mCollector.PushPortalWindow(corners, mirrorFlag);
-    if (pushed && !mCollector.IsCollecting()) {
+    if (pushed) {
         gScene3D.SetWorld(mCollector.GetWorldMatrix());
     }
     return pushed;
@@ -524,7 +489,7 @@ int Renderer::PushPortalWindow(Vector3* corners, int mirrorFlag) {
 
 // 0x5B60B0
 void Renderer::PopPortalWindow() {
-    if (mCollector.PopPortalWindow() && !mCollector.IsCollecting()) {
+    if (mCollector.PopPortalWindow()) {
         gScene3D.SetWorld(mCollector.GetWorldMatrix());
     }
 }

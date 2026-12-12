@@ -1,5 +1,6 @@
 #pragma once
 #include "game/world/SceneView.h"
+#include "graphics/CollectedView.h"
 #include "graphics/frame/DeferredRenderer.h"
 #include "graphics/frame/ShadowMaps.h"
 #include "graphics/frame/VehicleLight.h"
@@ -117,7 +118,7 @@ private:
     // Вид кадра между сбором и рисованием. Виды рисуются в порядке сбора: от него
     // зависят номера видов атласа
     struct SourceView {
-        std::unique_ptr<Renderer> mRenderer;
+        CollectedView mCollected;
         SceneViewDesc mDesc;
         SceneViewCapture mCapture;
         Vector3 mLodEye;
@@ -141,6 +142,8 @@ private:
     ShadowSource mSources[kMaxSources];
     SourceView mViews[rhi::kShadowMaxViews];
     uint32 mViewCount {};
+    // Рисует виды по очереди
+    std::unique_ptr<Renderer> mRenderer;
     float mStep {};
     Vector3 mCameraPos {};
 };

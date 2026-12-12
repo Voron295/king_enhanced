@@ -60,9 +60,14 @@ void Room::SetupCamera(Renderer* renderer) {
     Matrix proj;
     BuildCamera(renderer, &view, &proj);
     renderer->SetCameraTransform(&view, &proj);
+    CaptureDebugCamera(*renderer);
+}
+
+void Room::CaptureDebugCamera(const Renderer& renderer) const {
     // Кабина и зеркала рисуются своими камерами, отладочному слою нужна камера мира
     if (gTheGame && gTheGame->mCurrentRoom == this) {
-        DebugCaptureCamera(view * proj, renderer->mViewportOutX, renderer->mViewportOutY, renderer->mViewportOutHalfW, renderer->mViewportOutHalfH);
+        const RenderView& view = renderer.GetView();
+        DebugCaptureCamera(view.mViewMatrix * view.mProjection, renderer.mViewportOutX, renderer.mViewportOutY, renderer.mViewportOutHalfW, renderer.mViewportOutHalfH);
     }
 }
 

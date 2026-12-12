@@ -455,10 +455,8 @@ void ShadowViews::Render(SceneElement* game) {
     if (!any || !usable || !gShadowMaps.PrepareAtlas() || !game->pGraphicsData) {
         return;
     }
-    for (SourceView& view : mViews) {
-        if (view.mRenderer && view.mRenderer->mSurface != game->pGraphicsData) {
-            view.mRenderer.reset();
-        }
+    if (!mRenderer || mRenderer->mSurface != game->pGraphicsData) {
+        mRenderer = std::make_unique<Renderer>(game->pGraphicsData);
     }
     const uint64 start            = platform::PerfCounter();
     rhi::ShadowCounters& counters = rhi::gFrameCounters.mShadows;
@@ -516,9 +514,7 @@ void ShadowViews::CollectSource(SceneElement* game, ShadowSource& source) {
     if (view.mReuse) {
         return;
     }
-    if (!view.mRenderer) {
-        view.mRenderer = std::make_unique<Renderer>(game->pGraphicsData);
-    }
+    view.mCollected.SetBaseViewport(game->pGraphicsData->mWidth, game->pGraphicsData->mHeight);
     const BeamShape shape  = gHeadlightSettings.Shape(source.mLight.mKind == VehicleLight::Kind::HighBeam);
     view.mFrustum          = IsBeam(source.mKind) ? BeamFrustum(source.mLight, shape, view.mRegion) : SpotFrustum(light, view.mRegion);
     Renderer* const main   = game->mRenderer;
@@ -528,7 +524,7 @@ void ShadowViews::CollectSource(SceneElement* game, ShadowSource& source) {
     view.mDesc             = {};
     SceneViewDesc& desc    = view.mDesc;
     desc.mModules          = game->mGameModules;
-    desc.mRenderer         = view.mRenderer.get();
+    desc.mCollected        = &view.mCollected;
     desc.mParams           = game->mIniParams;
     desc.mPass             = RenderPass::Shadow;
     desc.mFlags            = BlockBase::kDrawSkipShapes | BlockBase::kDrawSkipSound | BlockBase::kDrawDepthOnly;
@@ -571,7 +567,7 @@ void ShadowViews::DrawView(SourceView& sourceView) {
         const uint32 draws0 = rhi::gFrameCounters.mDraws3D;
         gFrameRenderer.BeginOffscreenView(offscreen);
         gScene3D.SetShadowRaster(gShadowSettings.depthBias, gShadowSettings.slopeBias, true, gShadowSettings.twoSided);
-        DrawSceneView(sourceView.mDesc);
+        DrawSceneView(sourceView.mDesc, mRenderer.get());
         gScene3D.ResetShadowRaster();
         gFrameRenderer.EndOffscreenView();
         source.mDraws = rhi::gFrameCounters.mDraws3D - draws0;
@@ -613,9 +609,9 @@ void ShadowViews::DrawView(SourceView& sourceView) {
 
 void ShadowViews::Shutdown() {
     for (SourceView& view : mViews) {
-        view.mRenderer.reset();
         view.mSource = nullptr;
     }
+    mRenderer.reset();
     mViewCount = 0;
     for (ShadowSource& source : mSources) {
         if (source.mActive) {

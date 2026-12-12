@@ -86,7 +86,8 @@ struct RenderList {
         mLevels.clear();
         mContexts.clear();
         mEntries.clear();
-        mCulled = 0;
+        mCulled      = 0;
+        mBlockVisits = 0;
         std::fill(std::begin(mEffectDraws), std::end(mEffectDraws), 0u);
     }
 
@@ -95,6 +96,8 @@ struct RenderList {
     std::vector<Entry> mEntries;
     // Корни, отсечённые при сборе
     uint32 mCulled {};
+    // Вызовы обхода блоков при сборе: отладочный счётчик
+    uint32 mBlockVisits {};
     // Эффекты, учтённые при сборе: проигрывание добавляет их в счётчики кадра
     uint32 mEffectDraws[rhi::kEffectPathCount] {};
 };

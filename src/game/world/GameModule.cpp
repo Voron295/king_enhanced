@@ -227,8 +227,8 @@ void GameModule::LinkRoadsInAllRooms() {
 }
 
 // 0x5EB220
-Room* GameModule::RenderRoom(Room* room, RoomRenderParams* ini, int32 pass, Renderer* renderer) {
-    return ApplyIniParams(room, room->GetRoom(), ini, pass, renderer);
+Room* GameModule::RenderRoom(Room* room, RoomRenderParams* ini, int32 pass, Renderer* renderer, CollectedView& view) {
+    return ApplyIniParams(room, room->GetRoom(), ini, pass, renderer, view);
 }
 
 // 0x5EACF0 - вертикальная полоса шириной width back-текстуры с горизонтальным заворотом

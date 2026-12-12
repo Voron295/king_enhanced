@@ -139,16 +139,11 @@ void CascadeShadows::OfferLight(const BlockLamp* lamp, int32 index) {
 }
 
 bool CascadeShadows::PrepareRenderer(SceneElement* game) {
-    for (CascadeView& view : mViews) {
-        if (view.mRenderer && view.mRenderer->mSurface != game->pGraphicsData) {
-            view.mRenderer.reset();
-        }
-        if (!view.mRenderer && game->pGraphicsData) {
-            view.mRenderer = std::make_unique<Renderer>(game->pGraphicsData);
-        }
-        if (!view.mRenderer) {
-            return false;
-        }
+    if (!game->pGraphicsData) {
+        return false;
+    }
+    if (!mRenderer || mRenderer->mSurface != game->pGraphicsData) {
+        mRenderer = std::make_unique<Renderer>(game->pGraphicsData);
     }
     return true;
 }
@@ -242,7 +237,7 @@ void CascadeShadows::CollectCascade(SceneElement* game, uint32 index, const Shad
     view.mDesc                                 = {};
     SceneViewDesc& desc                        = view.mDesc;
     desc.mModules                              = game->mGameModules;
-    desc.mRenderer                             = view.mRenderer.get();
+    desc.mCollected                            = &view.mCollected;
     desc.mParams                               = game->mIniParams;
     desc.mPass                                 = RenderPass::Shadow;
     desc.mFlags                                = BlockBase::kDrawSkipShapes | BlockBase::kDrawSkipSound | BlockBase::kDrawDepthOnly;
@@ -255,7 +250,8 @@ void CascadeShadows::CollectCascade(SceneElement* game, uint32 index, const Shad
     desc.mLodProjScale                         = std::max(mainProj.right.x, mainProj.front.y);
     desc.mTimePassed                           = main->GetView().mTimePassed;
     desc.mCapture                              = &view.mCapture;
-    view.mRenderer->EditView().mTerrainSkipped = !gShadowSettings.terrainShadows;
+    view.mCollected.EditView().mTerrainSkipped = !gShadowSettings.terrainShadows;
+    view.mCollected.SetBaseViewport(game->pGraphicsData->mWidth, game->pGraphicsData->mHeight);
     CollectSceneView(desc);
 }
 
@@ -275,7 +271,7 @@ void CascadeShadows::DrawCascade(uint32 index) {
     gFrameRenderer.BeginOffscreenView(offscreen);
     // Отбрасывающие между ближней плоскостью и рамкой и пересекающие ближнюю плоскость - с зажатой глубиной
     gScene3D.SetShadowRaster(s.cascadeDepthBias, s.cascadeSlopeBias, false, s.twoSided);
-    DrawSceneView(view.mDesc);
+    DrawSceneView(view.mDesc, mRenderer.get());
     gScene3D.ResetShadowRaster();
     gFrameRenderer.EndOffscreenView();
 
@@ -563,9 +559,7 @@ float CascadeShadows::BlobAlpha(BlobKind kind) const {
 }
 
 void CascadeShadows::Shutdown() {
-    for (CascadeView& view : mViews) {
-        view.mRenderer.reset();
-    }
+    mRenderer.reset();
     mOffers.clear();
     mCandidates.clear();
     Invalidate();

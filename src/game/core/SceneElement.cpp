@@ -439,30 +439,47 @@ int SceneElement::GetPathsForModuleName(const char* moduleName, std::string& out
 
 // --- Хелперы рендер-слотов 24..27 ---
 
-// 0x5EB2B0 - раскладывает ini-параметры комнаты в Renderer (детализация, планы, туман, ambient), строит
-// камеру (Room::SetupCamera), базовые render-states и cull, затем SetupFromGameModule и рисует блок
-// (виртуальный Render)
-Room* ApplyIniParams(Room* room, BlockBase* block, RoomRenderParams* ini, int flags, Renderer* renderer) {
+// 0x5EB2B0
+Room* ApplyIniParams(Room* room, BlockBase* block, RoomRenderParams* ini, int flags, Renderer* renderer, CollectedView& view) {
     if (!room || !renderer || !block) {
         return room;
     }
+    CollectRoomLayer(view, room, block, *ini, flags, *renderer);
+    DrawRoomLayer(view, room, block, flags, renderer);
+    return nullptr;
+}
 
-    RenderView& view    = renderer->EditView();
-    view.mDetailPercent = std::clamp(100 - ini->mDetailLevel, 0, 100);
-    view.mScreenScale   = ini->mScreenScale;
-    view.mFarPlane      = ini->mFarPlane;
-    view.mNearPlane     = ini->mNearPlane;
-    SetViewEnvironment(renderer, *ini);
+void CollectRoomLayer(CollectedView& out, Room* room, BlockBase* block, const RoomRenderParams& ini, int flags, const Renderer& renderer) {
+    RenderView& view    = out.EditView();
+    view                = renderer.GetView();
+    view.mDetailPercent = std::clamp(100 - ini.mDetailLevel, 0, 100);
+    view.mScreenScale   = ini.mScreenScale;
+    view.mFarPlane      = ini.mFarPlane;
+    view.mNearPlane     = ini.mNearPlane;
+    SetViewEnvironment(view, ini);
 
-    room->SetupCamera(renderer);
+    Matrix camera;
+    Matrix proj;
+    room->BuildCamera(&renderer, &camera, &proj);
+    out.SetBaseViewport(renderer.mSurface->mWidth, renderer.mSurface->mHeight);
+    out.SetCamera(camera, proj);
+
+    RenderCollector& collector = out.GetCollector();
+    collector.BeginList();
+    block->Collect(flags, collector);
+    collector.EndList();
+}
+
+void DrawRoomLayer(const CollectedView& view, Room* room, BlockBase* block, int flags, Renderer* renderer) {
+    renderer->BeginView(view);
+    room->CaptureDebugCamera(*renderer);
 
     // Зеркальные комнаты (GetMirrorFlag) отражают геометрию, поэтому у них
     // обратный порядок обхода: CCW против обычного CW
     gScene3D.SetCull(room->GetMirrorFlag() ? rhi::CullMode::Back : rhi::CullMode::Front);
 
     renderer->SetupFromGameModule(block->mModule);
-    renderer->RenderTree(block, flags);
-    return nullptr;
+    renderer->ReplayView(view, flags);
 }
 
 // 0x5DFE90 (слот 24) - углы Эйлера из копии матрицы: X как есть, Y/Z с инверсией знака. Возвращает outZ
@@ -483,7 +500,7 @@ void* SceneElement::RenderRoom() {
     if (roomBlock) {
         roomBlock->PreRender(BlockBase::kDrawSkipSound, &gIdentityMatrix, &gIdentityMatrix, mRenderer);
     }
-    return mGameModules->RenderRoom(mCurrentRoom, mIniParams, 1, mRenderer);
+    return mGameModules->RenderRoom(mCurrentRoom, mIniParams, 1, mRenderer, mRoomView);
 }
 
 // 0x5DF890 (слот 26) - рендер фона и скайдома: из матрицы пространства комнаты берутся углы обзора, рисуется
@@ -516,7 +533,7 @@ void* SceneElement::RenderBackground() {
         return nullptr;
     }
     RoomRenderParams params = WithSkyEnvironment(*mIniParams);
-    ApplyIniParams(mCurrentRoom, bg, &params, 1, mRenderer);
+    ApplyIniParams(mCurrentRoom, bg, &params, 1, mRenderer, mBackgroundView);
     bg->PreRender(BlockBase::kDrawSkipSound, &gIdentityMatrix, &gIdentityMatrix, mRenderer);
     return nullptr;
 }
@@ -527,7 +544,7 @@ void* SceneElement::RenderForeground() {
     if (!fg) {
         return nullptr;
     }
-    return ApplyIniParams(mCurrentRoom, fg, mIniParams, 1, mRenderer);
+    return ApplyIniParams(mCurrentRoom, fg, mIniParams, 1, mRenderer, mForegroundView);
 }
 
 // Префикс каталога модуля: ".\\" означает текущий каталог и в путь не попадает

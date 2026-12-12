@@ -1,10 +1,11 @@
 #pragma once
+#include "graphics/CollectedView.h"
 #include "graphics/rhi/Device.h"
 
 class Renderer;
 
 // Настройка render.debugView: вид из фар машины игрока проходом без побочных
-// эффектов (RenderSceneView) в свою цель, показ в левом верхнем углу кадра.
+// эффектов (CollectSceneView, DrawSceneView) в свою цель, показ в левом верхнем углу кадра.
 // Проверка фундамента теней: с ним состояние игры то же, что без него
 class DebugSceneView {
 public:
@@ -19,6 +20,7 @@ private:
     bool Prepare();
 
     Renderer* mRenderer {};
+    CollectedView mView;
     rhi::Texture mColor;
     rhi::Texture mDepth;
     rhi::RenderTarget mTarget;

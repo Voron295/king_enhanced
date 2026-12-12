@@ -269,10 +269,11 @@ SceneViewCapture EnvProbeViews::RenderFace(SceneElement* game, uint32 face) {
     } else {
         desc.mRoom = mProbeRoom;
     }
-    desc.mRenderer         = mRenderer;
-    desc.mParams           = &mParams;
-    desc.mBackground       = game->mBackgroundObject;
-    desc.mBackgroundParams = &mBackgroundParams;
+    desc.mCollected           = &mFaceView;
+    desc.mParams              = &mParams;
+    desc.mBackground          = game->mBackgroundObject;
+    desc.mBackgroundCollected = &mFaceBackground;
+    desc.mBackgroundParams    = &mBackgroundParams;
     // Порядок детей - как у главного вида: прозрачное и слои неба без глубины
     // смешиваются в том же порядке
     desc.mBackgroundFlags = BlockBase::kDrawReverse | BlockBase::kDrawSkipShapes | BlockBase::kDrawSkipSound;
@@ -298,14 +299,11 @@ SceneViewCapture EnvProbeViews::RenderFace(SceneElement* game, uint32 face) {
     const uint32 draws0 = rhi::gFrameCounters.mDraws3D;
     // Купол неба стоит у камеры главного вида; грань снимает его от точки съёмки, иначе
     // при далёкой камере горизонт и солнце в кубе смещены
-    BlockSpace* const sky = game->mSkyDomeSpace;
-    Matrix mainSky        = kIdentityMatrix;
-    if (sky) {
-        sky->CopyMatrix(&mainSky);
+    if (BlockSpace* const sky = game->mSkyDomeSpace) {
         const Vector3& eye = mPending.mPosition;
         const double base  = mParams.mSkyDomeBaseZ;
-        Matrix faceSky     = Matrix::Translation(eye.x, eye.y, static_cast<float>((eye.z - base) * mParams.mSkyDomeZScale + base));
-        SetBlockSpaceMatrix(sky, BlockSpace::kMatrixSet, &faceSky);
+        mFaceSky.SetMatrix(sky, Matrix::Translation(eye.x, eye.y, static_cast<float>((eye.z - base) * mParams.mSkyDomeZScale + base)));
+        desc.mBackgroundState = &mFaceSky;
     }
     TaskLightOnGlass* const glare = gWeatherTask ? gWeatherTask->mLightOnGlass : nullptr;
     if (glare) {
@@ -317,17 +315,17 @@ SceneViewCapture EnvProbeViews::RenderFace(SceneElement* game, uint32 face) {
     if (hideHeadlights) {
         gLightManager->SetHideHeadlights(true);
     }
+    mFaceView.SetBaseViewport(game->pGraphicsData->mWidth, game->pGraphicsData->mHeight);
+    mFaceBackground.SetBaseViewport(game->pGraphicsData->mWidth, game->pGraphicsData->mHeight);
+    CollectSceneView(desc);
     gFrameRenderer.BeginOffscreenView(gEnvProbe.GetFaceTarget(), size, size);
-    RenderSceneView(desc);
+    DrawSceneView(desc, mRenderer);
     gFrameRenderer.EndOffscreenView();
     if (hideHeadlights) {
         gLightManager->SetHideHeadlights(false);
     }
     if (glare) {
         glare->RestoreAfterEnvFace();
-    }
-    if (sky) {
-        SetBlockSpaceMatrix(sky, BlockSpace::kMatrixSet, &mainSky);
     }
     mLastDraws                 = rhi::gFrameCounters.mDraws3D - draws0;
     mLastRooms                 = capture.mRooms;

@@ -1,46 +1,34 @@
 #include "graphics/Renderer.h"
 
 #include "game/blocks/BlockBase.h"
+#include "graphics/CollectedView.h"
 #include "graphics/DisplayState.h"
 #include "graphics/RendererInternal.h"
 #include "graphics/scene3d/Scene3D.h"
 
 #include <cstring>
 
-void Renderer::RenderTree(BlockBase* block, int renderFlags) {
-    // Вложенный вызов рисует сразу: список один на рендерер
-    if (mCollector.IsCollecting() || mReplaying) {
-        block->Render(renderFlags, this);
-        return;
-    }
-    BeginList();
-    CollectTree(block, renderFlags);
-    EndList();
-    ReplayList(renderFlags);
+void Renderer::BeginView(const CollectedView& view) {
+    mView = view.GetView();
+    mCollector.SetCamera(mView.mViewMatrix, mView.mProjection);
+    ApplyFogToScene();
+    ApplyAmbientToScene();
+    ApplyCameraToScene();
 }
 
-void Renderer::BeginList() {
-    mCollector.BeginList();
+void Renderer::ReplayView(const CollectedView& view, int renderFlags) {
+    ReplayList(view.GetCollector().GetList(), renderFlags);
 }
 
-void Renderer::CollectTree(BlockBase* block, int renderFlags) {
-    block->Collect(renderFlags, mCollector);
-}
-
-void Renderer::EndList() {
-    mCollector.EndList();
-}
-
-void Renderer::ReplayList(int renderFlags) {
-    const RenderList& list = mCollector.GetList();
-    const uint32 end       = mCollector.CaptureContext();
+void Renderer::ReplayList(const RenderList& list, int renderFlags) {
+    mCollector.SaveState(mReplayOuter);
+    mBlockVisits += static_cast<int32>(list.mBlockVisits);
     rhi::gFrameCounters.mListRoots += static_cast<uint32>(list.mEntries.size());
     rhi::gFrameCounters.mListContexts += static_cast<uint32>(list.mContexts.size());
     rhi::gFrameCounters.mListCulled += list.mCulled;
     for (uint32 path = 0; path < rhi::kEffectPathCount; ++path) {
         rhi::gFrameCounters.mEffects.mDraws[path] += list.mEffectDraws[path];
     }
-    mReplaying       = true;
     const uint8 fade = GetFadeAlpha();
     // Сбор в сцену ничего не ставит: первая запись восстанавливает свой контекст
     uint32 current = UINT32_MAX;
@@ -49,7 +37,7 @@ void Renderer::ReplayList(int renderFlags) {
         const RenderList::Entry entry = list.mEntries[i];
         if (entry.mContext != current) {
             current = entry.mContext;
-            RestoreContext(current);
+            RestoreContext(list, current);
         }
         switch (entry.mKind) {
             case RenderList::Kind::Root:
@@ -75,17 +63,12 @@ void Renderer::ReplayList(int renderFlags) {
                 break;
         }
     }
-    mReplaying = false;
     SetFadeAlpha(fade);
-    RestoreContext(end);
+    RestoreContext(mReplayOuter, 0);
 }
 
-uint32 Renderer::CurrentContext() {
-    return mCollector.CurrentContext();
-}
-
-void Renderer::RestoreContext(uint32 index) {
-    mCollector.RestoreContext(index);
+void Renderer::RestoreContext(const RenderList& list, uint32 index) {
+    mCollector.RestoreContext(list, index);
     // Флаг тумана - поправками области контекста
     ApplyFogToScene();
     ApplyAmbientToScene();

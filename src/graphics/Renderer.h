@@ -21,6 +21,7 @@
 #include <vector>
 
 class BlockLamp;
+class CollectedView;
 class ModelInstanceState;
 class GfxSurface;
 class GameModule;
@@ -154,13 +155,11 @@ public:
 
     // Раскраска экземпляра, чья модель обходится: шагов по цепочке родителей материала
     int32 GetPaint() const;
-    // Прозрачность уровня плавного LOD в обходе; вне сбора она же у рисования
+    // Прозрачность уровня плавного LOD в обходе и у рисования
     uint8 GetFadeAlpha() const { return mCollector.GetFadeAlpha(); }
     void SetFadeAlpha(uint8 alpha) {
         mCollector.SetFadeAlpha(alpha);
-        if (!mCollector.IsCollecting()) {
-            mDrawFade = alpha;
-        }
+        mDrawFade = alpha;
     }
 
     // Вершины стеков обхода
@@ -199,16 +198,10 @@ public:
     // лампа светит только ему: счётчики кадра, а при отложенном освещении - предел дальности.
     // source - блок лампы для отладочной панели
     void ApplyLight(LightData* light, const BoundSphere* subtree = nullptr, const BlockLamp* source = nullptr);
-    // Вид рисуется в два шага: обход от block собирает список отрисовки, затем список
-    // проигрывается
-    void RenderTree(BlockBase* block, int renderFlags);
-    // То же по шагам: в один список можно собрать несколько деревьев с одними флагами.
-    // Между BeginList и EndList рендерер в сцену и устройство ничего не ставит
-    void BeginList();
-    void CollectTree(BlockBase* block, int renderFlags);
-    void EndList();
-    void ReplayList(int renderFlags);
-    bool IsCollecting() const { return mCollector.IsCollecting(); }
+    // Вид, собранный без рендерера: BeginView делает его описание описанием рендерера и
+    // ставит камеру и окружение в Scene3D, ReplayView проигрывает его список
+    void BeginView(const CollectedView& view);
+    void ReplayView(const CollectedView& view, int renderFlags);
 
     // Флаги рендера области обхода: общие gRenderStateFlags с поправками контейнеров
     // (туман BlockEnv, группа без глубины)
@@ -216,9 +209,9 @@ public:
     RenderCollector::RegionOverride GetRegionOverride() const { return mCollector.GetRegionOverride(); }
     void SetRegionOverride(const RenderCollector::RegionOverride& value) { mCollector.SetRegionOverride(value); }
     void OverrideRegionFlag(uint32 flag, bool on) { mCollector.OverrideRegionFlag(flag, on); }
-    // Вызовы BlockBase::Render за проход: отладочный счётчик
-    void CountBlockVisit() { mCollector.CountBlockVisit(); }
-    int32 GetBlockVisits() const { return mCollector.GetBlockVisits(); }
+    // Вызовы обхода блоков за проход, со сбором проигранных списков: отладочный счётчик
+    void CountBlockVisit() { ++mBlockVisits; }
+    int32 GetBlockVisits() const { return mBlockVisits; }
 
     // Проход света кадра главного вида: PreRender подаёт лампы в gFrameLights и в список
     // вида отложенного освещения; менеджер света и стек света не трогаются
@@ -238,12 +231,6 @@ public:
 
     // 0x5ADBB0 - снимает верхнюю запись стека света
     void PopLight();
-
-    // 0x5ADC10 - туман вида; при kRenderFog - цвет из палитры и границы в Scene3D
-    void SetFog(double fogStart, double fogEnd, int colorIdx);
-
-    // 0x5ADD80 - фоновый свет вида; g/b < 0 - "как r"; ARGB в сцену
-    void SetAmbient(double r, double g, double b);
 
     // 0x5B4F00 - камера с лицевой стороны плоскости (в локальных координатах):
     // dot(camPosLocal, normal) + dist > 0.001. Возврат 0/1
@@ -361,11 +348,12 @@ private:
 
     bool mLightPass {};
 
-    // Номер контекста текущего состояния в списке отрисовки
-    uint32 CurrentContext();
-    void RestoreContext(uint32 index);
+    void ReplayList(const RenderList& list, int renderFlags);
+    void RestoreContext(const RenderList& list, uint32 index);
 
-    bool mReplaying {};
+    // Состояние обхода до проигрывания списка: восстанавливается после него
+    RenderList mReplayOuter;
+    int32 mBlockVisits {};
 
     // Запись стека света (BlockLamp: ApplyLight -> дети -> PopLight; скрытые лампы держат
     // запись до конца прохода). Глубина не ограничена: менеджер света и список вида

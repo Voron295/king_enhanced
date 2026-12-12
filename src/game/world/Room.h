@@ -38,6 +38,8 @@ public:
     void SetupCamera(Renderer* renderer);
     // Те же матрицы без записи в Renderer
     void BuildCamera(const Renderer* renderer, Matrix* view, Matrix* proj);
+    // Камера, которую рендерер поставил для этой комнаты, - отладочному слою
+    void CaptureDebugCamera(const Renderer& renderer) const;
     // Переселение наблюдателя в комнату, найденную запросом вида (GameBase::UpdateView)
     void SetRoom(BlockRoom* room) { mRoom = room; }
 

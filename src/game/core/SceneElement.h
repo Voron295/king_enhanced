@@ -1,6 +1,7 @@
 #pragma once
 #include "game/core/BackgroundModuleLoad.h"
 #include "game/core/ScreenElement.h"
+#include "graphics/CollectedView.h"
 #include "math/Matrix.h"
 
 #include <string>
@@ -39,6 +40,10 @@ public:
     BlockEnv* mSkyEnvironment {};
     BlockAnmObj* mViewerObject {};
     void (*mDrawLoadingBarFunc)() {};
+    // Слои вида: фон, комнаты, передний план
+    CollectedView mBackgroundView;
+    CollectedView mRoomView;
+    CollectedView mForegroundView;
 
     // 0x5D9C70 - сцена игры: GameRenderer на game и параметры вида game->mIniParamsData
     SceneElement(ScreenElement* parent, Rect* rect, TheGame* game);
@@ -130,8 +135,11 @@ enum : int32 {
 // 0x568F60 - режим глубины экрана для выбора ресурсов (kResDepth*); не путать с graphics/GetDepthMode
 int32 GetDepthModeForRes();
 
-// 0x5EB2B0 - ini-параметры комнаты в Renderer, камера комнаты и отрисовка блока
-Room* ApplyIniParams(Room* room, BlockBase* block, RoomRenderParams* ini, int flags, Renderer* renderer);
+// 0x5EB2B0 - слой вида комнаты: CollectRoomLayer, затем DrawRoomLayer
+Room* ApplyIniParams(Room* room, BlockBase* block, RoomRenderParams* ini, int flags, Renderer* renderer, CollectedView& view);
+// Сбор блока в view: описание вида рендерера с параметрами ini и камерой комнаты
+void CollectRoomLayer(CollectedView& view, Room* room, BlockBase* block, const RoomRenderParams& ini, int flags, const Renderer& renderer);
+void DrawRoomLayer(const CollectedView& view, Room* room, BlockBase* block, int flags, Renderer* renderer);
 
 // 0x510970 - грузит ресурс-модуль <moduleName>15.res/16.res в GameModule и добавляет его в список игры.
 // Потребители: загрузчик игры и StartGameFromMenu

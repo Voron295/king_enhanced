@@ -1,6 +1,8 @@
 #pragma once
+#include "game/blocks/ModelInstanceState.h"
 #include "game/world/RoomRenderParams.h"
 #include "game/world/SceneView.h"
+#include "graphics/CollectedView.h"
 #include "graphics/frame/EnvProbe.h"
 
 class Renderer;
@@ -44,6 +46,10 @@ private:
     float FaceFarPlane() const;
 
     Renderer* mRenderer {};
+    // Вид грани, её фон и состояние экземпляра фона: купол неба над точкой съёмки
+    CollectedView mFaceView;
+    CollectedView mFaceBackground;
+    ModelInstanceState mFaceSky;
     // Параметры главного вида с детализацией пробы; у фона - с туманом и светом неба
     RoomRenderParams mParams;
     RoomRenderParams mBackgroundParams;

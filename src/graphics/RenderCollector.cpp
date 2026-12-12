@@ -522,15 +522,22 @@ uint32 RenderCollector::CurrentContext() {
 uint32 RenderCollector::CaptureContext() {
     RenderList::Context context;
     context.mKey = ContextKey();
-    SaveLevels(context);
+    SaveLevels(mList, context);
     mList.mContexts.push_back(context);
     return static_cast<uint32>(mList.mContexts.size() - 1);
 }
 
-const RenderList::Key& RenderCollector::RestoreContext(uint32 index) {
-    const RenderList::Context& context = mList.mContexts[index];
+void RenderCollector::SaveState(RenderList& state) {
+    state.Clear();
+    RenderList::Context& context = state.mContexts.emplace_back();
+    context.mKey                 = ContextKey();
+    SaveLevels(state, context);
+}
+
+const RenderList::Key& RenderCollector::RestoreContext(const RenderList& list, uint32 index) {
+    const RenderList::Context& context = list.mContexts[index];
     const RenderList::Key& key         = context.mKey;
-    RestoreLevels(context);
+    RestoreLevels(list, context);
     mRegionOn             = key.mRegionOn;
     mRegionOff            = key.mRegionOff;
     mInstanceState        = key.mInstanceState;
@@ -568,12 +575,12 @@ RenderList::Key RenderCollector::ContextKey() const {
     return key;
 }
 
-void RenderCollector::SaveLevels(RenderList::Context& context) {
+void RenderCollector::SaveLevels(RenderList& list, RenderList::Context& context) const {
     const int32 top     = std::max({mFullMatrixTop, mProjMatrixTop, mWorldMatrixTop, mViewportStackDepth});
-    context.mLevelBegin = static_cast<uint32>(mList.mLevels.size());
+    context.mLevelBegin = static_cast<uint32>(list.mLevels.size());
     context.mLevelCount = static_cast<uint32>(std::max(top - kBaseLevel, 0));
     for (int32 i = kBaseLevel + 1; i <= top; ++i) {
-        RenderList::Level& level = mList.mLevels.emplace_back();
+        RenderList::Level& level = list.mLevels.emplace_back();
         level.mFull              = mFullMatrixStack[i];
         level.mFullInv           = mFullMatrixInvStack[i];
         level.mProj              = mProjMatrixStack[i];
@@ -585,10 +592,10 @@ void RenderCollector::SaveLevels(RenderList::Context& context) {
     }
 }
 
-void RenderCollector::RestoreLevels(const RenderList::Context& context) {
+void RenderCollector::RestoreLevels(const RenderList& list, const RenderList::Context& context) {
     const RenderList::Key& key = context.mKey;
     for (uint32 i = 0; i < context.mLevelCount; ++i) {
-        const RenderList::Level& level = mList.mLevels[context.mLevelBegin + i];
+        const RenderList::Level& level = list.mLevels[context.mLevelBegin + i];
         const int32 slot               = kBaseLevel + 1 + static_cast<int32>(i);
         mFullMatrixStack[slot]         = level.mFull;
         mFullMatrixInvStack[slot]      = level.mFullInv;

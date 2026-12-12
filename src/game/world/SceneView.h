@@ -8,6 +8,8 @@
 #include "math/Rect.h"
 
 class BlockBase;
+class ModelInstanceState;
+class CollectedView;
 class GameModule;
 class RoomRenderParams;
 
@@ -36,7 +38,8 @@ struct ViewVolume {
 // окружения, отладочный вид): без PreRender и 2D-задника, со свежим маркером
 // кадра. Цель - текущая цель FrameRenderer (вид вне кадра)
 struct SceneViewDesc {
-    Renderer* mRenderer {};
+    // Вид, в который собирается обход
+    CollectedView* mCollected {};
     // Блок комнаты начала обхода; с kDrawNoPortals - только он
     BlockBase* mRoom {};
     // Голова списка загруженных модулей: вместо обхода от mRoom по порталам
@@ -46,11 +49,14 @@ struct SceneViewDesc {
     const ViewVolume* mVolume {};
     // Туман, фоновый свет, детализация; плоскости - если свои не заданы
     const RoomRenderParams* mParams {};
-    // Фон (купол неба) до обхода: камерой вида с плоскостями из mParams, после него
-    // глубина цели вида вне кадра очищается. Туман и фоновый свет фона - из
-    // mBackgroundParams, без них - из mParams
+    // Фон (купол неба) до обхода: свой вид mBackgroundCollected камерой вида с плоскостями
+    // из mParams, после него глубина цели вида вне кадра очищается. Туман и фоновый свет
+    // фона - из mBackgroundParams, без них - из mParams. mBackgroundState - состояние
+    // экземпляра обхода фона (своя матрица купола неба)
     BlockBase* mBackground {};
+    CollectedView* mBackgroundCollected {};
     const RoomRenderParams* mBackgroundParams {};
+    const ModelInstanceState* mBackgroundState {};
     int32 mBackgroundFlags {};
     RenderPass mPass {RenderPass::Shadow};
     // Биты BlockBase::kDraw*
@@ -79,10 +85,9 @@ struct SceneViewDesc {
     SceneViewCapture* mCapture {};
 };
 
-void RenderSceneView(const SceneViewDesc& desc);
 // Туман и фоновый свет вида из параметров
-void SetViewEnvironment(Renderer* renderer, const RoomRenderParams& params);
-// То же двумя шагами для вида без фона и добавочных блоков. Сбор только читает сцену и
-// пишет в рендерер вида; между сбором и рисованием рендерер вида не трогается
+void SetViewEnvironment(RenderView& view, const RoomRenderParams& params);
+// Вид рисуется в два шага: сбор в mCollected (и фона в mBackgroundCollected) только
+// читает сцену, рисует собранное renderer
 void CollectSceneView(const SceneViewDesc& desc);
-void DrawSceneView(const SceneViewDesc& desc);
+void DrawSceneView(const SceneViewDesc& desc, Renderer* renderer);

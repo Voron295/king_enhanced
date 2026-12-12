@@ -4,11 +4,11 @@
 #include "game/blocks/BlockRoom.h"
 #include "game/world/GameModule.h"
 #include "game/world/RoomRenderParams.h"
+#include "graphics/CollectedView.h"
 #include "graphics/frame/FrameRenderer.h"
 #include "graphics/scene3d/Scene3D.h"
 
 #include <algorithm>
-#include <cassert>
 
 namespace {
 
@@ -27,12 +27,12 @@ int32 ViewFlags(const SceneViewDesc& desc) {
 
 // Каждая комната загруженных модулей - один раз, без порталов: портал проходится только
 // с лицевой стороны, и часть комнат, видных из точки вида, выпала бы
-void CollectModuleRooms(const SceneViewDesc& desc, Renderer* renderer, SceneViewCapture* capture) {
+void CollectModuleRooms(const SceneViewDesc& desc, RenderCollector& collector, SceneViewCapture* capture) {
     ViewVolume frustum;
     const ViewVolume* volume = desc.mVolume;
     if (!volume) {
         Plane planes[RenderCollector::kFrustumPlaneCount];
-        renderer->GetFrustumPlanes(planes);
+        collector.GetFrustumPlanes(planes);
         for (const Plane& plane : planes) {
             frustum.mPlanes[frustum.mCount++] = plane;
         }
@@ -55,8 +55,7 @@ void CollectModuleRooms(const SceneViewDesc& desc, Renderer* renderer, SceneView
                 continue;
             }
             ++passed;
-            renderer->SetupFromGameModule(block->mModule);
-            renderer->CollectTree(block, flags);
+            block->Collect(flags, collector);
         }
     }
     if (capture) {
@@ -66,9 +65,8 @@ void CollectModuleRooms(const SceneViewDesc& desc, Renderer* renderer, SceneView
 }
 
 // Свойства вида, от которых зависит обход
-void SetupViewState(const SceneViewDesc& desc) {
+void SetupViewState(const SceneViewDesc& desc, RenderView& view) {
     const RoomRenderParams& params = *desc.mParams;
-    RenderView& view               = desc.mRenderer->EditView();
     view.mPass                     = desc.mPass;
     view.SetLodEye(desc.mLodEye, desc.mLodProjScale);
     const scene3d::ViewBase& base = gScene3D.GetViewBase();
@@ -90,18 +88,18 @@ Matrix ViewProjection(const SceneViewDesc& desc) {
     return ortho ? Matrix::Scale(1.0f / desc.mOrthoHalfWidth, 1.0f, 1.0f / desc.mOrthoHalfHeight) : Matrix::Scale(2.0f / desc.mViewScaleX, 1.0f, 2.0f / desc.mViewScaleY);
 }
 
-void SetViewPlanes(const SceneViewDesc& desc) {
-    const RoomRenderParams& params        = *desc.mParams;
-    desc.mRenderer->EditView().mFarPlane  = desc.mFarPlane > 0.0f ? desc.mFarPlane : params.mFarPlane;
-    desc.mRenderer->EditView().mNearPlane = desc.mNearPlane > 0.0f ? desc.mNearPlane : params.mNearPlane;
+void SetViewPlanes(const SceneViewDesc& desc, RenderView& view) {
+    const RoomRenderParams& params = *desc.mParams;
+    view.mFarPlane                 = desc.mFarPlane > 0.0f ? desc.mFarPlane : params.mFarPlane;
+    view.mNearPlane                = desc.mNearPlane > 0.0f ? desc.mNearPlane : params.mNearPlane;
 }
 
 } // namespace
 
-void SetViewEnvironment(Renderer* renderer, const RoomRenderParams& params) {
-    renderer->EditView().mFogOverride = params.mFogOverride;
-    renderer->SetFog(params.mFogNear, params.mFogFar, params.mFogMode);
-    renderer->SetAmbient(params.mAmbientR, params.mAmbientG, params.mAmbientB);
+void SetViewEnvironment(RenderView& view, const RoomRenderParams& params) {
+    view.mFogOverride = params.mFogOverride;
+    view.SetFog(params.mFogNear, params.mFogFar, params.mFogMode);
+    view.SetAmbient(params.mAmbientR, params.mAmbientG, params.mAmbientB);
 }
 
 bool ViewVolume::Intersects(const BoundSphere& sphere, float margin) const {
@@ -115,105 +113,79 @@ bool ViewVolume::Intersects(const BoundSphere& sphere, float margin) const {
     return true;
 }
 
-static bool IsSceneViewDrawable(const SceneViewDesc& desc) {
-    return desc.mRenderer && (desc.mRoom || desc.mModules) && desc.mParams;
+static bool HasSceneViewSource(const SceneViewDesc& desc) {
+    return desc.mCollected && (desc.mRoom || desc.mModules) && desc.mParams;
+}
+
+static bool HasBackground(const SceneViewDesc& desc) {
+    return desc.mBackground && desc.mBackgroundCollected;
 }
 
 void CollectSceneView(const SceneViewDesc& desc) {
-    if (!IsSceneViewDrawable(desc)) {
+    if (!HasSceneViewSource(desc)) {
         return;
     }
-    assert(!desc.mBackground && desc.mExtraBlockCount == 0);
-    Renderer* const renderer       = desc.mRenderer;
     const RoomRenderParams& params = *desc.mParams;
-    SetupViewState(desc);
-    SetViewPlanes(desc);
-    renderer->BeginList();
-    SetViewEnvironment(renderer, params);
-    renderer->SetCameraStacks(desc.mCamera.GetInverse(), ViewProjection(desc));
+    RenderView& view               = desc.mCollected->EditView();
+    RenderCollector& collector     = desc.mCollected->GetCollector();
+    SetupViewState(desc, view);
+    const Matrix camera = desc.mCamera.GetInverse();
+    const Matrix proj   = ViewProjection(desc);
+    if (HasBackground(desc)) {
+        CollectedView& background  = *desc.mBackgroundCollected;
+        RenderView& backgroundView = background.EditView();
+        backgroundView             = view;
+        // Купол неба больше дальней плоскости вида: свои плоскости
+        backgroundView.mFarPlane  = params.mFarPlane;
+        backgroundView.mNearPlane = params.mNearPlane;
+        SetViewEnvironment(backgroundView, desc.mBackgroundParams ? *desc.mBackgroundParams : params);
+        background.SetCamera(camera, proj);
+        RenderCollector& backgroundCollector = background.GetCollector();
+        backgroundCollector.BeginList();
+        backgroundCollector.SetInstanceState(desc.mBackgroundState);
+        desc.mBackground->Collect(desc.mBackgroundFlags, backgroundCollector);
+        backgroundCollector.SetInstanceState(nullptr);
+        backgroundCollector.EndList();
+    }
+    SetViewPlanes(desc, view);
+    collector.BeginList();
+    SetViewEnvironment(view, params);
+    desc.mCollected->SetCamera(camera, proj);
     if (desc.mModules) {
-        CollectModuleRooms(desc, renderer, desc.mCapture);
+        CollectModuleRooms(desc, collector, desc.mCapture);
     } else {
-        renderer->SetupFromGameModule(desc.mRoom->mModule);
-        renderer->CollectTree(desc.mRoom, ViewFlags(desc));
+        desc.mRoom->Collect(ViewFlags(desc), collector);
     }
-    renderer->EndList();
+    // Блоки вне обхода комнат - после комнат
+    for (uint32 i = 0; i < desc.mExtraBlockCount; ++i) {
+        desc.mExtraBlocks[i]->Collect(desc.mFlags, collector);
+    }
+    collector.EndList();
 }
 
-void DrawSceneView(const SceneViewDesc& desc) {
-    if (!IsSceneViewDrawable(desc)) {
+void DrawSceneView(const SceneViewDesc& desc, Renderer* renderer) {
+    if (!renderer || !HasSceneViewSource(desc)) {
         return;
     }
-    Renderer* const renderer = desc.mRenderer;
-    SetViewEnvironment(renderer, *desc.mParams);
-    renderer->ApplyCameraToScene();
-    if (desc.mCapture) {
-        SceneViewCapture& capture = *desc.mCapture;
-        capture.mViewportSet      = gScene3D.GetCurrentView(capture.mView, capture.mProjection, capture.mViewport);
-    }
-    gScene3D.SetCull(rhi::CullMode::Front);
-    gScene3D.SetDepthOnly((desc.mFlags & BlockBase::kDrawDepthOnly) != 0);
-    renderer->ReplayList(ViewFlags(desc));
-    gScene3D.SetDepthOnly(false);
-    renderer->EndRenderPass();
-}
-
-void RenderSceneView(const SceneViewDesc& desc) {
-    if (!IsSceneViewDrawable(desc)) {
-        return;
-    }
-    if (!desc.mBackground && desc.mExtraBlockCount == 0) {
-        CollectSceneView(desc);
-        DrawSceneView(desc);
-        return;
-    }
-    Renderer* const renderer       = desc.mRenderer;
-    BlockBase* const block         = desc.mRoom;
-    const RoomRenderParams& params = *desc.mParams;
-    SetupViewState(desc);
-
-    Matrix view = desc.mCamera.GetInverse();
-    Matrix proj = ViewProjection(desc);
-    // Купол неба больше дальней плоскости вида: свои плоскости и глубина
-    if (desc.mBackground) {
-        renderer->EditView().mFarPlane  = params.mFarPlane;
-        renderer->EditView().mNearPlane = params.mNearPlane;
-        SetViewEnvironment(renderer, desc.mBackgroundParams ? *desc.mBackgroundParams : params);
-        renderer->SetCameraTransform(&view, &proj);
-        gScene3D.SetCull(rhi::CullMode::Front);
+    if (HasBackground(desc)) {
         renderer->SetupFromGameModule(desc.mBackground->mModule);
-        renderer->RenderTree(desc.mBackground, desc.mBackgroundFlags);
+        renderer->BeginView(*desc.mBackgroundCollected);
+        gScene3D.SetCull(rhi::CullMode::Front);
+        renderer->ReplayView(*desc.mBackgroundCollected, desc.mBackgroundFlags);
         gFrameRenderer.ClearOffscreenDepth(1.0f);
     }
-    SetViewPlanes(desc);
-    SetViewEnvironment(renderer, params);
-    renderer->SetCameraTransform(&view, &proj);
+    // Корни без своего модуля рисуются материалами комнаты начала обхода
+    if (desc.mRoom) {
+        renderer->SetupFromGameModule(desc.mRoom->mModule);
+    }
+    renderer->BeginView(*desc.mCollected);
     if (desc.mCapture) {
         SceneViewCapture& capture = *desc.mCapture;
         capture.mViewportSet      = gScene3D.GetCurrentView(capture.mView, capture.mProjection, capture.mViewport);
     }
     gScene3D.SetCull(rhi::CullMode::Front);
     gScene3D.SetDepthOnly((desc.mFlags & BlockBase::kDrawDepthOnly) != 0);
-    if (desc.mModules) {
-        renderer->BeginList();
-        CollectModuleRooms(desc, renderer, desc.mCapture);
-        renderer->EndList();
-        renderer->ReplayList(ViewFlags(desc));
-    } else {
-        renderer->SetupFromGameModule(block->mModule);
-        renderer->RenderTree(block, desc.mFlags);
-    }
-    if (desc.mExtraBlockCount > 0) {
-        renderer->SetCameraTransform(&view, &proj);
-        gScene3D.SetCull(rhi::CullMode::Front);
-        for (uint32 i = 0; i < desc.mExtraBlockCount; ++i) {
-            BlockBase* const extra = desc.mExtraBlocks[i];
-            if (extra->mModule) {
-                renderer->SetupFromGameModule(extra->mModule);
-            }
-            renderer->RenderTree(extra, desc.mFlags);
-        }
-    }
+    renderer->ReplayView(*desc.mCollected, ViewFlags(desc));
     gScene3D.SetDepthOnly(false);
     renderer->EndRenderPass();
 }

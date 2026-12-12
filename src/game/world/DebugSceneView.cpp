@@ -61,7 +61,7 @@ void DebugSceneView::Render() {
     }
     const Matrix pose = vehicle->GetTask()->GetPosMatrix();
     SceneViewDesc desc;
-    desc.mRenderer   = mRenderer;
+    desc.mCollected  = &mView;
     desc.mRoom       = game->mCurrentRoom->GetRoom();
     desc.mParams     = game->mIniParams;
     desc.mPass       = RenderPass::Shadow;
@@ -74,8 +74,10 @@ void DebugSceneView::Render() {
     const Vector3 lodEye = *game->mRenderer->GetWorldCameraPos();
     desc.mLodEye         = &lodEye;
     desc.mTimePassed     = game->mRenderer->GetView().mTimePassed;
+    mView.SetBaseViewport(game->pGraphicsData->mWidth, game->pGraphicsData->mHeight);
+    CollectSceneView(desc);
     gFrameRenderer.BeginOffscreenView(mTarget, kSize, kSize);
-    RenderSceneView(desc);
+    DrawSceneView(desc, mRenderer);
     gFrameRenderer.EndOffscreenView();
     mDrawn = true;
 }

@@ -443,7 +443,7 @@ void* GameBase::RenderRoom() {
     mRenderer->EditView().mGlobalRate = mGlobalRate;
     mRenderer->EditView().mTimePassed = mTimePassed;
 
-    mGameModules->RenderRoom(mCurrentRoom, mIniParams, 1, mRenderer);
+    mGameModules->RenderRoom(mCurrentRoom, mIniParams, 1, mRenderer, mRoomView);
 
     ProfileEnd(&gSceneTimeStart, &gSceneTimeAcc);
     return &gSceneTimeAcc;
@@ -540,7 +540,7 @@ void* GameBase::RenderBackground() {
 
     if (mBackgroundObject) {
         RoomRenderParams backgroundParams = WithSkyEnvironment(*mIniParams);
-        ApplyIniParams(mCurrentRoom, mBackgroundObject, &backgroundParams, 1, mRenderer);
+        ApplyIniParams(mCurrentRoom, mBackgroundObject, &backgroundParams, 1, mRenderer, mBackgroundView);
     }
     if (mBackgroundObject) {
         mRenderer->SetCameraTransform(&gIdentityMatrix, &gIdentityMatrix);

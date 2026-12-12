@@ -8,6 +8,7 @@
 
 class BlockBase;
 class BlockRoom;
+class CollectedView;
 class BlockSpace;
 class Renderer;
 class Room;
@@ -109,7 +110,7 @@ public:
     void LinkRoadsInAllRooms();
 
     // 0x5EB220 - рендер комнаты: ApplyIniParams её root-блока и отрисовка ovl-слоя модуля (если есть)
-    Room* RenderRoom(Room* room, RoomRenderParams* ini, int32 pass, Renderer* renderer);
+    Room* RenderRoom(Room* room, RoomRenderParams* ini, int32 pass, Renderer* renderer, CollectedView& view);
     // 0x5EAEE0 - слой фонового террейна (back-file) с развёрткой по углам обзора комнаты
     void RenderTerrainLayer(Room* room, float yaw, float pitch, float fov, Renderer* renderer, RoomRenderParams* ini);
 
