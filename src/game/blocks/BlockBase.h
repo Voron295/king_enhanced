@@ -92,7 +92,7 @@ enum class BlockType : int {
     Generator       = 24  // 40
 };
 
-// Биты поля BlockBase::flags; 0x10..0x80 не используются. Проверять через IsFlagSet()
+// Биты поля BlockBase::flags; 0x20..0x80 не используются. Проверять через IsFlagSet()
 enum class BlockFlag : uint8 {
     // Блок и его поддерево пропускаются в проходах кадра - Render, PreRender и коллизии (ProcessColPoint).
     // Взводится в рантайме
@@ -106,6 +106,9 @@ enum class BlockFlag : uint8 {
     // Только AnmObj: пропуск поддерева в точечном запросе VisitShapesAtPoint. Писатель бита не найден -
     // имя по читателю
     SkipPointQuery = 0x8,
+    // Блик солнца на стекле: стоит в координатах камеры главного вида, вид без kViewSunGlare
+    // его не собирает. Взводит TaskLightOnGlass
+    SunGlare = 0x10,
 };
 
 class BlockBase : public DoubleLinkedNode {
@@ -169,6 +172,8 @@ public:
     bool IsRenderable() const { return !IsFlagSet(BlockFlag::Hidden); }
     // Начало Collect контейнера: учёт в счётчике обхода; false - блок скрыт
     bool BeginCollect(RenderCollector& collector);
+    // Вид collector блок не собирает при любом флаге Hidden
+    bool IsExcludedByView(const RenderCollector& collector) const;
     // Collect корня отрисовки: в список, если виден
     void CollectAsRoot(RenderCollector& collector);
 

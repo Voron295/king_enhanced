@@ -16,7 +16,8 @@ class SceneElement;
 // Все грани круга снимаются из точки начала круга, куб чтения меняется по
 // окончании круга; на ходу граней за кадр столько, чтобы куб чтения не отставал
 // от точки съёмки. Скачок точки или смена стороны куба - круг заново, все грани в
-// одном кадре. Обход граней собирает огни (gEnvProbeLights), в куб они не рисуются
+// одном кадре. Грани кадра собираются все до отрисовки первой. Отрисовка граней
+// собирает огни (gEnvProbeLights), в куб они не рисуются
 class BlockRoom;
 
 class EnvProbeViews {
@@ -39,15 +40,26 @@ public:
     uint32 GetLastRooms() const { return mLastRooms; }
 
 private:
+    // Грань кадра: точка съёмки её круга, вид, фон и состояние экземпляра фона - купол
+    // неба над точкой съёмки
+    struct FaceSlot {
+        uint32 mFace {};
+        EnvProbeCapture mProbe;
+        SceneViewDesc mDesc;
+        SceneViewCapture mCapture;
+        CollectedView mView;
+        CollectedView mBackground;
+        ModelInstanceState mSky;
+        BlockBase* mSea {};
+    };
+
     void BeginCycle(SceneElement* game, const Vector3& position);
-    // Камера грани: глубину грани перенос переводит в расстояние по её проекции
-    SceneViewCapture RenderFace(SceneElement* game, uint32 face);
+    void CollectFace(SceneElement* game, FaceSlot& slot);
+    // Камера грани (mCapture): глубину грани перенос переводит в расстояние по её проекции
+    void DrawFace(FaceSlot& slot);
     float FaceFarPlane() const;
 
-    // Вид грани, её фон и состояние экземпляра фона: купол неба над точкой съёмки
-    CollectedView mFaceView;
-    CollectedView mFaceBackground;
-    ModelInstanceState mFaceSky;
+    FaceSlot mSlots[EnvProbe::kFaces];
     // Параметры главного вида с детализацией пробы; у фона - с туманом и светом неба
     RoomRenderParams mParams;
     RoomRenderParams mBackgroundParams;

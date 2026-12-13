@@ -28,8 +28,10 @@ enum ViewCaps : uint32 {
     kViewHidesOwnVehicle = 1u << 4,
     // Главный вид игры: горизонт моря, накопители свечений и искр, камера эффектов - его
     kViewPrimary = 1u << 5,
+    // Блик солнца на стекле камеры главного вида (BlockFlag::SunGlare)
+    kViewSunGlare = 1u << 6,
 
-    kViewMainCaps = kViewWritesState | kViewScreenOverlay | kViewContactShadows | kViewLodForcedDetail,
+    kViewMainCaps = kViewWritesState | kViewScreenOverlay | kViewContactShadows | kViewLodForcedDetail | kViewSunGlare,
 };
 
 // Туман вида независимо от общего флага kRenderFog: небо со своим туманом включает его всегда

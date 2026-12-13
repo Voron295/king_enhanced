@@ -51,6 +51,7 @@ TaskLightOnGlass::TaskLightOnGlass(TheGame* game, double sunYaw, double sunPitch
         LogError(name, nullptr);
     }
     mGlareBlock0->SetFlag(BlockFlag::Hidden);
+    mGlareBlock0->SetFlag(BlockFlag::SunGlare);
 
     sprintf(name, "%sg1", prefix);
     mGlareBlock1 = BlockContainer::FindBlockByName(nullptr, name);
@@ -58,6 +59,7 @@ TaskLightOnGlass::TaskLightOnGlass(TheGame* game, double sunYaw, double sunPitch
         LogError(name, nullptr);
     }
     mGlareBlock1->SetFlag(BlockFlag::Hidden);
+    mGlareBlock1->SetFlag(BlockFlag::SunGlare);
 
     sprintf(name, "%ss0", prefix);
     mSunSpaces[0] = BlockContainer::FindBlockByName<BlockSpace>(nullptr, name);
@@ -92,22 +94,6 @@ void TaskLightOnGlass::SetAngles(double sunYaw, double sunPitch, uint8 lockMask)
     }
     if ((lockMask & kLockPitch) == 0) {
         mSunPitch = sunPitch;
-    }
-}
-
-void TaskLightOnGlass::HideForEnvFace() {
-    mEnvSavedHidden0 = mGlareBlock0->IsFlagSet(BlockFlag::Hidden);
-    mEnvSavedHidden1 = mGlareBlock1->IsFlagSet(BlockFlag::Hidden);
-    mGlareBlock0->SetFlag(BlockFlag::Hidden);
-    mGlareBlock1->SetFlag(BlockFlag::Hidden);
-}
-
-void TaskLightOnGlass::RestoreAfterEnvFace() {
-    if (!mEnvSavedHidden0) {
-        mGlareBlock0->ClearFlag(BlockFlag::Hidden);
-    }
-    if (!mEnvSavedHidden1) {
-        mGlareBlock1->ClearFlag(BlockFlag::Hidden);
     }
 }
 

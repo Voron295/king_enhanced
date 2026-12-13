@@ -46,13 +46,4 @@ public:
     };
     // 0x5A67E0
     void SetAngles(double sunYaw, double sunPitch, uint8 lockMask);
-
-    // Блик стоит в координатах камеры главного вида: на время граней куба окружения
-    // он прячется, после - возвращается прежняя видимость
-    void HideForEnvFace();
-    void RestoreAfterEnvFace();
-
-private:
-    bool mEnvSavedHidden0 {};
-    bool mEnvSavedHidden1 {};
 };

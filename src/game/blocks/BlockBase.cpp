@@ -93,6 +93,9 @@ void BlockBase::Collect(int renderFlags, RenderCollector& collector) {
 }
 
 void BlockBase::CollectAsRoot(RenderCollector& collector) {
+    if (IsExcludedByView(collector)) {
+        return;
+    }
     const int visibility = GetViewVisibility(collector);
     if (!visibility) {
         collector.CountCulled();
@@ -103,7 +106,11 @@ void BlockBase::CollectAsRoot(RenderCollector& collector) {
 
 bool BlockBase::BeginCollect(RenderCollector& collector) {
     collector.CountBlockVisit();
-    return IsRenderable();
+    return IsRenderable() && !IsExcludedByView(collector);
+}
+
+bool BlockBase::IsExcludedByView(const RenderCollector& collector) const {
+    return IsFlagSet(BlockFlag::SunGlare) && !collector.GetView().Has(kViewSunGlare);
 }
 
 // 0x5EF7D0
