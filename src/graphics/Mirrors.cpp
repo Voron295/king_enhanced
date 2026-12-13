@@ -38,7 +38,7 @@ void Mirrors::Render() {
     if (!PrepareView(&frame)) {
         return;
     }
-    const int32 savedCabView  = RenderView(GameView::MirrorSide, frame);
+    RenderView(GameView::MirrorSide, frame);
     GfxSurface* const surface = gGameApp.mRootScreen->pGraphicsData;
     if (frame.mScale != 1.0f) {
         const DrawTransformScope transform(frame.mScale, frame.mX, frame.mY);
@@ -46,7 +46,6 @@ void Mirrors::Render() {
     } else {
         DrawMask2(surface, frame.mX, frame.mY, frame.mMask, 0);
     }
-    RestoreCabView(savedCabView);
 }
 
 bool Mirrors::PrepareView(MirrorFrame* frame) {
@@ -214,24 +213,12 @@ bool Mirrors::PrepareView(MirrorFrame* frame) {
     return true;
 }
 
-int32 Mirrors::RenderView(GameView view, const MirrorFrame& frame) {
-    Viewer* const viewer = gViewerInstance;
-    const Rect window    = pGraphicsData->GetWindowRect();
-    const Rect area      = {window.left, window.top, window.left + pGraphicsData->mWidth, window.top + pGraphicsData->mHeight};
+void Mirrors::RenderView(GameView view, const MirrorFrame& frame) {
+    const Rect window = pGraphicsData->GetWindowRect();
+    const Rect area   = {window.left, window.top, window.left + pGraphicsData->mWidth, window.top + pGraphicsData->mHeight};
     gFrameRenderer.BeginView(DescribeGameView(view, &area));
     if (gMirrorObj.GetMode() == 1 && (gRenderStateFlags & kRenderZBuffer)) {
         pGraphicsData->ClearGraphicsBuffers();
-    }
-
-    // Зеркало видит машину снаружи: на время его кадра вид кабины снимается
-    int32 savedCabView = 0;
-    if (Vehicle* const vehicle = viewer->mAttachedVehicle) {
-        savedCabView = vehicle->mCargo.mIsCabView;
-        if (frame.mIsCar) {
-            vehicle->EnterCabView();
-        } else {
-            vehicle->LeaveCabView();
-        }
     }
 
     if (gMirrorObj.GetMode() != 0) {
@@ -244,6 +231,8 @@ int32 Mirrors::RenderView(GameView view, const MirrorFrame& frame) {
         // Шагает только главный вид кадра
         mRenderer->EditView().mGlobalRate = 0.0;
         mRenderer->EditView().mPass       = RenderPass::Mirror;
+        // Камера зеркала у машины игрока - машину не видит, камера ТВ - видит снаружи
+        mRenderer->EditView().SetCaps(kViewHidesOwnVehicle, frame.mIsCar);
         SceneElement::Render();
         if (rainNode && rainHidden) {
             rainNode->SetFlag(BlockFlag::Hidden);
@@ -252,13 +241,4 @@ int32 Mirrors::RenderView(GameView view, const MirrorFrame& frame) {
         ClearDevice(1);
     }
     gFrameRenderer.EndView();
-    return savedCabView;
-}
-
-void Mirrors::RestoreCabView(int32 savedCabView) {
-    if (savedCabView) {
-        gViewerInstance->mAttachedVehicle->EnterCabView();
-    } else {
-        gViewerInstance->mAttachedVehicle->LeaveCabView();
-    }
 }

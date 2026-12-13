@@ -53,9 +53,8 @@ void MirrorObj::RenderTopMirror() {
     GetMirrorsScreen()->SetupViewport();
     MirrorFrame frame;
     if (GetMirrorsScreen()->PrepareView(&frame)) {
-        Mirrors* const mirrors   = GetMirrorsScreen();
-        const int32 savedCabView = mirrors->RenderView(GameView::MirrorTop, frame);
-        mirrors->RestoreCabView(savedCabView);
+        Mirrors* const mirrors = GetMirrorsScreen();
+        mirrors->RenderView(GameView::MirrorTop, frame);
         const GfxSurface* const surface = mirrors->pGraphicsData;
         const Rect window               = mirrors->pGraphicsData->GetWindowRect();
         mTopArea                        = {window.left, window.top, window.left + surface->mWidth, window.top + surface->mHeight};

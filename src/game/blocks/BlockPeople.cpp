@@ -66,7 +66,7 @@ void BlockPeople::Destroy() {
 // иначе кадр без отрисовки оставил бы позади старые квады
 int BlockPeople::Render(int renderFlags, Renderer* renderer) {
     // Квады копит и обнуляет главный вид
-    if (renderer->GetView().IsSideEffectFree()) {
+    if (!renderer->GetView().Has(kViewWritesState)) {
         return 0;
     }
     if (!BlockEffectGroup::Render(renderFlags, renderer) || mCount == 0) {
@@ -115,9 +115,9 @@ int PeopleResourceCallback(int renderFlags, Renderer* renderer, BlockGenerator* 
     if (!block || !renderer || !gBlockPeople || gMenuControls->GetRecordPlayState() == kReplayPlayback) {
         return 0;
     }
-    // Проход без побочных эффектов накопитель не рисует и не обнуляет: его квады, развёрнутые к
+    // Вид без записи состояния накопитель не рисует и не обнуляет: его квады, развёрнутые к
     // камере тени или пробы, ушли бы в следующий главный вид
-    if (renderer->GetView().IsSideEffectFree()) {
+    if (!renderer->GetView().Has(kViewWritesState)) {
         return 0;
     }
 

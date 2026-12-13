@@ -278,6 +278,7 @@ SceneViewCapture EnvProbeViews::RenderFace(SceneElement* game, uint32 face) {
     // смешиваются в том же порядке
     desc.mBackgroundFlags = BlockBase::kDrawReverse | BlockBase::kDrawSkipShapes | BlockBase::kDrawSkipSound;
     desc.mPass            = RenderPass::EnvFace;
+    desc.mCaps            = main->GetView().mCaps & kViewHidesOwnVehicle;
     desc.mFlags           = BlockBase::kDrawReverse | BlockBase::kDrawSkipShapes | BlockBase::kDrawSkipSound | BlockBase::kDrawNoEffects;
     // Море висит в переднем плане главного вида, а не в комнатах
     BlockBase* const sea  = gMarineNode;

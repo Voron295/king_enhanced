@@ -536,7 +536,7 @@ void Renderer::DrawLine3D(Vector3 from, Vector3 to, int32 color) {
 // kAlign* - привязка относительно ширины и высоты маски; вне вьюпорта не рисуется
 void Renderer::BlitMask(int32 projectByCamera, int32 alignType, float x, float y, float z, int32 maskId) {
     // Блит идёт в 2D кадра, мимо цели вида: виды вне кадра его не рисуют
-    if (!mSurface || mView.IsSideEffectFree()) {
+    if (!mSurface || !mView.Has(kViewScreenOverlay)) {
         return;
     }
     if (maskId < 0 || maskId >= mMasksCount) {

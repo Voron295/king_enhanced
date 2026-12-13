@@ -84,7 +84,7 @@ int StaticGlowResourceCallback(int renderFlags, Renderer* renderer, BlockGenerat
     (void)renderFlags;
 
     TaskTwinsCollector* collector = gTaskTwinsCollector;
-    if (!collector || renderer->GetView().IsSideEffectFree()) {
+    if (!collector || !renderer->GetView().Has(kViewWritesState)) {
         return 1;
     }
 

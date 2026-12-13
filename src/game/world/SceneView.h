@@ -59,6 +59,8 @@ struct SceneViewDesc {
     const ModelInstanceState* mBackgroundState {};
     int32 mBackgroundFlags {};
     RenderPass mPass {RenderPass::Shadow};
+    // Биты ViewCaps
+    uint32 mCaps {};
     // Биты BlockBase::kDraw*
     int32 mFlags {};
     // Блоки вне обхода комнат (море переднего плана): после комнат камерой вида и

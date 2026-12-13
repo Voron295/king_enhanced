@@ -322,8 +322,7 @@ void Vehicle::UpdateLampKeys() {
 }
 
 bool Vehicle::IsSkippedInPass(const RenderView& view) const {
-    // Из кабины своя машина не видна, но тень отбрасывает
-    if (mCargo.mIsCabView != 0 && view.mPass != RenderPass::Shadow) {
+    if (view.Has(kViewHidesOwnVehicle) && IsOwnVehicle()) {
         return true;
     }
     // Проба окружения стоит в камере за своей машиной: та закрыла бы ей полкуба.
@@ -420,7 +419,7 @@ void Vehicle::Collect(int renderFlags, RenderCollector& collector) {
 void Vehicle::DrawDebugMarkers(Renderer* renderer) {
     MovingBox::DrawDebugMarkers(renderer);
     MovingBox* const task = GetTask();
-    if (gConfBolvanShow > 1 && mCarData != nullptr && !renderer->GetView().IsSideEffectFree()) {
+    if (gConfBolvanShow > 1 && mCarData != nullptr && renderer->GetView().Has(kViewScreenOverlay)) {
         Renderer* const view   = gViewProvider->mRenderer;
         GfxSurface* const surf = view->mSurface;
         const Matrix full      = view->GetFullMatrix();
@@ -843,6 +842,11 @@ bool Vehicle::IsViewerVehicle() const {
     return gViewerInstance && gViewerInstance->mAttachedVehicle == this;
 }
 
+bool Vehicle::IsOwnVehicle() const {
+    Vehicle* const own = gViewerInstance ? gViewerInstance->mAttachedVehicle : nullptr;
+    return own && (own == this || own->GetCoupledVehicle() == this);
+}
+
 bool Vehicle::IsInDeferredLightRange() {
     const float maxDistance = gHeadlightSettings.maxDistance;
     return mCarClass != kTechClassHelicopters && (GetTask()->mPosMatrixA.pos - gCameraPos).LengthSq() <= maxDistance * maxDistance;
@@ -922,8 +926,8 @@ int32 Vehicle::GatherLights(int32 beamMode, VehicleLight* out) {
 
 // 0x546AF0
 int Vehicle::PreRender(int renderFlags, Matrix* nodeMatrix, Matrix* viewMatrix, Renderer* renderer) {
-    // До машины дошёл обход света вида с эффектами: следующий шаг сцены посчитает ей фары
-    if (!renderer->GetView().IsSideEffectFree()) {
+    // До машины дошёл обход света вида, пишущего состояние: следующий шаг сцены посчитает ей фары
+    if (renderer->GetView().Has(kViewWritesState)) {
         mLightPassFrame = gTheGamePtr->mPreparedFrame;
     }
     return BlockAnmObj::PreRender(renderFlags, nodeMatrix, viewMatrix, renderer);

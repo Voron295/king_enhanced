@@ -688,6 +688,8 @@ public:
     int32 GatherLights(int32 beamMode, VehicleLight* out);
     // Машина, за которой следит камера (в повторе - просматриваемая)
     bool IsViewerVehicle() const;
+    // Машина игрока или её прицеп
+    bool IsOwnVehicle() const;
     // Огни машины подаются в кадр отложенного освещения: не вертолёт и не дальше
     // HeadlightSettings::mMaxDistance от камеры
     bool IsInDeferredLightRange();

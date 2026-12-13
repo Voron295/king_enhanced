@@ -5,14 +5,28 @@
 
 #include <algorithm>
 
-// Назначение прохода. Логика игры, которую исполняет обход сцены (видимость машин,
-// пробы фар, порядок детей, свет, двойники свечений, люди), идёт только в главном виде
-// и в зеркалах; проходы без побочных эффектов (тени, грани кубов окружения) её не трогают
+// Назначение прохода: что и в какую цель рисует вид
 enum class RenderPass : uint8 {
     Main,
     Mirror,
     Shadow,
     EnvFace,
+};
+
+// Возможности вида: что обход делает кроме отрисовки геометрии
+enum ViewCaps : uint32 {
+    // Отрисовка пишет состояние сцены: накопитель людей, двойники свечений, отметка обхода
+    // света машины
+    kViewWritesState = 1u << 0,
+    // 2D поверх кадра: маски, отладочные метки
+    kViewScreenOverlay  = 1u << 1,
+    kViewContactShadows = 1u << 2,
+    // Отладочный noLod поднимает до детали и узлы LOD без дальнего варианта
+    kViewLodForcedDetail = 1u << 3,
+    // Машина игрока с прицепом не рисуется: камера вида в её кабине
+    kViewHidesOwnVehicle = 1u << 4,
+
+    kViewMainCaps = kViewWritesState | kViewScreenOverlay | kViewContactShadows | kViewLodForcedDetail,
 };
 
 // Туман вида независимо от общего флага kRenderFog: небо со своим туманом включает его всегда
@@ -37,6 +51,8 @@ struct RenderView {
     float mOrthoHalfHeight {};
 
     RenderPass mPass {RenderPass::Main};
+    // Биты ViewCaps
+    uint32 mCaps {kViewMainCaps};
     // Терраин не рисуется (каскады теней без тени терраина). Его сетка построена под главную
     // камеру: вне её вида она грубая и тень даёт неточную
     bool mTerrainSkipped {};
@@ -77,7 +93,8 @@ struct RenderView {
     double mTimePassed {};
     double mGlobalRate {0.1};
 
-    bool IsSideEffectFree() const { return mPass == RenderPass::Shadow || mPass == RenderPass::EnvFace; }
+    bool Has(uint32 caps) const { return (mCaps & caps) == caps; }
+    void SetCaps(uint32 caps, bool on) { mCaps = on ? mCaps | caps : mCaps & ~caps; }
     bool IsOrtho() const { return mOrthoHalfWidth > 0.0f; }
     const Vector3& GetWorldCameraPos() const { return mCameraToWorld.pos; }
 

@@ -20,7 +20,7 @@ bool IsCarShowEnabled() {
 }
 
 void DrawCarShowOverlay(Vehicle* veh, Renderer* renderer) {
-    if (!IsCarShowEnabled() || renderer->GetView().IsSideEffectFree()) {
+    if (!IsCarShowEnabled() || !renderer->GetView().Has(kViewScreenOverlay)) {
         return;
     }
     Car_V* const cv = static_cast<Car_V*>(veh->mCarData);

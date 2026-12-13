@@ -68,6 +68,7 @@ void CollectModuleRooms(const SceneViewDesc& desc, RenderCollector& collector, S
 void SetupViewState(const SceneViewDesc& desc, RenderView& view) {
     const RoomRenderParams& params = *desc.mParams;
     view.mPass                     = desc.mPass;
+    view.mCaps                     = desc.mCaps;
     view.SetLodEye(desc.mLodEye, desc.mLodProjScale);
     const scene3d::ViewBase& base = gScene3D.GetViewBase();
     view.mLodDepthSet             = base.mValid;

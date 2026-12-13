@@ -32,9 +32,7 @@ public:
     // Раскладка выбранного зеркала (при gMirrorSidePass == 0 верхнего, иначе бокового):
     // параметры вида, комната, прямоугольник. false - зеркала в этом кадре нет
     bool PrepareView(MirrorFrame* frame);
-    // Вид зеркала; возврат - прежний признак вида кабины для RestoreCabView
-    int32 RenderView(GameView view, const MirrorFrame& frame);
-    void RestoreCabView(int32 savedCabView);
+    void RenderView(GameView view, const MirrorFrame& frame);
     // 0x5951E0 - события уходят игре
     int ProcessEvents(void* controllerData) override;
 };
