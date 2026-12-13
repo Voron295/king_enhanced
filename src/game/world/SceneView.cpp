@@ -168,6 +168,7 @@ void DrawSceneView(const SceneViewDesc& desc, Renderer* renderer) {
     if (!renderer || !HasSceneViewSource(desc)) {
         return;
     }
+    const uint32 lights = renderer->BeginViewLights();
     if (HasBackground(desc)) {
         renderer->SetupFromGameModule(desc.mBackground->mModule);
         renderer->BeginView(*desc.mBackgroundCollected);
@@ -188,5 +189,5 @@ void DrawSceneView(const SceneViewDesc& desc, Renderer* renderer) {
     gScene3D.SetDepthOnly((desc.mFlags & BlockBase::kDrawDepthOnly) != 0);
     renderer->ReplayView(*desc.mCollected, ViewFlags(desc));
     gScene3D.SetDepthOnly(false);
-    renderer->EndRenderPass();
+    renderer->EndViewLights(lights);
 }

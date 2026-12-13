@@ -6,5 +6,4 @@ void RendererBase::SetupFromGameModule(GameModule* module) {
 }
 
 // 0x5ACCD0
-RendererBase::RendererBase(GfxSurface* surface)
-    : mSurface(surface) {}
+RendererBase::RendererBase() = default;

@@ -58,7 +58,7 @@ int Room::LoadFromFile(FILE* f) {
 void Room::SetupCamera(Renderer* renderer) {
     Matrix view;
     Matrix proj;
-    BuildCamera(renderer, &view, &proj);
+    BuildCamera(renderer->GetView(), &view, &proj);
     renderer->SetCameraTransform(&view, &proj);
     CaptureDebugCamera(*renderer);
 }
@@ -71,27 +71,14 @@ void Room::CaptureDebugCamera(const Renderer& renderer) const {
     }
 }
 
-void Room::BuildCamera(const Renderer* renderer, Matrix* outView, Matrix* outProj) {
+void Room::BuildCamera(const RenderView& base, Matrix* outView, Matrix* outProj) {
     Matrix view = kIdentityMatrix;
     GetSpace()->GetMatrix(view);
     view = view.GetInverse();
 
-    if (gRenderStateFlags & kRenderStereo) {
-        float shift = (float)(renderer->mStereoEyeShift * 0.5);
-        float tilt;
-        if (renderer->mStereoEye) {
-            tilt = (float)renderer->mStereoTilt;
-        } else {
-            tilt  = -(float)renderer->mStereoTilt;
-            shift = -shift;
-        }
-        Matrix eye = Matrix::Translation(shift, 0.0f, 0.0f) * Matrix::RotationZ(tilt);
-        view.MultiplyInPlace(eye);
-    }
-
-    const Rect wr = renderer->mSurface->GetWindowRect();
-    double hRatio = 1.0;
-    double vRatio = 1.0;
+    const Rect& wr = base.mArea;
+    double hRatio  = 1.0;
+    double vRatio  = 1.0;
     if (wr.left < 0) {
         hRatio = (double)wr.right / (double)(wr.right - wr.left);
     }

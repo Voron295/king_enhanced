@@ -420,8 +420,8 @@ void Vehicle::DrawDebugMarkers(Renderer* renderer) {
     MovingBox::DrawDebugMarkers(renderer);
     MovingBox* const task = GetTask();
     if (gConfBolvanShow > 1 && mCarData != nullptr && renderer->GetView().Has(kViewScreenOverlay)) {
-        Renderer* const view   = gViewProvider->mRenderer;
-        GfxSurface* const surf = view->mSurface;
+        Renderer* const view   = renderer;
+        GfxSurface* const surf = view->GetOverlaySurface();
         const Matrix full      = view->GetFullMatrix();
         if (gConfBolvanShow == 3) {
             for (int32 i = 0; i < mNumWheels; ++i) {

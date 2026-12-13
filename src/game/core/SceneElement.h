@@ -23,7 +23,9 @@ class TheGame;
 // 23 OnModuleLoaded, 24 GetMatrixRot, 25..27 RenderRoom/RenderBackground/RenderForeground, 28 GetModuleRegistry
 class SceneElement : public ScreenElement {
 public:
-    Renderer* mRenderer;
+    // Описание вида элемента: цель, маркер кадра, время, назначение и возможности, камера
+    // главного вида; слои собираются копиями
+    RenderView mView;
     GameModule* mGameModules {}; // голова списка модулей
     RoomRenderParams* mIniParams;
     BlockSpace* mSkyDomeSpace {};
@@ -50,10 +52,10 @@ public:
     // 0x5D9EE0: подокно parent по rect с собственным Renderer
     SceneElement(ScreenElement* parent, Rect* rect, Room* room, RoomRenderParams* iniParams);
 
-    // 0x5DA710 - удаление mRenderer и teardown списка модулей
+    // 0x5DA710 - teardown списка модулей
     ~SceneElement() override;
 
-    // Слоты 10/11: пересоздают Renderer из текущей поверхности
+    // Слоты 10/11: цель вида - новая поверхность
     void InitGraphicsData(int width, int height, int depth, int flags) override; // слот 10
     void InitGraphicsRect(Rect rect) override;                                   // слот 11
 
@@ -136,9 +138,11 @@ enum : int32 {
 int32 GetDepthModeForRes();
 
 // 0x5EB2B0 - слой вида комнаты: CollectRoomLayer, затем DrawRoomLayer
-Room* ApplyIniParams(Room* room, BlockBase* block, RoomRenderParams* ini, int flags, Renderer* renderer, CollectedView& view);
-// Сбор блока в view: описание вида рендерера с параметрами ini и камерой комнаты
-void CollectRoomLayer(CollectedView& view, Room* room, BlockBase* block, const RoomRenderParams& ini, int flags, const Renderer& renderer);
+Room* ApplyIniParams(Room* room, BlockBase* block, RoomRenderParams* ini, int flags, const RenderView& base, CollectedView& view, Renderer* renderer);
+// Параметры комнаты в описании вида: детализация, масштаб экрана, плоскости, туман и фоновый свет
+void ApplyRoomParams(RenderView& view, const RoomRenderParams& ini);
+// Сбор блока в view: описание base с параметрами ini и камерой комнаты
+void CollectRoomLayer(CollectedView& view, Room* room, BlockBase* block, const RoomRenderParams& ini, int flags, const RenderView& base);
 void DrawRoomLayer(const CollectedView& view, Room* room, BlockBase* block, int flags, Renderer* renderer);
 
 // 0x510970 - грузит ресурс-модуль <moduleName>15.res/16.res в GameModule и добавляет его в список игры.

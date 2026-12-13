@@ -24,7 +24,6 @@ class GameBase : public SceneElement {
 public:
     // ---- поля L1 ----
     int mLastMainPaletteId {-1};  // прошлокадровый mMainPaletteId; сменился -> mPaletteChangedFlag = 1
-    int mStereoEye {};            // при mRenderFlags & kRenderStereo
     int mPendingTimeSet {};       // GameBase::Process: если != 0 - принять mPendingTimePassed
     double mPendingTimePassed {}; // отложенное значение mTimePassed
     Vector3 mViewProbeStart;      // начало отрезка-пробы вида: позиция корневого пространства комнаты (слот 43)
@@ -63,7 +62,7 @@ public:
     double mPitchCurrent {};  // слот 44 клампит +-RENDER/tanglimith
     double mRollCurrent {};   // слот 44 режим 2: крен от поворота
     double mYawOffset {};
-    double mGlobalRate {0.1}; // -> mRenderer->mGlobalRate
+    double mGlobalRate {0.1}; // -> mView.mGlobalRate
     double mTimePassed {};
     double mFrameLen {0.1};
     // Номер кадра с расчётом, растёт в шаге эффектов: все виды одного кадра видят одно значение
@@ -111,8 +110,6 @@ public:
     int mIsViewUpdateTaskEnabled {1}; // стадия UpdateView в кадре
     double mXPyramid {0.8};           // RENDER/xpyramid
     double mYPyramid {0.6};           // RENDER/ypyramid
-    double mStereoSeparation {};      // ENV/stereo: разнос глаз
-    double mStereoAngle {};           // ENV/stereo: угол (рад)
     int mPaletteChangedFlag {};       // BeginFrameRender ставит 1 при смене палитры, EndFrameRender применяет и сбрасывает
     GraphicsPalette mPalette;
 
@@ -272,6 +269,8 @@ private:
     void PrepareFrame();
     // Камера главного вида по окончательной позе комнаты
     void PrepareCamera();
+    // Камера главного вида с его плоскостями: в описание вида и в рендерер
+    void ApplyMainCamera();
     void PrepareLights();
     void PlaceSkyDome();
     // Отрисовка главного вида; overlay - рисовать ли оверлей переднего плана

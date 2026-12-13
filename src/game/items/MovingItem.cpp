@@ -345,12 +345,12 @@ void MovingItem::LogShow() {
     }
 }
 
-void MovingItem::DrawDebugMarkers(Renderer* /*renderer*/) {
+void MovingItem::DrawDebugMarkers(Renderer* renderer) {
     if (gConfBolvanShow <= 1) {
         return;
     }
 
-    Renderer* const view = gViewProvider->mRenderer;
+    Renderer* const view = renderer;
     const Matrix m       = view->GetFullMatrix();
     const Vector3 v      = m.TransformPoint(mPosMatrixA.pos);
     // NaN глубины прицел не рисует
@@ -358,15 +358,15 @@ void MovingItem::DrawDebugMarkers(Renderer* /*renderer*/) {
         return;
     }
 
-    GfxSurface* const surface = view->mSurface;
+    GfxSurface* const surface = view->GetOverlaySurface();
     const int32 width         = surface->mWidth;
     const int32 height        = surface->mHeight;
     const int32 sx            = static_cast<int32>((double)v.x / v.y * width * 0.5f + width / 2);
     const int32 sy            = static_cast<int32>(height / 2 - (double)v.z / v.y * height * 0.5f);
     DrawLine(surface, sx, sy - 4, sx, sy + 4, SurfaceColor::Index(0));
-    DrawLine(gViewProvider->mRenderer->mSurface, sx - 4, sy, sx + 4, sy, SurfaceColor::Index(0));
-    DrawLine(gViewProvider->mRenderer->mSurface, sx - 3, sy - 3, sx + 3, sy + 3, SurfaceColor::Index(4));
-    DrawLine(gViewProvider->mRenderer->mSurface, sx + 3, sy - 3, sx - 3, sy + 3, SurfaceColor::Index(4));
+    DrawLine(surface, sx - 4, sy, sx + 4, sy, SurfaceColor::Index(0));
+    DrawLine(surface, sx - 3, sy - 3, sx + 3, sy + 3, SurfaceColor::Index(4));
+    DrawLine(surface, sx + 3, sy - 3, sx - 3, sy + 3, SurfaceColor::Index(4));
 }
 
 // 0x57E0C0 (слот 12) - запрос коллизии отрезком "прошлая поза -> текущая" по блоку

@@ -1765,20 +1765,19 @@ Vector3 MovingBox::ProbeGroundBelow() {
 
 // Отладочная метка точки бокса: косой крест 4x4 цветом color и прямой 6x6
 // цветом 0. Точка - в системе полной матрицы рендерера, глубина по y.
-static void DrawBoxDebugMarker(const Vector3& v, int32 color) {
+static void DrawBoxDebugMarker(GfxSurface* surface, const Vector3& v, int32 color) {
     // NaN и v.y <= 1 - мимо
     if (!(v.y > 1.0f)) {
         return;
     }
-    GfxSurface* const surface = gViewProvider->mRenderer->mSurface;
-    const int32 width         = surface->mWidth;
-    const int32 height        = surface->mHeight;
-    const int32 sx            = static_cast<int32>((double)v.x / v.y * width * 0.5f + width / 2);
-    const int32 sy            = static_cast<int32>(height / 2 - (double)v.z / v.y * height * 0.5f);
+    const int32 width  = surface->mWidth;
+    const int32 height = surface->mHeight;
+    const int32 sx     = static_cast<int32>((double)v.x / v.y * width * 0.5f + width / 2);
+    const int32 sy     = static_cast<int32>(height / 2 - (double)v.z / v.y * height * 0.5f);
     DrawLine(surface, sx - 2, sy - 2, sx + 2, sy + 2, SurfaceColor::Index(static_cast<uint8>(color)));
-    DrawLine(gViewProvider->mRenderer->mSurface, sx + 2, sy - 2, sx - 2, sy + 2, SurfaceColor::Index(static_cast<uint8>(color)));
-    DrawLine(gViewProvider->mRenderer->mSurface, sx, sy - 3, sx, sy + 3, SurfaceColor::Index(0));
-    DrawLine(gViewProvider->mRenderer->mSurface, sx - 3, sy, sx + 3, sy, SurfaceColor::Index(0));
+    DrawLine(surface, sx + 2, sy - 2, sx - 2, sy + 2, SurfaceColor::Index(static_cast<uint8>(color)));
+    DrawLine(surface, sx, sy - 3, sx, sy + 3, SurfaceColor::Index(0));
+    DrawLine(surface, sx - 3, sy, sx + 3, sy, SurfaceColor::Index(0));
 }
 
 // 0x590CC0 (блочный слот 12).
@@ -1791,11 +1790,12 @@ void MovingBox::DrawDebugMarkers(Renderer* renderer) {
         return;
     }
 
-    const Matrix m = gViewProvider->mRenderer->GetFullMatrix();
+    const Matrix m            = renderer->GetFullMatrix();
+    GfxSurface* const surface = renderer->GetOverlaySurface();
     Vector3 point;
     if (mBoxCollisionDetail == kBoxDetailBox) {
         while (NextBoxPoint(&point)) {
-            DrawBoxDebugMarker(m.TransformPoint(mPosMatrixA.TransformPoint(point)), 5);
+            DrawBoxDebugMarker(surface, m.TransformPoint(mPosMatrixA.TransformPoint(point)), 5);
         }
     }
     if (mBoxCollisionDetail != kBoxDetailBall) {
@@ -1819,7 +1819,7 @@ void MovingBox::DrawDebugMarkers(Renderer* renderer) {
                 p                 = rot.TransformPoint(gWorldUp) * mBoxRadius + center;
                 color             = 5;
             }
-            DrawBoxDebugMarker(m.TransformPoint(p), color);
+            DrawBoxDebugMarker(surface, m.TransformPoint(p), color);
         }
     }
 }

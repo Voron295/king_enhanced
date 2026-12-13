@@ -1013,10 +1013,8 @@ void TheGame::PrepareScene() {
     if (gViewerInstance) {
         SyncViewRects();
     }
-    if (mRenderer) {
-        const Vehicle* const own = gViewerInstance ? gViewerInstance->mAttachedVehicle : nullptr;
-        mRenderer->EditView().SetCaps(kViewHidesOwnVehicle, own && own->mCargo.mIsCabView != 0);
-    }
+    const Vehicle* const own = gViewerInstance ? gViewerInstance->mAttachedVehicle : nullptr;
+    mView.SetCaps(kViewHidesOwnVehicle, own && own->mCargo.mIsCabView != 0);
     if (gTaskWeather) {
         gTaskWeather->ApplyToScene();
     }

@@ -1,5 +1,6 @@
 #pragma once
 #include "core/common.h"
+#include "graphics/GfxSurface.h"
 #include "math/Matrix.h"
 #include "math/Vector3.h"
 
@@ -25,6 +26,8 @@ enum ViewCaps : uint32 {
     kViewLodForcedDetail = 1u << 3,
     // Машина игрока с прицепом не рисуется: камера вида в её кабине
     kViewHidesOwnVehicle = 1u << 4,
+    // Главный вид игры: горизонт моря, накопители свечений и искр, камера эффектов - его
+    kViewPrimary = 1u << 5,
 
     kViewMainCaps = kViewWritesState | kViewScreenOverlay | kViewContactShadows | kViewLodForcedDetail,
 };
@@ -39,6 +42,10 @@ enum class FogOverride : uint8 {
 // Описание вида: задаётся до обхода и при обходе только читается. Система координат:
 // матрицы row-vector (v' = v * M), ось глубины - Y (деление на y даёт NDC)
 struct RenderView {
+    // Цель: окно вида в кадре и размер базового вьюпорта
+    Rect mArea {};
+    uint32 mViewportWidth {};
+    uint32 mViewportHeight {};
     // Мир -> камера и обратная ей (pos - камера в мире)
     Matrix mViewMatrix;
     Matrix mCameraToWorld;
@@ -93,6 +100,14 @@ struct RenderView {
     double mTimePassed {};
     double mGlobalRate {0.1};
 
+    // Базовый вьюпорт в fixed-point 12.20: ((w-1)/2) << 20
+    int32 GetBaseHalfW() const { return static_cast<int32>((mViewportWidth << 19) - 0x80000); }
+    int32 GetBaseHalfH() const { return static_cast<int32>((mViewportHeight << 19) - 0x80000); }
+    void SetTarget(GfxSurface* surface) {
+        mArea           = surface->GetWindowRect();
+        mViewportWidth  = surface->mWidth;
+        mViewportHeight = surface->mHeight;
+    }
     bool Has(uint32 caps) const { return (mCaps & caps) == caps; }
     void SetCaps(uint32 caps, bool on) { mCaps = on ? mCaps | caps : mCaps & ~caps; }
     bool IsOrtho() const { return mOrthoHalfWidth > 0.0f; }

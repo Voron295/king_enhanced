@@ -70,7 +70,7 @@ public:
     virtual ~Renderer() = default;
 
     // 0x5ED910
-    Renderer(GfxSurface* surface);
+    Renderer();
 
     // 0x5B4CD0 - блит маски по id блиттером DrawMask2: проекция полной матрицей при
     // projectByCamera == 1, привязка alignType kAlign*, отсев вне вьюпорта; счётчик gMasksCount
@@ -132,6 +132,11 @@ public:
     // Описание вида: настраивается до SetCameraTransform, при обходе только читается
     const RenderView& GetView() const { return mView; }
     RenderView& EditView() { return mView; }
+    // Палитра кадра: цвета материалов и тумана - её индексы
+    GraphicsPalette* GetPalette() const;
+    // Поверхность экранного элемента, чей вид рисуется: 2D поверх кадра (маски, отрезки)
+    GfxSurface* GetOverlaySurface() const { return mOverlaySurface; }
+    void SetOverlaySurface(GfxSurface* surface) { mOverlaySurface = surface; }
 
     // Состояние экземпляра, чья модель сейчас обходится
     const ModelInstanceState* GetInstanceState() const { return mCollector.GetInstanceState(); }
@@ -171,9 +176,9 @@ public:
     // 0x5ADE30 - вьюпорт и проекция из вершины стека проекций (ось глубины - Y). Зовётся только
     // из SetCameraTransform
     void ApplyViewportAndProjection();
-    // Камера Scene3D, которую дал бы SetCameraTransform(view, proj) при этих плоскостях
-    // отсечения; состояние рендерера не меняется
-    scene3d::ViewBase BuildSceneCamera(const Matrix& view, const Matrix& proj, double nearPlane, double farPlane) const;
+    // Камера Scene3D, которую дал бы SetCameraTransform(view, proj) вида base при этих
+    // плоскостях отсечения
+    static scene3d::ViewBase BuildSceneCamera(const RenderView& base, const Matrix& view, const Matrix& proj, double nearPlane, double farPlane);
 
     // 0x5AE4E0 - позиция камеры в мировых координатах
     Vector3* GetWorldCameraPos();
@@ -198,10 +203,16 @@ public:
     // лампа светит только ему: счётчики кадра, а при отложенном освещении - предел дальности.
     // source - блок лампы для отладочной панели
     void ApplyLight(LightData* light, const BoundSphere* subtree = nullptr, const BlockLamp* source = nullptr);
+    // Описание вида, по которому рисуется дальше; Scene3D не трогается
+    void SetView(const RenderView& view) { mView = view; }
     // Вид, собранный без рендерера: BeginView делает его описание описанием рендерера и
     // ставит камеру и окружение в Scene3D, ReplayView проигрывает его список
     void BeginView(const CollectedView& view);
     void ReplayView(const CollectedView& view, int renderFlags);
+    // Свет вида, нарисованного посреди чужого прохода (тени, грани куба): снимается в конце
+    // вида до отметки начала, свет прохода остаётся
+    uint32 BeginViewLights() const { return static_cast<uint32>(mLightStack.size()); }
+    void EndViewLights(uint32 mark);
 
     // Флаги рендера области обхода: общие gRenderStateFlags с поправками контейнеров
     // (туман BlockEnv, группа без глубины)
@@ -326,12 +337,12 @@ public:
     };
 
     // 0x5B4970 - 3D-отрезок: обе точки через полную матрицу вершины стека, клип frustum, проекция на
-    // mSurface и DrawLine
+    // поверхность цели и DrawLine
     void DrawLine3D(Vector3 from, Vector3 to, int32 color);
 
     // 0x5AE940 - начало кадра/прохода рендера: сброс стат-счётчиков кадра, стека света и кэша
-    // материала, опциональный clear устройства (clearArg >= 0 -> цвет)
-    void BeginRenderPass(int clearArg);
+    // материала
+    void BeginRenderPass();
 
     // 0x5AE9E0 - конец кадра/прохода: снимок стат-аккумулятора в поля, поп всего стека света
     void EndRenderPass();
@@ -354,6 +365,7 @@ private:
     // Состояние обхода до проигрывания списка: восстанавливается после него
     RenderList mReplayOuter;
     int32 mBlockVisits {};
+    GfxSurface* mOverlaySurface {};
 
     // Запись стека света (BlockLamp: ApplyLight -> дети -> PopLight; скрытые лампы держат
     // запись до конца прохода). Глубина не ограничена: менеджер света и список вида
@@ -374,9 +386,10 @@ private:
         // Вьюпорт в координатах кадра, обрезанный окном
         Rect mRect {};
     };
-    ViewportOut BuildViewportOut() const;
-    // Проекция из матрицы пропорций вида: ось глубины - Y
-    RenderMatrix BuildProjection(const Matrix& proj, double nearPlane, double farPlane) const;
+    // Вьюпорт (x, y, halfW, halfH в fixed-point 12.20) в окне вида view
+    static ViewportOut BuildViewportOut(const RenderView& view, int32 x, int32 y, int32 halfW, int32 halfH);
+    // Проекция вида view из матрицы пропорций: ось глубины - Y
+    static RenderMatrix BuildProjection(const RenderView& view, const Matrix& proj, double nearPlane, double farPlane);
     // Матрица вида в осях Scene3D
     static Matrix SceneView(const Matrix& view);
     void ApplyFogToScene();
@@ -411,3 +424,6 @@ private:
     // Описание материала mat (уже после пропуска родителей) в mAppliedMaterial
     void BuildAppliedMaterial(Material* mat, int32 lightmapFlag, int32 showFaceMode);
 };
+
+// Рендерер игры: рисует все виды по очереди
+extern Renderer gRenderer;

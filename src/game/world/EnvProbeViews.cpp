@@ -88,17 +88,6 @@ FaceAxes FaceCamera(uint32 face) {
 
 } // namespace
 
-bool EnvProbeViews::PrepareRenderer(SceneElement* game) {
-    if (mRenderer && mRenderer->mSurface != game->pGraphicsData) {
-        delete mRenderer;
-        mRenderer = nullptr;
-    }
-    if (!mRenderer && game->pGraphicsData) {
-        mRenderer = new Renderer(game->pGraphicsData);
-    }
-    return mRenderer != nullptr;
-}
-
 void EnvProbeViews::BeginCycle(SceneElement* game, const Vector3& position) {
     const ReflectionSettings& s = gReflectionSettings;
     mPending                    = {};
@@ -153,7 +142,7 @@ void EnvProbeViews::BeginFrame() {
 void EnvProbeViews::Render(SceneElement* game) {
     ReflectionSettings& s          = gReflectionSettings;
     const ReflectionPreset& preset = s.Active();
-    const bool usable              = game && game->mRenderer && game->mIniParams && game->mGameModules && game->mCurrentRoom && game->mCurrentRoom->GetRoom() && gFrameRenderer.CanLightScene();
+    const bool usable              = game && game->mIniParams && game->mGameModules && game->mCurrentRoom && game->mCurrentRoom->GetRoom() && gFrameRenderer.CanLightScene();
     if (!usable || !gReflectionUserSettings.enabled || !gEnvProbe.IsAvailable()) {
         return;
     }
@@ -168,11 +157,11 @@ void EnvProbeViews::Render(SceneElement* game) {
         gEnvProbe.MarkFresh(false);
         return;
     }
-    if (!gEnvProbe.Prepare(preset.probeSize) || !PrepareRenderer(game)) {
+    if (!gEnvProbe.Prepare(preset.probeSize) || !game->pGraphicsData) {
         return;
     }
     // Точка съёмки: центр машины игрока, пока камера рядом с ней, иначе камера
-    Vector3 camera = *game->mRenderer->GetWorldCameraPos();
+    Vector3 camera = game->mView.GetWorldCameraPos();
     mProbeRoom     = game->mCurrentRoom->GetRoom();
     if (s.probeOnPlayer) {
         Vehicle* const vehicle = FocusedPlayerVehicle();
@@ -240,9 +229,10 @@ void EnvProbeViews::Render(SceneElement* game) {
         gEnvProbeLights.BeginFace();
         const SceneViewCapture capture = RenderFace(game, mNextFace);
         const uint64 lights0           = platform::PerfCounter();
-        // Огни гаснут в тумане грани: туман рендерера после её обхода
-        const float nearPlane    = static_cast<float>(mRenderer->GetView().mNearPlane);
-        const EnvFaceLights list = gEnvProbeLights.Gather(mPending.mPosition, mPending.mBoxMin.z, FaceFarPlane(), mRenderer->GetView().mFogStartNorm * nearPlane, mRenderer->GetView().mFogEndNorm * nearPlane);
+        // Огни гаснут в тумане грани
+        const RenderView& faceView = mFaceView.GetView();
+        const float nearPlane      = static_cast<float>(faceView.mNearPlane);
+        const EnvFaceLights list   = gEnvProbeLights.Gather(mPending.mPosition, mPending.mBoxMin.z, FaceFarPlane(), faceView.mFogStartNorm * nearPlane, faceView.mFogEndNorm * nearPlane);
         env.mLightTicks += platform::PerfCounter() - lights0;
         env.mLightSources += list.mCount;
         env.mLights += gEnvProbe.StoreFace(mNextFace, capture.mProjection._33, capture.mProjection._43, list);
@@ -260,7 +250,7 @@ void EnvProbeViews::Render(SceneElement* game) {
 
 SceneViewCapture EnvProbeViews::RenderFace(SceneElement* game, uint32 face) {
     const ReflectionSettings& s = gReflectionSettings;
-    Renderer* const main        = game->mRenderer;
+    const RenderView& main      = game->mView;
     const FaceAxes axes         = FaceCamera(face);
     SceneViewCapture capture;
     SceneViewDesc desc;
@@ -278,7 +268,7 @@ SceneViewCapture EnvProbeViews::RenderFace(SceneElement* game, uint32 face) {
     // смешиваются в том же порядке
     desc.mBackgroundFlags = BlockBase::kDrawReverse | BlockBase::kDrawSkipShapes | BlockBase::kDrawSkipSound;
     desc.mPass            = RenderPass::EnvFace;
-    desc.mCaps            = main->GetView().mCaps & kViewHidesOwnVehicle;
+    desc.mCaps            = main.mCaps & kViewHidesOwnVehicle;
     desc.mFlags           = BlockBase::kDrawReverse | BlockBase::kDrawSkipShapes | BlockBase::kDrawSkipSound | BlockBase::kDrawNoEffects;
     // Море висит в переднем плане главного вида, а не в комнатах
     BlockBase* const sea  = gMarineNode;
@@ -293,7 +283,7 @@ SceneViewCapture EnvProbeViews::RenderFace(SceneElement* game, uint32 face) {
     desc.mFarPlane        = FaceFarPlane();
     desc.mLodEye          = &mPending.mPosition;
     desc.mLodProjScale    = kFaceLodProjScale;
-    desc.mTimePassed      = main->GetView().mTimePassed;
+    desc.mTimePassed      = main.mTimePassed;
     desc.mCapture         = &capture;
 
     const uint32 size   = gEnvProbe.GetSize();
@@ -316,11 +306,10 @@ SceneViewCapture EnvProbeViews::RenderFace(SceneElement* game, uint32 face) {
     if (hideHeadlights) {
         gLightManager->SetHideHeadlights(true);
     }
-    mFaceView.SetBaseViewport(game->pGraphicsData->mWidth, game->pGraphicsData->mHeight);
-    mFaceBackground.SetBaseViewport(game->pGraphicsData->mWidth, game->pGraphicsData->mHeight);
+    mFaceView.EditView().SetTarget(game->pGraphicsData);
     CollectSceneView(desc);
     gFrameRenderer.BeginOffscreenView(gEnvProbe.GetFaceTarget(), size, size);
-    DrawSceneView(desc, mRenderer);
+    DrawSceneView(desc, &gRenderer);
     gFrameRenderer.EndOffscreenView();
     if (hideHeadlights) {
         gLightManager->SetHideHeadlights(false);
@@ -343,8 +332,6 @@ float EnvProbeViews::FaceFarPlane() const {
 
 void EnvProbeViews::Shutdown() {
     gEnvProbeLights.Shutdown();
-    delete mRenderer;
-    mRenderer      = nullptr;
     mNextFace      = 0;
     mFaceBudget    = 0.0f;
     mWarmupFrames  = kWarmupFrames;

@@ -58,7 +58,7 @@
 // 0x5D9EE0
 SceneElement::SceneElement(ScreenElement* parent, Rect* rect, Room* room, RoomRenderParams* iniParams)
     : ScreenElement(parent, rect, static_cast<int>(gGameApp.mDrawFlags) & GfxSurface::kZBuffer), mCurrentRoom(room) {
-    mRenderer  = new Renderer(pGraphicsData);
+    mView.SetTarget(pGraphicsData);
     mIniParams = iniParams;
     bFlags |= kScreenShown;
 }
@@ -66,7 +66,7 @@ SceneElement::SceneElement(ScreenElement* parent, Rect* rect, Room* room, RoomRe
 // 0x5D9C70
 SceneElement::SceneElement(ScreenElement* parent, Rect* rect, TheGame* game)
     : ScreenElement(parent, rect, static_cast<int>(gGameApp.mDrawFlags) & GfxSurface::kZBuffer) {
-    mRenderer = new Renderer(pGraphicsData);
+    mView.SetTarget(pGraphicsData);
     bFlags |= kScreenShown;
     mIniParams = &game->mIniParamsData;
 }
@@ -89,7 +89,7 @@ int SceneElement::DrawProfilerStats(ScreenElement* target, int y) {
         return y;
     }
     const double scale = app->mScaleTime;
-    if ((app->mStateFlags & (GameApp::kAppStatistic | GameApp::kAppStatisticFull)) != (GameApp::kAppStatistic | GameApp::kAppStatisticFull) || !mRenderer) {
+    if ((app->mStateFlags & (GameApp::kAppStatistic | GameApp::kAppStatisticFull)) != (GameApp::kAppStatistic | GameApp::kAppStatisticFull)) {
         return y;
     }
 
@@ -124,7 +124,7 @@ int SceneElement::DrawProfilerStats(ScreenElement* target, int y) {
         DrawHLine(surface, y - 30 - i, 100, static_cast<int32>(mRasterTime * scale) + 100, SurfaceColor::Index(5));
     }
 
-    const Renderer* const r = mRenderer;
+    const Renderer* const r = &gRenderer;
     char text[128];
     const int32* const sw = r->mStatSwFacesByKind;
     sprintf(text, "old %5d %5d %5d %5d %5d %5d %5d %5d | %d", r->mStatSwFaces, sw[0], sw[1], sw[2], sw[3], sw[4], sw[5], sw[6], sw[7]);
@@ -143,28 +143,21 @@ int SceneElement::DrawProfilerStats(ScreenElement* target, int y) {
 
 // 0x5DA710
 SceneElement::~SceneElement() {
-    if (mRenderer) {
-        delete mRenderer;
-    }
     if (mGameModules && !(bFlags & kScreenForeignModules)) {
         UnloadAllModules();
     }
 }
 
-// 0x5DA570 (слот 10) - настроить поверхность (база) и пересоздать Renderer из неё
+// 0x5DA570 (слот 10)
 void SceneElement::InitGraphicsData(int width, int height, int depth, int flags) {
     ScreenElement::InitGraphicsData(width, height, depth, flags);
-    delete mRenderer;
-    mRenderer = new Renderer(pGraphicsData);
+    mView.SetTarget(pGraphicsData);
 }
 
-// 0x5DA630 (слот 11) - пересоздать при смене rect, сохранив mFrameMarker
+// 0x5DA630 (слот 11)
 void SceneElement::InitGraphicsRect(Rect rect) {
     ScreenElement::InitGraphicsRect(rect);
-    int marker = mRenderer->GetView().mFrameMarker;
-    delete mRenderer;
-    mRenderer                          = new Renderer(pGraphicsData);
-    mRenderer->EditView().mFrameMarker = marker;
+    mView.SetTarget(pGraphicsData);
 }
 
 // Контекст обхода при сшивке и расшивке порталов между модулями
@@ -440,28 +433,31 @@ int SceneElement::GetPathsForModuleName(const char* moduleName, std::string& out
 // --- Хелперы рендер-слотов 24..27 ---
 
 // 0x5EB2B0
-Room* ApplyIniParams(Room* room, BlockBase* block, RoomRenderParams* ini, int flags, Renderer* renderer, CollectedView& view) {
+Room* ApplyIniParams(Room* room, BlockBase* block, RoomRenderParams* ini, int flags, const RenderView& base, CollectedView& view, Renderer* renderer) {
     if (!room || !renderer || !block) {
         return room;
     }
-    CollectRoomLayer(view, room, block, *ini, flags, *renderer);
+    CollectRoomLayer(view, room, block, *ini, flags, base);
     DrawRoomLayer(view, room, block, flags, renderer);
     return nullptr;
 }
 
-void CollectRoomLayer(CollectedView& out, Room* room, BlockBase* block, const RoomRenderParams& ini, int flags, const Renderer& renderer) {
-    RenderView& view    = out.EditView();
-    view                = renderer.GetView();
+void ApplyRoomParams(RenderView& view, const RoomRenderParams& ini) {
     view.mDetailPercent = std::clamp(100 - ini.mDetailLevel, 0, 100);
     view.mScreenScale   = ini.mScreenScale;
     view.mFarPlane      = ini.mFarPlane;
     view.mNearPlane     = ini.mNearPlane;
     SetViewEnvironment(view, ini);
+}
+
+void CollectRoomLayer(CollectedView& out, Room* room, BlockBase* block, const RoomRenderParams& ini, int flags, const RenderView& base) {
+    RenderView& view = out.EditView();
+    view             = base;
+    ApplyRoomParams(view, ini);
 
     Matrix camera;
     Matrix proj;
-    room->BuildCamera(&renderer, &camera, &proj);
-    out.SetBaseViewport(renderer.mSurface->mWidth, renderer.mSurface->mHeight);
+    room->BuildCamera(view, &camera, &proj);
     out.SetCamera(camera, proj);
 
     RenderCollector& collector = out.GetCollector();
@@ -498,9 +494,9 @@ double SceneElement::GetMatrixRot(Matrix* out, float* outX, float* outY, float* 
 void* SceneElement::RenderRoom() {
     BlockBase* roomBlock = mCurrentRoom->GetRoom();
     if (roomBlock) {
-        roomBlock->PreRender(BlockBase::kDrawSkipSound, &gIdentityMatrix, &gIdentityMatrix, mRenderer);
+        roomBlock->PreRender(BlockBase::kDrawSkipSound, &gIdentityMatrix, &gIdentityMatrix, &gRenderer);
     }
-    return mGameModules->RenderRoom(mCurrentRoom, mIniParams, 1, mRenderer, mRoomView);
+    return mGameModules->RenderRoom(mCurrentRoom, mIniParams, 1, mView, mRoomView, &gRenderer);
 }
 
 // 0x5DF890 (слот 26) - рендер фона и скайдома: из матрицы пространства комнаты берутся углы обзора, рисуется
@@ -517,7 +513,7 @@ void* SceneElement::RenderBackground() {
     if (mIniParams->mBackFile < 0) {
         frame = 0;
     } else {
-        mGameModules->RenderTerrainLayer(mCurrentRoom, yaw, pitch, fov, mRenderer, mIniParams);
+        mGameModules->RenderTerrainLayer(mCurrentRoom, yaw, pitch, fov, pGraphicsData, mIniParams);
         frame = mIniParams->mBackFile + 1;
     }
     BlockRef::SetActiveList(mSkyDomeKey, frame);
@@ -533,8 +529,8 @@ void* SceneElement::RenderBackground() {
         return nullptr;
     }
     RoomRenderParams params = WithSkyEnvironment(*mIniParams);
-    ApplyIniParams(mCurrentRoom, bg, &params, 1, mRenderer, mBackgroundView);
-    bg->PreRender(BlockBase::kDrawSkipSound, &gIdentityMatrix, &gIdentityMatrix, mRenderer);
+    ApplyIniParams(mCurrentRoom, bg, &params, 1, mView, mBackgroundView, &gRenderer);
+    bg->PreRender(BlockBase::kDrawSkipSound, &gIdentityMatrix, &gIdentityMatrix, &gRenderer);
     return nullptr;
 }
 
@@ -544,7 +540,7 @@ void* SceneElement::RenderForeground() {
     if (!fg) {
         return nullptr;
     }
-    return ApplyIniParams(mCurrentRoom, fg, mIniParams, 1, mRenderer, mForegroundView);
+    return ApplyIniParams(mCurrentRoom, fg, mIniParams, 1, mView, mForegroundView, &gRenderer);
 }
 
 // Префикс каталога модуля: ".\\" означает текущий каталог и в путь не попадает
@@ -1129,15 +1125,17 @@ void SceneElement::Render() {
     }
     const ClockTrackScope clock(platform::ClockTrack::Render);
     pGraphicsData->ClearGraphicsBuffers();
-    gSceneTimeAcc                      = 0.0;
-    gFacesTimeAcc                      = 0.0;
-    gRasterTimeAcc                     = 0.0;
-    mRenderer->EditView().mFrameMarker = mGameModules->mFrameCounter++;
-    mRenderer->BeginRenderPass(-1);
+    gSceneTimeAcc      = 0.0;
+    gFacesTimeAcc      = 0.0;
+    gRasterTimeAcc     = 0.0;
+    mView.mFrameMarker = mGameModules->mFrameCounter++;
+    gRenderer.SetView(mView);
+    gRenderer.SetOverlaySurface(pGraphicsData);
+    gRenderer.BeginRenderPass();
     RenderBackground(); // слот 26
     RenderRoom();       // слот 25
     RenderForeground(); // слот 27
-    mRenderer->EndRenderPass();
+    gRenderer.EndRenderPass();
     mSceneTime  = gSceneTimeAcc * 0.001;
     mFacesTime  = gFacesTimeAcc * 0.001;
     mRasterTime = gRasterTimeAcc * 0.001;

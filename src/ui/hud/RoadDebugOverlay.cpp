@@ -136,8 +136,10 @@ void DrawRoadDebugOverlay(GfxSurface* surface) {
         DrawLine(surface, centerX, kBarY[i], static_cast<int32>(centerXd - bar * 100.0), kBarY[i], SurfaceColor::Index(static_cast<uint8>(bar > 0.0 ? 5 : 7)));
     }
 
-    Renderer* const renderer = gTheGame->mRenderer;
+    Renderer* const renderer = &gRenderer;
     GfxSurface* const screen = gTheGame->pGraphicsData;
+    renderer->SetView(gTheGame->mView);
+    renderer->SetOverlaySurface(screen);
     gTheGame->mCurrentRoom->SetupCamera(renderer);
     const Vector3 target = renderer->GetFullMatrix().TransformPoint(gRoadDebugTarget);
     const int32 halfH    = screen->mHeight >> 1;
@@ -149,8 +151,8 @@ void DrawRoadDebugOverlay(GfxSurface* surface) {
         DrawLine(screen, x, y - 5, x, y + 5, SurfaceColor::Index(6));
     }
 
-    gRoadDebugRibbon.SetRenderer(gTheGame->mRenderer);
-    gTheGame->mCurrentRoom->SetupCamera(gTheGame->mRenderer);
+    gRoadDebugRibbon.SetRenderer(renderer);
+    gTheGame->mCurrentRoom->SetupCamera(renderer);
 
     // Индексы дорог 0..size-1
     for (int32 roadId = 0; roadId < static_cast<int32>(gRoads.size()); ++roadId) {

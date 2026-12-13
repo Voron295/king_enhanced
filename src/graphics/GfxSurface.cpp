@@ -780,18 +780,8 @@ void GfxSurface::Flip() {
         SetupViewport();
         return;
     }
-    if (!(mFlags & kStereoBuffers)) {
-        gGraphicsDevice.PresentFrame();
-        mActiveBuffer = static_cast<int>((static_cast<uint32>(mActiveBuffer) + 1) % 3);
-        return;
-    }
-    if (mPresentOnNextFlip) {
-        gGraphicsDevice.PresentFrame();
-        mActiveBuffer = static_cast<int>((static_cast<uint32>(mActiveBuffer) + 4) % 3);
-    } else {
-        mActiveBuffer = static_cast<int>((static_cast<uint32>(mActiveBuffer) + 3) % 6);
-    }
-    mPresentOnNextFlip ^= 1;
+    gGraphicsDevice.PresentFrame();
+    mActiveBuffer = static_cast<int>((static_cast<uint32>(mActiveBuffer) + 1) % 3);
 }
 
 // 0x5B6490 - перевести клиентские координаты (*x, *y) поверхности в координаты корневой

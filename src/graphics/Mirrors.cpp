@@ -225,14 +225,14 @@ void Mirrors::RenderView(GameView view, const MirrorFrame& frame) {
         if (mIniParams->mBackFile == -1) {
             ClearDevice(8);
         }
-        BlockBase* const rainNode         = gMirrorObj.GetRainNode();
-        const bool rainHidden             = rainNode && rainNode->IsFlagSet(BlockFlag::Hidden);
-        mRenderer->EditView().mTimePassed = gMenuControls->GetTheGame()->mRenderer->GetView().mTimePassed;
+        BlockBase* const rainNode = gMirrorObj.GetRainNode();
+        const bool rainHidden     = rainNode && rainNode->IsFlagSet(BlockFlag::Hidden);
+        mView.mTimePassed         = gMenuControls->GetTheGame()->mView.mTimePassed;
         // Шагает только главный вид кадра
-        mRenderer->EditView().mGlobalRate = 0.0;
-        mRenderer->EditView().mPass       = RenderPass::Mirror;
+        mView.mGlobalRate = 0.0;
+        mView.mPass       = RenderPass::Mirror;
         // Камера зеркала у машины игрока - машину не видит, камера ТВ - видит снаружи
-        mRenderer->EditView().SetCaps(kViewHidesOwnVehicle, frame.mIsCar);
+        mView.SetCaps(kViewHidesOwnVehicle, frame.mIsCar);
         SceneElement::Render();
         if (rainNode && rainHidden) {
             rainNode->SetFlag(BlockFlag::Hidden);

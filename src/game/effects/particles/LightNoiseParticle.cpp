@@ -131,7 +131,7 @@ int LightNoiseParticle::Render(int renderFlags, Renderer* renderer) {
     effect.mSetFlags = MATERIAL_IS_TRANSPARENT;
     effect.SetTransparency(mDepthFade);
     effect.mEmissive = true;
-    if (renderer == mGame->mRenderer) {
+    if (renderer->GetView().Has(kViewPrimary)) {
         return RenderParticle(renderFlags, renderer, &effect);
     }
 

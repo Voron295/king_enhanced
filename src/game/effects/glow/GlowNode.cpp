@@ -548,8 +548,8 @@ int DynamicGlowResourceCallback(int renderFlags, Renderer* renderer, BlockGenera
         }
         return 0;
     }
-    // Свечение копится только для главного рендерера игры
-    if (renderer != gMenuControls->GetTheGame()->mRenderer) {
+    // Свечение копится только для главного вида игры
+    if (!renderer->GetView().Has(kViewPrimary)) {
         return 0;
     }
 

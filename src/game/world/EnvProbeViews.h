@@ -39,13 +39,11 @@ public:
     uint32 GetLastRooms() const { return mLastRooms; }
 
 private:
-    bool PrepareRenderer(SceneElement* game);
     void BeginCycle(SceneElement* game, const Vector3& position);
     // Камера грани: глубину грани перенос переводит в расстояние по её проекции
     SceneViewCapture RenderFace(SceneElement* game, uint32 face);
     float FaceFarPlane() const;
 
-    Renderer* mRenderer {};
     // Вид грани, её фон и состояние экземпляра фона: купол неба над точкой съёмки
     CollectedView mFaceView;
     CollectedView mFaceBackground;

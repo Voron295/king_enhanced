@@ -124,9 +124,9 @@ void CabChan::RenderCabView() {
     mIniParams->mAmbientB = ambient;
 
     // Время анимаций - игровое; шагает только главный вид кадра
-    mRenderer->EditView().mTimePassed = m_pTheGame->mTimePassed;
-    mRenderer->EditView().mGlobalRate = 0.0;
-    mRenderer->EditView().mCaps |= kViewHidesOwnVehicle;
+    mView.mTimePassed = m_pTheGame->mTimePassed;
+    mView.mGlobalRate = 0.0;
+    mView.mCaps |= kViewHidesOwnVehicle;
 
     ModelElement::FaceRun moduleRun;
     if (mGlassElement) {

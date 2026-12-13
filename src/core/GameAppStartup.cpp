@@ -309,8 +309,8 @@ static const char* ProbeSoundCaps() {
     return SoundLib_ErrorString(result);
 }
 
-// 0x5D3EF0 - видеорежим и растяжение окна в глобалы графического ядра; flags не читается
-static void SetDisplayParams(int32 width, int32 height, int32 depth, int32 flags, int32 xStretch, int32 yStretch) {
+// 0x5D3EF0 - видеорежим и растяжение окна в глобалы графического ядра
+static void SetDisplayParams(int32 width, int32 height, int32 depth, int32 xStretch, int32 yStretch) {
     gDWidth           = width;
     gDHeight          = height;
     gXStretch         = xStretch;
@@ -337,7 +337,7 @@ void GameApp::FirstInit() {
         if (yStretch < 1) {
             yStretch = 1;
         }
-        SetDisplayParams(mWidth, mHeight, mDepth, mDrawFlags & GfxSurface::kStereoBuffers, xStretch, yStretch);
+        SetDisplayParams(mWidth, mHeight, mDepth, xStretch, yStretch);
         gGraphicsDevice.ActivateDisplay(mDrawFlags);
         GameClockInit();
 

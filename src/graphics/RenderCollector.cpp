@@ -24,11 +24,11 @@ float MaxScale(const Matrix& m) {
 RenderCollector::RenderCollector(const RenderView& view)
     : mView(view) {}
 
-void RenderCollector::SetBaseViewport(uint32 width, uint32 height) {
+void RenderCollector::ResetViewport() {
     mViewportX     = 0;
     mViewportY     = 0;
-    mViewportHalfW = static_cast<int32>((width << 19) - 0x80000);
-    mViewportHalfH = static_cast<int32>((height << 19) - 0x80000);
+    mViewportHalfW = mView.GetBaseHalfW();
+    mViewportHalfH = mView.GetBaseHalfH();
 }
 
 void RenderCollector::PushViewport() {
@@ -40,8 +40,9 @@ void RenderCollector::PushViewport() {
 }
 
 // 0x5AE070 - стеки сбрасываются на уровень 1: полная матрица view * proj и её инверсия,
-// проекция, единичный мир; текущий вьюпорт - в стек
+// проекция, единичный мир; базовый вьюпорт - в стек
 void RenderCollector::SetCamera(const Matrix& view, const Matrix& proj) {
+    ResetViewport();
     mFullMatrixTop      = 0;
     mProjMatrixTop      = 0;
     mViewportStackDepth = 0;

@@ -341,7 +341,7 @@ void AEffectsBeginRender() {
 
 EffectViewCamera GetEffectViewCamera(const Renderer* renderer) {
     EffectViewCamera view;
-    if (gTheGamePtr && renderer == gTheGamePtr->mRenderer) {
+    if (gTheGamePtr && renderer->GetView().Has(kViewPrimary)) {
         view.mPos = gTheGamePtr->mViewPos.ToVector3();
         view.mYaw = gTheGamePtr->mYawCurrent;
         return view;

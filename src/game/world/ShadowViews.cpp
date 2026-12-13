@@ -393,12 +393,12 @@ void ShadowViews::Select(bool enabled) {
 
 void ShadowViews::Render(SceneElement* game) {
     // Переход идёт по времени кадра игры; кадр без расчёта завершает его сразу
-    const float step   = game && game->mRenderer ? std::min(static_cast<float>(game->mRenderer->GetView().mGlobalRate), kMaxFadeStep) : 0.0f;
+    const float step   = game ? std::min(static_cast<float>(game->mView.mGlobalRate), kMaxFadeStep) : 0.0f;
     const float fade   = gShadowSettings.fadeTime > 0.0f && step > 0.0f ? step / gShadowSettings.fadeTime : 1.0f;
-    const bool usable  = game && game->mRenderer && game->mIniParams && game->mGameModules && gFrameRenderer.CanLightScene();
+    const bool usable  = game && game->mIniParams && game->mGameModules && gFrameRenderer.CanLightScene();
     const bool enabled = usable && gShadowUserSettings.enabled;
     if (usable) {
-        mCameraPos = *game->mRenderer->GetWorldCameraPos();
+        mCameraPos = game->mView.GetWorldCameraPos();
     }
 
     const scene3d::ViewBase& base = gScene3D.GetViewBase();
@@ -454,9 +454,6 @@ void ShadowViews::Render(SceneElement* game) {
     }
     if (!any || !usable || !gShadowMaps.PrepareAtlas() || !game->pGraphicsData) {
         return;
-    }
-    if (!mRenderer || mRenderer->mSurface != game->pGraphicsData) {
-        mRenderer = std::make_unique<Renderer>(game->pGraphicsData);
     }
     const uint64 start            = platform::PerfCounter();
     rhi::ShadowCounters& counters = rhi::gFrameCounters.mShadows;
@@ -514,12 +511,12 @@ void ShadowViews::CollectSource(SceneElement* game, ShadowSource& source) {
     if (view.mReuse) {
         return;
     }
-    view.mCollected.SetBaseViewport(game->pGraphicsData->mWidth, game->pGraphicsData->mHeight);
+    view.mCollected.EditView().SetTarget(game->pGraphicsData);
     const BeamShape shape  = gHeadlightSettings.Shape(source.mLight.mKind == VehicleLight::Kind::HighBeam);
     view.mFrustum          = IsBeam(source.mKind) ? BeamFrustum(source.mLight, shape, view.mRegion) : SpotFrustum(light, view.mRegion);
-    Renderer* const main   = game->mRenderer;
-    const Matrix& mainProj = main->GetView().mProjection;
-    view.mLodEye           = *main->GetWorldCameraPos();
+    const RenderView& main = game->mView;
+    const Matrix& mainProj = main.mProjection;
+    view.mLodEye           = main.GetWorldCameraPos();
     view.mCapture          = {};
     view.mDesc             = {};
     SceneViewDesc& desc    = view.mDesc;
@@ -535,7 +532,7 @@ void ShadowViews::CollectSource(SceneElement* game, ShadowSource& source) {
     desc.mFarPlane         = view.mFrustum.mFar;
     desc.mLodEye           = &view.mLodEye;
     desc.mLodProjScale     = std::max(mainProj.right.x, mainProj.front.y);
-    desc.mTimePassed       = main->GetView().mTimePassed;
+    desc.mTimePassed       = main.mTimePassed;
     desc.mCapture          = &view.mCapture;
     CollectSceneView(desc);
     source.mRooms      = view.mCapture.mRooms;
@@ -567,7 +564,7 @@ void ShadowViews::DrawView(SourceView& sourceView) {
         const uint32 draws0 = rhi::gFrameCounters.mDraws3D;
         gFrameRenderer.BeginOffscreenView(offscreen);
         gScene3D.SetShadowRaster(gShadowSettings.depthBias, gShadowSettings.slopeBias, true, gShadowSettings.twoSided);
-        DrawSceneView(sourceView.mDesc, mRenderer.get());
+        DrawSceneView(sourceView.mDesc, &gRenderer);
         gScene3D.ResetShadowRaster();
         gFrameRenderer.EndOffscreenView();
         source.mDraws = rhi::gFrameCounters.mDraws3D - draws0;
@@ -611,7 +608,6 @@ void ShadowViews::Shutdown() {
     for (SourceView& view : mViews) {
         view.mSource = nullptr;
     }
-    mRenderer.reset();
     mViewCount = 0;
     for (ShadowSource& source : mSources) {
         if (source.mActive) {

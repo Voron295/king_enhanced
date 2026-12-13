@@ -142,8 +142,6 @@ private:
     ShadowSource mSources[kMaxSources];
     SourceView mViews[rhi::kShadowMaxViews];
     uint32 mViewCount {};
-    // Рисует виды по очереди
-    std::unique_ptr<Renderer> mRenderer;
     float mStep {};
     Vector3 mCameraPos {};
 };

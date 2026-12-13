@@ -137,7 +137,7 @@ int MarineNode::Render(int renderFlags, Renderer* renderer) {
     }
 
     // Горизонт - только основному рендереру, не в зеркала и отражения
-    if (renderer == mTheGame->mRenderer && mHorizonArmed) {
+    if (renderer->GetView().Has(kViewPrimary) && mHorizonArmed) {
         Vector3 camPos;
         Vector3 dirN;
         GetSeaView(&camPos, &dirN);

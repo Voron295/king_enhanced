@@ -118,7 +118,6 @@ private:
         float mStrength {};
     };
 
-    bool PrepareRenderer(SceneElement* game);
     void Invalidate();
     // Центр сфер каскадов вокруг машины игрока или камеры eye; step - время кадра, с
     Vector3 UpdateCenter(const Vector3& eye, float step);
@@ -143,8 +142,6 @@ private:
         Vector3 mLodEye;
     };
     CascadeView mViews[kMaxCascades];
-    // Рисует каскады по очереди
-    std::unique_ptr<Renderer> mRenderer;
     uint32 mFrame {};
 
     // Источник с каскадами и доля его тени при смене источника

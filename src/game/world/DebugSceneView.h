@@ -19,7 +19,6 @@ public:
 private:
     bool Prepare();
 
-    Renderer* mRenderer {};
     CollectedView mView;
     rhi::Texture mColor;
     rhi::Texture mDepth;

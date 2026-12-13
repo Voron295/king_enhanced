@@ -33,7 +33,7 @@ void Renderer::RenderGlowElement(BlockGlowElement* elem, Vector3 pos, rhi::Effec
 }
 
 void Renderer::RenderGlowOutline(const GlowOutline& outline, Vector3 pos, rhi::EffectPath path, const EffectMaterialOverride* effect) {
-    if (!mSurface || !mSurface->GetPalette()) {
+    if (!GetPalette()) {
         return;
     }
 
@@ -68,7 +68,7 @@ void Renderer::RenderGlowOutline(const GlowOutline& outline, Vector3 pos, rhi::E
         up = axisR.Cross(axisN).Normalized();
     }
 
-    RGB col = mSurface->GetPalette()->mColors[effect && effect->mColorId >= 0 ? effect->mColorId : mat->mColorId];
+    RGB col = GetPalette()->mColors[effect && effect->mColorId >= 0 ? effect->mColorId : mat->mColorId];
     if (effect && effect->mHasColor) {
         col = effect->mColor;
     }

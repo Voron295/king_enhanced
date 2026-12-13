@@ -175,7 +175,7 @@ MaterialDesc Renderer::BuildMaterialDesc(const Material* mat, int32 lightmapFlag
         desc.mBlendLayerOnly = desc.mBlendNeeded && !alphaBlend;
     }
 
-    GraphicsPalette* const pal = mSurface->GetPalette();
+    GraphicsPalette* const pal = GetPalette();
     const int32 flags          = effect ? effect->ApplyFlags(mat->mFlags) : mat->mFlags;
     const float transparency   = effect && effect->mHasTransparency ? effect->mTransparency : mat->mTransparency;
     RGB color                  = pal->mColors[effect && effect->mColorId >= 0 ? effect->mColorId : mat->mColorId];
@@ -362,7 +362,7 @@ bool Renderer::DrawStatic(const StaticMeshRange& range, uint32 firstIndex, uint3
     // анимации (упрощённый путь граней) не ложатся в слот материала
     const bool ownAnimation = draw.mUvAnimation ? animation == mAppliedSource : !IsMaterialAnimated(mAppliedSource);
     if (!mAppliedShowFace && ownAnimation) {
-        const RGB& color = mSurface->GetPalette()->mColors[mAppliedSource->mColorId];
+        const RGB& color = GetPalette()->mColors[mAppliedSource->mColorId];
         draw.mSlot       = &mAppliedSource->mSlots[(mAppliedLit ? 1 : 0) + (draw.mUvAnimation && faceAnimation ? 2 : 0)];
         draw.mColor      = (static_cast<uint32>(color.r) << 16) | (static_cast<uint32>(color.g) << 8) | color.b;
     }
@@ -394,7 +394,7 @@ bool Renderer::DescribeMaterial(Material* mat, int32 lightmapFlag, MaterialDesc*
     for (int32 pass = 0; GetPaint() > pass && mat->mParentId >= 0; ++pass) {
         mat = &mMaterials[mat->mParentId];
     }
-    if (!mSurface->GetPalette()) {
+    if (!GetPalette()) {
         return false;
     }
     *desc = BuildMaterialDesc(mat, lightmapFlag, 0, mat == own ? effect : nullptr);
@@ -433,7 +433,7 @@ bool Renderer::PrepareStaticMaterial(Material* mat, int32 lightmapFlag, int32 sh
     const int32 region = GetRegionFlags() & (kRenderFog | kRenderZBuffer);
     if (!(mAppliedMaterialValid && mAppliedPass == gMaterialCachePass && mAppliedSource == mat && mAppliedLit == (lightmapFlag != 0) && mAppliedFade == mDrawFade && mAppliedTransparency == mat->mTransparency &&
             mAppliedRegion == region)) {
-        if (!mSurface->GetPalette()) {
+        if (!GetPalette()) {
             mAppliedMaterialValid = false;
             return false;
         }

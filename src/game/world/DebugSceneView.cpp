@@ -45,19 +45,12 @@ bool DebugSceneView::Prepare() {
 void DebugSceneView::Render() {
     mDrawn              = false;
     TheGame* const game = gTheGame;
-    if (!gDebugSceneViewEnabled || !game || !game->mCurrentRoom || !game->mIniParams || !game->mRenderer || !gViewerInstance) {
+    if (!gDebugSceneViewEnabled || !game || !game->mCurrentRoom || !game->mIniParams || !gViewerInstance) {
         return;
     }
     Vehicle* const vehicle = gViewerInstance->mAttachedVehicle;
     if (!vehicle || !vehicle->GetTask() || !Prepare()) {
         return;
-    }
-    if (mRenderer && mRenderer->mSurface != game->pGraphicsData) {
-        delete mRenderer;
-        mRenderer = nullptr;
-    }
-    if (!mRenderer) {
-        mRenderer = new Renderer(game->pGraphicsData);
     }
     const Matrix pose = vehicle->GetTask()->GetPosMatrix();
     SceneViewDesc desc;
@@ -71,13 +64,13 @@ void DebugSceneView::Render() {
     // Конус фар около 60 град
     desc.mViewScaleX     = 1.1547f;
     desc.mViewScaleY     = 1.1547f;
-    const Vector3 lodEye = *game->mRenderer->GetWorldCameraPos();
+    const Vector3 lodEye = game->mView.GetWorldCameraPos();
     desc.mLodEye         = &lodEye;
-    desc.mTimePassed     = game->mRenderer->GetView().mTimePassed;
-    mView.SetBaseViewport(game->pGraphicsData->mWidth, game->pGraphicsData->mHeight);
+    desc.mTimePassed     = game->mView.mTimePassed;
+    mView.EditView().SetTarget(game->pGraphicsData);
     CollectSceneView(desc);
     gFrameRenderer.BeginOffscreenView(mTarget, kSize, kSize);
-    DrawSceneView(desc, mRenderer);
+    DrawSceneView(desc, &gRenderer);
     gFrameRenderer.EndOffscreenView();
     mDrawn = true;
 }
@@ -91,9 +84,7 @@ void DebugSceneView::Shutdown() {
     mTarget = {};
     mColor  = {};
     mDepth  = {};
-    delete mRenderer;
-    mRenderer = nullptr;
-    mDrawn    = false;
+    mDrawn  = false;
 }
 
 void DebugSceneView::Present() {

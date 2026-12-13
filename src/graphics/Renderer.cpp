@@ -1,5 +1,6 @@
 #include "Renderer.h"
 
+#include "core/GameApp.h"
 #include "core/GameClock.h"
 #include "core/Log.h"
 #include "debug/LightCapture.h"
@@ -42,22 +43,22 @@
 // вершины стека проекций. Проекция строится покомпонентно: ось глубины - Y
 // (строка 2 несёт w-проекцию с 1.0, Y уходит в Z). При mView.mNearPlane <= 0.0001 - identity
 void Renderer::ApplyViewportAndProjection() {
-    const ViewportOut out = BuildViewportOut();
+    const ViewportOut out = BuildViewportOut(mView, mCollector.GetViewportX(), mCollector.GetViewportY(), mCollector.GetViewportHalfW(), mCollector.GetViewportHalfH());
     mViewportOutX         = out.mX;
     mViewportOutY         = out.mY;
     mViewportOutHalfW     = out.mHalfW;
     mViewportOutHalfH     = out.mHalfH;
     gScene3D.SetViewport(&out.mRect);
-    gScene3D.SetProjection(BuildProjection(mCollector.GetProjMatrix(), mView.mNearPlane, mView.mFarPlane));
+    gScene3D.SetProjection(BuildProjection(mView, mCollector.GetProjMatrix(), mView.mNearPlane, mView.mFarPlane));
 }
 
-Renderer::ViewportOut Renderer::BuildViewportOut() const {
-    const Rect wr = mSurface->GetWindowRect();
+Renderer::ViewportOut Renderer::BuildViewportOut(const RenderView& view, int32 x, int32 y, int32 halfW, int32 halfH) {
+    const Rect& wr = view.mArea;
     ViewportOut out;
-    out.mX              = (mCollector.GetViewportX() >> 20) + wr.left;
-    out.mY              = (mCollector.GetViewportY() >> 20) + wr.top;
-    out.mHalfW          = (mCollector.GetViewportHalfW() >> 20) + 1;
-    out.mHalfH          = (mCollector.GetViewportHalfH() >> 20) + 1;
+    out.mX              = (x >> 20) + wr.left;
+    out.mY              = (y >> 20) + wr.top;
+    out.mHalfW          = (halfW >> 20) + 1;
+    out.mHalfH          = (halfH >> 20) + 1;
     const uint32 maxW   = (uint32)(wr.right - wr.left);
     const uint32 maxH   = (uint32)(wr.bottom - wr.top);
     const uint32 width  = (uint32)(2 * out.mHalfW) > maxW ? maxW : 2 * out.mHalfW;
@@ -66,7 +67,7 @@ Renderer::ViewportOut Renderer::BuildViewportOut() const {
     return out;
 }
 
-RenderMatrix Renderer::BuildProjection(const Matrix& p, double nearPlane, double farPlane) const {
+RenderMatrix Renderer::BuildProjection(const RenderView& view, const Matrix& p, double nearPlane, double farPlane) {
     RenderMatrix proj;
     memset(&proj, 0, sizeof(proj));
     if (nearPlane <= 0.0001) {
@@ -74,11 +75,11 @@ RenderMatrix Renderer::BuildProjection(const Matrix& p, double nearPlane, double
         proj._22 = 1.0f;
         proj._33 = 1.0f;
         proj._44 = 1.0f;
-    } else if (mView.IsOrtho()) {
+    } else if (view.IsOrtho()) {
         // Глубина линейна от ближней до дальней плоскости, w = 1
         double range = farPlane - nearPlane;
-        proj._11     = 1.0f / mView.mOrthoHalfWidth;
-        proj._22     = 1.0f / mView.mOrthoHalfHeight;
+        proj._11     = 1.0f / view.mOrthoHalfWidth;
+        proj._22     = 1.0f / view.mOrthoHalfHeight;
         proj._33     = (float)(1.0 / range);
         proj._43     = (float)(-nearPlane / range);
         proj._44     = 1.0f;
@@ -99,8 +100,9 @@ Matrix Renderer::SceneView(const Matrix& view) {
     return view * Matrix::RotationX(-1.5707963f) * Matrix::Scale(1.0f, 1.0f, -1.0f);
 }
 
-scene3d::ViewBase Renderer::BuildSceneCamera(const Matrix& view, const Matrix& proj, double nearPlane, double farPlane) const {
-    return Scene3D::MakeViewBase(SceneView(view), BuildProjection(proj, nearPlane, farPlane), BuildViewportOut().mRect);
+scene3d::ViewBase Renderer::BuildSceneCamera(const RenderView& base, const Matrix& view, const Matrix& proj, double nearPlane, double farPlane) {
+    const ViewportOut out = BuildViewportOut(base, 0, 0, base.GetBaseHalfW(), base.GetBaseHalfH());
+    return Scene3D::MakeViewBase(SceneView(view), BuildProjection(base, proj, nearPlane, farPlane), out.mRect);
 }
 
 // 0x5AE070 - задаёт view+proj, сбрасывает все стеки на уровень 1, строит производные
@@ -424,9 +426,8 @@ uint32 Renderer::UpdateLightSet() {
     return set;
 }
 
-// 0x5AE940 - начало кадра/прохода: сброс всей per-frame статистики, света и кэша материала,
-// опциональный clear устройства. clearArg < 0 - без clear
-void Renderer::BeginRenderPass(int clearArg) {
+// 0x5AE940 - начало кадра/прохода: сброс всей per-frame статистики, света и кэша материала
+void Renderer::BeginRenderPass() {
     mBlockVisits    = 0;
     gRastrCount     = 0;
     gFacesCount     = 0;
@@ -437,15 +438,16 @@ void Renderer::BeginRenderPass(int clearArg) {
     memset(&mStatSwFaces, 0, kFrameStatsSize);
     mLightStack.clear();
     ResetMaterialCache();
-    if (clearArg >= 0) {
-        mSurface->ClearDevice(SurfaceColor::Index(static_cast<uint8>(clearArg)));
-    }
 }
 
 // 0x5AE9E0 - конец кадра/прохода: снимок стат-аккумулятора в поля, поп всего стека света.
 void Renderer::EndRenderPass() {
     mColFacesTested = gColFacesTested;
-    while (!mLightStack.empty()) {
+    EndViewLights(0);
+}
+
+void Renderer::EndViewLights(uint32 mark) {
+    while (mLightStack.size() > mark) {
         if (mLightStack.back().mSubmitted) {
             RemoveTopLight(this);
         }
@@ -459,7 +461,7 @@ void Renderer::ApplyFogToScene() {
     if (!(GetRegionFlags() & kRenderFog)) {
         return;
     }
-    GraphicsPalette* pal = mSurface->GetPalette();
+    GraphicsPalette* pal = GetPalette();
     if (pal) {
         const RGB& c    = pal->mColors[mView.mFogColorIndex];
         uint32 fogColor = (uint32)(int)((double)c.r * 0.00392156862745098 * 255.0) | 0xFFFFFF00u;
@@ -517,8 +519,8 @@ void Renderer::DrawLine3D(Vector3 from, Vector3 to, int32 color) {
         return;
     }
 
-    const double width  = mSurface->mWidth;
-    const double height = mSurface->mHeight;
+    const double width  = mOverlaySurface->mWidth;
+    const double height = mOverlaySurface->mHeight;
     for (int32 i = 0; i < count; ++i) {
         const Vector3& v      = clip.mVertices[clip.mIndices[cur][i]];
         const double invDepth = 1.0 / v.y;
@@ -526,7 +528,7 @@ void Renderer::DrawLine3D(Vector3 from, Vector3 to, int32 color) {
         mScreenPoints[i].mY   = static_cast<int32>((1.0f - invDepth * v.z) * height * 0.5f);
     }
     for (int32 i = 1; i < count; ++i) {
-        DrawLine(mSurface, mScreenPoints[i - 1].mX, mScreenPoints[i - 1].mY, mScreenPoints[i].mX, mScreenPoints[i].mY, SurfaceColor::Index(static_cast<uint8>(color)));
+        DrawLine(mOverlaySurface, mScreenPoints[i - 1].mX, mScreenPoints[i - 1].mY, mScreenPoints[i].mX, mScreenPoints[i].mY, SurfaceColor::Index(static_cast<uint8>(color)));
     }
 }
 
@@ -536,7 +538,7 @@ void Renderer::DrawLine3D(Vector3 from, Vector3 to, int32 color) {
 // kAlign* - привязка относительно ширины и высоты маски; вне вьюпорта не рисуется
 void Renderer::BlitMask(int32 projectByCamera, int32 alignType, float x, float y, float z, int32 maskId) {
     // Блит идёт в 2D кадра, мимо цели вида: виды вне кадра его не рисуют
-    if (!mSurface || !mView.Has(kViewScreenOverlay)) {
+    if (!mOverlaySurface || !mView.Has(kViewScreenOverlay)) {
         return;
     }
     if (maskId < 0 || maskId >= mMasksCount) {
@@ -613,7 +615,7 @@ void Renderer::BlitMask(int32 projectByCamera, int32 alignType, float x, float y
     if (sx + w <= viewportX >> 20 || sy + h <= viewportY >> 20) {
         return;
     }
-    DrawMask2(mSurface, sx, sy, mask, static_cast<int>(depthFlags));
+    DrawMask2(mOverlaySurface, sx, sy, mask, static_cast<int>(depthFlags));
     ++gMasksCount;
 }
 
@@ -649,7 +651,12 @@ void Renderer::SetupFromGameModule(GameModule* module) {
 }
 
 // 0x5ED910
-Renderer::Renderer(GfxSurface* surface)
-    : RendererBase(surface) {
-    mCollector.SetBaseViewport(surface->mWidth, surface->mHeight);
+Renderer gRenderer;
+
+Renderer::Renderer() {
+    mCollector.ResetViewport();
+}
+
+GraphicsPalette* Renderer::GetPalette() const {
+    return gGameApp.mRootScreen->pGraphicsData->GetPalette();
 }

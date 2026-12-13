@@ -135,7 +135,7 @@ static void RenderFaceRun(Renderer* data, const ModelElement::FaceRun& run, bool
     Material* mat       = &data->mMaterials[run.mMaterialId];
     const bool lit      = (run.mFormat & Face::kLit) && (gRenderStateFlags & kRenderIntensity);
     const bool detailed = (mat->mFlags & MATERIAL_HAS_TEXTURE) && (run.mDetailThreshold < 0 || data->GetView().mDetailPercent < run.mDetailThreshold);
-    if (!data->mSurface->GetPalette() || !data->CanDrawStatic(run.mRange, scene3d::MeshLayoutLit(run.mRange.mLayout))) {
+    if (!data->GetPalette() || !data->CanDrawStatic(run.mRange, scene3d::MeshLayoutLit(run.mRange.mLayout))) {
         return;
     }
     const bool cullCcw = (run.mFormat & Face::kCullCCW) != 0;
@@ -201,7 +201,7 @@ int ModelElement::Render(int renderFlags, Renderer* renderer) {
     // Грани прогонами
     renderer->mStatSwFaces += mFacesCount;
     const bool reverse = (renderFlags & kDrawReverse) != 0;
-    for (size_t i = 0; mVertices && renderer->mSurface && i < mFaceRuns.size(); ++i) {
+    for (size_t i = 0; mVertices && i < mFaceRuns.size(); ++i) {
         RenderFaceRun(renderer, mFaceRuns[reverse ? mFaceRuns.size() - 1 - i : i], reverse);
     }
     renderer->SetDrawBounds(nullptr);

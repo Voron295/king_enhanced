@@ -17,8 +17,6 @@ public:
     RenderCollector& GetCollector() { return mCollector; }
     const RenderCollector& GetCollector() const { return mCollector; }
 
-    // Вьюпорт вида - цель размером рендерера, который его рисует
-    void SetBaseViewport(uint32 width, uint32 height) { mCollector.SetBaseViewport(width, height); }
     // Камера вида: описание и базовый уровень стеков сборщика
     void SetCamera(const Matrix& view, const Matrix& proj) {
         mView.SetCamera(view, proj);

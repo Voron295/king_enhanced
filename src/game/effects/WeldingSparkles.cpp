@@ -6,6 +6,7 @@
 #include "game/effects/AEffects.h"
 #include "game/effects/EffectSettings.h"
 #include "game/effects/particles/TaskParticles.h"
+#include "graphics/Renderer.h"
 #include "math/Vector3.h"
 #include "net/InetMessage.h"
 #include "ui/menu/MenuControls.h"
@@ -73,7 +74,7 @@ void EmitSparksType2(Vector3* pos, Vector3* velocity, int32 broadcastToMp) {
 // 0x4CC020
 int WeldingSparklesResourceCallback(int renderFlags, Renderer* renderer, BlockGenerator* block) {
     (void)renderFlags;
-    if (renderer != gMenuControls->GetTheGame()->mRenderer) {
+    if (!renderer->GetView().Has(kViewPrimary)) {
         return 0;
     }
     // Перерисовка идёт без шага сцены и отметила бы пост повторно

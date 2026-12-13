@@ -21,7 +21,7 @@ public:
     virtual void SetupFromGameModule(GameModule* module);
 
     // 0x5ACCD0
-    RendererBase(GfxSurface* surface);
+    RendererBase();
 
     // Состояние 3D-рендера. Создаётся в конструкторе SceneElement и пересоздаётся целиком при
     // смене разрешения или окна; переносится только маркер кадра вида.
@@ -38,7 +38,6 @@ public:
     int32 mTextureFilesCount {}; // 0x790
     int32 mMaterialsCount {};    // 0x794
     int32 mMasksCount {};        // 0x798
-    GfxSurface* mSurface;        // 0x79C (аргумент ctor)
     Material* mMaterials {};     // 0x2044 (стек материалов модуля)
     Texture** mTextureFiles {};  // 0x2048
     Mask** mMasks {};            // 0x204C
@@ -59,10 +58,6 @@ public:
     // DrawProfilerStats
     int32 mColFacesTested {}; // 0x20EC
 
-    // Индекс глаза для стерео-рендера (0/1, меняет знак сдвига/наклона)
-    int32 mStereoEye {};       // 0x210C
-    double mStereoEyeShift {}; // 0x2130
-    double mStereoTilt {};     // 0x2138
     // Вьюпорт в пикселях (из fixed-point полей >> 20)
     int32 mViewportOutX {};     // 0x2164
     int32 mViewportOutY {};     // 0x2168

@@ -33,11 +33,12 @@ public:
 
     const RenderView& GetView() const { return mView; }
 
-    // Вьюпорт вида в fixed-point 12.20: X/Y = 0, HalfW/HalfH = ((w-1)/2) << 20. Проекция:
-    // x = X + HalfW * (1 + x/y), y = Y + HalfH * (1 - z/y)
-    void SetBaseViewport(uint32 width, uint32 height);
+    // Текущий вьюпорт - базовый вьюпорт вида, в fixed-point 12.20: X/Y = 0,
+    // HalfW/HalfH = ((w-1)/2) << 20. Проекция: x = X + HalfW * (1 + x/y), y = Y + HalfH * (1 - z/y)
+    void ResetViewport();
 
-    // Камера вида: стеки сбрасываются на уровень 1 (view * proj, мир - единичная)
+    // Камера вида: стеки сбрасываются на уровень 1 (view * proj, мир - единичная), вьюпорт -
+    // базовый
     void SetCamera(const Matrix& view, const Matrix& proj);
     // Push мировой матрицы; relative - домножить на текущую вершину. false - стек на пределе,
     // матрица не положена

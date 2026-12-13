@@ -8,6 +8,7 @@ class BlockRoom;
 class BlockSpace;
 class Matrix;
 class Renderer;
+struct RenderView;
 
 // "Наблюдатель" комнаты: создаётся GameModule::LoadB3D для спец-типа 1 (блок при этом не
 // создаётся). Хранит отложенные ссылки на пространство и комнату по именам из файла (разрешаются в ProcessLink)
@@ -33,11 +34,11 @@ public:
     BlockSpace* GetSpace() { return mSpace; }
 
     // 0x5EB450 - матрицы вида и проекции комнаты в Renderer: view = inverse(матрицы пространства
-    // комнаты), при стерео домножается на сдвиг и наклон текущего глаза; proj - масштаб по пропорциям окна;
+    // комнаты); proj - масштаб по пропорциям окна;
     // зеркальная комната инвертирует знак X
     void SetupCamera(Renderer* renderer);
-    // Те же матрицы без записи в Renderer
-    void BuildCamera(const Renderer* renderer, Matrix* view, Matrix* proj);
+    // Те же матрицы для окна вида base без записи в Renderer
+    void BuildCamera(const RenderView& base, Matrix* view, Matrix* proj);
     // Камера, которую рендерер поставил для этой комнаты, - отладочному слою
     void CaptureDebugCamera(const Renderer& renderer) const;
     // Переселение наблюдателя в комнату, найденную запросом вида (GameBase::UpdateView)
