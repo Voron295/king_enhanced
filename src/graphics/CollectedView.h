@@ -5,7 +5,7 @@
 #include "math/Matrix.h"
 
 // Вид со своим обходом: описание, сборщик и его список. Собирается без рендерера, рисует
-// его любой рендерер (Renderer::DrawView); между сбором и рисованием не меняется
+// его рендерер (Renderer::BeginView, ReplayView); между сбором и рисованием не меняется
 class CollectedView {
 public:
     CollectedView()                                = default;

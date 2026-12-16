@@ -116,8 +116,7 @@ public:
     char* GetFullPath(const char* name);
 
     // 0x5FD120 - глушит голоса Sound'ов, не обновлённых в этом кадре (mVoiceGeneration !=
-    // gVoiceGeneration) и не play-флагнутых, затем SoundVoice::GC() и ++gVoiceGeneration.
-    // Зовётся из хвоста GameBase::Process
+    // gVoiceGeneration) и не play-флагнутых, затем SoundVoice::GC() и ++gVoiceGeneration
     void ReapStaleVoices();
 
     // 0x5DD3D0 - кадр на пустой очереди сообщений

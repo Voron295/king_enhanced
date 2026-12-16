@@ -102,6 +102,7 @@ void StepWeldingSparkles() {
         if (static_cast<double>(VisualRand()) * kKingRandScale > kSparkChance) {
             const double speed = static_cast<double>(VisualRand()) * kSparkSpeedRand + kSparkSpeedBase;
             Vector3 velocity   = post.mDir * static_cast<float>(kSparkSpread * speed);
+            // Посты рисует у себя каждая станция и воспроизведение: в сеть и в запись искры не идут
             EmitSparks(&post.mPos, &velocity, 0);
         }
     }

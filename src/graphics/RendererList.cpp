@@ -72,9 +72,10 @@ void Renderer::PrepareListed(const CollectedView& view, int renderFlags) {
     if (list.mPrepared.empty()) {
         return;
     }
+    const RenderView outer = mView;
+    mCollector.SaveState(mReplayOuter);
     mView = view.GetView();
     mCollector.SetCamera(mView.mViewMatrix, mView.mProjection);
-    mCollector.SaveState(mReplayOuter);
     uint32 current = UINT32_MAX;
     for (const uint32 index : list.mPrepared) {
         const RenderList::Entry& entry = list.mEntries[index];
@@ -85,6 +86,7 @@ void Renderer::PrepareListed(const CollectedView& view, int renderFlags) {
         const SubtreeAcceptScope accept(this, entry.mInside ? kClipInside : 0);
         entry.mBlock->PrepareListed(renderFlags, this);
     }
+    mView = outer;
     mCollector.RestoreContext(mReplayOuter, 0);
 }
 

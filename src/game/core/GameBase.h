@@ -24,7 +24,7 @@ class GameBase : public SceneElement {
 public:
     // ---- поля L1 ----
     int mLastMainPaletteId {-1};  // прошлокадровый mMainPaletteId; сменился -> mPaletteChangedFlag = 1
-    int mPendingTimeSet {};       // GameBase::Process: если != 0 - принять mPendingTimePassed
+    int mPendingTimeSet {};       // GameBase::Update: если != 0 - принять mPendingTimePassed
     double mPendingTimePassed {}; // отложенное значение mTimePassed
     Vector3 mViewProbeStart;      // начало отрезка-пробы вида: позиция корневого пространства комнаты (слот 43)
     Vector3 mStreamingPos;        // позиция для фоновой подгрузки (UpdateBackgroundStage -> VisitShapesAtPoint)

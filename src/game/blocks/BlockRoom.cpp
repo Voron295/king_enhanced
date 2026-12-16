@@ -100,7 +100,7 @@ void AddStaticBounds(BlockBase* block, BoundsBox& box) {
             return;
         case BlockType::Model6: {
             BlockModel6* model = static_cast<BlockModel6*>(block);
-            if (model->mSpace) {
+            if (model->mSpace || model->mOnSpace) {
                 box.mMoving = true;
                 return;
             }
@@ -112,7 +112,7 @@ void AddStaticBounds(BlockBase* block, BoundsBox& box) {
         }
         case BlockType::ContainerStatic: {
             BlockStaticContainer* container = static_cast<BlockStaticContainer*>(block);
-            if (container->mAttachSpace) {
+            if (container->mAttachSpace || container->mOnSpace) {
                 box.mMoving = true;
                 return;
             }

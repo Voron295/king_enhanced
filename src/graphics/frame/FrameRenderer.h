@@ -117,9 +117,6 @@ public:
     // Рисование идёт в побочный вид: вид кадра, кроме главного, или вид вне кадра
     bool InSecondaryView() const { return InOffscreenView() || (mViewOpen && !mView.mPrimary); }
     uint8 GetViewLabel() const { return mViewOpen ? mView.mLabel : 0; }
-    // Номер вида: меняется на каждой границе вида, в том числе при возврате в Main.
-    // Поставленное за вид с другим номером этому виду уже не принадлежит
-    uint32 GetViewSerial() const { return mViewSerial; }
     void EndView();
     // Копия цели сцены для стадии Scene3D с подложкой: снимается перед первой
     // такой отрисовкой вида, в ней всё нарисованное до неё. В своей цели вида, в

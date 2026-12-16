@@ -61,8 +61,8 @@ public:
     void ForEachByName(const char* name, void (*visit)(void* data, void* context), void* context);
 
     // Регистрирует ожидающий запрос: при вызове ProcessLink() запишет
-    // найденный ресурс по адресу outPtr
-    void SetLink(const char* name, void* outPtr);
+    // найденный ресурс по адресу outPtr. false - имя пустое, запроса нет
+    bool SetLink(const char* name, void* outPtr);
 
     // Обходит запросы от новых к старым и записывает найденные ресурсы по их адресам.
     // Возвращает имя первого неразрешённого ресурса или nullptr при успехе.

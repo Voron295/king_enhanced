@@ -26,12 +26,11 @@ public:
 
     // 0x55ED20 - снять сцепку со стороны полуприцепа: mIsUncoupled = 1, обнуление mHitchPartner,
     // mCabState.mExtForces[0] = gZeroVector, тормоз Car_V (mBrakeInput 1.0f, mBrakeKey 1),
-    // Car_V::ResetHitchState, mTractor = 0 и, при непустом gVehicleNodes[mTechId].mSupportKey,
-    // SetCaseSwitch(key, 0).
+    // Car_V::ResetHitchState, mTractor = 0. Опору модели ставит состояние экземпляра.
     void ReleaseTractor();
 
     // 0x55EC40 - сцепить со стороны полуприцепа: взаимная ссылка, седельное колесо в Car_V
-    // (режим 2), сброс газа и руления, кейс опоры в 0. Зеркало Tractor::AttachTrailer.
+    // (режим 2), сброс газа и руления. Зеркало Tractor::AttachTrailer.
     void AttachTractor(Tractor* tractor);
 
     // 0x4914E0 - роль в сцепке: прицеп - 2 (голый Vehicle - 0, тягач - 1).

@@ -25,6 +25,8 @@ public:
     int32 mFormatFlag;
     // Пространство-аниматор (первое имя из файла)
     BlockSpace* mSpace;
+    // Имя пространства задано в файле: блок подвижный ещё до связывания модуля
+    bool mOnSpace {};
     // Задача-владелец блока (TaskTouch::AttachBlock): уходит в ColPoint::mHitOwner
     TaskTouch* mCollisionOwner;
 

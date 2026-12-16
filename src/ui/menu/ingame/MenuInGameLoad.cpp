@@ -167,8 +167,7 @@ void QuickLoadGame() {
     }
     snprintf(gSaveGameToLoad, sizeof(gSaveGameToLoad), "%s", GetLocaleString(kStrQuickSaveName));
     gTheGame->ResetRecordAndReplay();
-    // Быструю загрузку зовёт расчёт: файл реплея не открывается заново
-    gTheGame->mSessionEndPending = 1;
+    gTheGame->RequestSessionRestart();
     if (gMenuControls->GetEnableMusic()) {
         MidiPlayerDestroy();
     }

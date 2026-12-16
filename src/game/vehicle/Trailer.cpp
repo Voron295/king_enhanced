@@ -51,11 +51,6 @@ void Trailer::ReleaseTractor() {
     mCarData->ResetHitchState();
 
     mTractor = nullptr;
-
-    BlockBase* const supportKey = gVehicleNodes[mTechId].mSupportKey;
-    if (supportKey != nullptr) {
-        SetCaseSwitch(supportKey, 0);
-    }
 }
 
 // 0x55EC40 - сцепить со стороны полуприцепа.
@@ -71,11 +66,6 @@ void Trailer::AttachTractor(Tractor* tractor) {
     mCarData->mCabState.mBrakeKey     = 0;
     mCarData->mCabState.mHandbrakeFsm = CarVCabState::kHandbrakeOff;
     mCarData->mCabState.mHandbrakeKey = 0;
-
-    BlockBase* const supportKey = gVehicleNodes[mTechId].mSupportKey;
-    if (supportKey != nullptr) {
-        SetCaseSwitch(supportKey, 0);
-    }
 }
 
 // 0x4D0C40 + 0x55EBC0 - деструктор: запись состояния в реестр модулей, затем
@@ -169,12 +159,12 @@ void Trailer::ApplyHitDamage(Vector3* /*a1*/, Vector3* a2) {
 
 // Task-сторона
 
-// 0x55EDC0 - два стора в Car_V и базовое тело Vehicle::OnPhysics. Квалификация
-// обязательна: без неё вызов ушёл бы обратно сюда - бесконечная рекурсия.
 Vehicle* Trailer::GetCoupledVehicle() {
     return mTractor;
 }
 
+// 0x55EDC0 - два стора в Car_V и базовое тело Vehicle::OnPhysics. Квалификация
+// обязательна: без неё вызов ушёл бы обратно сюда - бесконечная рекурсия.
 void Trailer::OnPhysics() {
     mCarData->mCabState.mBrakeKey   = 1;
     mCarData->mCabState.mBrakeInput = 1.0f;

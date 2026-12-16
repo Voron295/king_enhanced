@@ -47,7 +47,6 @@
 | `game/vehicle/VehicleNodes.cpp` | GetBlockSpaceMatrix | для блока не типа 6 out не трогается, space на null не проверяется | неинициализированная матрица у вызывающего; разыменование нуля при пустом space |
 | `game/vehicle/VehicleNodes.cpp` | InitVehicleNodes | имя "%sHLRSpaceL" собирается и сразу затирается следующим sprintf в тот же буфер | скопированный блок: вероятно, задумывалось другое имя (зеркальные отражения света) |
 | `game/vehicle/VehicleNodes.cpp` | ShutdownGameSessionVehicles | gCabChan разыменовывается без проверки | падение, если кабина не создана |
-| `game/vehicle/VehicleRender.cpp` | SetHeadlightLamps | При lamp == nullptr и непустой lamp1 запись идёт по нулевому указателю | Краш |
 | `game/vehicle/VehicleRender.cpp` | Vehicle::BuildShadowAndLightFlares | Контакт опоры i пишется в слот i, а передаётся только число опор | При дырявой маске в счёт попадают пустые слоты |
 | `game/vehicle/VehicleRender.cpp` | Vehicle::Render | У полуприцепа без Car_V иконка не сбрасывается | Остаётся прежняя иконка |
 | `game/vehicle/VehicleRender.cpp` | Vehicle::UpdateLampKeys | Левый стоп-сигнал выставляется дважды (по зонам 7 и 6), правый по зоне 6 | Первый вызов теряется, левый стоп зависит от износа правой зоны |
@@ -328,7 +327,6 @@
 | `game/core/CabChan.cpp` | CabChan::InitCabSpaces | Cab->mModule читается без проверки на null | падение, если блок кабины не найден ни по имени, ни фолбэком |
 | `game/core/CabChan.cpp` | CabChan::InitCabSpaces | gRootRoom->SetRoom получает BlockAnmObj*, приведённый к BlockRoom* | нарушение типов: любое обращение к полям BlockRoom через это поле читает чужую память |
 | `game/core/CabChan.cpp` | CabChan::InitCabSpaces | в той же ветке, где снимается матрица RuleSpace, вызывается WriteLogError с адресами блоков (требует проверки: WriteLogError не возвращается) | если ветка достижима, первый вход в кабину завершает игру фатальной ошибкой |
-| `game/core/CabChan.cpp` | CabChan::ReinitCabCluster | имя кластера строится по m_dwTechId, аргумент cabClassSlot влияет только на ключ кэша | при смене класса кабины перезагружается тот же кластер |
 | `game/core/CabChan.cpp` | CabChan::UpdateCabView | в поле отметки времени и в разность уходят два разных снимка GetGameTickCount | небольшой рассинхрон времени переключения бокового обзора |
 | `game/core/CabChan.cpp` | CabChan::UpdateCabView | кламп крена: верх +0.08 (double), низ -0.1309 (float) | крен камеры в одну сторону ограничен сильнее |
 | `game/core/CabChan.cpp` | CabChan::UpdateCabView | множители k1/k2 несимметричны (большой минус: k1 -0.8, k2 +0.5) | асимметричная реакция камеры на тангаж/крен |
@@ -407,7 +405,6 @@
 | `game/blocks/BlockPeople.cpp` | BlockPeople::Create | при parent == nullptr блок создаётся и parent разыменовывается | падение; вызыватель всегда передаёт живой контейнер |
 | `game/blocks/BlockRef.h` | BlockRef::GetEffectiveList | номер списка клампится до числа списков, а не до последнего индекса | индекс == mChildrenCount выходит за массив списков |
 | `game/blocks/BlockRoom.cpp` | BlockRoom::~BlockRoom | удаляется только RoadList, сами RoomRoad и их массивы - нигде | утечка дорог комнаты при выгрузке |
-| `game/blocks/BlockSortedContainer.cpp` | BlockSortedContainer::Render | при переносе головы списка 0 mChildren[0] не обновляется | слот указывает не на голову списка: часть детей выпадает из обхода |
 | `game/blocks/BlockSpace.cpp` | BlockSpace::GetMatrix | mParentBlock без проверки типа приводится к BlockSpace | неверная матрица или чтение чужого объекта, если родитель не пространство |
 | `game/blocks/BlockStaticContainer.cpp` | BlockStaticContainer::GetPos | mAttachSpace не проверяется на null | разыменование нуля у контейнера без пространства |
 | `game/blocks/BlockStaticContainer.cpp` | BlockStaticContainer::ProcessColPoint | матрица пространства стартует нулевой, при режиме >= 3 такой и остаётся | вырожденная матрица запроса коллизии |

@@ -880,11 +880,11 @@ void Tractor::SetAngularVelocity(Vector3* w) {
     }
     Vehicle::SetAngularVelocity(w);
 }
-// 0x55E510 / 0x55E530 - слоты 25/26: своё тело, затем тот же слот полуприцепа
 Vehicle* Tractor::GetCoupledVehicle() {
     return mTrailer;
 }
 
+// 0x55E510 / 0x55E530 - слоты 25/26: своё тело, затем тот же слот полуприцепа
 void Tractor::LeaveCabView() {
     Vehicle::LeaveCabView();
     if (mTrailer) {

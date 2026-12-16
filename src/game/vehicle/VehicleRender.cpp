@@ -943,7 +943,9 @@ void Vehicle::UpdateHeadlightLamps() {
     // Ночью фары горят, пока цела зона 1 и хотя бы одна из зон 2/3
     const VehicleWearRecord* const wear = mWearRecords;
     const bool broken                   = wear[1].mValue != 0 || (wear[2].mValue != 0 && wear[3].mValue != 0);
-    const bool reached                  = mLightPassFrame + 1 == gTheGamePtr->mPreparedFrame;
+    // Видимость этого кадра считается до шага сцены, обход света - после: машине в виде
+    // фары ставятся сразу, машине за его краем, чей свет падает в вид, - по обходу прошлого кадра
+    const bool reached = mVisibleInFrame != 0 || mLightPassFrame + 1 == gTheGamePtr->mPreparedFrame;
     SetHeadlightLamps(this, mModelState, lamp, lamp1, reached && !broken ? mHeadlightMode : kHeadlightsOff);
 }
 

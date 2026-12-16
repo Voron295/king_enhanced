@@ -49,7 +49,7 @@ int BlockModel6::ReadFromFile(FILE* f, void* data1, void* data2) {
 
     char name[64];
     ReadNameFromFile(name, f);
-    gNamedResourceStorage.SetLink(name, &mSpace);
+    mOnSpace = gNamedResourceStorage.SetLink(name, &mSpace);
     ReadNameFromFile(name, f);
     gNamedResourceStorage.SetLink(name, &mLinkedBlock);
 

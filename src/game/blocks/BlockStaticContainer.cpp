@@ -29,7 +29,7 @@ int BlockStaticContainer::ReadFromFile(FILE* f, void* data1, void* data2) {
 
     char name[64];
     ReadNameFromFile(name, f);
-    gNamedResourceStorage.SetLink(name, &mAttachSpace);
+    mOnSpace = gNamedResourceStorage.SetLink(name, &mAttachSpace);
     ReadNameFromFile(name, f);
     gNamedResourceStorage.SetLink(name, &mCollisionProxy);
 

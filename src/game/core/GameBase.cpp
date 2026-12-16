@@ -273,6 +273,8 @@ void GameBase::PrepareRender() {
 
 void GameBase::CollectMainLayers() {
     const ClockTrackScope clock(platform::ClockTrack::Render);
+    // Флаги рендера кадра читает сбор всех видов
+    gRenderStateFlags = mRenderFlags;
     // Пул свечений и двойники наполняет подготовка слоя комнат: до неё они пусты
     AEffectsBeginRender();
     CollectLayers(*mIniParams);
@@ -301,7 +303,7 @@ void GameBase::Render() {
     gFrameRenderer.BeginView(DescribeGameView(GameView::Main));
     pGraphicsData->ClearGraphicsBuffers();
 
-    // Первый кадр: палитра, очистка. Базовые состояния рендера задаёт каждый вид: отсечение - ApplyIniParams,
+    // Первый кадр: палитра, очистка. Базовые состояния рендера задаёт каждый вид: отсечение - DrawRoomLayer,
     // остальное - описание материала
     if (mTaskManager.mTickCount == 0) {
         pGraphicsData->SetPalette(mGameModules->mPaletteTextures[mGameModules->mMainPaletteId]);

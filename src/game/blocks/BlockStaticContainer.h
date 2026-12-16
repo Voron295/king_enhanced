@@ -12,6 +12,8 @@ public:
     BlockBase* mCollisionProxy;
     // Пространство-аниматор (первое имя из файла)
     BlockSpace* mAttachSpace;
+    // Имя пространства задано в файле: блок подвижный ещё до связывания модуля
+    bool mOnSpace {};
     // Задача-владелец блока (TaskTouch::AttachBlock): уходит в ColPoint::mHitOwner
     TaskTouch* mCollisionOwner;
 

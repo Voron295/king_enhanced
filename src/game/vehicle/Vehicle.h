@@ -669,7 +669,8 @@ public:
     void BuildShadowAndLightFlares();
     // Шаг эффектов: тени и блики машин, видимых в кадре
     static void BuildVisibleShadowsAndFlares();
-    // Лампы фар машин, до которых в прошлом кадре дошёл обход света; остальным - погашены
+    // Лампы фар машин в виде этого кадра и тех, до кого в прошлом кадре дошёл обход света;
+    // остальным - погашены
     static void UpdateAllHeadlightLamps();
     void UpdateHeadlightLamps();
     // Данные кадра: матрицы колёс машин-гостей по принятому состоянию
