@@ -140,7 +140,7 @@ protected:
 
 private:
     void CollectLayer(CollectedView& view, BlockBase* block, const RoomRenderParams& params, const ModelInstanceState* state = nullptr);
-    // Купол неба над камерой вида без записи в дерево
+    // Кадр и место купола неба у камеры вида без записи в дерево
     ModelInstanceState mSkyState;
 };
 

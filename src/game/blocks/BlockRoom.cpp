@@ -142,10 +142,8 @@ void AddStaticBounds(BlockBase* block, BoundsBox& box) {
 
 } // namespace
 
-const BoundSphere& BlockRoom::GetContentBounds() {
-    if (mContentBoundsReady) {
-        return mContentBounds;
-    }
+void BlockRoom::ComputeContentBounds() {
+    mContentBounds = {};
     BoundsBox box;
     for (BlockBase* child = GetChildListHead(0); child; child = static_cast<BlockBase*>(child->mNext)) {
         AddStaticBounds(child, box);
@@ -154,8 +152,6 @@ const BoundSphere& BlockRoom::GetContentBounds() {
         mContentBounds.center = (box.mMin + box.mMax) * 0.5f;
         mContentBounds.radius = static_cast<float>((box.mMax - box.mMin).Length() * 0.5);
     }
-    mContentBoundsReady = true;
-    return mContentBounds;
 }
 
 // 0x5FC9C0

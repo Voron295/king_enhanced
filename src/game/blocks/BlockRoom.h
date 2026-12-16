@@ -11,9 +11,7 @@ class BlockRoom : public BlockContainer {
 
 private:
     RoadList* mRoads {}; // лениво создается при загрузке way-блоков
-    // Сфера статического содержимого: считается при первом запросе
     BoundSphere mContentBounds {};
-    bool mContentBoundsReady {};
 
 public:
     // Маркер кадра портального прохода - BlockRoomDesc::PreRender
@@ -39,6 +37,7 @@ public:
     // есть блоки на подвижных пространствах (Model6, ContainerStatic), комната
     // тогда рисуется всегда. Без машин и прочих объектов, попавших в комнату во
     // время игры, и без блоков на пространствах-аниматорах (BlockAnmObj): их сферы
-    // локальные
-    const BoundSphere& GetContentBounds();
+    // локальные. Считается при загрузке модуля: сбор видов её только читает
+    void ComputeContentBounds();
+    const BoundSphere& GetContentBounds() const { return mContentBounds; }
 };

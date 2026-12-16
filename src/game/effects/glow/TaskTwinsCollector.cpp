@@ -106,7 +106,7 @@ int StaticGlowPrepareCallback(int renderFlags, Renderer* renderer, BlockGenerato
     twin->mTransform  = renderer->GetWorldMatrix();
     twin->mPos        = parent->mPos;
 
-    collector->mSortNode->AddViewBlock(twin);
+    collector->mSortNode->AddViewBlock(twin, renderer->GetView().mFrameMarker);
     ++collector->mCount;
     return 1;
 }

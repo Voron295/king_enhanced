@@ -1,7 +1,6 @@
 #include "game/effects/ThatSortNode.h"
 
 #include "graphics/Renderer.h"
-#include "graphics/frame/FrameRenderer.h"
 #include "math/Matrix.h"
 
 #include <algorithm>
@@ -15,20 +14,11 @@ int ThatSortNode::AddBlock(int /*id*/, BlockBase* block) {
     return BlockContainer::AddBlock(0, block);
 }
 
-void ThatSortNode::SyncViewBlocks() {
-    const uint32 serial = gFrameRenderer.GetViewSerial();
-    if (mViewSerial != serial) {
-        mViewSerial = serial;
+void ThatSortNode::AddViewBlock(BlockBase* block, int32 viewMarker) {
+    if (mViewMarker != viewMarker) {
+        mViewMarker = viewMarker;
         mViewBlocks.clear();
     }
-}
-
-bool ThatSortNode::HasCurrentViewBlocks() const {
-    return mViewSerial == gFrameRenderer.GetViewSerial();
-}
-
-void ThatSortNode::AddViewBlock(BlockBase* block) {
-    SyncViewBlocks();
     block->mModule = mModule;
     mViewBlocks.push_back(block);
 }
@@ -40,18 +30,18 @@ int ThatSortNode::Render(int renderFlags, Renderer* renderer) {
     if ((renderFlags & (kDrawDepthOnly | kDrawNoEffects)) || !BlockBase::Render(renderFlags, renderer)) {
         return 0;
     }
-    return VisitSorted(renderer->GetSortBuffer(), renderFlags, renderer->GetFullMatrix(), [&](BlockBase* block) { block->Render(renderFlags, renderer); }) ? 1 : 0;
+    return VisitSorted(renderer->GetSortBuffer(), renderFlags, renderer->GetFullMatrix(), renderer->GetView().mFrameMarker, [&](BlockBase* block) { block->Render(renderFlags, renderer); }) ? 1 : 0;
 }
 
 void ThatSortNode::Collect(int renderFlags, RenderCollector& collector) {
     if ((renderFlags & (kDrawDepthOnly | kDrawNoEffects)) || !BeginCollect(collector)) {
         return;
     }
-    VisitSorted(collector.GetSortBuffer(), renderFlags, collector.GetFullMatrix(), [&](BlockBase* block) { block->Collect(renderFlags, collector); });
+    VisitSorted(collector.GetSortBuffer(), renderFlags, collector.GetFullMatrix(), collector.GetView().mFrameMarker, [&](BlockBase* block) { block->Collect(renderFlags, collector); });
 }
 
 template <class Visit>
-bool ThatSortNode::VisitSorted(RenderCollector::SortBuffer& buffer, int renderFlags, const Matrix& view, Visit visit) {
+bool ThatSortNode::VisitSorted(RenderCollector::SortBuffer& buffer, int renderFlags, const Matrix& view, int32 viewMarker, Visit visit) {
     const size_t begin = buffer.size();
     uint32 order       = 0;
     const auto add     = [&](BlockBase* block) {
@@ -71,7 +61,7 @@ bool ThatSortNode::VisitSorted(RenderCollector::SortBuffer& buffer, int renderFl
     for (BlockBase* block = tail; block; block = static_cast<BlockBase*>(block->mPrev)) {
         add(block);
     }
-    if (HasCurrentViewBlocks()) {
+    if (mViewMarker == viewMarker) {
         for (BlockBase* block : mViewBlocks) {
             add(block);
         }

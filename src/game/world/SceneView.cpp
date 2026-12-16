@@ -9,12 +9,13 @@
 #include "graphics/scene3d/Scene3D.h"
 
 #include <algorithm>
+#include <atomic>
 
 namespace {
 
 // Маркер кадра видов вне кадра: не совпадает с маркерами видов кадра, защита
-// портальной рекурсии главного вида не сбивается
-int32 gSceneViewMarker = 0x40000000;
+// портальной рекурсии главного вида не сбивается. Счётчик атомарный: виды вне кадра могут собираться из разных потоков
+std::atomic<int32> gSceneViewMarker {0x40000000};
 
 // Запас к сфере статики комнаты: машины и прочее, попавшее в комнату во время
 // игры, выступают за её края, м
@@ -74,7 +75,7 @@ void SetupViewState(const SceneViewDesc& desc, RenderView& view) {
     view.mLodDepthSet             = base.mValid;
     view.mLodDepthAxis            = {base.mView._13, base.mView._23, base.mView._33};
     view.mLodDepthOffset          = base.mView._43;
-    view.mFrameMarker             = ++gSceneViewMarker;
+    view.mFrameMarker             = gSceneViewMarker.fetch_add(1, std::memory_order_relaxed) + 1;
     view.mTimePassed              = desc.mTimePassed;
     view.mGlobalRate              = 0.0;
     view.mDetailPercent           = std::clamp(100 - params.mDetailLevel, 0, 100);

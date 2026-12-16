@@ -19,21 +19,17 @@ public:
     int Render(int renderFlags, Renderer* renderer) override;
     void Collect(int renderFlags, RenderCollector& collector) override;
 
-    // Блок только для текущего вида: в список не вешается, рисуется и сортируется
-    // вместе с детьми, пока не сменится вид
-    void AddViewBlock(BlockBase* block);
+    // Блок только для вида с маркером кадра viewMarker: в список не вешается, рисуется и
+    // сортируется вместе с детьми в этом виде, пока блоки не поставит другой вид
+    void AddViewBlock(BlockBase* block, int32 viewMarker);
     // Владелец блоков вида освобождает или переиспользует их
     void ClearViewBlocks() { mViewBlocks.clear(); }
 
 private:
-    // Сбросить блоки вида, если они поставлены за другой вид
-    void SyncViewBlocks();
-    // Блоки вида, поставленные за текущий вид
-    bool HasCurrentViewBlocks() const;
-    // Дети и блоки вида по глубине вида с полной матрицей full; false - сортировать нечего
+    // Дети и блоки вида viewMarker по глубине вида с полной матрицей full; false - сортировать нечего
     template <class Visit>
-    bool VisitSorted(RenderCollector::SortBuffer& buffer, int renderFlags, const Matrix& full, Visit visit);
+    bool VisitSorted(RenderCollector::SortBuffer& buffer, int renderFlags, const Matrix& full, int32 viewMarker, Visit visit);
 
     std::vector<BlockBase*> mViewBlocks;
-    uint32 mViewSerial {};
+    int32 mViewMarker {};
 };

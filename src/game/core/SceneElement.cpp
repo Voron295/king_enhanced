@@ -511,9 +511,9 @@ void SceneElement::CollectLayer(CollectedView& view, BlockBase* block, const Roo
 
 // Кадр скайдома по back-файлу; пространство скайдома у камеры вида, высота сжата к плоскости отсчёта
 const ModelInstanceState* SceneElement::PlaceBackground() {
-    BlockRef::SetActiveList(mSkyDomeKey, mIniParams->mBackFile < 0 ? 0 : mIniParams->mBackFile + 1);
+    mSkyState.SetList(mSkyDomeKey, mIniParams->mBackFile < 0 ? 0 : mIniParams->mBackFile + 1);
     if (!mSkyDomeSpace) {
-        return nullptr;
+        return &mSkyState;
     }
     Matrix spaceMat = kIdentityMatrix;
     mCurrentRoom->GetSpace()->GetMatrix(spaceMat);
@@ -883,6 +883,12 @@ GameModule* SceneElement::LoadGameModule(char* modulePath, char* b3dName, char* 
     }
     delete[] probe;
     gNamedResourceStorage.SetCurrentModule(nullptr);
+
+    for (BlockBase* block = module->mRoomBlocks; block; block = static_cast<BlockBase*>(block->mNext)) {
+        if (block->mType == BlockType::Room) {
+            static_cast<BlockRoom*>(block)->ComputeContentBounds();
+        }
+    }
     return module;
 }
 
