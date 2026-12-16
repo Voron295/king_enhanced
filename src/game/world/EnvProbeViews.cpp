@@ -6,6 +6,7 @@
 #include "game/blocks/BlockSpace.h"
 #include "game/blocks/collision/ColPoint.h"
 #include "game/core/SceneElement.h"
+#include "game/items/MovingBox.h"
 #include "game/marine/MarineGlobals.h"
 #include "game/marine/MarineNode.h"
 #include "game/terrain/Terrain.h"
@@ -166,8 +167,11 @@ void EnvProbeViews::Render(SceneElement* game) {
         if (room) {
             const Vector3 center = VehicleBoxCenter(vehicle);
             if ((center - camera).LengthSq() <= s.probePlayerRange * s.probePlayerRange) {
-                camera     = center;
-                mProbeRoom = room;
+                // Комнату машины ведёт её начало координат, а центр габарита длинной машины
+                // бывает уже за порталом: обход от комнаты начала терял бы комнаты за ним
+                const Vector3 origin = vehicle->GetTask()->mPosMatrixA.pos;
+                camera               = center;
+                mProbeRoom           = ResolveRoomForBoxSegment(room, &origin, &center);
             }
         }
     }
