@@ -276,6 +276,14 @@ void GameBase::CollectMainLayers() {
     // Пул свечений и двойники наполняет подготовка слоя комнат: до неё они пусты
     AEffectsBeginRender();
     CollectLayers(*mIniParams);
+    // Источники теней и точка съёмки куба выбираются по камере главного вида
+    if (mCurrentRoom && gFrameRenderer.WillLightScene()) {
+        ApplyMainCamera();
+        gScene3D.SetViewBase(mFrameCamera);
+    }
+    gShadowViews.Prepare(this);
+    gCascadeShadows.Prepare(this);
+    gEnvProbeViews.Prepare(this);
 }
 
 // 0x5E16C0 (слот 12) - отрисовка кадра и его конец
@@ -610,13 +618,12 @@ void GameBase::DrawRoomStage() {
         gRenderer.ReplayLights(FrameLights::Stage::Room);
     }
     if (mCurrentRoom && gFrameRenderer.CanLightScene()) {
-        // Источники теней и точка съёмки куба выбираются по камере главного вида
         ApplyMainCamera();
         gScene3D.SetViewBase(mFrameCamera);
     }
-    gShadowViews.Render(this);
-    gCascadeShadows.Render(this);
-    gEnvProbeViews.Render(this);
+    gShadowViews.Draw();
+    gCascadeShadows.Draw();
+    gEnvProbeViews.Draw();
     gFrameRenderer.BeginLitScene();
     if (gFrameRenderer.InGBufferPhase()) {
         gScene3D.SetViewBase(mFrameCamera);

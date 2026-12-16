@@ -102,6 +102,9 @@ public:
     bool InGBufferPhase() const;
     // Главный вид открыт, и G-фаза в нём ещё не начата: BeginLitScene её начнёт
     bool CanLightScene() const;
+    // Кадр сцены идёт, и главный вид осветится отложенно: подготовка видов вне кадра до
+    // его начала
+    bool WillLightScene() const { return mDeferredLighting && mPhase == FramePhase::Scene && mSceneTexture.IsValid(); }
     // Начало G-фазы главного вида: нарисованное до неё (фон) переносится в цель
     // света, дальше непрозрачное идёт в G-буфер. Конец - EndView главного вида:
     // свет, отложенное прозрачное в цель света, приведение в цель сцены,

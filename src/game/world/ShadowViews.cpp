@@ -391,11 +391,13 @@ void ShadowViews::Select(bool enabled) {
     }
 }
 
-void ShadowViews::Render(SceneElement* game) {
+void ShadowViews::Prepare(SceneElement* game) {
+    mDrawPending = false;
+    mViewCount   = 0;
     // Переход идёт по времени кадра игры; кадр без расчёта завершает его сразу
     const float step   = game ? std::min(static_cast<float>(game->mView.mGlobalRate), kMaxFadeStep) : 0.0f;
     const float fade   = gShadowSettings.fadeTime > 0.0f && step > 0.0f ? step / gShadowSettings.fadeTime : 1.0f;
-    const bool usable  = game && game->mIniParams && game->mGameModules && gFrameRenderer.CanLightScene();
+    const bool usable  = game && game->mIniParams && game->mGameModules && gFrameRenderer.WillLightScene();
     const bool enabled = usable && gShadowUserSettings.enabled;
     if (usable) {
         mCameraPos = game->mView.GetWorldCameraPos();
@@ -455,10 +457,8 @@ void ShadowViews::Render(SceneElement* game) {
     if (!any || !usable || !gShadowMaps.PrepareAtlas() || !game->pGraphicsData) {
         return;
     }
-    const uint64 start            = platform::PerfCounter();
-    rhi::ShadowCounters& counters = rhi::gFrameCounters.mShadows;
+    const uint64 start = platform::PerfCounter();
     // Номера видов: фары игрока, держатели мест, гаснущие - при нехватке видов теряются последние
-    mViewCount = 0;
     for (uint32 pass = 0; pass < 3; ++pass) {
         for (ShadowSource& source : mSources) {
             if (!source.mActive || source.mStrength <= 0.0f) {
@@ -470,12 +470,23 @@ void ShadowViews::Render(SceneElement* game) {
             }
         }
     }
+    mPrepareTicks = platform::PerfCounter() - start;
+    mDrawPending  = true;
+}
+
+void ShadowViews::Draw() {
+    if (!mDrawPending) {
+        return;
+    }
+    mDrawPending                  = false;
+    const uint64 start            = platform::PerfCounter();
+    rhi::ShadowCounters& counters = rhi::gFrameCounters.mShadows;
     for (uint32 i = 0; i < mViewCount; ++i) {
         DrawView(mViews[i]);
     }
     // Виды источников идут в атлас одним проходом
     gFrameRenderer.ClosePass(gShadowMaps.GetAtlasTarget());
-    counters.mTicks += platform::PerfCounter() - start;
+    counters.mTicks += mPrepareTicks + platform::PerfCounter() - start;
     counters.mSlots = std::max(counters.mSlots, gShadowMaps.GetViewCount());
     ++counters.mFrames;
 }
@@ -608,7 +619,8 @@ void ShadowViews::Shutdown() {
     for (SourceView& view : mViews) {
         view.mSource = nullptr;
     }
-    mViewCount = 0;
+    mViewCount   = 0;
+    mDrawPending = false;
     for (ShadowSource& source : mSources) {
         if (source.mActive) {
             Release(source);

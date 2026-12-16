@@ -137,20 +137,17 @@ void EnvProbeViews::BeginFrame() {
     }
 }
 
-void EnvProbeViews::Render(SceneElement* game) {
+void EnvProbeViews::Prepare(SceneElement* game) {
+    mDrawPending                   = false;
+    mFaceCount                     = 0;
     ReflectionSettings& s          = gReflectionSettings;
     const ReflectionPreset& preset = s.Active();
-    const bool usable              = game && game->mIniParams && game->mGameModules && game->mCurrentRoom && game->mCurrentRoom->GetRoom() && gFrameRenderer.CanLightScene();
+    const bool usable              = game && game->mIniParams && game->mGameModules && game->mCurrentRoom && game->mCurrentRoom->GetRoom() && gFrameRenderer.WillLightScene();
     if (!usable || !gReflectionUserSettings.enabled || !gEnvProbe.IsAvailable()) {
         return;
     }
     ++mAge;
-    // Префильтр дальнего куба прошлого обмена - до граней этого кадра
-    const uint64 farStart = platform::PerfCounter();
-    if (gEnvProbe.FilterPendingFar()) {
-        ++rhi::gFrameCounters.mEnv.mFarFilters;
-        rhi::gFrameCounters.mEnv.mFarFilterTicks += platform::PerfCounter() - farStart;
-    }
+    mDrawPending = true;
     if (s.frozen && gEnvProbe.IsReady()) {
         gEnvProbe.MarkFresh(false);
         return;
@@ -233,7 +230,28 @@ void EnvProbeViews::Render(SceneElement* game) {
         CollectFace(game, slot);
         mNextFace = (mNextFace + 1) % EnvProbe::kFaces;
     }
+    mFaceCount    = faces;
+    mPrepareTicks = platform::PerfCounter() - start;
+}
 
+void EnvProbeViews::Draw() {
+    if (!mDrawPending) {
+        return;
+    }
+    mDrawPending = false;
+    // Префильтр дальнего куба прошлого обмена - до граней этого кадра
+    const uint64 farStart = platform::PerfCounter();
+    if (gEnvProbe.FilterPendingFar()) {
+        ++rhi::gFrameCounters.mEnv.mFarFilters;
+        rhi::gFrameCounters.mEnv.mFarFilterTicks += platform::PerfCounter() - farStart;
+    }
+    const uint32 faces = mFaceCount;
+    if (faces == 0) {
+        return;
+    }
+    const ReflectionPreset& preset = gReflectionSettings.Active();
+    rhi::EnvCounters& env          = rhi::gFrameCounters.mEnv;
+    const uint64 start             = platform::PerfCounter();
     // Свет главного вида снимается после граней; его пятна фар в deferred заменены лучами
     // и освещать поверхности в гранях не должны
     const bool hideHeadlights = gLightManager && gFrameRenderer.IsDeferredLighting() && gDeferredHeadlightCones;
@@ -265,7 +283,7 @@ void EnvProbeViews::Render(SceneElement* game) {
     if (hideHeadlights) {
         gLightManager->SetHideHeadlights(false);
     }
-    rhi::gFrameCounters.mEnv.mTicks += platform::PerfCounter() - start;
+    env.mTicks += mPrepareTicks + platform::PerfCounter() - start;
 }
 
 void EnvProbeViews::CollectFace(SceneElement* game, FaceSlot& slot) {
@@ -339,6 +357,8 @@ float EnvProbeViews::FaceFarPlane() const {
 
 void EnvProbeViews::Shutdown() {
     gEnvProbeLights.Shutdown();
+    mDrawPending   = false;
+    mFaceCount     = 0;
     mNextFace      = 0;
     mFaceBudget    = 0.0f;
     mWarmupFrames  = kWarmupFrames;

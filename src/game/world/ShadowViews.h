@@ -94,8 +94,10 @@ public:
     void OfferBeam(const Vehicle* vehicle, const VehicleLight& light, int32 index, bool player);
     // Прожектор лампы: номер в списке вида
     void OfferLamp(const BlockLamp* lamp, int32 index);
-    // После обхода главного вида, в G-фазе: выбор, карты и тени источников
-    void Render(SceneElement* game);
+    // Подготовка кадра после света главного вида: выбор источников, их камеры и сбор видов
+    void Prepare(SceneElement* game);
+    // В G-фазе главного вида: карты собранных видов и тени источников
+    void Draw();
     void Shutdown();
 
     const ShadowSource& GetSource(uint32 index) const { return mSources[index]; }
@@ -142,6 +144,9 @@ private:
     ShadowSource mSources[kMaxSources];
     SourceView mViews[rhi::kShadowMaxViews];
     uint32 mViewCount {};
+    // Подготовка кадра прошла, виды ждут отрисовки
+    bool mDrawPending {};
+    uint64 mPrepareTicks {};
     float mStep {};
     Vector3 mCameraPos {};
 };

@@ -26,8 +26,10 @@ public:
     // выключены, сменилась сторона), освобождается до того, как G-фаза решит,
     // есть ли у мокрой дороги отражение
     void BeginFrame();
-    // После теней в G-фазе главного вида
-    void Render(SceneElement* game);
+    // Подготовка кадра после света главного вида: точка съёмки, грани кадра и их сбор
+    void Prepare(SceneElement* game);
+    // После теней в G-фазе главного вида: префильтр дальнего куба, грани и их огни, обмен кубов
+    void Draw();
     void Shutdown();
 
     // Отладка: точка съёмки круга в работе, грань в работе, кадров с обмена кубов,
@@ -60,6 +62,10 @@ private:
     float FaceFarPlane() const;
 
     FaceSlot mSlots[EnvProbe::kFaces];
+    // Подготовка кадра прошла: собранных граней ждут отрисовки mFaceCount
+    bool mDrawPending {};
+    uint32 mFaceCount {};
+    uint64 mPrepareTicks {};
     // Параметры главного вида с детализацией пробы; у фона - с туманом и светом неба
     RoomRenderParams mParams;
     RoomRenderParams mBackgroundParams;

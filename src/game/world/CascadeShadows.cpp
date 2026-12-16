@@ -285,7 +285,8 @@ void CascadeShadows::DrawCascade(uint32 index) {
     cascade.mDrawn      = true;
 }
 
-void CascadeShadows::Render(SceneElement* game) {
+void CascadeShadows::Prepare(SceneElement* game) {
+    mDrawPending               = false;
     const ShadowSettings& s    = gShadowSettings;
     const ShadowPreset& preset = s.Active();
     // Переход идёт по времени кадра игры; кадр без расчёта завершает его сразу
@@ -300,7 +301,7 @@ void CascadeShadows::Render(SceneElement* game) {
         }
     }
     mBlobWeight        = 0.0f;
-    const bool usable  = game && game->mIniParams && game->mGameModules && gFrameRenderer.CanLightScene();
+    const bool usable  = game && game->mIniParams && game->mGameModules && gFrameRenderer.WillLightScene();
     const bool enabled = usable && gShadowUserSettings.enabled && preset.cascadeCount > 0;
 
     // Кандидаты: направленные записи списка этого вида, лампа - один раз
@@ -464,9 +465,8 @@ void CascadeShadows::Render(SceneElement* game) {
     const float margin        = ShadowSettings::FilterReach(filter, radius) + kFrameMarginTexels;
     const uint64 start        = platform::PerfCounter();
     // Каскады кадра сначала собираются все, затем рисуются по порядку
-    bool due[kMaxCascades] = {};
-    bool drawn             = false;
     for (uint32 i = 0; i < count; ++i) {
+        mDue[i] = false;
         ShadowCascade fit;
         if (spheres) {
             fit             = FitSphere(center, splits[i], basis, margin);
@@ -485,18 +485,36 @@ void CascadeShadows::Render(SceneElement* game) {
         redraw = redraw || (s.cascadeAngleStep > 0.0f && (fit.mCamera.front - map.mCamera.front).LengthSq() > kDirectionEpsilon * kDirectionEpsilon);
         if (redraw && !mFrozen) {
             CollectCascade(game, i, fit);
-            due[i] = true;
-            drawn  = true;
+            mDue[i] = true;
         }
     }
+    mDrawCount     = count;
+    mDrawNearPlane = nearPlane;
+    mDrawFilter    = filter;
+    mDrawPcfRadius = radius;
+    mPrepareTicks  = platform::PerfCounter() - start;
+    mDrawPending   = true;
+}
+
+void CascadeShadows::Draw() {
+    if (!mDrawPending) {
+        return;
+    }
+    mDrawPending               = false;
+    const ShadowSettings& s    = gShadowSettings;
+    const ShadowPreset& preset = s.Active();
+    const uint32 count         = mDrawCount;
+    const uint64 start         = platform::PerfCounter();
+    bool drawn                 = false;
     for (uint32 i = 0; i < count; ++i) {
-        if (due[i]) {
+        if (mDue[i]) {
             DrawCascade(i);
+            drawn = true;
         }
     }
     if (drawn) {
         rhi::ShadowCounters& counters = rhi::gFrameCounters.mShadows;
-        counters.mCascadeTicks += platform::PerfCounter() - start;
+        counters.mCascadeTicks += mPrepareTicks + platform::PerfCounter() - start;
         ++counters.mFrames;
     }
 
@@ -513,9 +531,9 @@ void CascadeShadows::Render(SceneElement* game) {
     }
     frame.mBlend       = preset.cascadeBlend;
     frame.mSpheres     = mSpheres;
-    frame.mStart       = mSpheres ? 0.0f : nearPlane;
-    frame.mFilter      = filter;
-    frame.mPcfRadius   = radius;
+    frame.mStart       = mSpheres ? 0.0f : mDrawNearPlane;
+    frame.mFilter      = mDrawFilter;
+    frame.mPcfRadius   = mDrawPcfRadius;
     frame.mDebugColors = mDebugColors;
     gShadowMaps.SetCascades(frame);
     mCount = frame.mCount;
@@ -560,4 +578,5 @@ void CascadeShadows::Shutdown() {
     mCount         = 0;
     mHasCenter     = false;
     mCenterSource  = CenterSource::None;
+    mDrawPending   = false;
 }

@@ -65,8 +65,10 @@ public:
 
     // Направленная лампа без поддерева: номер в списке вида gDeferredRenderer
     void OfferLight(const BlockLamp* lamp, int32 index);
-    // После обхода главного вида, в G-фазе: выбор источника, карты, тень записи
-    void Render(SceneElement* game);
+    // Подготовка кадра после света главного вида: выбор источника, подгонка и сбор каскадов
+    void Prepare(SceneElement* game);
+    // В G-фазе главного вида: карты собранных каскадов, кадр каскадов и тень записи
+    void Draw();
     void Shutdown();
 
     // Отладка: каскады не перерисовываются (камера летает, карты стоят); прямой
@@ -143,6 +145,14 @@ private:
     };
     CascadeView mViews[kMaxCascades];
     uint32 mFrame {};
+    // Подготовка кадра прошла: какие каскады перерисовать и с чем собрать кадр каскадов
+    bool mDrawPending {};
+    bool mDue[kMaxCascades] {};
+    uint32 mDrawCount {};
+    float mDrawNearPlane {};
+    ShadowFilter mDrawFilter {};
+    float mDrawPcfRadius {};
+    uint64 mPrepareTicks {};
 
     // Источник с каскадами и доля его тени при смене источника
     const BlockLamp* mLamp {};

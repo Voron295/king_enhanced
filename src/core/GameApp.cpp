@@ -538,9 +538,10 @@ void GameApp::PrepareScreenElements() {
             e->PrepareRender();
         }
     }
-    // Верхнее зеркало - тот же гейт, что у его отрисовки
+    // Верхнее зеркало и отладочный вид - тот же гейт, что у их отрисовки
     if (mInputScreen == gTheGame) {
         gMirrorObj.PrepareTopMirror();
+        gDebugSceneView.Collect();
     }
 }
 
