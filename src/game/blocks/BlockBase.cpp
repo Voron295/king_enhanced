@@ -92,7 +92,7 @@ void BlockBase::Collect(int renderFlags, RenderCollector& collector) {
     CollectAsRoot(collector);
 }
 
-void BlockBase::CollectAsRoot(RenderCollector& collector) {
+void BlockBase::CollectAsRoot(RenderCollector& collector, bool prepared) {
     if (IsExcludedByView(collector)) {
         return;
     }
@@ -101,7 +101,7 @@ void BlockBase::CollectAsRoot(RenderCollector& collector) {
         collector.CountCulled();
         return;
     }
-    collector.AddRoot(this, visibility == kClipInside);
+    collector.AddRoot(this, visibility == kClipInside, prepared);
 }
 
 bool BlockBase::BeginCollect(RenderCollector& collector) {

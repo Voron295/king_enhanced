@@ -209,6 +209,9 @@ public:
     // ставит камеру и окружение в Scene3D, ReplayView проигрывает его список
     void BeginView(const CollectedView& view);
     void ReplayView(const CollectedView& view, int renderFlags);
+    // Подготовка помеченных корней списка вида после сбора, до отрисовки: описание и
+    // контексты вида ставятся только в рендерер, сцена не трогается
+    void PrepareListed(const CollectedView& view, int renderFlags);
     // Свет вида, нарисованного посреди чужого прохода (тени, грани куба): снимается в конце
     // вида до отметки начала, свет прохода остаётся
     uint32 BeginViewLights() const { return static_cast<uint32>(mLightStack.size()); }

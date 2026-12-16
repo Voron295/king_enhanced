@@ -467,6 +467,9 @@ void GameApp::DrawFrame() {
         gStateDumpFile.WriteString("BEGIN EXECUTE\n");
     }
 
+    // Все трёхмерные виды готовятся и собираются до отрисовки первого: зеркала и кабина
+    // берут свет и свечения, которые выпустила подготовка главного вида
+    PrepareScreenElements();
     // Прогон экранных элементов, кроме текущего главного: сначала трёхмерные виды, затем остальные
     RenderScreenElements(true);
     // Верхнее зеркало - тот же гейт, что у его вывода в HUD (DrawMapAndEtc)
@@ -526,6 +529,18 @@ void GameApp::UpdateScreenElements() {
         if ((e->bFlags & ScreenElement::kScreenVisible) && e != mRootScreen) {
             e->Update();
         }
+    }
+}
+
+void GameApp::PrepareScreenElements() {
+    for (ScreenElement* e = mScreenListHead; e; e = static_cast<ScreenElement*>(e->mNext)) {
+        if ((e->bFlags & ScreenElement::kScreenVisible) && e != mRootScreen && e->IsSceneView()) {
+            e->PrepareRender();
+        }
+    }
+    // Верхнее зеркало - тот же гейт, что у его отрисовки
+    if (mInputScreen == gTheGame) {
+        gMirrorObj.PrepareTopMirror();
     }
 }
 

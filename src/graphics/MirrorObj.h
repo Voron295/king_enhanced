@@ -38,15 +38,12 @@ private:
     BlockSpace* mSpace {};                                               // 0x14 - текущее пространство вида (SetupView: = mOwnSpace)
     Matrix mViewMatrix {Vector3 {}, Vector3 {}, Vector3 {}, Vector3 {}}; // 0x18 - Rebuild отдаёт &mViewMatrix в TaskTvCamera
     BlockRoom* mRoomBlock {};                                            // 0x48 - Rebuild отдаёт его же в TaskTvCamera
-    // 0x4C - блок "RainNode"; кадр зеркала возвращает ему бит Hidden после
-    // отрисовки
-    BlockBase* mRainNode {};
-    Mask* mMaskLeft {};   // 0x50 - маска левого зеркала (mirrL?.msk)
-    Mask* mMaskRight {};  // 0x54 - маска правого зеркала (mirrR?.msk)
-    Mask* mMaskTop {};    // 0x58 - маска верхнего зеркала (mirrT?.msk)
-    TheGame* mTheGame {}; // 0x5C
-    Vehicle* mVehicle {}; // 0x60
-    int32 mCameraMode {}; // 0x64 - режим ТВ-камеры (SetCameraMode)
+    Mask* mMaskLeft {};                                                  // 0x50 - маска левого зеркала (mirrL?.msk)
+    Mask* mMaskRight {};                                                 // 0x54 - маска правого зеркала (mirrR?.msk)
+    Mask* mMaskTop {};                                                   // 0x58 - маска верхнего зеркала (mirrT?.msk)
+    TheGame* mTheGame {};                                                // 0x5C
+    Vehicle* mVehicle {};                                                // 0x60
+    int32 mCameraMode {};                                                // 0x64 - режим ТВ-камеры (SetCameraMode)
     // 0x68 - 0 выключено, иначе аргумент SetEnabled; значение 2 SetRoomBlock,
     // Disable и Init2 обходят стороной.
     int32 mMode {};
@@ -86,7 +83,6 @@ public:
     Mask* GetMaskLeft() const { return mMaskLeft; }
     Mask* GetMaskRight() const { return mMaskRight; }
     Mask* GetMaskTop() const { return mMaskTop; }
-    BlockBase* GetRainNode() const { return mRainNode; }
     TaskTvCamera* GetTaskTvCamera() const { return mTaskTvCamera; }
     const MirrorView& GetView() const { return mView; }
     // Зеркало по взгляду из кабины; зовётся после того, как камера кабины встала на кадр
@@ -130,18 +126,16 @@ public:
     // Наблюдатель вида зеркала
     Room* GetRoom() const { return mRoom; }
 
-    // 0x595200 - верхнее зеркало при gMirrorSidePass == 0: вид в свою цель после
-    // кабины, до 2D. Кадр получает его в DrawTopMirror, в прежнем месте HUD
+    // Подготовка верхнего зеркала: после подготовки главного вида, до отрисовки
+    void PrepareTopMirror();
+    // 0x595200 - верхнее зеркало: вид в свою цель после кабины, до 2D. Кадр получает
+    // его в DrawTopMirror, в прежнем месте HUD
     void RenderTopMirror();
     // Вывод верхнего зеркала этого кадра и его рамки
     void DrawTopMirror();
 };
 
 extern MirrorObj gMirrorObj;
-
-// 0x67E178 - проход боковых зеркал: в образе 1, RenderTopMirror сбрасывает в 0 на
-// время кадра верхнего зеркала.
-extern int32 gMirrorSidePass;
 
 // Раскладка 2D-зеркал под разрешение экрана (пишет SetupView): сдвиг
 // прямоугольника зеркала от спроецированной точки, его размер и у верхнего

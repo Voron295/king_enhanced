@@ -110,6 +110,9 @@ enum : int32 {
     kGlowBaseCoreEx      = 9,
 };
 
-// 0x4C5C90 - callback ресурса "$$DynamicGlow": разворачивает точку блока в мир и по типу
-// свечения (mParams.mFlags) накидывает в пул от одного до восьми билбордов. Всегда возвращает 0
+// Отрисовка "$$DynamicGlow": свечение рисует пул, грань куба окружения берёт его в огни куба.
+// Всегда возвращает 0
 int DynamicGlowResourceCallback(int renderFlags, Renderer* renderer, BlockGenerator* block);
+// 0x4C5C90 - подготовка "$$DynamicGlow": разворачивает точку блока в мир и по типу
+// свечения (mParams.mFlags) накидывает в пул от одного до восьми билбордов
+int DynamicGlowPrepareCallback(int renderFlags, Renderer* renderer, BlockGenerator* block);

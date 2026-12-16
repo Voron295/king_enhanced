@@ -1,4 +1,5 @@
 #pragma once
+#include "game/blocks/ModelInstanceState.h"
 #include "game/core/BackgroundModuleLoad.h"
 #include "game/core/ScreenElement.h"
 #include "graphics/CollectedView.h"
@@ -42,10 +43,12 @@ public:
     BlockEnv* mSkyEnvironment {};
     BlockAnmObj* mViewerObject {};
     void (*mDrawLoadingBarFunc)() {};
-    // Слои вида: фон, комнаты, передний план
+    // Слои вида: фон, комнаты, передний план. Собираются в подготовке кадра, рисуются
+    // слотами 25..27
     CollectedView mBackgroundView;
     CollectedView mRoomView;
     CollectedView mForegroundView;
+    bool mLayersCollected {};
 
     // 0x5D9C70 - сцена игры: GameRenderer на game и параметры вида game->mIniParamsData
     SceneElement(ScreenElement* parent, Rect* rect, TheGame* game);
@@ -64,9 +67,10 @@ public:
     // 0x5D8C90 (слот 16) - тайминги кадра и счётчики граней шрифтом меню под debug-флагами 0x30000000
     int DrawProfilerStats(ScreenElement* target, int y) override;
 
-    // 0x5DA000 (слот 12) - тело кадра оверлея или меню, упрощённый Render без задач и первокадровой
-    // настройки: Clear + BeginScene -> BeginRenderPass -> RenderBackground/Room/Foreground -> EndRenderPass -> EndScene
-    // -> тайминги. GameBase/TheGame переопределяют слот 12 своим телом кадра игры
+    // Сбор слоёв вида с параметрами комнаты
+    void PrepareRender() override;
+    // 0x5DA000 (слот 12) - отрисовка собранных слоёв: Clear -> BeginRenderPass -> RenderBackground/Room/Foreground
+    // -> EndRenderPass -> тайминги. GameBase/TheGame переопределяют слот 12 своим телом кадра игры
     void Render() override;
     bool IsSceneView() const override { return true; }
 
@@ -125,6 +129,19 @@ public:
     // 0x5DC3B0 - обёртка над LoadBaseModule: строит полный путь (GetFullPath), грузит модуль, затем ProcessLink
     // (ошибку логирует). Возвращает строку ошибки ProcessLink либо nullptr. Виртуален начиная с GameBase (слот 49)
     char* LoadModuleAndProcessLink(char* subFolder, const char* moduleName);
+
+protected:
+    // Сбор слоёв вида: фон с туманом и светом неба, комнаты и передний план с params; затем
+    // подготовка помеченных корней каждого слоя
+    void CollectLayers(const RoomRenderParams& params);
+    // Перед сбором фона: кадр купола неба и его место у камеры вида. Возврат - состояние
+    // экземпляра обхода фона
+    virtual const ModelInstanceState* PlaceBackground();
+
+private:
+    void CollectLayer(CollectedView& view, BlockBase* block, const RoomRenderParams& params, const ModelInstanceState* state = nullptr);
+    // Купол неба над камерой вида без записи в дерево
+    ModelInstanceState mSkyState;
 };
 
 // Режим глубины экрана для выбора ресурсов (GetDepthModeForRes)
@@ -137,12 +154,11 @@ enum : int32 {
 // 0x568F60 - режим глубины экрана для выбора ресурсов (kResDepth*); не путать с graphics/GetDepthMode
 int32 GetDepthModeForRes();
 
-// 0x5EB2B0 - слой вида комнаты: CollectRoomLayer, затем DrawRoomLayer
-Room* ApplyIniParams(Room* room, BlockBase* block, RoomRenderParams* ini, int flags, const RenderView& base, CollectedView& view, Renderer* renderer);
 // Параметры комнаты в описании вида: детализация, масштаб экрана, плоскости, туман и фоновый свет
 void ApplyRoomParams(RenderView& view, const RoomRenderParams& ini);
-// Сбор блока в view: описание base с параметрами ini и камерой комнаты
-void CollectRoomLayer(CollectedView& view, Room* room, BlockBase* block, const RoomRenderParams& ini, int flags, const RenderView& base);
+// Сбор блока в view: описание base с параметрами ini и камерой комнаты; state - состояние
+// экземпляра обхода
+void CollectRoomLayer(CollectedView& view, Room* room, BlockBase* block, const RoomRenderParams& ini, int flags, const RenderView& base, const ModelInstanceState* state = nullptr);
 void DrawRoomLayer(const CollectedView& view, Room* room, BlockBase* block, int flags, Renderer* renderer);
 
 // 0x510970 - грузит ресурс-модуль <moduleName>15.res/16.res в GameModule и добавляет его в список игры.

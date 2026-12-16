@@ -33,11 +33,48 @@ int Mirrors::ProcessEvents(void* controllerData) {
     return 1;
 }
 
-void Mirrors::Render() {
+void Mirrors::PrepareRender() {
+    PrepareMirror(true);
+}
+
+void Mirrors::PrepareMirror(bool sidePass) {
+    const Pass pass = sidePass ? Pass::Side : Pass::Top;
+    if (mPrepared == pass) {
+        mPrepared = Pass::None;
+    }
     MirrorFrame frame;
-    if (!PrepareView(&frame)) {
+    if (!PrepareView(&frame, sidePass)) {
         return;
     }
+    mFrame = frame;
+    if (gMirrorObj.GetMode() != 0) {
+        mView.mTimePassed = gMenuControls->GetTheGame()->mView.mTimePassed;
+        // Шагает только главный вид кадра
+        mView.mGlobalRate = 0.0;
+        mView.mPass       = RenderPass::Mirror;
+        // Камера зеркала у машины игрока - машину не видит, камера ТВ - видит снаружи
+        mView.SetCaps(kViewHidesOwnVehicle, frame.mIsCar);
+        CollectLayers(*mIniParams);
+    }
+    mPrepared = pass;
+}
+
+bool Mirrors::RenderTop(MirrorFrame* frame) {
+    if (mPrepared != Pass::Top) {
+        return false;
+    }
+    mPrepared = Pass::None;
+    RenderView(GameView::MirrorTop, mFrame);
+    *frame = mFrame;
+    return true;
+}
+
+void Mirrors::Render() {
+    if (mPrepared != Pass::Side) {
+        return;
+    }
+    mPrepared                = Pass::None;
+    const MirrorFrame& frame = mFrame;
     RenderView(GameView::MirrorSide, frame);
     GfxSurface* const surface = gGameApp.mRootScreen->pGraphicsData;
     if (frame.mScale != 1.0f) {
@@ -48,7 +85,7 @@ void Mirrors::Render() {
     }
 }
 
-bool Mirrors::PrepareView(MirrorFrame* frame) {
+bool Mirrors::PrepareView(MirrorFrame* frame, bool sidePass) {
     Viewer* const viewer = gViewerInstance;
     if (!viewer || !viewer->mAttachedVehicle || viewer->mCameraMode != Viewer::kCameraCab || !(gTheGame->bFlags & ScreenElement::kScreenVisible)) {
         return false;
@@ -86,7 +123,7 @@ bool Mirrors::PrepareView(MirrorFrame* frame) {
         return false;
     }
     if (view.side == MirrorSide::Top) {
-        if (gMirrorSidePass) {
+        if (sidePass) {
             return false;
         }
         offsetX = gMirrorTopDX;
@@ -101,7 +138,7 @@ bool Mirrors::PrepareView(MirrorFrame* frame) {
         areaW   = mirrorW;
         areaH   = mirrorH;
     } else {
-        if (!gMirrorSidePass) {
+        if (!sidePass) {
             return false;
         }
         if (view.side == MirrorSide::Left) {
@@ -225,18 +262,7 @@ void Mirrors::RenderView(GameView view, const MirrorFrame& frame) {
         if (mIniParams->mBackFile == -1) {
             ClearDevice(8);
         }
-        BlockBase* const rainNode = gMirrorObj.GetRainNode();
-        const bool rainHidden     = rainNode && rainNode->IsFlagSet(BlockFlag::Hidden);
-        mView.mTimePassed         = gMenuControls->GetTheGame()->mView.mTimePassed;
-        // Шагает только главный вид кадра
-        mView.mGlobalRate = 0.0;
-        mView.mPass       = RenderPass::Mirror;
-        // Камера зеркала у машины игрока - машину не видит, камера ТВ - видит снаружи
-        mView.SetCaps(kViewHidesOwnVehicle, frame.mIsCar);
         SceneElement::Render();
-        if (rainNode && rainHidden) {
-            rainNode->SetFlag(BlockFlag::Hidden);
-        }
     } else {
         ClearDevice(1);
     }

@@ -153,6 +153,9 @@ public:
     // Отрисовка корня из списка: GetViewVisibility уже ответил при том же состоянии
     // рендерера
     virtual int RenderListed(int renderFlags, Renderer* renderer) { return Render(renderFlags, renderer); }
+    // Подготовка корня, собранного с пометкой prepared: после сбора вида, до его
+    // отрисовки, при том же состоянии рендерера
+    virtual void PrepareListed(int renderFlags, Renderer* renderer) {}
     // Отладочный оверлей поверх вида: запись ставит Collect, рисует проигрывание списка
     virtual void RenderOverlay(Renderer* renderer) {}
     virtual int ProcessColPoint(int flags, ColPoint& point) { return 0; }                               // 0x50D130
@@ -174,8 +177,8 @@ public:
     bool BeginCollect(RenderCollector& collector);
     // Вид collector блок не собирает при любом флаге Hidden
     bool IsExcludedByView(const RenderCollector& collector) const;
-    // Collect корня отрисовки: в список, если виден
-    void CollectAsRoot(RenderCollector& collector);
+    // Collect корня отрисовки: в список, если виден; prepared - с подготовкой до отрисовки
+    void CollectAsRoot(RenderCollector& collector, bool prepared = false);
 
     char* mName;
     BlockType mType;

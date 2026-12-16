@@ -49,6 +49,9 @@ public:
     virtual void InitGraphicsRect(Rect rect);
     // Расчёт кадра экрана: кадр приложения зовёт его у всех видимых экранов до отрисовки
     virtual void Update() {}
+    // Подготовка кадра трёхмерного вида: кадр приложения зовёт её у всех видимых видов до
+    // отрисовки первого
+    virtual void PrepareRender() {}
     virtual void Render();
     virtual int ProcessEvents(void* controllerData);
     // слот 14: вход оконного события (ControllerData*); база отдаёт его в слот 13

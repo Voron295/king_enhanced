@@ -41,6 +41,15 @@ public:
 
     int ReadFromFile(FILE* f, void* data1, void* data2) override; // 0x5F35E0
     int Render(int renderFlags, Renderer* renderer) override;     // 0x5F3530
-    int ProcessColPoint(int flags, ColPoint& point) override;     // 0x5F3580
-    BlockBase* GetLinkedBlock() override;                         // 0x5F0670 - возвращает mCollisionBlock
+    void Collect(int renderFlags, RenderCollector& collector) override;
+    void PrepareListed(int renderFlags, Renderer* renderer) override;
+    int ProcessColPoint(int flags, ColPoint& point) override; // 0x5F3580
+    BlockBase* GetLinkedBlock() override;                     // 0x5F0670 - возвращает mCollisionBlock
+
+    // Колбэк подготовки генератора с колбэком отрисовки render: выпуск в сцену после сбора
+    // вида, до его отрисовки
+    static void SetPrepareCallback(GeneratorRenderCallback render, GeneratorRenderCallback prepare);
+
+private:
+    GeneratorRenderCallback FindPrepareCallback() const;
 };

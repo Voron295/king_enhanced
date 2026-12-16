@@ -226,11 +226,6 @@ void GameModule::LinkRoadsInAllRooms() {
     }
 }
 
-// 0x5EB220
-Room* GameModule::RenderRoom(Room* room, RoomRenderParams* ini, int32 pass, const RenderView& base, CollectedView& view, Renderer* renderer) {
-    return ApplyIniParams(room, room->GetRoom(), ini, pass, base, view, renderer);
-}
-
 // 0x5EACF0 - вертикальная полоса шириной width back-текстуры с горизонтальным заворотом
 // по texX; над и под текстурой - заливка цветом fillTop/fillBottom (-1 - нет, 0 - пиксель края)
 static void DrawTerrainStrip(GfxSurface* surface, Texture* texture, int32 texX, int32 width, int32 x, int32 y, int32 fillTop, int32 fillBottom) {

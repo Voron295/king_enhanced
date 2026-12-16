@@ -78,9 +78,13 @@ void AEffectsGame_Clear() {
     gAEffectsGame = nullptr;
 }
 
-// 0x4C49D0 - callback ресурса "$$StaticGlow": свечение не рисует и mParams не читает,
-// а заводит для родителя блока двойника со снимком текущей мировой матрицы
 int StaticGlowResourceCallback(int renderFlags, Renderer* renderer, BlockGenerator* block) {
+    return 1;
+}
+
+// 0x4C49D0 - подготовка "$$StaticGlow": свечение не рисует и mParams не читает,
+// а заводит для родителя блока двойника со снимком текущей мировой матрицы
+int StaticGlowPrepareCallback(int renderFlags, Renderer* renderer, BlockGenerator* block) {
     (void)renderFlags;
 
     TaskTwinsCollector* collector = gTaskTwinsCollector;

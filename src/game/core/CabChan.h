@@ -105,11 +105,11 @@ public:
     // приборной панели
     void Init(TheGame* game);
 
+    // Сбор кабины отдельным видом сцены, под эмбиентом от времени суток: только в виде из кабины
+    void PrepareRender() override;
     void Render() override;
     // Вид не из кабины: модель кабины скрыта, тряска кабины и фильтры наклона и сиденья гаснут
     void ResetCabView();
-    // Кабина отдельным видом сцены, под эмбиентом от времени суток
-    void RenderCabView();
     // 0x4DDE50 (слот 17) - сброс call-cab узла и блока панели, затем SetActive
     int EndLevel() override;
 

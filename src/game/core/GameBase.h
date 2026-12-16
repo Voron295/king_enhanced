@@ -97,6 +97,15 @@ public:
     bool mFrameStages {};
     // Игра считалась в этом кадре; гасит кадр приложения после своих запросов
     bool mUpdatedThisFrame {};
+    // Что рисует Render по итогу подготовки: ничего, кадр без расчёта или кадр с расчётом
+    enum class FrameDraw : uint8 {
+        None,
+        Redraw,
+        Updated,
+    };
+    FrameDraw mFrameDraw {};
+    // Кадр без расчёта идёт с нулевым шагом: прежний шаг возвращается после отрисовки
+    double mRedrawRate {};
     bool mReplayReopenPending {};
     uint32 mRenderFlags {};    // биты kRender*, публикуется в gRenderStateFlags
     int mSessionEndPending {}; // запрос конца сессии; исполняет GameApp::ProcessFrameRequests -> слот 35 OnSessionEnd
@@ -142,9 +151,11 @@ public:
     // в слот 13
     int Draw(void* controllerData) override;
 
-    // Update - расчёт, подготовка и шаг эффектов кадра. Render (0x5E16C0, слот 12) - сброс таймингов ->
-    // Clear/BeginScene -> первокадровая настройка -> отрисовка -> конец кадра -> запись таймингов
+    // Update - расчёт, подготовка и шаг эффектов кадра. PrepareRender - свет и сбор слоёв главного вида.
+    // Render (0x5E16C0, слот 12) - Clear/BeginScene -> первокадровая настройка -> отрисовка -> конец кадра ->
+    // запись таймингов
     void Update() override;
+    void PrepareRender() override;
     void Render() override;
     // Исполнить запрошенный конец сессии, если фоновая подгрузка модуля простаивает
     void EndSessionIfIdle();
@@ -272,7 +283,11 @@ private:
     // Камера главного вида с его плоскостями: в описание вида и в рендерер
     void ApplyMainCamera();
     void PrepareLights();
+    // Сбор слоёв главного вида после его света
+    void CollectMainLayers();
     void PlaceSkyDome();
+    // Купол неба главного вида ставит PrepareLights прямо в дерево
+    const ModelInstanceState* PlaceBackground() override { return nullptr; }
     // Отрисовка главного вида; overlay - рисовать ли оверлей переднего плана
     void RenderFrame(bool overlay);
     // Отрисовка комнаты: главный вид со светом, тенями и отражениями

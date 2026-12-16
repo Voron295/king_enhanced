@@ -318,6 +318,8 @@ const char* AEffectsInit(TheGame* game) {
 
     gNamedResourceStorage.AddResource("$$StaticGlow", kStaticGlowCallback);
     gNamedResourceStorage.AddResource("$$DynamicGlow", kDynamicGlowCallback);
+    BlockGenerator::SetPrepareCallback(&StaticGlowResourceCallback, &StaticGlowPrepareCallback);
+    BlockGenerator::SetPrepareCallback(&DynamicGlowResourceCallback, &DynamicGlowPrepareCallback);
     gNamedResourceStorage.AddResource("$$WeldingSparkles", kWeldingSparklesCallback);
     gNamedResourceStorage.AddResource("$$People", kPeopleCallback);
     return gNamedResourceStorage.ProcessLink();

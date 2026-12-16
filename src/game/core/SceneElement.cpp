@@ -432,16 +432,6 @@ int SceneElement::GetPathsForModuleName(const char* moduleName, std::string& out
 
 // --- Хелперы рендер-слотов 24..27 ---
 
-// 0x5EB2B0
-Room* ApplyIniParams(Room* room, BlockBase* block, RoomRenderParams* ini, int flags, const RenderView& base, CollectedView& view, Renderer* renderer) {
-    if (!room || !renderer || !block) {
-        return room;
-    }
-    CollectRoomLayer(view, room, block, *ini, flags, base);
-    DrawRoomLayer(view, room, block, flags, renderer);
-    return nullptr;
-}
-
 void ApplyRoomParams(RenderView& view, const RoomRenderParams& ini) {
     view.mDetailPercent = std::clamp(100 - ini.mDetailLevel, 0, 100);
     view.mScreenScale   = ini.mScreenScale;
@@ -450,7 +440,7 @@ void ApplyRoomParams(RenderView& view, const RoomRenderParams& ini) {
     SetViewEnvironment(view, ini);
 }
 
-void CollectRoomLayer(CollectedView& out, Room* room, BlockBase* block, const RoomRenderParams& ini, int flags, const RenderView& base) {
+void CollectRoomLayer(CollectedView& out, Room* room, BlockBase* block, const RoomRenderParams& ini, int flags, const RenderView& base, const ModelInstanceState* state) {
     RenderView& view = out.EditView();
     view             = base;
     ApplyRoomParams(view, ini);
@@ -462,7 +452,9 @@ void CollectRoomLayer(CollectedView& out, Room* room, BlockBase* block, const Ro
 
     RenderCollector& collector = out.GetCollector();
     collector.BeginList();
+    collector.SetInstanceState(state);
     block->Collect(flags, collector);
+    collector.SetInstanceState(nullptr);
     collector.EndList();
 }
 
@@ -489,19 +481,63 @@ double SceneElement::GetMatrixRot(Matrix* out, float* outX, float* outY, float* 
     return -rZ;
 }
 
-// 0x5DF610 (слот 25) - рендер текущей комнаты: PreRender root-блока под единичными матрицами, затем геометрия
-// комнаты и ovl-слой модуля
+void SceneElement::PrepareRender() {
+    CollectLayers(*mIniParams);
+}
+
+void SceneElement::CollectLayers(const RoomRenderParams& params) {
+    mLayersCollected = false;
+    if (!mCurrentRoom) {
+        return;
+    }
+    mView.mFrameMarker = mGameModules->mFrameCounter++;
+    if (mBackgroundObject) {
+        const ModelInstanceState* const state = PlaceBackground();
+        CollectLayer(mBackgroundView, mBackgroundObject, WithSkyEnvironment(params), state);
+    }
+    if (BlockBase* const room = mCurrentRoom->GetRoom()) {
+        CollectLayer(mRoomView, room, params);
+    }
+    if (mForegroundObject) {
+        CollectLayer(mForegroundView, mForegroundObject, params);
+    }
+    mLayersCollected = true;
+}
+
+void SceneElement::CollectLayer(CollectedView& view, BlockBase* block, const RoomRenderParams& params, const ModelInstanceState* state) {
+    CollectRoomLayer(view, mCurrentRoom, block, params, 1, mView, state);
+    gRenderer.PrepareListed(view, 1);
+}
+
+// Кадр скайдома по back-файлу; пространство скайдома у камеры вида, высота сжата к плоскости отсчёта
+const ModelInstanceState* SceneElement::PlaceBackground() {
+    BlockRef::SetActiveList(mSkyDomeKey, mIniParams->mBackFile < 0 ? 0 : mIniParams->mBackFile + 1);
+    if (!mSkyDomeSpace) {
+        return nullptr;
+    }
+    Matrix spaceMat = kIdentityMatrix;
+    mCurrentRoom->GetSpace()->GetMatrix(spaceMat);
+    const double base = mIniParams->mSkyDomeBaseZ;
+    const float z     = (float)((spaceMat.pos.z - base) * mIniParams->mSkyDomeZScale + base);
+    mSkyState.SetMatrix(mSkyDomeSpace, Matrix::Translation(spaceMat.pos.x, spaceMat.pos.y, z));
+    return &mSkyState;
+}
+
+// 0x5DF610 (слот 25) - отрисовка текущей комнаты: PreRender root-блока под единичными матрицами, затем
+// собранный слой комнаты
 void* SceneElement::RenderRoom() {
     BlockBase* roomBlock = mCurrentRoom->GetRoom();
     if (roomBlock) {
         roomBlock->PreRender(BlockBase::kDrawSkipSound, &gIdentityMatrix, &gIdentityMatrix, &gRenderer);
+        if (mLayersCollected) {
+            DrawRoomLayer(mRoomView, mCurrentRoom, roomBlock, 1, &gRenderer);
+        }
     }
-    return mGameModules->RenderRoom(mCurrentRoom, mIniParams, 1, mView, mRoomView, &gRenderer);
+    return nullptr;
 }
 
-// 0x5DF890 (слот 26) - рендер фона и скайдома: из матрицы пространства комнаты берутся углы обзора, рисуется
-// слой террейна, выбирается кадр скайдома, пространство скайдома ставится к камере (высота сжата к плоскости
-// отсчёта) и рисуется mBackgroundObject
+// 0x5DF890 (слот 26) - отрисовка фона: из матрицы пространства комнаты берутся углы обзора, рисуется слой
+// террейна, затем собранный слой mBackgroundObject
 void* SceneElement::RenderBackground() {
     Matrix spaceMat = kIdentityMatrix;
     mCurrentRoom->GetSpace()->GetMatrix(spaceMat);
@@ -509,38 +545,27 @@ void* SceneElement::RenderBackground() {
     float yaw, pitch, fov;
     GetMatrixRot(&spaceMat, &yaw, &pitch, &fov);
 
-    int frame;
-    if (mIniParams->mBackFile < 0) {
-        frame = 0;
-    } else {
+    if (mIniParams->mBackFile >= 0) {
         mGameModules->RenderTerrainLayer(mCurrentRoom, yaw, pitch, fov, pGraphicsData, mIniParams);
-        frame = mIniParams->mBackFile + 1;
     }
-    BlockRef::SetActiveList(mSkyDomeKey, frame);
-
-    const double base = mIniParams->mSkyDomeBaseZ;
-    float z           = (float)((spaceMat.pos.z - base) * mIniParams->mSkyDomeZScale + base);
-
-    Matrix skyMat = Matrix::Translation(spaceMat.pos.x, spaceMat.pos.y, z);
-    SetBlockSpaceMatrix(mSkyDomeSpace, BlockSpace::kMatrixSet, &skyMat);
-
     BlockBase* bg = (BlockBase*)mBackgroundObject;
     if (!bg) {
         return nullptr;
     }
-    RoomRenderParams params = WithSkyEnvironment(*mIniParams);
-    ApplyIniParams(mCurrentRoom, bg, &params, 1, mView, mBackgroundView, &gRenderer);
+    if (mLayersCollected) {
+        DrawRoomLayer(mBackgroundView, mCurrentRoom, bg, 1, &gRenderer);
+    }
     bg->PreRender(BlockBase::kDrawSkipSound, &gIdentityMatrix, &gIdentityMatrix, &gRenderer);
     return nullptr;
 }
 
-// 0x5DFF00 (слот 27) - рендер переднего плана (mForegroundObject)
+// 0x5DFF00 (слот 27) - отрисовка переднего плана (mForegroundObject)
 void* SceneElement::RenderForeground() {
     BlockBase* fg = (BlockBase*)mForegroundObject;
-    if (!fg) {
-        return nullptr;
+    if (fg && mLayersCollected) {
+        DrawRoomLayer(mForegroundView, mCurrentRoom, fg, 1, &gRenderer);
     }
-    return ApplyIniParams(mCurrentRoom, fg, mIniParams, 1, mView, mForegroundView, &gRenderer);
+    return nullptr;
 }
 
 // Префикс каталога модуля: ".\\" означает текущий каталог и в путь не попадает
@@ -1120,15 +1145,14 @@ char* SceneElement::LoadModuleAndProcessLink(char* subFolder, const char* module
 
 // 0x5DA000 (слот 12) - тело кадра одиночного оверлея или меню: фон, комната, передний план
 void SceneElement::Render() {
-    if (!mCurrentRoom) {
+    if (!mCurrentRoom || !mLayersCollected) {
         return;
     }
     const ClockTrackScope clock(platform::ClockTrack::Render);
     pGraphicsData->ClearGraphicsBuffers();
-    gSceneTimeAcc      = 0.0;
-    gFacesTimeAcc      = 0.0;
-    gRasterTimeAcc     = 0.0;
-    mView.mFrameMarker = mGameModules->mFrameCounter++;
+    gSceneTimeAcc  = 0.0;
+    gFacesTimeAcc  = 0.0;
+    gRasterTimeAcc = 0.0;
     gRenderer.SetView(mView);
     gRenderer.SetOverlaySurface(pGraphicsData);
     gRenderer.BeginRenderPass();
@@ -1136,7 +1160,8 @@ void SceneElement::Render() {
     RenderRoom();       // слот 25
     RenderForeground(); // слот 27
     gRenderer.EndRenderPass();
-    mSceneTime  = gSceneTimeAcc * 0.001;
-    mFacesTime  = gFacesTimeAcc * 0.001;
-    mRasterTime = gRasterTimeAcc * 0.001;
+    mLayersCollected = false;
+    mSceneTime       = gSceneTimeAcc * 0.001;
+    mFacesTime       = gFacesTimeAcc * 0.001;
+    mRasterTime      = gRasterTimeAcc * 0.001;
 }

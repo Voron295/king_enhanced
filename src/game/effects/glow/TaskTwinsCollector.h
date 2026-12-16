@@ -36,5 +36,7 @@ extern TheGame* gAEffectsGame;
 // 0x4C4F50 - зануляет только gAEffectsGame: задача не удаляется, gTaskTwinsCollector остаётся висячим
 void AEffectsGame_Clear();
 
-// 0x4C49D0 - callback ресурса "$$StaticGlow": свечение не рисует, питает коллектор двойников
+// Отрисовка "$$StaticGlow": свечения нет, двойников заводит подготовка
 int StaticGlowResourceCallback(int renderFlags, Renderer* renderer, BlockGenerator* block);
+// 0x4C49D0 - подготовка "$$StaticGlow": питает коллектор двойников
+int StaticGlowPrepareCallback(int renderFlags, Renderer* renderer, BlockGenerator* block);

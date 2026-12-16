@@ -86,6 +86,7 @@ struct RenderList {
         mLevels.clear();
         mContexts.clear();
         mEntries.clear();
+        mPrepared.clear();
         mCulled      = 0;
         mBlockVisits = 0;
         std::fill(std::begin(mEffectDraws), std::end(mEffectDraws), 0u);
@@ -94,6 +95,9 @@ struct RenderList {
     std::vector<Level> mLevels;
     std::vector<Context> mContexts;
     std::vector<Entry> mEntries;
+    // Номера записей корней, которые до отрисовки вида выпускают в сцену своё
+    // (BlockBase::PrepareListed): свечения и двойники
+    std::vector<uint32> mPrepared;
     // Корни, отсечённые при сборе
     uint32 mCulled {};
     // Вызовы обхода блоков при сборе: отладочный счётчик

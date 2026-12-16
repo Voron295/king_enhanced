@@ -193,7 +193,7 @@ public:
     const RenderList& GetList() const { return mList; }
     RenderList::Entry& AddEntry(RenderList::Kind kind, uint32 context);
     // Корень отрисовки в текущем контексте; inside - целиком в виде
-    void AddRoot(BlockBase* block, bool inside);
+    void AddRoot(BlockBase* block, bool inside, bool prepared = false);
     // Свет лампы source на записи до парного AddLightPop; аргументы Renderer::ApplyLight
     void AddLightPush(LightData* light, const BoundSphere* subtree, const BlockLamp* source);
     void AddLightPop() { AddEntry(RenderList::Kind::LightPop, CurrentContext()); }

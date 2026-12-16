@@ -140,6 +140,8 @@ public:
     void PollDeviceInput();
     // Экранные элементы кадра; sceneViews - только трёхмерные виды, иначе остальные
     void UpdateScreenElements();
+    // Подготовка и сбор видимых трёхмерных видов
+    void PrepareScreenElements();
     void RenderScreenElements(bool sceneViews);
     // Насос событий ввода: экраны, пауза, снимки
     void ProcessInputEvents();

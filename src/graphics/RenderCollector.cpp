@@ -497,7 +497,10 @@ RenderList::Entry& RenderCollector::AddEntry(RenderList::Kind kind, uint32 conte
     return entry;
 }
 
-void RenderCollector::AddRoot(BlockBase* block, bool inside) {
+void RenderCollector::AddRoot(BlockBase* block, bool inside, bool prepared) {
+    if (prepared) {
+        mList.mPrepared.push_back(static_cast<uint32>(mList.mEntries.size()));
+    }
     RenderList::Entry& entry = AddEntry(RenderList::Kind::Root, CurrentContext());
     entry.mBlock             = block;
     entry.mInside            = inside;

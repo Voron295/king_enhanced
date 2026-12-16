@@ -3,7 +3,7 @@
 #include "graphics/RenderView.h"
 
 // Параметры рендера комнаты или вида: GameBase::mIniParamsData и у каждого вида (в т.ч. Mirrors).
-// Раскладывает поля в Renderer ApplyIniParams, копирует по значению GameBase::RenderBackground
+// Раскладывает поля в описание вида ApplyRoomParams
 class RoomRenderParams : public DoubleLinkedNode {
 public:
     double mFogFar {900.0};        // SetFog arg2

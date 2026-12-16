@@ -26,15 +26,31 @@ public:
     // 0x595050
     Mirrors(ScreenElement* screen, Rect* rect, Room* room);
 
-    // 0x595230 - кадр бокового зеркала со стороны взгляда: вид в подпрямоугольнике сцены, рамка,
-    // возврат вида кабины
+    // Подготовка бокового зеркала
+    void PrepareRender() override;
+    // Подготовка зеркала прохода sidePass (иначе верхнего): раскладка, описание вида, сбор слоёв
+    void PrepareMirror(bool sidePass);
+    // 0x595230 - кадр бокового зеркала со стороны взгляда: вид в подпрямоугольнике сцены, рамка
     void Render() override;
-    // Раскладка выбранного зеркала (при gMirrorSidePass == 0 верхнего, иначе бокового):
-    // параметры вида, комната, прямоугольник. false - зеркала в этом кадре нет
-    bool PrepareView(MirrorFrame* frame);
-    void RenderView(GameView view, const MirrorFrame& frame);
+    // Кадр верхнего зеркала, если он подготовлен; frame - его рамка
+    bool RenderTop(MirrorFrame* frame);
     // 0x5951E0 - события уходят игре
     int ProcessEvents(void* controllerData) override;
+
+private:
+    enum class Pass : uint8 {
+        None,
+        Side,
+        Top,
+    };
+
+    // Раскладка зеркала прохода sidePass (иначе верхнего): параметры вида, комната,
+    // прямоугольник. false - зеркала в этом кадре нет
+    bool PrepareView(MirrorFrame* frame, bool sidePass);
+    void RenderView(GameView view, const MirrorFrame& frame);
+
+    Pass mPrepared {};
+    MirrorFrame mFrame;
 };
 
 // 0x6F6A64 - верхнее зеркало включено; переключает клавиша kActionTv в

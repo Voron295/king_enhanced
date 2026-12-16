@@ -67,6 +67,27 @@ void Renderer::ReplayList(const RenderList& list, int renderFlags) {
     RestoreContext(mReplayOuter, 0);
 }
 
+void Renderer::PrepareListed(const CollectedView& view, int renderFlags) {
+    const RenderList& list = view.GetCollector().GetList();
+    if (list.mPrepared.empty()) {
+        return;
+    }
+    mView = view.GetView();
+    mCollector.SetCamera(mView.mViewMatrix, mView.mProjection);
+    mCollector.SaveState(mReplayOuter);
+    uint32 current = UINT32_MAX;
+    for (const uint32 index : list.mPrepared) {
+        const RenderList::Entry& entry = list.mEntries[index];
+        if (entry.mContext != current) {
+            current = entry.mContext;
+            mCollector.RestoreContext(list, current);
+        }
+        const SubtreeAcceptScope accept(this, entry.mInside ? kClipInside : 0);
+        entry.mBlock->PrepareListed(renderFlags, this);
+    }
+    mCollector.RestoreContext(mReplayOuter, 0);
+}
+
 void Renderer::RestoreContext(const RenderList& list, uint32 index) {
     mCollector.RestoreContext(list, index);
     // Флаг тумана - поправками области контекста

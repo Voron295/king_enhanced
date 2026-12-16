@@ -535,19 +535,22 @@ int ReportUnknownGlowType(int32 type) {
 
 } // namespace
 
-// 0x4C5C90 - callback ресурса "$$DynamicGlow". Десять типов - пять форм в двух вариантах:
-// без подтяга (0-4, PoolAdd) и с подтягом (5-9, PoolAddEx, mValueCount на 2 больше).
-// 0/5: база + шлейф(6) + ядро с удвоенными размерами; 1/6: только база; 2/7: база + шлейф(6);
-// 3/8: только ядро, форма B; 4/9: база + ядро с удвоенными размерами.
-// В данных встречаются только типы 9 (светофоры TLGlowR/Y/G) и 6 (фонари DPGlow00 и родня)
 int DynamicGlowResourceCallback(int renderFlags, Renderer* renderer, BlockGenerator* block) {
     // Грань куба окружения берёт свечение в куб; пул не трогается, материал - только уже найденный
     if (renderer->GetView().mPass == RenderPass::EnvFace) {
         if (gEnvProbeLights.IsCollecting() && block->mCachedMaterial) {
             gEnvProbeLights.AddGlow(GlowWorldPos(block, renderer), block->mCachedMaterial);
         }
-        return 0;
     }
+    return 0;
+}
+
+// 0x4C5C90 - подготовка "$$DynamicGlow". Десять типов - пять форм в двух вариантах:
+// без подтяга (0-4, PoolAdd) и с подтягом (5-9, PoolAddEx, mValueCount на 2 больше).
+// 0/5: база + шлейф(6) + ядро с удвоенными размерами; 1/6: только база; 2/7: база + шлейф(6);
+// 3/8: только ядро, форма B; 4/9: база + ядро с удвоенными размерами.
+// В данных встречаются только типы 9 (светофоры TLGlowR/Y/G) и 6 (фонари DPGlow00 и родня)
+int DynamicGlowPrepareCallback(int renderFlags, Renderer* renderer, BlockGenerator* block) {
     // Свечение копится только для главного вида игры
     if (!renderer->GetView().Has(kViewPrimary)) {
         return 0;

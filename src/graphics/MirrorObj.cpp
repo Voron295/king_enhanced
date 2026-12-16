@@ -27,34 +27,34 @@
 
 #include <cmath>
 
-MirrorObj gMirrorObj;      // 0x6F68D0
+MirrorObj gMirrorObj;     // 0x6F68D0
 
-int32 gMirrorSidePass = 1; // 0x67E178
+int32 gMirrorLeftDX  = 0; // 0x6F6A40
+int32 gMirrorLeftDY  = 0; // 0x6F6A30
+int32 gMirrorLeftW   = 0; // 0x6F6970
+int32 gMirrorLeftH   = 0; // 0x6F695C
+int32 gMirrorRightDX = 0; // 0x6F6A44
+int32 gMirrorRightDY = 0; // 0x6F6A38
+int32 gMirrorRightW  = 0; // 0x6F6974
+int32 gMirrorRightH  = 0; // 0x6F6964
+int32 gMirrorTopDX   = 0; // 0x6F6A3C
+int32 gMirrorTopDY   = 0; // 0x6F6A34
+int32 gMirrorTopW    = 0; // 0x6F696C
+int32 gMirrorTopH    = 0; // 0x6F6960
+int32 gMirrorTopX    = 0; // 0x6F6A5C
+int32 gMirrorTopY    = 0; // 0x6F6A60
 
-int32 gMirrorLeftDX  = 0;  // 0x6F6A40
-int32 gMirrorLeftDY  = 0;  // 0x6F6A30
-int32 gMirrorLeftW   = 0;  // 0x6F6970
-int32 gMirrorLeftH   = 0;  // 0x6F695C
-int32 gMirrorRightDX = 0;  // 0x6F6A44
-int32 gMirrorRightDY = 0;  // 0x6F6A38
-int32 gMirrorRightW  = 0;  // 0x6F6974
-int32 gMirrorRightH  = 0;  // 0x6F6964
-int32 gMirrorTopDX   = 0;  // 0x6F6A3C
-int32 gMirrorTopDY   = 0;  // 0x6F6A34
-int32 gMirrorTopW    = 0;  // 0x6F696C
-int32 gMirrorTopH    = 0;  // 0x6F6960
-int32 gMirrorTopX    = 0;  // 0x6F6A5C
-int32 gMirrorTopY    = 0;  // 0x6F6A60
+void MirrorObj::PrepareTopMirror() {
+    GetMirrorsScreen()->PrepareMirror(false);
+}
 
 // 0x595200. Сперва настройка вьюпорта, затем кадр зеркала.
 void MirrorObj::RenderTopMirror() {
-    mTopMirrorDrawn = false;
-    gMirrorSidePass = 0;
-    GetMirrorsScreen()->SetupViewport();
+    mTopMirrorDrawn        = false;
+    Mirrors* const mirrors = GetMirrorsScreen();
+    mirrors->SetupViewport();
     MirrorFrame frame;
-    if (GetMirrorsScreen()->PrepareView(&frame)) {
-        Mirrors* const mirrors = GetMirrorsScreen();
-        mirrors->RenderView(GameView::MirrorTop, frame);
+    if (mirrors->RenderTop(&frame)) {
         const GfxSurface* const surface = mirrors->pGraphicsData;
         const Rect window               = mirrors->pGraphicsData->GetWindowRect();
         mTopArea                        = {window.left, window.top, window.left + surface->mWidth, window.top + surface->mHeight};
@@ -63,7 +63,6 @@ void MirrorObj::RenderTopMirror() {
         mTopY                           = frame.mY;
         mTopMirrorDrawn                 = true;
     }
-    gMirrorSidePass = 1;
 }
 
 void MirrorObj::DrawTopMirror() {
@@ -320,7 +319,6 @@ void MirrorObj::SetupView(BlockRoom* room, Matrix* viewMatrix, int32 /*unused*/)
     mMirrorsScreen->ShareGameModules(mTheGame->mGameModules);
     mMirrorsScreen->InitMainObjects();
     ApplyHudLayout();
-    mRainNode = BlockContainer::FindBlockByName(nullptr, "RainNode");
 }
 
 void MirrorObj::ApplyHudLayout() {

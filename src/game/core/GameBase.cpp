@@ -236,8 +236,9 @@ void GameBase::Update() {
     mFrameUpdated = true;
 }
 
-// 0x5E16C0 (слот 12) - отрисовка кадра и его конец
-void GameBase::Render() {
+// Свет кадра и сбор слоёв главного вида; что рисовать - в mFrameDraw
+void GameBase::PrepareRender() {
+    mFrameDraw = FrameDraw::None;
     // Расчёт прошлого кадра остался без отрисовки, а экран показали после его места
     // в обходе расчёта: кадр закрывается и рисуется как кадр без расчёта
     if (mFrameUpdated && !mUpdatedThisFrame) {
@@ -248,20 +249,47 @@ void GameBase::Render() {
     if (!mFrameUpdated) {
         // До первого полного кадра сессии рисовать нечего
         if (mFrameStagesActive && mTaskManager.mTickCount > 0) {
+            const ClockTrackScope clock(platform::ClockTrack::Render);
             PrepareFrame();
-            RedrawFrame();
+            // Всё, что шагает раз за кадр (террейн, море, ветер), стоит
+            mRedrawRate = mGlobalRate;
+            mGlobalRate = 0.0;
+            PrepareLights();
+            CollectMainLayers();
+            mFrameDraw = FrameDraw::Redraw;
         }
         return;
     }
-    mFrameUpdated = false;
     // Сброс аккумуляторов таймингов кадра
     gSceneTimeAcc  = 0.0;
     gFacesTimeAcc  = 0.0;
     gRasterTimeAcc = 0.0;
-
     if (mFrameStages) {
         PrepareLights();
+        CollectMainLayers();
     }
+    mFrameDraw = FrameDraw::Updated;
+}
+
+void GameBase::CollectMainLayers() {
+    const ClockTrackScope clock(platform::ClockTrack::Render);
+    // Пул свечений и двойники наполняет подготовка слоя комнат: до неё они пусты
+    AEffectsBeginRender();
+    CollectLayers(*mIniParams);
+}
+
+// 0x5E16C0 (слот 12) - отрисовка кадра и его конец
+void GameBase::Render() {
+    const FrameDraw draw = mFrameDraw;
+    mFrameDraw           = FrameDraw::None;
+    if (draw == FrameDraw::Redraw) {
+        RedrawFrame();
+        return;
+    }
+    if (draw != FrameDraw::Updated) {
+        return;
+    }
+    mFrameUpdated = false;
     gFrameRenderer.BeginView(DescribeGameView(GameView::Main));
     pGraphicsData->ClearGraphicsBuffers();
 
@@ -415,11 +443,9 @@ void* GameBase::RenderRoom() {
         return nullptr;
     }
     ProfileBegin(&gSceneTimeStart);
-
-    mView.mGlobalRate = mGlobalRate;
-    mView.mTimePassed = mTimePassed;
-
-    mGameModules->RenderRoom(mCurrentRoom, mIniParams, 1, mView, mRoomView, &gRenderer);
+    if (mLayersCollected && mCurrentRoom->GetRoom()) {
+        DrawRoomLayer(mRoomView, mCurrentRoom, mCurrentRoom->GetRoom(), 1, &gRenderer);
+    }
 
     ProfileEnd(&gSceneTimeStart, &gSceneTimeAcc);
     return &gSceneTimeAcc;
@@ -434,9 +460,6 @@ void* GameBase::RenderForeground() {
         return nullptr;
     }
     const float start = static_cast<float>(GameTimeMs());
-
-    mView.mGlobalRate = mGlobalRate;
-    mView.mTimePassed = mTimePassed;
 
     if (mForegroundObject) {
         gRenderer.SetCameraTransform(&gIdentityMatrix, &gIdentityMatrix);
@@ -502,16 +525,10 @@ void* GameBase::RenderBackground() {
     if (mIniParams->mBackFile >= 0) {
         mGameModules->RenderTerrainLayer(mCurrentRoom, yaw, pitch, fov, pGraphicsData, &params);
     }
-    PlaceSkyDome();
-
-    mView.mGlobalRate = mGlobalRate;
-    mView.mTimePassed = mTimePassed;
-
     if (mBackgroundObject) {
-        RoomRenderParams backgroundParams = WithSkyEnvironment(*mIniParams);
-        ApplyIniParams(mCurrentRoom, mBackgroundObject, &backgroundParams, 1, mView, mBackgroundView, &gRenderer);
-    }
-    if (mBackgroundObject) {
+        if (mLayersCollected) {
+            DrawRoomLayer(mBackgroundView, mCurrentRoom, mBackgroundObject, 1, &gRenderer);
+        }
         gRenderer.SetCameraTransform(&gIdentityMatrix, &gIdentityMatrix);
         gRenderer.ReplayLights(FrameLights::Stage::Background);
     }
@@ -740,7 +757,6 @@ void GameBase::StepEffects(bool stages) {
 void GameBase::RenderFrame(bool overlay) {
     const ClockTrackScope clock(platform::ClockTrack::Render);
     BeginFrameRender();
-    AEffectsBeginRender();
     if (mIniParams->mBackFile == -1) {
         ClearDevice(8);
     }
@@ -751,6 +767,7 @@ void GameBase::RenderFrame(bool overlay) {
         DrawForegroundOverlay();
     }
     EndFrameRender();
+    mLayersCollected = false;
 }
 
 // 0x5E0260 (слот 31) - поза корневого пространства комнаты из mCurrentRoomMatrix, FOV-множители комнаты,
@@ -1426,20 +1443,14 @@ int GameBase::PreRenderFlags() const {
     return gGameApp.mSoundEnabled && !IsRedrawFrame() ? BlockBase::kDrawReverse : BlockBase::kDrawReverse | BlockBase::kDrawSkipSound;
 }
 
-// Отрисовка без расчёта. Всё, что шагает раз за кадр (террейн, море, ветер), стоит. Тени и
-// блики машин остаются от последнего шага эффектов
+// Отрисовка без расчёта с нулевым шагом. Тени и блики машин остаются от последнего шага эффектов
 void GameBase::RedrawFrame() {
     const ClockTrackScope clock(platform::ClockTrack::Render);
-    const double rate = mGlobalRate;
-    mGlobalRate       = 0.0;
-
-    PrepareLights();
     gFrameRenderer.BeginView(DescribeGameView(GameView::Main));
     pGraphicsData->ClearGraphicsBuffers();
     RenderFrame(false);
     gFrameRenderer.EndView();
-
-    mGlobalRate = rate;
+    mGlobalRate = mRedrawRate;
 }
 
 // 0x5DE570 (слот 45) - начало расчёта кадра: замер времени кадра (mFrameLen/mGlobalRate/mTimePassed)
@@ -1478,9 +1489,6 @@ int GameBase::BeginFrameRender() {
     // Начало кадра рендера: сброс статистики, света и кэшей
     gRenderer.BeginRenderPass();
     gRenderer.SetOverlaySurface(pGraphicsData);
-
-    mView.mFrameMarker = mGameModules->mFrameCounter; // счётчик кадра
-    ++mGameModules->mFrameCounter;
 
     gPixelsCount = 0;
 

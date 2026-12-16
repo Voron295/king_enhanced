@@ -86,48 +86,32 @@ int CabChan::EndLevel() {
     return bFlags;
 }
 
-// 0x4DF380 - кадр кабины (слот 12, vtable 0x64D5EC): кабина рисуется только в виде из кабины
-void CabChan::Render() {
+void CabChan::PrepareRender() {
+    mLayersCollected           = false;
     const Viewer* const viewer = gViewerInstance;
-    if (!viewer || !viewer->mAttachedVehicle) {
+    if (!viewer || !viewer->mAttachedVehicle || viewer->mCameraMode != Viewer::kCameraCab) {
         return;
     }
-    if (viewer->mCameraMode != Viewer::kCameraCab) {
-        return;
-    }
-    RenderCabView();
-}
+    const double s       = std::sin(gTaskWeather->mDayTime * 0.1308996938995747);
+    const double ambient = s * s * 0.5 + 0.5;
 
-void CabChan::ResetCabView() {
-    if (Cab) {
-        Cab->SetFlag(BlockFlag::Hidden);
-    }
-    mCabShakeRotX = 0.0f;
-    mCabShakeRotY = 0.0f;
-    mTiltFilter.AddVal(0.0f, "CabChan.tilt#1");
-    mSeatVertFilter.AddVal(0.0f, "CabChan.seetAmmortisator#1");
-    mSeatSideFilter.AddVal(0.0f, "CabChan.seetAmmortisator#2");
-}
-
-void CabChan::RenderCabView() {
-    RoomRenderParams* const ini = mIniParams;
-    const double s              = std::sin(gTaskWeather->mDayTime * 0.1308996938995747);
-    const double ambient        = s * s * 0.5 + 0.5;
-
-    // Сохранение через float: восстановление после рендера возвращает уже округлённые величины
-    const float savedR = (float)ini->mAmbientR;
-    const float savedG = (float)ini->mAmbientG;
-    const float savedB = (float)ini->mAmbientB;
-
-    ini->mAmbientR        = ambient;
-    mIniParams->mAmbientG = ambient;
-    mIniParams->mAmbientB = ambient;
+    RoomRenderParams params = *mIniParams;
+    params.mAmbientR        = ambient;
+    params.mAmbientG        = ambient;
+    params.mAmbientB        = ambient;
 
     // Время анимаций - игровое; шагает только главный вид кадра
     mView.mTimePassed = m_pTheGame->mTimePassed;
     mView.mGlobalRate = 0.0;
     mView.mCaps |= kViewHidesOwnVehicle;
+    CollectLayers(params);
+}
 
+// 0x4DF380 - кадр кабины (слот 12, vtable 0x64D5EC)
+void CabChan::Render() {
+    if (!mLayersCollected) {
+        return;
+    }
     ModelElement::FaceRun moduleRun;
     if (mGlassElement) {
         moduleRun                   = mGlassElement->mFaceRuns[0];
@@ -139,10 +123,17 @@ void CabChan::RenderCabView() {
     if (mGlassElement) {
         mGlassElement->mFaceRuns[0] = moduleRun;
     }
+}
 
-    mIniParams->mAmbientR = savedR;
-    mIniParams->mAmbientG = savedG;
-    mIniParams->mAmbientB = savedB;
+void CabChan::ResetCabView() {
+    if (Cab) {
+        Cab->SetFlag(BlockFlag::Hidden);
+    }
+    mCabShakeRotX = 0.0f;
+    mCabShakeRotY = 0.0f;
+    mTiltFilter.AddVal(0.0f, "CabChan.tilt#1");
+    mSeatVertFilter.AddVal(0.0f, "CabChan.seetAmmortisator#1");
+    mSeatSideFilter.AddVal(0.0f, "CabChan.seetAmmortisator#2");
 }
 
 // 0x4DE310 - вход игровой сессии. Позиция сиденья отрицается по всем трём компонентам
