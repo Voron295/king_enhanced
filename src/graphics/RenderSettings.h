@@ -2,20 +2,13 @@
 #include "core/config/Section.h"
 #include "graphics/rhi/RhiTypes.h"
 
-#if defined(__ANDROID__) || defined(__APPLE__)
-// Запись кадра на телефоне и Mac заметна (1-3 мс), поток рендера её прячет
-inline constexpr uint32 kDefaultRenderThread = 1;
-#else
-inline constexpr uint32 kDefaultRenderThread = 0;
-#endif
-
 // Устройство, кадр и отложенное освещение: файл config/dev/render.json.
 // Значения расходятся по глобалам подсистем в Apply - при загрузке, до создания устройства
 struct RenderSettings : config::Section<RenderSettings> {
     static constexpr const char* kRenderApiNames[] = {"d3d11", "gl", "gles"};
 
     CONFIG_FIELD(rhi::Backend, renderApi, rhi::Backend::D3D11, {.label = "Бэкенд", .tooltip = "Вне Windows d3d11 становится gl, на Android и iOS всегда gles", .names = kRenderApiNames})
-    CONFIG_FIELD(uint32, thread, kDefaultRenderThread, {.max = 2, .label = "Поток рендера", .tooltip = "0 - прямые вызовы бэкенда, 1 - поток рендера, 2 - запись и проигрывание в том же потоке (отладка записи)"})
+    CONFIG_FIELD(uint32, thread, 1, {.max = 2, .label = "Поток рендера", .tooltip = "0 - прямые вызовы бэкенда, 1 - поток рендера, 2 - запись и проигрывание в том же потоке (отладка записи)"})
     CONFIG_FIELD(uint32, persistentBuffers, 1, {.max = 2, .label = "Постоянно отображённые буферы", .tooltip = "0 - выключены, 1 - включены на GLES, 2 - и на настольном OpenGL"})
     CONFIG_FIELD(uint32, commandLogFrames, {}, {.label = "Кадров в журнале команд", .tooltip = "Число первых кадров, команды которых пишутся в render_commands.log (при thread не 0)"})
     CONFIG_FIELD(bool, dumpShaders, {}, {.label = "Выгрузка шейдеров GL", .tooltip = "Собранные варианты программы сцены GL дописываются в shader_variants.txt (для tools/shader_check)"})
