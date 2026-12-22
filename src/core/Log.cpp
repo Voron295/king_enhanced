@@ -1,6 +1,7 @@
 #include "Log.h"
 
 #include "GameApp.h"
+#include "core/JobPool.h"
 #include "game/tasks/viewer/Viewer.h" // DumpVehicleStatesLog
 #include "io/FilePath.h"
 #include "io/GameFile.h"
@@ -41,7 +42,12 @@ void ExitGameWithDebug(const char* info) {
     sprintf(gExitTimeText, "%02d-%02d-%02d %02d:%02d", st.day, st.month, st.year % 100, st.hour, st.minute);
     snprintf(gExitMessage, sizeof(gExitMessage), "\n\n\t %s (%s) %s", gGameVersion, gExitTimeText, info);
     WriteDebugWarning(gExitMessage, 0);
-    gExitCleanupCallback();
+    // Очистка сносит то, что читают задания. Изнутри задания дождаться остальных нельзя:
+    // процесс завершается без очистки
+    if (!JobPool::IsInJob()) {
+        gJobs.Stop();
+        gExitCleanupCallback();
+    }
     FlushDebugLog();
     std::_Exit(0);
 }

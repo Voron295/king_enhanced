@@ -645,6 +645,10 @@ void GameBase::UpdateFrame(bool stages) {
     mTaskManager.RunPhase(TaskPhase::kWorld);
     mTaskManager.RunPhase(TaskPhase::kPlayer);
     mTaskManager.RunPhase(TaskPhase::kService);
+    if (stages) {
+        // До тика AI: он создаёт машины на загруженном модуле в этом же кадре
+        UpdateBackgroundStage();
+    }
     mTaskManager.RunPhase(TaskPhase::kHud);
     if (stages) {
         mForegroundOverlay = UpdateForegroundStage();
@@ -659,9 +663,6 @@ void GameBase::UpdateCameraStage(bool stages) {
         UpdateView();
     }
     mTaskManager.RunPhase(TaskPhase::kView);
-    if (stages) {
-        UpdateBackgroundStage();
-    }
 }
 
 // Данные кадра по состоянию игры и окончательной позе камеры. Идёт в каждом кадре, в том

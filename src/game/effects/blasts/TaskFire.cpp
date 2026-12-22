@@ -31,7 +31,7 @@ float RandomScale() {
 } // namespace
 
 TaskFire::TaskFire(TheGame* game, const Vector3* pos, const Vector3* velocity, float lifetime)
-    : Task("mnFire", TaskPhase::kLate) {
+    : Task("mnFire", TaskPhase::kView) {
     mHeavy           = 0;
     mGame            = game;
     mPos             = *pos;
@@ -80,7 +80,7 @@ void TaskFire::EnsureLamp() {
     }
 }
 
-void TaskFire::OnLate() {
+void TaskFire::OnView() {
     // Ниже 7 кадров/с огонь у самой камеры гаснет без дыма
     if (!(1.0 / mGame->mGlobalRate >= 7.0f)) {
         const Vector3 toCamera = mGame->mViewPos.ToVector3() - mPos;
