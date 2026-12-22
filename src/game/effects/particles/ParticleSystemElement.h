@@ -5,9 +5,12 @@
 
 // Контекст отрисовки системы частиц: живёт внутри TaskParticleSystem,
 // матрицу не читает никто, материал задача описывает перед отрисовкой.
+class Scene3D;
+
 struct ParticleRenderContext {
     Matrix mMatrix;
     scene3d::MaterialDesc mMaterial;
+    Scene3D* mScene {};
 };
 
 // База элементов системы частиц: узел списка и остаток жизни;

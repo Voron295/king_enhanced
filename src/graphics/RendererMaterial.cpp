@@ -268,7 +268,7 @@ bool Renderer::CanDrawStatic(const StaticMeshRange& range, bool lit) {
     }
     StaticMeshArena* const arena = range.mArena;
     if (!arena->IsUploaded()) {
-        if (!gScene3D.IsDeviceThread() || !arena->IsBuilt()) {
+        if (!gSceneResources.IsDeviceThread() || !arena->IsBuilt()) {
             return false;
         }
         arena->Upload();
@@ -316,7 +316,7 @@ bool Renderer::DrawStatic(const StaticMeshRange& range, uint32 firstIndex, uint3
     }
     StaticMeshArena* const arena = range.mArena;
     if (!arena->IsUploaded()) {
-        if (!gScene3D.IsDeviceThread() || !arena->IsBuilt()) {
+        if (!gSceneResources.IsDeviceThread() || !arena->IsBuilt()) {
             return false;
         }
         arena->Upload();
@@ -349,12 +349,12 @@ bool Renderer::DrawStatic(const StaticMeshRange& range, uint32 firstIndex, uint3
     draw.mFade         = mDrawFade;
     draw.mOpaqueAlpha  = (float)opaqueAlpha;
     draw.mTransparency = mAppliedSource->mTransparency;
-    gScene3D.SetTime((float)mView.mTimePassed);
+    mScene.SetTime((float)mView.mTimePassed);
     scene3d::UvAnimation uvAnimation;
     if (animation && BuildUvAnimation(animation, faceAnimation, &uvAnimation)) {
         draw.mUvAnimation = &uvAnimation;
         if (uvAnimation.mEnv) {
-            gScene3D.SetEnvironmentTransform(&mCollector.GetFullMatrix().right.x, &mCollector.GetFullInverse().pos.x);
+            mScene.SetEnvironmentTransform(&mCollector.GetFullMatrix().right.x, &mCollector.GetFullInverse().pos.x);
         }
     }
     // Блок на отрисовку: отладочная раскраска; анимация чужой цепочки (материал
@@ -366,7 +366,7 @@ bool Renderer::DrawStatic(const StaticMeshRange& range, uint32 firstIndex, uint3
         draw.mSlot       = &mAppliedSource->mSlots[(mAppliedLit ? 1 : 0) + (draw.mUvAnimation && faceAnimation ? 2 : 0)];
         draw.mColor      = (static_cast<uint32>(color.r) << 16) | (static_cast<uint32>(color.g) << 8) | color.b;
     }
-    gScene3D.DrawStatic(mAppliedMaterial, draw);
+    mScene.DrawStatic(mAppliedMaterial, draw);
     ++rhi::gFrameCounters.mMesh.mStatic;
     return true;
 }

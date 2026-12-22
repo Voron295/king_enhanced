@@ -93,11 +93,11 @@ int BlockPeople::Render(int renderFlags, Renderer* renderer) {
             draw.mFormat      = scene3d::VertexFormat::Lit1;
             draw.mVertices    = &mVertices[4 * first];
             draw.mVertexCount = 4 * quads;
-            draw.mIndexBuffer = gScene3D.GetIndexPattern(scene3d::IndexPattern::Quads);
+            draw.mIndexBuffer = gSceneResources.GetIndexPattern(scene3d::IndexPattern::Quads);
             draw.mIndexCount  = 6 * quads;
             draw.mCull        = scene3d::CullOverride::None;
             rhi::CountEffectDraw(rhi::kEffectPeople, draw.mVertexCount);
-            gScene3D.DrawDynamic(material, draw);
+            renderer->GetScene().DrawDynamic(material, draw);
         }
         first = end;
     }

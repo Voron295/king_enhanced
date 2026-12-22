@@ -464,7 +464,7 @@ void DrawRoomLayer(const CollectedView& view, Room* room, BlockBase* block, int 
 
     // Зеркальные комнаты (GetMirrorFlag) отражают геометрию, поэтому у них
     // обратный порядок обхода: CCW против обычного CW
-    gScene3D.SetCull(room->GetMirrorFlag() ? rhi::CullMode::Back : rhi::CullMode::Front);
+    renderer->GetScene().SetCull(room->GetMirrorFlag() ? rhi::CullMode::Back : rhi::CullMode::Front);
 
     renderer->SetupFromGameModule(block->mModule);
     renderer->ReplayView(view, flags);
@@ -728,7 +728,7 @@ GameModule* SceneElement::LoadGameModule(char* modulePath, char* b3dName, char* 
 
     // --- создать GameModule и вставить в список модулей ---
     GameModule* module = new GameModule(moduleName.c_str());
-    module->SetBackgroundLoading(!gScene3D.IsDeviceThread());
+    module->SetBackgroundLoading(!gSceneResources.IsDeviceThread());
     // Главный поток обходит список модулей во время фоновой загрузки: признак и
     // связи нового модуля видны до того, как модуль попадает в список
     std::atomic_thread_fence(std::memory_order_release);

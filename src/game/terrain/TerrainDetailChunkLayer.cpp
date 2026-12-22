@@ -122,8 +122,8 @@ void TerrainDetailChunkLayer::Render(Renderer* renderer) {
     draw.mVertices    = mVerts.data();
     draw.mVertexCount = static_cast<uint32>(mVerts.size());
     draw.mSource      = &mFrameVertices;
-    rhi::CountEffectDraw(rhi::kEffectVegetation, gScene3D.IsFrameCurrent(mFrameVertices) ? 0 : draw.mVertexCount);
-    gScene3D.DrawDynamic(material, draw);
+    rhi::CountEffectDraw(rhi::kEffectVegetation, renderer->GetScene().IsFrameCurrent(mFrameVertices) ? 0 : draw.mVertexCount);
+    renderer->GetScene().DrawDynamic(material, draw);
 }
 
 // 0x619770. Копии *pos и *dir защищают от их мутации в цикле раскладчика

@@ -108,7 +108,7 @@ BlockReflection::BlockReflection(TheGame* game)
     noise->mFlags |= MATERIAL_HAS_ITX;
     mMaterialRefl32->mFlags &= ~MATERIAL_NOZ;
     mMaterialRefl32->mFlags |= MATERIAL_NOZWRITE;
-    gScene3D.InvalidateMaterials();
+    gSceneResources.InvalidateMaterials();
 }
 
 // 0x4C89F0
@@ -128,7 +128,7 @@ int BlockReflection::Render(int renderFlags, Renderer* renderer) {
     scene3d::MaterialDesc material;
     if (renderer->DescribeMaterial(mMaterialRefl3, 0, &material)) {
         for (auto it = mReflections.rbegin(); it != mReflections.rend(); ++it) {
-            (*it)->Draw(material);
+            (*it)->Draw(renderer->GetScene(), material);
         }
     }
 

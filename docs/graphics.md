@@ -10,7 +10,8 @@
 | `GfxSurface` | 2D-вызовы игры | `graphics/GfxSurface.*` |
 | `gGraphicsDevice` | создание устройства, видеорежим, вывод в окно | `graphics/GraphicsDevice.*` |
 | `gFrameRenderer` | владелец кадра: цели, проходы, виды | `graphics/frame/FrameRenderer.*` |
-| `gScene3D` | 3D на видеокарте | `graphics/scene3d/` |
+| `Scene3D` | контекст записи 3D: состояние вида и отрисовка | `graphics/scene3d/Scene3D.*` |
+| `gSceneResources` | общее для всех контекстов: конвейеры, блоки материалов, арены мешей | `graphics/scene3d/SceneResources.*` |
 | `gCanvas` | очередь 2D | `graphics/canvas/` |
 | `gSurfaces` | картинки в памяти процесса и их текстуры | `graphics/SurfaceStore.*` |
 | `rhi::Device` | бэкенды, поток рендера, шейдеры | `graphics/rhi/` |
@@ -57,6 +58,7 @@ GameApp::DrawFrame
 
 ### Что легко сломать
 
+- Блок рисует в контекст своего рендерера (`Renderer::GetScene`), а не в глобальный `gScene3D`: это контекст главного потока.
 - Состояние `Scene3D` (вид, мировая матрица, туман, свет) действует до следующей записи, кто бы её ни сделал.
 - Очередь 2D и пакет `DrawBatched` сбрасывают друг друга ради порядка. Работа с видеокартой мимо них начинается с `FlushQueues`.
 - Прошлый кадр цел до первой записи в текущий. Снимать кадр можно до неё или после `MarkFrameComplete`.

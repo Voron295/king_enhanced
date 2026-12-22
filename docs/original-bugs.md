@@ -412,8 +412,6 @@
 | `game/blocks/collision/ShapeData.cpp` | TestFaceEdgesVerts | нормаль ребра считается как normalize(hit - edgeDir*s) без вычитания опорной вершины | неверная нормаль контакта при sweep по ребру выпуклой грани |
 | `game/blocks/collision/ShapeData.cpp` | TestPolylineSegment | смещение плоскости считается по исходному P.z, а edge-fallback возвращает точку с z = 0 | z точки контакта у торцов стены-полилинии равен 0 |
 | `game/blocks/model/BlockModel6.cpp` | BlockModel6::GetPos | mSpace не проверяется на null | разыменование нуля у меша без пространства |
-| `game/blocks/model/BlockModel6.cpp` | BlockModel6::Render | при раннем выходе gCurrentRenderingBlockContainer не сбрасывается | висящий глобал контекста меша до следующего Render |
-| `game/blocks/model/BlockModel7.cpp` | BlockModel7::Render | при ранних выходах gCurrentRenderingBlockContainer не сбрасывается | висящий глобал контекста меша до следующего Render |
 | `game/blocks/model/MeshData.h` | PackD3DColor | компоненты не клампятся и байты не маскируются | компонента вне [0..1] портит соседние каналы цвета |
 
 ## Экономика

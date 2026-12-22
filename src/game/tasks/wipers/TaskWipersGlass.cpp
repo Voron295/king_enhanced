@@ -62,7 +62,7 @@ TaskWipersGlass::TaskWipersGlass(TheGame* game, BlockBase* rainNode, BlockContai
         mat->mInternalId = -1;
     }
     if (mat) {
-        gScene3D.InvalidateMaterials();
+        gSceneResources.InvalidateMaterials();
     }
     gScene3D.SetBackdropRefraction(gGlassDropSettings.shift, gGlassDropSettings.blur, gGlassDropSettings.shade);
 

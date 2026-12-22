@@ -48,8 +48,8 @@ void Renderer::ApplyViewportAndProjection() {
     mViewportOutY         = out.mY;
     mViewportOutHalfW     = out.mHalfW;
     mViewportOutHalfH     = out.mHalfH;
-    gScene3D.SetViewport(&out.mRect);
-    gScene3D.SetProjection(BuildProjection(mView, mCollector.GetProjMatrix(), mView.mNearPlane, mView.mFarPlane));
+    mScene.SetViewport(&out.mRect);
+    mScene.SetProjection(BuildProjection(mView, mCollector.GetProjMatrix(), mView.mNearPlane, mView.mFarPlane));
 }
 
 Renderer::ViewportOut Renderer::BuildViewportOut(const RenderView& view, int32 x, int32 y, int32 halfW, int32 halfH) {
@@ -121,8 +121,8 @@ void Renderer::SetCameraStacks(const Matrix& view, const Matrix& proj) {
 
 void Renderer::ApplyCameraToScene() {
     ApplyViewportAndProjection();
-    gScene3D.SetView(SceneView(mView.mViewMatrix));
-    gScene3D.SetWorld(mCollector.GetWorldMatrix());
+    mScene.SetView(SceneView(mView.mViewMatrix));
+    mScene.SetWorld(mCollector.GetWorldMatrix());
 }
 
 // 0x5AE510
@@ -130,14 +130,14 @@ bool Renderer::SetupWorldTransform(Matrix* localMat, bool relative) {
     if (!mCollector.PushWorld(*localMat, relative)) {
         return false;
     }
-    gScene3D.SetWorld(mCollector.GetWorldMatrix());
+    mScene.SetWorld(mCollector.GetWorldMatrix());
     return true;
 }
 
 // 0x5AE830
 void Renderer::ResetWorldTransform() {
     if (mCollector.PopWorld()) {
-        gScene3D.SetWorld(mCollector.GetWorldMatrix());
+        mScene.SetWorld(mCollector.GetWorldMatrix());
     }
 }
 
@@ -422,7 +422,7 @@ uint32 Renderer::UpdateLightSet() {
         }
     }
     const uint32 set = gDeferredRenderer.FindLightSet(mask);
-    gScene3D.SetLightSet(set);
+    mScene.SetLightSet(set);
     return set;
 }
 
@@ -467,9 +467,9 @@ void Renderer::ApplyFogToScene() {
         uint32 fogColor = (uint32)(int)((double)c.r * 0.00392156862745098 * 255.0) | 0xFFFFFF00u;
         fogColor        = (fogColor << 8) | (uint32)(int)((double)c.g * 0.00392156862745098 * 255.0);
         fogColor        = (fogColor << 8) | (uint32)(int)((double)c.b * 0.00392156862745098 * 255.0);
-        gScene3D.SetFogColor(fogColor);
+        mScene.SetFogColor(fogColor);
     }
-    gScene3D.SetFogRange((float)mView.mFogStart, (float)mView.mFogEnd);
+    mScene.SetFogRange((float)mView.mFogStart, (float)mView.mFogEnd);
 }
 
 // ARGB, компоненты * 255
@@ -477,14 +477,14 @@ void Renderer::ApplyAmbientToScene() {
     uint32 amb = (uint32)(uint8)(int)(mView.mAmbientR * 255.0) | 0xFFFFFF00u;
     amb        = (amb << 8) | (uint32)(int)(mView.mAmbientG * 255.0);
     amb        = (amb << 8) | (uint32)(int)(mView.mAmbientB * 255.0);
-    gScene3D.SetAmbient(amb);
+    mScene.SetAmbient(amb);
 }
 
 // 0x5B56A0
 int Renderer::PushPortalWindow(Vector3* corners, int mirrorFlag) {
     const int pushed = mCollector.PushPortalWindow(corners, mirrorFlag);
     if (pushed) {
-        gScene3D.SetWorld(mCollector.GetWorldMatrix());
+        mScene.SetWorld(mCollector.GetWorldMatrix());
     }
     return pushed;
 }
@@ -492,7 +492,7 @@ int Renderer::PushPortalWindow(Vector3* corners, int mirrorFlag) {
 // 0x5B60B0
 void Renderer::PopPortalWindow() {
     if (mCollector.PopPortalWindow()) {
-        gScene3D.SetWorld(mCollector.GetWorldMatrix());
+        mScene.SetWorld(mCollector.GetWorldMatrix());
     }
 }
 
@@ -651,9 +651,10 @@ void Renderer::SetupFromGameModule(GameModule* module) {
 }
 
 // 0x5ED910
-Renderer gRenderer;
+Renderer gRenderer {gScene3D};
 
-Renderer::Renderer() {
+Renderer::Renderer(Scene3D& scene)
+    : mScene(scene) {
     mCollector.ResetViewport();
 }
 

@@ -89,6 +89,7 @@ static_assert(sizeof(TreeLitVertex) == 32, "TreeLitVertex - раскладка V
 // Материал и отсечение отрисовок текущего дерева. Крона без своего материала
 // рисуется материалом ствола; дерево без материала ствола не рисуется до кроны
 struct TreeDrawState {
+    Scene3D* mScene {};
     scene3d::MaterialDesc mMaterial;
     bool mValid {};
     scene3d::CullOverride mCull {scene3d::CullOverride::Inherit};
@@ -112,7 +113,8 @@ static void BeginTreeDraw(Renderer* renderer, Material* trunk, scene3d::CullOver
 
 // Режим цветов дерева; зовётся до UpdateTreeColors
 static void BeginTreeLighting(Renderer* renderer) {
-    sTreeDraw.mLit = gScene3D.GetDeferredPhase() == scene3d::DeferredPhase::GBuffer;
+    sTreeDraw.mScene = &renderer->GetScene();
+    sTreeDraw.mLit   = sTreeDraw.mScene->GetDeferredPhase() == scene3d::DeferredPhase::GBuffer;
     if (sTreeDraw.mLit) {
         sTreeDraw.mEye = renderer->GetWorldMatrix().GetInverse().TransformPoint(renderer->GetLodWorldPos());
     }
@@ -184,7 +186,7 @@ static void SubmitTreeTriangles(const TreeVertex* vertices, uint32 vertexCount, 
     draw.mIndexCount  = indexCount;
     draw.mCull        = sTreeDraw.mCull;
     if (sTreeDraw.mLit && vertexCount <= kTreeMaxDrawVertices) {
-        if (gScene3D.WritesGBuffer(sTreeDraw.mMaterial)) {
+        if (sTreeDraw.mScene->WritesGBuffer(sTreeDraw.mMaterial)) {
             for (uint32 i = 0; i < vertexCount; ++i) {
                 const TreeVertex& in = vertices[i];
                 TreeLitVertex& out   = sLitVertices[i];
@@ -205,7 +207,7 @@ static void SubmitTreeTriangles(const TreeVertex* vertices, uint32 vertexCount, 
         }
     }
     rhi::CountEffectDraw(rhi::kEffectTree, vertexCount, indexCount);
-    gScene3D.DrawBatched(sTreeDraw.mMaterial, draw);
+    sTreeDraw.mScene->DrawBatched(sTreeDraw.mMaterial, draw);
 }
 
 static void SubmitTreeFan(const TreeVertex (&fan)[6]) {
@@ -1033,7 +1035,7 @@ static BlockBase* EmitTreeShadow(BlockGenerator* gen, int treeType) {
     }
     if ((mat->mFlags & (MATERIAL_NOTILE | MATERIAL_NOZWRITE)) != (MATERIAL_NOTILE | MATERIAL_NOZWRITE)) {
         mat->mFlags |= MATERIAL_NOTILE | MATERIAL_NOZWRITE;
-        gScene3D.InvalidateMaterials();
+        gSceneResources.InvalidateMaterials();
     }
     const Vector3 pos = gen->mPos.center;
     return gTreeShadowEmit(gen, mat, &pos, gen->mPos.radius * scale);

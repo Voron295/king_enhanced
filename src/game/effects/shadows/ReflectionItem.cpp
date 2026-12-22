@@ -191,7 +191,7 @@ int ReflectionItem::Build(ColPoint* records, uint32 recordCount, const Reflectio
 static_assert(sizeof(ReflectionVertex) == 32, "ReflectionVertex: раскладка Color2");
 
 // 0x4C8740
-void ReflectionItem::Draw(const scene3d::MaterialDesc& material) {
+void ReflectionItem::Draw(Scene3D& scene, const scene3d::MaterialDesc& material) {
     if (mVertexCount == 0 || mIndexCount == 0) {
         return;
     }
@@ -206,5 +206,5 @@ void ReflectionItem::Draw(const scene3d::MaterialDesc& material) {
     rhi::CountEffectDraw(rhi::kEffectReflection, mVertexCount, mIndexCount);
     scene3d::MaterialDesc glare = material;
     glare.mEmissive             = true;
-    gScene3D.DrawDynamic(glare, draw);
+    scene.DrawDynamic(glare, draw);
 }

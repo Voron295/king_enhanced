@@ -3,16 +3,14 @@
 #include "graphics/rhi/Device.h"
 #include "graphics/scene3d/MaterialDesc.h"
 #include "graphics/scene3d/MaterialSlot.h"
+#include "graphics/scene3d/SceneResources.h"
 #include "graphics/scene3d/StaticMeshArena.h"
 #include "graphics/scene3d/ViewBase.h"
 #include "math/Rect.h"
 
 #include <memory>
-#include <mutex>
-#include <unordered_map>
 #include <vector>
 
-class CanvasImageSource;
 class Matrix;
 
 namespace scene3d {
@@ -66,18 +64,6 @@ enum class CullOverride : uint8 {
     // Обратное отсечению вида
     Reverse,
 };
-
-// Постоянные индексные буферы Scene3D
-enum class IndexPattern : uint8 {
-    // Квады по 4 вершины: (0, 1, 2, 0, 2, 3) + 4k, kPatternQuads квадов
-    Quads,
-    // Сетка тени 6 столбцов x 36 строк: клетки от строки 1 и столбца 1, по два
-    // треугольника; меньшая сетка - начало узора
-    ShadowGrid,
-    Count,
-};
-
-constexpr uint32 kPatternQuads = 16383;
 
 // Отрисовка вершин из памяти процесса: вершины и индексы из памяти пишутся в
 // кольца кадра
@@ -168,32 +154,20 @@ enum class DeferredPhase : uint8 {
 class LateDrawList;
 struct LateState;
 
-// Ключ сэмплера стадии: адрес, фильтры увеличения и уменьшения, мипы
-struct SamplerKey {
-    bool mClampU {};
-    bool mClampV {};
-    bool mMagLinear {};
-    bool mMinLinear {};
-    bool mMipLinear {};
-    bool mMipNone {};
-};
-
 } // namespace scene3d
 
-// Трёхмерная сцена поверх rhi::Device: блоки констант по частоте смены (вид,
-// окружение, материал, объект), кэш конвейеров и сэмплеров, отрисовка по
-// MaterialDesc. Вид, проекция, мировая матрица, вьюпорт, отсечение вида и
+// Контекст записи трёхмерной сцены в rhi::Device: блоки констант по частоте смены (вид,
+// окружение, материал, объект), кольца кадра и отрисовка по MaterialDesc. Общее для всех
+// контекстов - в SceneResources. Вид, проекция, мировая матрица, вьюпорт, отсечение вида и
 // окружение - текущие значения: действуют до следующей записи, кто бы её ни сделал
 class Scene3D {
 public:
     Scene3D();
     ~Scene3D();
 
-    bool Init(rhi::Device* device, CanvasImageSource* images);
+    // После SceneResources::Init
+    bool Init(rhi::Device* device);
     void Shutdown();
-    rhi::Device* GetDevice() const { return mDevice; }
-    // Вызов из потока, который вызывает устройство
-    bool IsDeviceThread() const;
 
     // --- состояние вида и окружения
     void SetWorld(const RenderMatrix& world);
@@ -253,26 +227,8 @@ public:
     void FlushBatchUsing(rhi::Texture texture);
     bool HasBatch() const { return mBatch.mVertexCount != 0; }
     bool IsFlushingBatch() const { return mBatchFlushing; }
-    rhi::Buffer GetIndexPattern(scene3d::IndexPattern pattern) const { return mPatterns[static_cast<uint32>(pattern)]; }
     // Кусок залит в этом кадре и с тех пор кольцо не проходило через начало
-    bool IsFrameCurrent(const scene3d::FrameVertices& vertices) const { return vertices.mFrame == mFrameSerial && vertices.mLap == mVertexLap; }
-    // Конец кадра: куски кольца прошлого кадра не годны
-    void EndFrame() { ++mFrameSerial; }
-    // Номер кадра: растёт в конце каждого кадра
-    uint32 GetFrameSerial() const { return mFrameSerial; }
-
-    // --- арены статических мешей; из любого потока
-    void RegisterArena(StaticMeshArena* arena);
-    void UnregisterArena(StaticMeshArena* arena);
-    // Буфер уничтожается сразу в потоке устройства, иначе на следующем выводе кадра
-    void ReleaseBuffer(rhi::Buffer buffer);
-    // Поток устройства: уничтожение буферов, отданных из других потоков
-    void ReleaseDeferred();
-    // Арены, чьи копии данных отрисовки ждут освобождения (залиты с отрисовки);
-    // visit зовётся под замком реестра: модуль не удаляется, пока его обходят
-    void VisitArenasWithPendingCopies(void (*visit)(StaticMeshArena& arena));
-    // Материалы изменились на ходу: постоянные блоки собираются заново
-    void InvalidateMaterials() { ++mMaterialGeneration; }
+    bool IsFrameCurrent(const scene3d::FrameVertices& vertices) const { return vertices.mFrame == gSceneResources.GetFrameSerial() && vertices.mLap == mVertexLap; }
 
     // --- отложенное освещение
     void SetDeferredPhase(scene3d::DeferredPhase phase) { mDeferredPhase = phase; }
@@ -369,20 +325,13 @@ private:
         Late,
         LateHdr,
     };
-    enum class BlendMode : uint8 {
-        Off,
-        Alpha,
-        // Прибавление по альфе: светящееся отложенное
-        Add,
-    };
 
     // Блок объекта: текущая мировая матрица и флаги отрисовки
     void PrepareObject(bool normal, int32 uvCount = 0, int32 meshFlags = 0, int32 gbufferFlags = 0) { WriteObject(mWorld, normal, uvCount, meshFlags, gbufferFlags); }
     const Rect* GetViewport() const { return mViewportSet ? &mViewport : nullptr; }
-    rhi::Sampler GetSampler(const scene3d::SamplerKey& key);
     // Программа варианта; повторный запрос того же ключа не идёт в устройство
     rhi::Program GetProgram(const rhi::SceneShaderKey& key);
-    rhi::Pipeline GetPipeline(rhi::Program program, const rhi::VertexLayout& layout, uint32 layoutId, BlendMode blend, bool depthTest, bool depthWrite, rhi::CompareFunc func, rhi::CullMode cull, rhi::Topology topology);
+    rhi::Pipeline GetPipeline(rhi::Program program, const rhi::VertexLayout& layout, uint32 layoutId, scene3d::BlendMode blend, bool depthTest, bool depthWrite, rhi::CompareFunc func, rhi::CullMode cull, rhi::Topology topology);
     // Изменённые блоки - одной записью в кольцо, привязка всех блоков к обеим
     // стадиям. false - бэкенд отказал в записи
     bool BindConstants(rhi::Buffer materialBuffer = {}, uint32 materialOffset = 0);
@@ -394,7 +343,7 @@ private:
     DrawClass ClassifyDynamic(const scene3d::MaterialDesc& material, const scene3d::DynamicDraw& draw, bool lit) const;
     // gObjectFlags.x отрисовки класса drawClass
     int32 DrawFlags(DrawClass drawClass, const scene3d::MaterialDesc& material, bool lit, bool foliage) const;
-    static BlendMode ResolveBlend(const scene3d::MaterialDesc& material, DrawClass drawClass);
+    static scene3d::BlendMode ResolveBlend(const scene3d::MaterialDesc& material, DrawClass drawClass);
     // gObjectFlags.x отложенного: освещаемое с бликом (биты 1, 2) или светящееся (бит 3)
     static int32 LateHdrFlags(const scene3d::MaterialDesc& material, bool lit);
     // Биты воды с кубом и стадии окружения; 0 - слой воды как в данных
@@ -431,7 +380,6 @@ private:
     bool SameBatchState(const rhi::SceneMaterialConstants& material, rhi::Pipeline pipeline, const rhi::Texture* textures, const rhi::Sampler* samplers) const;
 
     rhi::Device* mDevice {};
-    CanvasImageSource* mImages {};
     rhi::ConstantStream mConstants;
     BlockState<rhi::SceneViewConstants> mView;
     BlockState<rhi::SceneEnvironmentConstants> mEnvironment;
@@ -451,8 +399,6 @@ private:
     bool mViewportSet {};
     rhi::CullMode mCull {rhi::CullMode::Back};
 
-    std::unordered_map<uint64, rhi::Pipeline> mPipelines;
-    rhi::Sampler mSamplers[64];
     rhi::SceneShaderKey mProgramKey;
     rhi::Program mProgram;
 
@@ -461,36 +407,23 @@ private:
     uint32 mVertexOffset {};
     // Круги кольца вершин; растёт и при пересоздании кольца
     uint32 mVertexLap {};
-    uint32 mFrameSerial {1};
     rhi::Buffer mIndexBuffer;
     uint32 mIndexCapacity {};
     uint32 mIndexOffset {};
-    rhi::Buffer mPatterns[static_cast<uint32>(scene3d::IndexPattern::Count)];
 
     Batch mBatch;
     bool mBatchFlushing {};
 
-    // Хранилище постоянных блоков материалов: дописывается, переполненное
-    // заменяется новым буфером (прежний дочитывают уже записанные отрисовки)
-    rhi::ConstantStream mMaterialStore;
-    uint32 mStoreLap {};
-    uint32 mMaterialGeneration {1};
-
     scene3d::DeferredPhase mDeferredPhase {};
     bool mDepthOnly {};
-    // Смещение и зажим глубины конвейеров: номер в ключе конвейера, 0 - без смещения
-    std::vector<rhi::RasterState> mRasterVariants;
+    // Смещение и зажим глубины конвейеров, 0 - без смещения
     uint32 mRasterVariant {};
     bool mShadowTwoSided {};
     struct SavedState;
     std::unique_ptr<SavedState> mSaved;
     scene3d::ViewBase mViewBase;
     std::unique_ptr<scene3d::LateDrawList> mLate;
-
-    uint32 mDeviceThread {};
-    std::mutex mArenaMutex;
-    std::vector<StaticMeshArena*> mArenas;
-    std::vector<rhi::Buffer> mDeferredBuffers;
 };
 
+// Контекст главного потока
 extern Scene3D gScene3D;

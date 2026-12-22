@@ -312,8 +312,8 @@ void TerrainSurface::DrawBucket(Renderer* renderer, Material* material, const ui
     draw.mIndices     = indices;
     draw.mIndexCount  = indexCount;
     draw.mUvCount     = 2;
-    rhi::CountEffectDraw(rhi::kEffectTerrain, gScene3D.IsFrameCurrent(mFrameVertices) ? 0 : mVertexCount, indexCount);
-    gScene3D.DrawDynamic(desc, draw);
+    rhi::CountEffectDraw(rhi::kEffectTerrain, renderer->GetScene().IsFrameCurrent(mFrameVertices) ? 0 : mVertexCount, indexCount);
+    renderer->GetScene().DrawDynamic(desc, draw);
 }
 
 // 0x607190 - позиция и up как есть, forward нормализуется

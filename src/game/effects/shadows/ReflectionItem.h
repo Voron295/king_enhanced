@@ -10,6 +10,7 @@ struct MaterialDesc;
 
 // Элемент стека отражений. Ёмкости 65/64 с запасом: тесселятор кладёт максимум 24 вершины
 // и 48 индексов (level 2)
+class Scene3D;
 class ReflectionItem {
 public:
     ReflectionVertex mVerts[65];
@@ -29,5 +30,5 @@ public:
     virtual int Build(ColPoint* records, uint32 recordCount, const ReflectionVertex* tri, uint32 level);
 
     // 0x4C8740 - неосвещённая сетка с двумя наборами UV без отсечения граней
-    virtual void Draw(const scene3d::MaterialDesc& material);
+    virtual void Draw(Scene3D& scene, const scene3d::MaterialDesc& material);
 };

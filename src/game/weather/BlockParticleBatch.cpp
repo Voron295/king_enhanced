@@ -73,7 +73,7 @@ void BlockParticleBatch::DrawParticles(Renderer* renderer, DrawVariant variant) 
     if (draw.mVertexCount != 0) {
         rhi::CountEffectDraw(rhi::kEffectWeather, draw.mVertexCount);
     }
-    gScene3D.DrawDynamic(material, draw);
+    renderer->GetScene().DrawDynamic(material, draw);
 }
 
 // 0x4C0E90

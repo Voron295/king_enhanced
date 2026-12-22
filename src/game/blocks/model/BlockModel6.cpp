@@ -63,11 +63,9 @@ int BlockModel6::ReadFromFile(FILE* f, void* data1, void* data2) {
     return LoadChildren(f, count, 1, mVertices, mVertexNormals);
 }
 
-// 0x5F2F00 - мировая матрица из mSpace в стек трансформов, публикация контекста меша в глобалы, отрисовка
-// детей, очистка контекста. При раннем выходе gCurrentRenderingBlockContainer остаётся выставленным
+// 0x5F2F00 - мировая матрица из mSpace в стек трансформов, отрисовка детей
 int BlockModel6::Render(int renderFlags, Renderer* renderer) {
     Matrix local;
-    gCurrentRenderingBlockContainer = this;
     if (!BlockBase::Render(renderFlags, renderer)) {
         return 0;
     }
@@ -79,33 +77,23 @@ int BlockModel6::Render(int renderFlags, Renderer* renderer) {
         RenderMesh(renderFlags, renderer);
         renderer->ResetWorldTransform();
     }
-    gCurrentRenderingBlockContainer = nullptr;
     return 1;
 }
 
 int BlockModel6::RenderListed(int renderFlags, Renderer* renderer) {
     Matrix local;
-    gCurrentRenderingBlockContainer = this;
-    const bool relative             = mSpace->GetMatrix(local, renderer->GetInstanceState());
+    const bool relative = mSpace->GetMatrix(local, renderer->GetInstanceState());
     renderer->SetupWorldTransform(&local, relative);
     RenderMesh(renderFlags, renderer);
-    gCurrentRenderingBlockContainer = nullptr;
     renderer->ResetWorldTransform();
     return 1;
 }
 
 void BlockModel6::RenderMesh(int renderFlags, Renderer* renderer) {
-    gPrimNormalMode = mFormatFlag;
-    gPrimVertsCount = mVerticesCount;
-    if (mFormatFlag == kMeshNormals || mFormatFlag == kMeshVertexColors || mFormatFlag == kMeshIntensity) {
-        gPrimData = &mPrimData;
-    } else {
-        gPrimData = nullptr;
-    }
+    const bool indexed = mFormatFlag == kMeshNormals || mFormatFlag == kMeshVertexColors || mFormatFlag == kMeshIntensity;
+    renderer->SetMesh(indexed ? &mPrimData : nullptr);
     RenderChildList(0, renderFlags, renderer);
-    gPrimVertsCount = 0;
-    gPrimNormalMode = 0;
-    gPrimData       = nullptr;
+    renderer->SetMesh(nullptr);
 }
 
 int BlockModel6::GetViewVisibility(RenderCollector& collector) {

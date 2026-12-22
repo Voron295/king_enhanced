@@ -29,7 +29,7 @@
 #include "graphics/GfxSurface.h"
 #include "graphics/Renderer.h"
 #include "graphics/frame/FrameRenderer.h"
-#include "graphics/scene3d/Scene3D.h"
+#include "graphics/scene3d/SceneResources.h"
 #include "input/InputManager.h"
 #include "math/EngineAxes.h"
 #include "ui/hud/HudLayout.h"
@@ -830,7 +830,7 @@ void CabChan::InitCylinderGlass(const char* prefix) {
     run.mStripFaces        = 0;
     run.mStripTriangles    = 0;
     mGlassArena->MarkBuilt();
-    if (gScene3D.IsDeviceThread()) {
+    if (gSceneResources.IsDeviceThread()) {
         mGlassArena->Upload();
     }
     mGlassRun     = run;

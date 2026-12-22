@@ -36,7 +36,7 @@ int BlockTraceGroup::Render(int renderFlags, Renderer* renderer) {
                 draw.mVertexCount = static_cast<uint32>(mBatchVertexCounts[layer][batch]);
                 draw.mCull        = scene3d::CullOverride::None;
                 rhi::CountEffectDraw(rhi::kEffectTrace, draw.mVertexCount);
-                gScene3D.DrawDynamic(material, draw);
+                renderer->GetScene().DrawDynamic(material, draw);
             }
         }
 

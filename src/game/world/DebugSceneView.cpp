@@ -8,7 +8,7 @@
 #include "game/world/Room.h"
 #include "game/world/SceneView.h"
 #include "graphics/frame/FrameRenderer.h"
-#include "graphics/scene3d/Scene3D.h"
+#include "graphics/scene3d/SceneResources.h"
 
 DebugSceneView gDebugSceneView;
 
@@ -22,7 +22,7 @@ bool DebugSceneView::CreateTarget() {
     if (mTarget.IsValid()) {
         return true;
     }
-    rhi::Device* const device = gScene3D.GetDevice();
+    rhi::Device* const device = gSceneResources.GetDevice();
     if (!device) {
         return false;
     }
@@ -86,7 +86,7 @@ void DebugSceneView::Render() {
 }
 
 void DebugSceneView::Shutdown() {
-    if (rhi::Device* const device = gScene3D.GetDevice()) {
+    if (rhi::Device* const device = gSceneResources.GetDevice()) {
         device->DestroyRenderTarget(mTarget);
         device->DestroyTexture(mColor);
         device->DestroyTexture(mDepth);

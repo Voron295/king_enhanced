@@ -793,7 +793,7 @@ void DeferredRenderer::FillScreenReflectionBlur(float* out) const {
     out[0] = gReflectionSettings.Active().ssrBlurMax;
     out[1] = mSsrTraceLevels > 0 ? static_cast<float>(mSsrTraceLevels - 1) : 0.0f;
     out[2] = static_cast<float>(std::max(mSsrTraceStep, 1u));
-    out[3] = SsrTraceOf(gScene3D.GetFrameSerial()) ? 1.0f : 0.0f;
+    out[3] = SsrTraceOf(gSceneResources.GetFrameSerial()) ? 1.0f : 0.0f;
 }
 
 void DeferredRenderer::BindReflectionSources(bool bind, bool screen, bool blur) {
@@ -905,7 +905,7 @@ bool DeferredRenderer::PrepareScreenReflectionTrace() {
         ReleaseScreenReflectionTrace();
         return false;
     }
-    if (!mSsrTracePipeline.IsValid() || mSsrTraceFailed || !SsrCopyOf(gScene3D.GetFrameSerial())) {
+    if (!mSsrTracePipeline.IsValid() || mSsrTraceFailed || !SsrCopyOf(gSceneResources.GetFrameSerial())) {
         return false;
     }
     const uint32 step = s.Active().ssrHalfRes ? kSsrHalfStep : 1;
@@ -973,7 +973,7 @@ void DeferredRenderer::FinishScreenReflectionTrace() {
     const uint64 start = platform::PerfCounter();
     mDevice->GenerateMips(mSsrTrace);
     mDevice->GenerateMips(mSsrTraceInfo);
-    mSsrTraceFrame = gScene3D.GetFrameSerial();
+    mSsrTraceFrame = gSceneResources.GetFrameSerial();
     ++rhi::gFrameCounters.mEnv.mSsrTraces;
     rhi::gFrameCounters.mEnv.mReflectTicks += platform::PerfCounter() - start;
 }
@@ -990,7 +990,7 @@ void DeferredRenderer::FinishScreenReflectionSource() {
     mSsrView.target[0] = static_cast<float>(mWidth);
     mSsrView.target[1] = static_cast<float>(mHeight);
     mSsrView.target[2] = static_cast<float>(mSsrLevels - 1);
-    mSsrFrame          = gScene3D.GetFrameSerial();
+    mSsrFrame          = gSceneResources.GetFrameSerial();
     // Отложенное прозрачное берёт копию этого кадра
     mWaterUploaded = false;
     ++rhi::gFrameCounters.mEnv.mSsrCopies;
@@ -1019,7 +1019,7 @@ bool DeferredRenderer::UploadReflectConstants() {
     c->boxMax[3] = capture.mRadius;
     SetFarProbe(c->farProbe);
     SetReflectionParams(c->paint, c->wet, c->puddle, c->stretch);
-    FillScreenReflection(c->ssr, SsrCopyOf(gScene3D.GetFrameSerial()));
+    FillScreenReflection(c->ssr, SsrCopyOf(gSceneResources.GetFrameSerial()));
     FillScreenReflectionBlur(c->ssrBlur);
     mDevice->UnmapBuffer(mReflectConstants);
     mDevice->SetConstantBuffer(rhi::kStagePixel, 0, mReflectConstants, 0, 0);
@@ -1032,7 +1032,7 @@ void DeferredRenderer::DrawReflections() {
     }
     const uint64 start = platform::PerfCounter();
     if (UploadReflectConstants()) {
-        const uint32 serial = gScene3D.GetFrameSerial();
+        const uint32 serial = gSceneResources.GetFrameSerial();
         BindReflectionSources(true, SsrCopyOf(serial), SsrTraceOf(serial));
         mDevice->SetConstantBuffer(rhi::kStagePixel, rhi::kEnvReflectLightSlot, gEnvProbe.GetReflectLights(), 0, 0);
         const rhi::Texture textures[kReflectTextures] = {mAlbedo, mNormal, mFog, mDepth};
@@ -1057,7 +1057,7 @@ void DeferredRenderer::BindWaterReflections() {
     const bool cube             = gEnvProbe.IsReadable();
     // G-проход берёт копию только прошлого кадра: копия многокадровой давности (были
     // кадры без deferred) уже чужая
-    const uint32 serial = gScene3D.GetFrameSerial();
+    const uint32 serial = gSceneResources.GetFrameSerial();
     const bool screen   = cube && s.Active().ssrWater && s.SsrActive() && SsrCopyOf(late ? serial : serial - 1);
     if (!mWaterUploaded || mWaterUploadedLate != late || mWaterUploadedCube != cube) {
         rhi::SceneWaterConstants* const c = static_cast<rhi::SceneWaterConstants*>(mDevice->MapBuffer(mWaterConstants, 0, sizeof(rhi::SceneWaterConstants), rhi::MapMode::Discard));
@@ -1205,7 +1205,7 @@ bool DeferredRenderer::DrawDebugView(const GBufferViewLayout& layout) {
     c->envParams[2]   = level;
     c->envParams[3]   = env && gEnvProbe.IsFarReadable() ? 1.0f : 0.0f;
     SetReflectionParams(c->paint, c->wet, c->puddle, c->stretch);
-    const uint32 serial = gScene3D.GetFrameSerial();
+    const uint32 serial = gSceneResources.GetFrameSerial();
     const bool screen   = SsrCopyOf(serial);
     FillScreenReflection(c->ssr, screen);
     FillScreenReflectionBlur(c->ssrBlur);

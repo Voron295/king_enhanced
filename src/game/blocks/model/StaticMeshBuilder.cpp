@@ -6,7 +6,7 @@
 #include "game/blocks/model/ModelElement.h"
 #include "game/world/GameModule.h"
 #include "graphics/RenderStats.h"
-#include "graphics/scene3d/Scene3D.h"
+#include "graphics/scene3d/SceneResources.h"
 
 #include <algorithm>
 #include <cstring>
@@ -364,7 +364,7 @@ void BuildModuleStaticMeshes(GameModule* module) {
 }
 
 void UploadModuleStaticMeshes(GameModule* module) {
-    if (!module || !module->mStaticMeshes || !gScene3D.IsDeviceThread() || module->mStaticMeshes->IsUploaded()) {
+    if (!module || !module->mStaticMeshes || !gSceneResources.IsDeviceThread() || module->mStaticMeshes->IsUploaded()) {
         return;
     }
     StaticMeshArena* const arena = module->mStaticMeshes;
@@ -377,5 +377,5 @@ void UploadModuleStaticMeshes(GameModule* module) {
 }
 
 void ReleaseDrawUploadedCopies() {
-    gScene3D.VisitArenasWithPendingCopies([](StaticMeshArena& arena) { arena.ReleaseCopies(); });
+    gSceneResources.VisitArenasWithPendingCopies([](StaticMeshArena& arena) { arena.ReleaseCopies(); });
 }

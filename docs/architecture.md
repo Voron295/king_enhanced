@@ -31,7 +31,7 @@
 | `gViewerInstance` | камера и её машина: от неё меряется, какие машины считаются подробно |
 | `gPlayersPool` | записи участников |
 | `gNamedResourceStorage` | ресурсы, блоки сцены и колбэки по имени |
-| `gFrameRenderer`, `gScene3D`, `gCanvas` | отрисовка |
+| `gFrameRenderer`, `gScene3D`, `gSceneResources`, `gCanvas` | отрисовка |
 
 Указатели на объекты сессии (`gViewerInstance`, `gTaskWeather`, `gTerrain`) обнуляются вручную, каждый в своём месте. Новый такой глобал сбрасывается и при перезапуске сессии, и при выгрузке уровня.
 

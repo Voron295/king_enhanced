@@ -178,11 +178,12 @@ void DrawSceneView(const SceneViewDesc& desc, Renderer* renderer) {
     if (!renderer || !HasSceneViewSource(desc)) {
         return;
     }
+    Scene3D& scene      = renderer->GetScene();
     const uint32 lights = renderer->BeginViewLights();
     if (HasBackground(desc)) {
         renderer->SetupFromGameModule(desc.mBackground->mModule);
         renderer->BeginView(*desc.mBackgroundCollected);
-        gScene3D.SetCull(rhi::CullMode::Front);
+        scene.SetCull(rhi::CullMode::Front);
         renderer->ReplayView(*desc.mBackgroundCollected, desc.mBackgroundFlags);
         gFrameRenderer.ClearOffscreenDepth(1.0f);
     }
@@ -193,11 +194,11 @@ void DrawSceneView(const SceneViewDesc& desc, Renderer* renderer) {
     renderer->BeginView(*desc.mCollected);
     if (desc.mCapture) {
         SceneViewCapture& capture = *desc.mCapture;
-        capture.mViewportSet      = gScene3D.GetCurrentView(capture.mView, capture.mProjection, capture.mViewport);
+        capture.mViewportSet      = scene.GetCurrentView(capture.mView, capture.mProjection, capture.mViewport);
     }
-    gScene3D.SetCull(rhi::CullMode::Front);
-    gScene3D.SetDepthOnly((desc.mFlags & BlockBase::kDrawDepthOnly) != 0);
+    scene.SetCull(rhi::CullMode::Front);
+    scene.SetDepthOnly((desc.mFlags & BlockBase::kDrawDepthOnly) != 0);
     renderer->ReplayView(*desc.mCollected, ViewFlags(desc));
-    gScene3D.SetDepthOnly(false);
+    scene.SetDepthOnly(false);
     renderer->EndViewLights(lights);
 }

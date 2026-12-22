@@ -188,6 +188,7 @@ void MarineFoam::Draw(Renderer* renderer, Material* material) {
     if (!gMarineFoamEnabled) {
         return;
     }
+    Scene3D& scene = renderer->GetScene();
     scene3d::MaterialDesc desc;
     const uint32 count = mCount != 0 && material && renderer->DescribeMaterial(material, 0, &desc) ? mCount : 0;
     for (uint32 i = 0; i < count; ++i) {
@@ -201,16 +202,16 @@ void MarineFoam::Draw(Renderer* renderer, Material* material) {
         FoamMatrixRotZ(rot, p->mAngle);
         FoamMatrixMul(world, translate, rot);
 
-        gScene3D.SetWorld(world);
+        scene.SetWorld(world);
         scene3d::DynamicDraw draw;
         draw.mTopology    = rhi::Topology::Points;
         draw.mVertices    = mPoints.data();
         draw.mVertexCount = static_cast<uint32>(mPoints.size());
         draw.mSource      = &mFrameVertices;
-        rhi::CountEffectDraw(rhi::kEffectFoam, gScene3D.IsFrameCurrent(mFrameVertices) ? 0 : draw.mVertexCount);
-        gScene3D.DrawDynamic(desc, draw);
+        rhi::CountEffectDraw(rhi::kEffectFoam, scene.IsFrameCurrent(mFrameVertices) ? 0 : draw.mVertexCount);
+        scene.DrawDynamic(desc, draw);
     }
-    gScene3D.SetWorld(renderer->GetWorldMatrix());
+    scene.SetWorld(renderer->GetWorldMatrix());
 }
 
 // Хвост 0x6130E0: swap-remove истёкших и утонувших, затем advance. На место удалённой

@@ -52,14 +52,14 @@ GraphicsDevice gGraphicsDevice;
 // --- кадр ---
 
 void GraphicsDevice::PresentFrame() {
-    gScene3D.EndFrame();
+    gSceneResources.EndFrame();
     if (!gDisplayState || !mDevice) {
         return;
     }
     gFrameRenderer.FinishFrame();
     assert(!gScene3D.HasBatch());
     gSurfaces.ReleaseDeferred();
-    gScene3D.ReleaseDeferred();
+    gSceneResources.ReleaseDeferred();
     bool uiDrawn = false;
 #ifdef KING_TEST_HARNESS
     if (harness::DrawsUiInFrame() && gFrameRenderer.BeginFrameOverlay()) {
@@ -198,6 +198,7 @@ void GraphicsDevice::Shutdown() {
     }
     gCanvas.Shutdown();
     gScene3D.Shutdown();
+    gSceneResources.Shutdown();
     gFrameRenderer.ClosePass();
     gSurfaces.Shutdown();
     gFrameRenderer.Shutdown();
@@ -272,7 +273,7 @@ bool GraphicsDevice::CreateDevice() {
         return false;
     }
 
-    if (!gScene3D.Init(mDevice, &gSurfaces)) {
+    if (!gSceneResources.Init(mDevice, &gSurfaces) || !gScene3D.Init(mDevice)) {
         return false;
     }
     return gCanvas.Init(mDevice, &gFrameRenderer, &gSurfaces);

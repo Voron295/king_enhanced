@@ -56,6 +56,7 @@ int TaskParticleSystem::Render(int renderFlags, Renderer* renderer) {
     if (!BlockEffectGroup::Render(renderFlags, renderer)) {
         return 0;
     }
+    mRenderContext.mScene = &renderer->GetScene();
     if (renderer->DescribeMaterial(mMaterial, 0, &mRenderContext.mMaterial)) {
         RenderParticles();
     }

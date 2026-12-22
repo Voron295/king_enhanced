@@ -292,11 +292,11 @@ void MarineNode::DrawHorizonQuad(const Vector3* camPos, const Vector3* flatDir, 
     draw.mFormat       = scene3d::VertexFormat::Lit1;
     draw.mVertices     = verts;
     draw.mVertexCount  = 4;
-    draw.mIndexBuffer  = gScene3D.GetIndexPattern(scene3d::IndexPattern::Quads);
+    draw.mIndexBuffer  = gSceneResources.GetIndexPattern(scene3d::IndexPattern::Quads);
     draw.mIndexCount   = 6;
     draw.mDepthInOrder = true;
     rhi::CountEffectDraw(rhi::kEffectHorizon, draw.mVertexCount);
-    gScene3D.DrawDynamic(material, draw);
+    renderer->GetScene().DrawDynamic(material, draw);
 }
 
 // 0x60E9E0 - материалы воды пришли из TaskTvCameraMonitor::OnView (массив из

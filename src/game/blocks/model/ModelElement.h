@@ -64,10 +64,3 @@ public:
     // CPU-массив граней. ctx - от родительского меша
     void BuildRenderData(RenderBuildContext* ctx); // 0x5F0AD0
 };
-
-// Контекст текущего меш-контейнера для детей-элементов: публикуют
-// BlockModel6/7::Render, читает ModelElement::Render
-inline int32 gPrimVertsCount                           = 0;       // 0x723A68
-inline int32 gPrimNormalMode                           = 0;       // 0x723A70
-inline MeshPrimitiveData* gPrimData                    = nullptr; // 0x723AB0
-inline BlockContainer* gCurrentRenderingBlockContainer = nullptr; // 0x723AB4

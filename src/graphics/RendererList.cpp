@@ -98,5 +98,5 @@ void Renderer::RestoreContext(const RenderList& list, uint32 index) {
     // Флаг тумана - поправками области контекста
     ApplyFogToScene();
     ApplyAmbientToScene();
-    gScene3D.SetWorld(mCollector.GetWorldMatrix());
+    mScene.SetWorld(mCollector.GetWorldMatrix());
 }

@@ -85,7 +85,7 @@
 #include "graphics/Mirrors.h"
 #include "graphics/Renderer.h"
 #include "graphics/TreeRender.h"
-#include "graphics/scene3d/Scene3D.h"
+#include "graphics/scene3d/SceneResources.h"
 #include "input/InputManager.h"
 #include "io/ConfigHelpers.h"
 #include "io/FilePath.h"
@@ -942,7 +942,7 @@ void TheGame::OnModuleLoaded(GameModule* module) {
             mat.mReflection = 0.65f;
         }
     }
-    gScene3D.InvalidateMaterials();
+    gSceneResources.InvalidateMaterials();
     TreeRender::BuildModuleTrees(module);
 }
 

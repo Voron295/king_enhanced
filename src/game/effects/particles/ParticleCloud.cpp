@@ -29,7 +29,7 @@ void ParticleCloud::Render(ParticleRenderContext* ctx) {
     draw.mVertices    = mPoints;
     draw.mVertexCount = static_cast<uint32>(mCount);
     rhi::CountEffectDraw(rhi::kEffectClods, draw.mVertexCount);
-    gScene3D.DrawDynamic(ctx->mMaterial, draw);
+    ctx->mScene->DrawDynamic(ctx->mMaterial, draw);
 }
 
 void ParticleCloud::ApplyPalette(int32 paletteCount, const uint32* palette, double brightness) {

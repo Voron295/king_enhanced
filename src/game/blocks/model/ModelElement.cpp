@@ -97,16 +97,17 @@ int ModelElement::ReadFromFile(FILE* f, void* data1, void* data2) {
 }
 
 // 0x5F15E0 - отрисовка элемента: материал и вершины из арены модуля. Индексный элемент рисует вершины
-// меша-родителя (gPrimData, публикация BlockModel6/7) своими индексами, склеенный - свои вершины
+// меша-родителя (Renderer::GetMesh) своими индексами, склеенный - свои вершины
 static void DrawMeshPrimitive(Renderer* data, MeshPrimitiveData* prim, Material* mat, bool indexed) {
     if (indexed) {
-        if (!gPrimData) {
+        const MeshPrimitiveData* const parent = data->GetMesh();
+        if (!parent) {
             return;
         }
         data->CountMeshDraw(rhi::kMeshPathIndexed, mat, false);
-        const int32 lit = (gPrimData->mFormat >> 4) & 1;
+        const int32 lit = (parent->mFormat >> 4) & 1;
         // Индексы - в куске арены меша-родителя, относительно его начала
-        const StaticMeshRange& mesh  = gPrimData->mStatic;
+        const StaticMeshRange& mesh  = parent->mStatic;
         const StaticMeshRange& range = prim->mStatic;
         if (!range.IsValid() || !mesh.IsValid() || range.mArena != mesh.mArena || range.mChunk != mesh.mChunk || range.mBaseVertex != mesh.mBaseVertex || !data->CanDrawStatic(mesh, lit != 0)) {
             return;
@@ -177,13 +178,11 @@ int ModelElement::Render(int renderFlags, Renderer* renderer) {
         case kElementBaked:
             break;
         case kElementIndexed:
-            if (gPrimNormalMode != kMeshVertexColors && gPrimNormalMode != kMeshIntensity && gPrimNormalMode != kMeshNormals) {
+            if (!renderer->GetMesh()) {
                 LogError("object is not indexed");
+                return 0;
             }
-            if (!gPrimData) {
-                LogError("__hvobj==NULL");
-            }
-            statIdx += gPrimData->mProcessedB ? 4 : 6;
+            statIdx += renderer->GetMesh()->mProcessedB ? 4 : 6;
             break;
         default:
             batch = 0;

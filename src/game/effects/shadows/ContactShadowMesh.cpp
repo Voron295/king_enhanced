@@ -190,11 +190,11 @@ void ContactShadowMesh::Draw(Renderer* renderer) {
     draw.mFormat      = scene3d::VertexFormat::Lit1;
     draw.mVertices    = mVerts;
     draw.mVertexCount = mVertexCount;
-    draw.mIndexBuffer = gScene3D.GetIndexPattern(scene3d::IndexPattern::ShadowGrid);
+    draw.mIndexBuffer = gSceneResources.GetIndexPattern(scene3d::IndexPattern::ShadowGrid);
     draw.mIndexCount  = mIndexCount;
     draw.mCull        = scene3d::CullOverride::None;
     rhi::CountEffectDraw(rhi::kEffectShadow, mVertexCount);
-    gScene3D.DrawDynamic(material, draw);
+    renderer->GetScene().DrawDynamic(material, draw);
 }
 
 // 0x579A30 - пустой запрос и запрос не короче ёмкости таблицы пространств - отказ.

@@ -32,6 +32,8 @@ class TheGame;
 struct MeshVertex;
 class RendererBase;
 class Renderer;
+class Scene3D;
+struct MeshPrimitiveData;
 
 class BlockBase;
 struct BlockGlowElement;
@@ -70,7 +72,9 @@ public:
     virtual ~Renderer() = default;
 
     // 0x5ED910
-    Renderer();
+    explicit Renderer(Scene3D& scene);
+    // Контекст, в который пишет рендерер
+    Scene3D& GetScene() const { return mScene; }
 
     // 0x5B4CD0 - блит маски по id блиттером DrawMask2: проекция полной матрицей при
     // projectByCamera == 1, привязка alignType kAlign*, отсев вне вьюпорта; счётчик gMasksCount
@@ -110,6 +114,9 @@ public:
     // Сфера следующих DrawStatic в пространстве текущей матрицы (выбор ламп
     // отложенного прозрачного); nullptr - неизвестна
     void SetDrawBounds(const BoundSphere* bounds) { mDrawBounds = bounds; }
+    // Вершины меша, индексами в которые рисуются его элементы; nullptr - у меша их нет
+    void SetMesh(const MeshPrimitiveData* mesh) { mMesh = mesh; }
+    const MeshPrimitiveData* GetMesh() const { return mMesh; }
     // Анимация координат текстур цепочки mat по наборам UV в вершинной стадии; false - цепочка не
     // анимирует
     bool BuildUvAnimation(const Material* mat, bool face, scene3d::UvAnimation* animation) const;
@@ -361,6 +368,9 @@ private:
     // Счётчики кадра: источник считается один раз
     static void CountLight(LightData* light, bool subtree);
 
+    Scene3D& mScene;
+    // Меш, чьи элементы рисуются
+    const MeshPrimitiveData* mMesh {};
     bool mLightPass {};
 
     void ReplayList(const RenderList& list, int renderFlags);

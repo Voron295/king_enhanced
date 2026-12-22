@@ -126,5 +126,5 @@ void Renderer::RenderGlowOutline(const GlowOutline& outline, Vector3 pos, rhi::E
     draw.mVertexCount = static_cast<uint32>(count);
     draw.mIndices     = mGlowIndices.data();
     draw.mIndexCount  = indexCount;
-    gScene3D.DrawBatched(material, draw);
+    mScene.DrawBatched(material, draw);
 }
