@@ -1,5 +1,6 @@
 #include "core/Settings.h"
 
+#include "core/JobSettings.h"
 #include "core/UserSettings.h"
 #include "core/config/Registry.h"
 #include "game/effects/DustSettings.h"
@@ -30,6 +31,7 @@ void RegisterSections() {
     Registry::AddDev("shadows", gShadowSettings);
     Registry::AddDev("reflections", gReflectionSettings);
     Registry::AddDev("net", gNetDevSettings);
+    Registry::AddDev("jobs", gJobSettings);
     Registry::AddDev("headlights", gHeadlightSettings);
     Registry::AddDev("weather", gWeatherDeferred);
     Registry::AddDev("dust", gDustSettings);

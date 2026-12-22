@@ -35,6 +35,10 @@ void OnPresent() {
     TestHarness::Get().OnPresent();
 }
 
+bool WaitsForGpuPasses() {
+    return TestHarness::Get().IsActive() && !TestHarness::Get().IsRealTime();
+}
+
 bool DrawsUiInFrame() {
     return TestHarness::Get().IsActive() && TestHarness::Get().DrawsUiInFrame();
 }

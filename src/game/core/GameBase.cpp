@@ -27,6 +27,7 @@
 #include "game/world/NamedResourceStorage.h"
 #include "game/world/OffscreenLamps.h"
 #include "game/world/Room.h"
+#include "game/world/SceneView.h"
 #include "game/world/ShadowViews.h"
 #include "graphics/DisplayState.h" // gD3DTexSize
 #include "graphics/FrameLights.h"
@@ -287,6 +288,7 @@ void GameBase::CollectMainLayers() {
     gShadowViews.Prepare(this);
     gCascadeShadows.Prepare(this);
     gEnvProbeViews.Prepare(this);
+    gSceneViewCollection.Start();
 }
 
 // 0x5E16C0 (слот 12) - отрисовка кадра и его конец

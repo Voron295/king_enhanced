@@ -94,7 +94,7 @@ public:
     void OfferBeam(const Vehicle* vehicle, const VehicleLight& light, int32 index, bool player);
     // Прожектор лампы: номер в списке вида
     void OfferLamp(const BlockLamp* lamp, int32 index);
-    // Подготовка кадра после света главного вида: выбор источников, их камеры и сбор видов
+    // Подготовка кадра после света главного вида: выбор источников, их камеры, виды - на сбор
     void Prepare(SceneElement* game);
     // В G-фазе главного вида: карты собранных видов и тени источников
     void Draw();
@@ -134,7 +134,7 @@ private:
     ShadowSource* Take(Offer& offer);
     void Release(ShadowSource& source);
     void Select(bool enabled);
-    void CollectSource(SceneElement* game, ShadowSource& source);
+    void AddSourceView(SceneElement* game, ShadowSource& source);
     void DrawView(SourceView& view);
     bool CanReuse(const ShadowSource& source, const rhi::DeferredLightConstants& light) const;
 

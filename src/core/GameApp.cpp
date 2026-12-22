@@ -28,6 +28,7 @@
 #include "game/world/DebugSceneView.h"
 #include "game/world/NamedResourceStorage.h"
 #include "game/world/Room.h"
+#include "game/world/SceneView.h"
 #include "graphics/DisplayState.h"
 #include "graphics/GfxSurface.h"
 #include "graphics/GraphicsDevice.h"
@@ -543,6 +544,8 @@ void GameApp::PrepareScreenElements() {
         gMirrorObj.PrepareTopMirror();
         gDebugSceneView.Collect();
     }
+    // Задания сбора теней и отражений ещё читают сцену, а отрисовка её меняет: дождаться их до первого вида
+    gSceneViewCollection.Wait();
 }
 
 void GameApp::RenderScreenElements(bool sceneViews) {

@@ -65,7 +65,7 @@ public:
 
     // Направленная лампа без поддерева: номер в списке вида gDeferredRenderer
     void OfferLight(const BlockLamp* lamp, int32 index);
-    // Подготовка кадра после света главного вида: выбор источника, подгонка и сбор каскадов
+    // Подготовка кадра после света главного вида: выбор источника, подгонка, каскады - на сбор
     void Prepare(SceneElement* game);
     // В G-фазе главного вида: карты собранных каскадов, кадр каскадов и тень записи
     void Draw();
@@ -129,7 +129,7 @@ private:
     // взгляд forward, tanSq - сумма квадратов тангенсов половин углов обзора)
     ShadowCascade FitSlice(float start, float end, const Matrix& basis, float tanSq, const Vector3& eye, const Vector3& forward, float margin) const;
     // Каскад рисуется в два шага: сбор своего вида, затем рисование в свою цель
-    void CollectCascade(SceneElement* game, uint32 index, const ShadowCascade& fit);
+    void AddCascadeView(SceneElement* game, uint32 index, const ShadowCascade& fit);
     void DrawCascade(uint32 index);
 
     std::vector<Offer> mOffers;

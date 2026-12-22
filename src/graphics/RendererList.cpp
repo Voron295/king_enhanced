@@ -1,14 +1,17 @@
 #include "graphics/Renderer.h"
 
+#include "core/JobPool.h"
 #include "game/blocks/BlockBase.h"
 #include "graphics/CollectedView.h"
 #include "graphics/DisplayState.h"
 #include "graphics/RendererInternal.h"
 #include "graphics/scene3d/Scene3D.h"
 
+#include <cassert>
 #include <cstring>
 
 void Renderer::BeginView(const CollectedView& view) {
+    assert(!JobPool::IsInJob());
     mView = view.GetView();
     mCollector.SetCamera(mView.mViewMatrix, mView.mProjection);
     ApplyFogToScene();

@@ -18,6 +18,7 @@ public:
     bool IsActive() const { return mActive; }
     bool IsMagenta() const { return mMagenta; }
     bool DrawsUiInFrame() const { return mUiInFrame; }
+    bool IsRealTime() const { return mRealTime; }
     const std::string& GetReplayName() const { return mReplayName; }
     const std::string& GetConfigPath() const { return mConfigPath; }
     const std::string& GetConfigDirectory() const { return mConfigDirectory; }

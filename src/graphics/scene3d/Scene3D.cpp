@@ -1,5 +1,6 @@
 #include "graphics/scene3d/Scene3D.h"
 
+#include "core/JobPool.h"
 #include "graphics/CpuSurface.h"
 #include "graphics/DisplayState.h"
 #include "graphics/canvas/Canvas.h"
@@ -432,6 +433,7 @@ void Scene3D::Shutdown() {
 }
 
 void Scene3D::SetWorld(const RenderMatrix& world) {
+    assert(!JobPool::IsInJob());
     ++rhi::gFrameCounters.mTransformCalls;
     mWorld = world;
 }
@@ -849,6 +851,7 @@ void Scene3D::ResolveDepth(scene3d::DepthMode mode, bool* test, bool* write, rhi
 
 // Очередь 2D в G-фазе ждёт приведения света: она рисуется поверх кадра
 bool Scene3D::BeginDraw(const MaterialDesc& material, rhi::Texture* textures, rhi::Sampler* samplers, uint8* present, int32* gbufferFlags) {
+    assert(!JobPool::IsInJob());
     if (material.mDepth != scene3d::DepthMode::Off) {
         gFrameRenderer.NoteDepthDraw();
     }

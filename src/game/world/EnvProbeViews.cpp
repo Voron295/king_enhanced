@@ -227,7 +227,7 @@ void EnvProbeViews::Prepare(SceneElement* game) {
         FaceSlot& slot = mSlots[i];
         slot.mFace     = mNextFace;
         slot.mProbe    = mPending;
-        CollectFace(game, slot);
+        AddFaceView(game, slot);
         mNextFace = (mNextFace + 1) % EnvProbe::kFaces;
     }
     mFaceCount    = faces;
@@ -286,7 +286,7 @@ void EnvProbeViews::Draw() {
     env.mTicks += mPrepareTicks + platform::PerfCounter() - start;
 }
 
-void EnvProbeViews::CollectFace(SceneElement* game, FaceSlot& slot) {
+void EnvProbeViews::AddFaceView(SceneElement* game, FaceSlot& slot) {
     const ReflectionSettings& s = gReflectionSettings;
     const RenderView& main      = game->mView;
     const FaceAxes axes         = FaceCamera(slot.mFace);
@@ -334,7 +334,7 @@ void EnvProbeViews::CollectFace(SceneElement* game, FaceSlot& slot) {
         desc.mBackgroundState = &slot.mSky;
     }
     slot.mView.EditView().SetTarget(game->pGraphicsData);
-    CollectSceneView(desc);
+    gSceneViewCollection.Add(desc);
 }
 
 void EnvProbeViews::DrawFace(FaceSlot& slot) {

@@ -466,7 +466,7 @@ void ShadowViews::Prepare(SceneElement* game) {
             }
             const uint32 order = source.mKind == ShadowSourceKind::PlayerBeam ? 0 : (source.mHeld ? 1 : 2);
             if (order == pass) {
-                CollectSource(game, source);
+                AddSourceView(game, source);
             }
         }
     }
@@ -505,7 +505,7 @@ bool ShadowViews::CanReuse(const ShadowSource& source, const rhi::DeferredLightC
     return samePose && !VehicleInFrustum(source.mFrustum);
 }
 
-void ShadowViews::CollectSource(SceneElement* game, ShadowSource& source) {
+void ShadowViews::AddSourceView(SceneElement* game, ShadowSource& source) {
     // Видов кадра больше нет: обход сцены пропал бы впустую
     if (gShadowMaps.GetViewCount() + mViewCount >= rhi::kShadowMaxViews) {
         return;
@@ -545,9 +545,7 @@ void ShadowViews::CollectSource(SceneElement* game, ShadowSource& source) {
     desc.mLodProjScale     = std::max(mainProj.right.x, mainProj.front.y);
     desc.mTimePassed       = main.mTimePassed;
     desc.mCapture          = &view.mCapture;
-    CollectSceneView(desc);
-    source.mRooms      = view.mCapture.mRooms;
-    source.mRoomsTotal = view.mCapture.mRoomsTotal;
+    gSceneViewCollection.Add(desc);
 }
 
 void ShadowViews::DrawView(SourceView& sourceView) {
@@ -578,7 +576,9 @@ void ShadowViews::DrawView(SourceView& sourceView) {
         DrawSceneView(sourceView.mDesc, &gRenderer);
         gScene3D.ResetShadowRaster();
         gFrameRenderer.EndOffscreenView();
-        source.mDraws = rhi::gFrameCounters.mDraws3D - draws0;
+        source.mDraws      = rhi::gFrameCounters.mDraws3D - draws0;
+        source.mRooms      = capture.mRooms;
+        source.mRoomsTotal = capture.mRoomsTotal;
         ++counters.mViews;
         counters.mDraws += source.mDraws;
 

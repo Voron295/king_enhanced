@@ -209,6 +209,10 @@ private:
     // Цель открытого прохода; 0 - прохода нет
     uint32 mPassTarget {};
     PassActions mPassActions;
+#ifdef KING_TEST_HARNESS
+    void WaitForGpuPass();
+    ID3D11Query* mPassQuery {};
+#endif
 
     HandleTable<BufferEntry> mBuffers;
     HandleTable<TextureEntry> mTextures;

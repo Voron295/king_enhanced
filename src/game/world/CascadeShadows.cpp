@@ -217,7 +217,7 @@ ShadowCascade CascadeShadows::FitSlice(float start, float end, const Matrix& bas
     return fit;
 }
 
-void CascadeShadows::CollectCascade(SceneElement* game, uint32 index, const ShadowCascade& fit) {
+void CascadeShadows::AddCascadeView(SceneElement* game, uint32 index, const ShadowCascade& fit) {
     const RenderView& main                     = game->mView;
     const Matrix& mainProj                     = main.mProjection;
     CascadeView& view                          = mViews[index];
@@ -242,7 +242,7 @@ void CascadeShadows::CollectCascade(SceneElement* game, uint32 index, const Shad
     desc.mCapture                              = &view.mCapture;
     view.mCollected.EditView().mTerrainSkipped = !gShadowSettings.terrainShadows;
     view.mCollected.EditView().SetTarget(game->pGraphicsData);
-    CollectSceneView(desc);
+    gSceneViewCollection.Add(desc);
 }
 
 void CascadeShadows::DrawCascade(uint32 index) {
@@ -464,7 +464,6 @@ void CascadeShadows::Prepare(SceneElement* game) {
     const float radius        = current->mMoon ? preset.moonPcfRadius : preset.cascadePcfRadius;
     const float margin        = ShadowSettings::FilterReach(filter, radius) + kFrameMarginTexels;
     const uint64 start        = platform::PerfCounter();
-    // Каскады кадра сначала собираются все, затем рисуются по порядку
     for (uint32 i = 0; i < count; ++i) {
         mDue[i] = false;
         ShadowCascade fit;
@@ -484,7 +483,7 @@ void CascadeShadows::Prepare(SceneElement* game) {
         // Без квантования направление ползёт непрерывно, и разница кадров незаметна
         redraw = redraw || (s.cascadeAngleStep > 0.0f && (fit.mCamera.front - map.mCamera.front).LengthSq() > kDirectionEpsilon * kDirectionEpsilon);
         if (redraw && !mFrozen) {
-            CollectCascade(game, i, fit);
+            AddCascadeView(game, i, fit);
             mDue[i] = true;
         }
     }

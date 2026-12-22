@@ -26,7 +26,7 @@ public:
     // выключены, сменилась сторона), освобождается до того, как G-фаза решит,
     // есть ли у мокрой дороги отражение
     void BeginFrame();
-    // Подготовка кадра после света главного вида: точка съёмки, грани кадра и их сбор
+    // Подготовка кадра после света главного вида: точка съёмки, грани кадра - на сбор
     void Prepare(SceneElement* game);
     // После теней в G-фазе главного вида: префильтр дальнего куба, грани и их огни, обмен кубов
     void Draw();
@@ -56,7 +56,7 @@ private:
     };
 
     void BeginCycle(SceneElement* game, const Vector3& position);
-    void CollectFace(SceneElement* game, FaceSlot& slot);
+    void AddFaceView(SceneElement* game, FaceSlot& slot);
     // Камера грани (mCapture): глубину грани перенос переводит в расстояние по её проекции
     void DrawFace(FaceSlot& slot);
     float FaceFarPlane() const;

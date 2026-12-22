@@ -9,6 +9,8 @@
 #include "audio/SoundDevice.h"
 #include "core/DisplaySettings.h"
 #include "core/GameClock.h"
+#include "core/JobPool.h"
+#include "core/JobSettings.h"
 #include "core/Settings.h"
 #include "core/TruckConfig.h"
 #include "game/core/ScreenElement.h"
@@ -505,6 +507,7 @@ int GameMain(const char* commandLine) {
     // Ключи оригинала из truck.ini прочитаны при статической инициализации; настройки
     // Enhanced - здесь, когда каталог данных уже выбран на всех платформах
     LoadSettings();
+    gJobs.Start(gJobSettings.WorkerCount());
     // Steam требует инициализации до создания устройства рендера, иначе не работает оверлей
     steam::Init();
     if (!RunDisplayDialog(commandLine)) {

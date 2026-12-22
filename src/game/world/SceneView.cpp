@@ -115,6 +115,15 @@ bool ViewVolume::Intersects(const BoundSphere& sphere, float margin) const {
     return true;
 }
 
+SceneViewCollection gSceneViewCollection;
+
+void SceneViewCollection::Start() {
+    for (const SceneViewDesc* const desc : mViews) {
+        gJobs.Run(mJobs, [desc] { CollectSceneView(*desc); });
+    }
+    mViews.clear();
+}
+
 static bool HasSceneViewSource(const SceneViewDesc& desc) {
     return desc.mCollected && (desc.mRoom || desc.mModules) && desc.mParams;
 }

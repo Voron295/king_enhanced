@@ -1,4 +1,5 @@
 #pragma once
+#include "core/JobPool.h"
 #include "core/common.h"
 #include "graphics/Renderer.h"
 #include "graphics/scene3d/Scene3D.h"
@@ -6,6 +7,8 @@
 #include "math/Matrix.h"
 #include "math/Plane.h"
 #include "math/Rect.h"
+
+#include <vector>
 
 class BlockBase;
 class ModelInstanceState;
@@ -93,3 +96,20 @@ void SetViewEnvironment(RenderView& view, const RoomRenderParams& params);
 // читает сцену, рисует собранное renderer
 void CollectSceneView(const SceneViewDesc& desc);
 void DrawSceneView(const SceneViewDesc& desc, Renderer* renderer);
+
+// Сбор видов вне кадра заданиями. Подготовка кадра решает, какие виды нужны, и добавляет их,
+// Start отдаёт все сразу. До Wait нельзя менять то, что читает сбор: комнаты и машины,
+// купол неба главного вида, gRenderStateFlags и базу вида gScene3D
+class SceneViewCollection {
+public:
+    // Описание и всё, на что оно указывает, живут до отрисовки вида
+    void Add(const SceneViewDesc& desc) { mViews.push_back(&desc); }
+    void Start();
+    void Wait() { mJobs.Wait(); }
+
+private:
+    std::vector<const SceneViewDesc*> mViews;
+    JobGroup mJobs;
+};
+
+extern SceneViewCollection gSceneViewCollection;
