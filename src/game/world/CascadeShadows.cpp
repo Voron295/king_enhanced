@@ -12,6 +12,7 @@
 #include "graphics/Renderer.h"
 #include "graphics/frame/DeferredRenderer.h"
 #include "graphics/frame/FrameRenderer.h"
+#include "graphics/frame/ViewRecorder.h"
 #include "graphics/rhi/ColorSpace.h"
 #include "graphics/rhi/FrameCounters.h"
 #include "graphics/scene3d/Scene3D.h"
@@ -258,12 +259,12 @@ void CascadeShadows::DrawCascade(uint32 index) {
     offscreen.mHeight   = size;
     offscreen.mClear    = OffscreenView::Clear::Region;
     const uint32 draws0 = rhi::gFrameCounters.mDraws3D;
-    gFrameRenderer.BeginOffscreenView(offscreen);
+    Renderer& renderer  = gViewRecorder.Begin(offscreen);
     // Отбрасывающие между ближней плоскостью и рамкой и пересекающие ближнюю плоскость - с зажатой глубиной
-    gScene3D.SetShadowRaster(s.cascadeDepthBias, s.cascadeSlopeBias, false, s.twoSided);
-    DrawSceneView(view.mDesc, &gRenderer);
-    gScene3D.ResetShadowRaster();
-    gFrameRenderer.EndOffscreenView();
+    renderer.GetScene().SetShadowRaster(s.cascadeDepthBias, s.cascadeSlopeBias, false, s.twoSided);
+    DrawSceneView(view.mDesc, &renderer);
+    renderer.GetScene().ResetShadowRaster();
+    gViewRecorder.End();
 
     ShadowCascade& cascade        = mCascades[index];
     cascade                       = fit;

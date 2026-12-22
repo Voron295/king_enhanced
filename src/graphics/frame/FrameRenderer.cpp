@@ -6,6 +6,7 @@
 #include "graphics/frame/EnvProbe.h"
 #include "graphics/frame/Puddles.h"
 #include "graphics/frame/ReflectionSettings.h"
+#include "graphics/rhi/CommandList.h"
 #include "graphics/rhi/FrameCounters.h"
 #include "graphics/scene3d/Scene3D.h"
 
@@ -278,6 +279,14 @@ bool FrameRenderer::IsSceneSized(rhi::RenderTarget target) const {
     return target == mSceneTarget || target == gDeferredRenderer.GetGBufferTarget() || target == gDeferredRenderer.GetLightTarget() || target == gDeferredRenderer.GetLateTarget();
 }
 
+bool FrameRenderer::FlushCanvas() {
+    if (!gCanvas.HasPending() || gCanvas.IsFlushing()) {
+        return false;
+    }
+    gCanvas.Flush();
+    return true;
+}
+
 void FrameRenderer::BeforeCanvasFlush() {
     gScene3D.FlushBatch();
 }
@@ -287,9 +296,6 @@ void FrameRenderer::BeforeImageChange(rhi::Texture texture) {
 }
 
 rhi::RenderTarget FrameRenderer::CurrentTarget() const {
-    if (InOffscreenView()) {
-        return mOffscreenTarget;
-    }
     if (InOwnTarget()) {
         return mOwnTarget;
     }
@@ -321,16 +327,7 @@ bool FrameRenderer::BindTarget(rhi::RenderTarget target, const Rect* viewport) {
     uint32 height = mHeight;
     float scaleX  = 1.0f;
     float scaleY  = 1.0f;
-    float offsetX = 0.0f;
-    float offsetY = 0.0f;
-    if (InOffscreenView() && target == mOffscreenTarget) {
-        width   = static_cast<uint32>(mOffscreenRegion.right - mOffscreenRegion.left);
-        height  = static_cast<uint32>(mOffscreenRegion.bottom - mOffscreenRegion.top);
-        offsetX = static_cast<float>(mOffscreenRegion.left);
-        offsetY = static_cast<float>(mOffscreenRegion.top);
-        scaleX  = static_cast<float>(width) / static_cast<float>(mWidth);
-        scaleY  = static_cast<float>(height) / static_cast<float>(mHeight);
-    } else if (target == mOwnTarget) {
+    if (target == mOwnTarget) {
         width  = mOwnWidth;
         height = mOwnHeight;
     } else if (IsSceneSized(target) && IsSceneScaled()) {
@@ -340,13 +337,9 @@ bool FrameRenderer::BindTarget(rhi::RenderTarget target, const Rect* viewport) {
         scaleY = static_cast<float>(mScene3DHeight) / static_cast<float>(mHeight);
     }
     rhi::Viewport out;
-    out.mX = offsetX;
-    out.mY = offsetY;
-    // Вьюпорт рендерера - окно 3D кадра (под панелью интерфейса); вид, заполняющий
-    // цель, иначе получил бы сверху пустую полосу. Тени вьюпорт учитывают в выборке
-    if (viewport && !(InOffscreenView() && target == mOffscreenTarget && mOffscreenFill)) {
-        out.mX += static_cast<float>(static_cast<uint32>(viewport->left)) * scaleX;
-        out.mY += static_cast<float>(static_cast<uint32>(viewport->top)) * scaleY;
+    if (viewport) {
+        out.mX      = static_cast<float>(static_cast<uint32>(viewport->left)) * scaleX;
+        out.mY      = static_cast<float>(static_cast<uint32>(viewport->top)) * scaleY;
         out.mWidth  = static_cast<float>(static_cast<uint32>(viewport->right - viewport->left)) * scaleX;
         out.mHeight = static_cast<float>(static_cast<uint32>(viewport->bottom - viewport->top)) * scaleY;
     } else {
@@ -487,31 +480,17 @@ void FrameRenderer::BeginView(const FrameViewDesc& view) {
     ++mViewSerial;
 }
 
-void FrameRenderer::BeginOffscreenView(rhi::RenderTarget target, uint32 width, uint32 height) {
-    OffscreenView view;
-    view.mTarget = target;
-    view.mWidth  = width;
-    view.mHeight = height;
-    view.mFill   = true;
-    BeginOffscreenView(view);
-}
-
 void FrameRenderer::BeginOffscreenView(const OffscreenView& view) {
     assert(!InOffscreenView());
-    // SaveState выключает фазу G-буфера, а очередь 2D этой фазы ждёт приведения
-    const bool gbufferPhase = InGBufferPhase();
-    gScene3D.SaveState();
-    if (!gbufferPhase) {
+    gScene3D.FlushBatch();
+    // Очередь 2D G-фазы ждёт приведения света
+    if (!InGBufferPhase()) {
         gCanvas.Flush();
     }
-    const Rect whole   = {0, 0, static_cast<int32>(view.mWidth), static_cast<int32>(view.mHeight)};
-    const Rect& area   = view.mRegion;
-    const bool part    = area.right > area.left && area.bottom > area.top && (area.left > 0 || area.top > 0 || area.right < whole.right || area.bottom < whole.bottom);
     mOffscreenTarget   = view.mTarget;
-    mOffscreenRegion   = part ? area : whole;
-    mOffscreenFill     = view.mFill;
     mOffscreenKeepPass = view.mKeepPass;
-    if (view.mClear == OffscreenView::Clear::Region && part) {
+    if (view.mClear == OffscreenView::Clear::Region && view.IsRegion()) {
+        const Rect& area = view.mRegion;
         rhi::Viewport viewport;
         viewport.mX        = static_cast<float>(area.left);
         viewport.mY        = static_cast<float>(area.top);
@@ -540,26 +519,21 @@ void FrameRenderer::BeginOffscreenView(const OffscreenView& view) {
     UsePass(view.mTarget, nullptr, &load);
 }
 
-void FrameRenderer::ClearOffscreenDepth(float z) {
-    if (!InOffscreenView()) {
-        return;
-    }
-    gScene3D.FlushBatch();
-    if (UsePass(mOffscreenTarget)) {
-        mDevice->ClearDepth(z);
-    }
-}
-
 void FrameRenderer::EndOffscreenView() {
-    if (!InOffscreenView()) {
-        return;
-    }
-    gScene3D.FlushBatch();
     if (!mOffscreenKeepPass) {
         ClosePass();
     }
     mOffscreenTarget = {};
-    gScene3D.RestoreSavedState();
+}
+
+void FrameRenderer::DrawRecordedView(const OffscreenView& view, rhi::CommandList& commands) {
+    BeginOffscreenView(view);
+    if (mPassOpen && mPassTarget == view.mTarget) {
+        mDevice->InsertCommands(commands);
+    } else {
+        commands.Reset();
+    }
+    EndOffscreenView();
 }
 
 void FrameRenderer::DrawImage(rhi::Texture texture, const Rect& rect) {

@@ -1,6 +1,7 @@
 #include "graphics/rhi/ThreadedDevice.h"
 
 #include "core/Log.h"
+#include "graphics/rhi/CommandList.h"
 #include "graphics/rhi/FrameCounters.h"
 #include "graphics/rhi/RenderCommands.h"
 #include "platform/Window.h"
@@ -34,6 +35,12 @@ const char kCommandLogFile[] = "render_commands.log";
         return false;
     }
     return (bBegin + storage - aBegin) % storage < aLength || (aBegin + storage - bBegin) % storage < bLength;
+}
+
+void CountCommands(const CommandBuffer& buffer) {
+    gFrameCounters.mCommands += buffer.GetCommandCount();
+    gFrameCounters.mCommandBytes += static_cast<uint32>(buffer.GetCommandBytes());
+    gFrameCounters.mUploadBytes += static_cast<uint32>(buffer.GetUploadBytes());
 }
 
 } // namespace
@@ -130,8 +137,8 @@ void ThreadedDevice::Shutdown() {
         Flush();
         mThread->Stop();
         mThread.reset();
-        mCommands[0].Reset();
-        mCommands[1].Reset();
+        ReleaseCommands(0);
+        ReleaseCommands(1);
         mBufferDone[0] = 0;
         mBufferDone[1] = 0;
         mPresentDone   = 0;
@@ -179,34 +186,66 @@ void ThreadedDevice::Flush() {
         return;
     }
     assert(mOpenMaps == 0);
-    gFrameCounters.mCommands += buffer.GetCommandCount();
-    gFrameCounters.mCommandBytes += static_cast<uint32>(buffer.GetCommandBytes());
-    gFrameCounters.mUploadBytes += static_cast<uint32>(buffer.GetUploadBytes());
+    CountCommands(buffer);
     ++gFrameCounters.mFlushes;
+    SendCommands();
     if (mThread) {
-        SendCommands();
         mBufferDone[mRecording] = mThread->GetSubmitted();
         mRecording ^= 1;
         WaitForRender(mBufferDone[mRecording], "command buffer");
-        mCommands[mRecording].Reset();
+        ReleaseCommands(mRecording);
         mSendAt = kSendBytes;
         return;
     }
-    const uint64 start = gFrameTiming && gFrameCounters.mDeviceDepth != 0 ? platform::PerfCounter() : 0;
-    buffer.TakeUnsent([this](const uint8* begin, const uint8* end) { mPlayer.Play(begin, end); });
-    buffer.Reset();
+    ReleaseCommands(mRecording);
     mRecording ^= 1;
-    ++mSendCount;
-    if (start != 0) {
-        AddDeviceReplay(platform::PerfCounter() - start);
-    }
 }
 
 void ThreadedDevice::SendCommands() {
     CommandBuffer& buffer = mCommands[mRecording];
-    buffer.TakeUnsent([this](const uint8* begin, const uint8* end) { mThread->SubmitCommands(begin, end); });
+    SendCommands(buffer);
+    if (mThread) {
+        mSendAt = buffer.GetCommandBytes() + kSendBytes;
+    }
+}
+
+void ThreadedDevice::SendCommands(CommandBuffer& buffer) {
+    if (mThread) {
+        buffer.TakeUnsent([this](const uint8* begin, const uint8* end) { mThread->SubmitCommands(begin, end); });
+    } else {
+        const uint64 start = gFrameTiming && gFrameCounters.mDeviceDepth != 0 ? platform::PerfCounter() : 0;
+        buffer.TakeUnsent([this](const uint8* begin, const uint8* end) { mPlayer.Play(begin, end); });
+        if (start != 0) {
+            AddDeviceReplay(platform::PerfCounter() - start);
+        }
+    }
     ++mSendCount;
-    mSendAt = buffer.GetCommandBytes() + kSendBytes;
+}
+
+void ThreadedDevice::ReleaseCommands(uint32 index) {
+    mCommands[index].Reset();
+    for (std::unique_ptr<CommandBuffer>& list : mInserted[index]) {
+        list->Reset();
+        mFreeLists.push_back(std::move(list));
+    }
+    mInserted[index].clear();
+}
+
+void ThreadedDevice::InsertCommands(CommandList& list) {
+    CheckThread();
+    CommandBuffer& commands = list.GetCommands();
+    if (commands.IsEmpty()) {
+        return;
+    }
+    CountCommands(commands);
+    SendCommands();
+    SendCommands(commands);
+    std::unique_ptr<CommandBuffer> spare;
+    if (!mFreeLists.empty()) {
+        spare = std::move(mFreeLists.back());
+        mFreeLists.pop_back();
+    }
+    mInserted[mRecording].push_back(list.Detach(std::move(spare)));
 }
 
 // Поверхность окна в фоне уничтожается, и SDL ждёт, пока контекст отпустят; при
@@ -676,73 +715,6 @@ void ThreadedDevice::ClearColorTarget(uint32 index, const float* rgba) {
     CmdClearColorTarget* const cmd = Record<CmdClearColorTarget>();
     cmd->mIndex                    = index;
     memcpy(cmd->mRgba, rgba, sizeof(float) * 4);
-}
-
-void ThreadedDevice::ClearDepth(float z) {
-    Record<CmdClearDepth>()->mZ = z;
-}
-
-void ThreadedDevice::SetViewport(const Viewport& viewport) {
-    Record<CmdSetViewport>()->mViewport = viewport;
-}
-
-// --- отрисовка ---
-
-void ThreadedDevice::SetPipeline(Pipeline pipeline) {
-    Record<CmdSetPipeline>()->mId = pipeline.mId;
-}
-
-void ThreadedDevice::SetVertexBuffer(Buffer buffer, uint32 stride) {
-    CmdSetVertexBuffer* const cmd = Record<CmdSetVertexBuffer>();
-    cmd->mId                      = buffer.mId;
-    cmd->mStride                  = stride;
-}
-
-void ThreadedDevice::SetIndexBuffer(Buffer buffer) {
-    Record<CmdSetIndexBuffer>()->mId = buffer.mId;
-}
-
-void ThreadedDevice::SetConstantBuffer(uint32 stages, uint32 slot, Buffer buffer, uint32 offset, uint32 size) {
-    CmdSetConstantBuffer* const cmd = Record<CmdSetConstantBuffer>();
-    cmd->mStages                    = stages;
-    cmd->mSlot                      = slot;
-    cmd->mId                        = buffer.mId;
-    cmd->mOffset                    = offset;
-    cmd->mSize                      = size;
-}
-
-void ThreadedDevice::SetTextures(uint32 first, uint32 count, const Texture* textures) {
-    CmdSetTextures* const cmd = Record<CmdSetTextures>(count * sizeof(uint32));
-    cmd->mFirst               = first;
-    cmd->mCount               = count;
-    uint32* const ids         = reinterpret_cast<uint32*>(cmd + 1);
-    for (uint32 i = 0; i < count; ++i) {
-        ids[i] = textures[i].mId;
-    }
-}
-
-void ThreadedDevice::SetSamplers(uint32 first, uint32 count, const Sampler* samplers) {
-    CmdSetSamplers* const cmd = Record<CmdSetSamplers>(count * sizeof(uint32));
-    cmd->mFirst               = first;
-    cmd->mCount               = count;
-    uint32* const ids         = reinterpret_cast<uint32*>(cmd + 1);
-    for (uint32 i = 0; i < count; ++i) {
-        ids[i] = samplers[i].mId;
-    }
-}
-
-void ThreadedDevice::Draw(uint32 vertexCount, uint32 firstVertex) {
-    CmdDraw* const cmd = Record<CmdDraw>();
-    cmd->mVertexCount  = vertexCount;
-    cmd->mFirstVertex  = firstVertex;
-}
-
-void ThreadedDevice::DrawIndexed(uint32 indexCount, uint32 firstIndex, int32 baseVertex, uint32 vertexCount) {
-    CmdDrawIndexed* const cmd = Record<CmdDrawIndexed>();
-    cmd->mIndexCount          = indexCount;
-    cmd->mFirstIndex          = firstIndex;
-    cmd->mBaseVertex          = baseVertex;
-    cmd->mVertexCount         = vertexCount;
 }
 
 // Граница кадра: всё записанное уходит бэкенду. С потоком рендера Flush ждёт,

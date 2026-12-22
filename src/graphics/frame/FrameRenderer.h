@@ -1,6 +1,7 @@
 #pragma once
 #include "graphics/canvas/Canvas.h"
 #include "graphics/rhi/Device.h"
+#include "graphics/scene3d/SceneHost.h"
 #include "math/Rect.h"
 
 // Настройка render.scale: доля размера кадра, в которой рисуется трёхмерная
@@ -48,6 +49,22 @@ struct OffscreenView {
     bool mFill {};
     // Следом идёт вид в ту же цель: проход остаётся открытым, закрывает его ClosePass
     bool mKeepPass {};
+
+    bool IsRegion() const {
+        return mRegion.right > mRegion.left && mRegion.bottom > mRegion.top &&
+               (mRegion.left > 0 || mRegion.top > 0 || mRegion.right < static_cast<int32>(mWidth) || mRegion.bottom < static_cast<int32>(mHeight));
+    }
+    // Участок вида в пикселях цели
+    Rect GetArea() const { return IsRegion() ? mRegion : Rect {0, 0, static_cast<int32>(mWidth), static_cast<int32>(mHeight)}; }
+    // Вся цель width x height с очисткой цвета и глубины, трёхмерное - на всю цель
+    static OffscreenView Whole(rhi::RenderTarget target, uint32 width, uint32 height) {
+        OffscreenView view;
+        view.mTarget = target;
+        view.mWidth  = width;
+        view.mHeight = height;
+        view.mFill   = true;
+        return view;
+    }
 };
 
 // Трёхмерный вид кадра игры
@@ -75,7 +92,7 @@ struct FrameViewDesc {
 // растягивает её в кадр, дальше всё рисуется в кадр. Кадр без BeginGameFrame - только 2D.
 // Прошлый кадр цел до первой записи в текущий: его читают снимки паузы, сделанные до
 // начала рисования
-class FrameRenderer final : public CanvasHost {
+class FrameRenderer final : public CanvasHost, public SceneHost {
 public:
     bool Init(rhi::Device* device);
     void Shutdown();
@@ -84,7 +101,7 @@ public:
     void Resize(uint32 width, uint32 height, uint32 bytesPerPixel);
     void ReleaseTargets();
 
-    bool HasScene() const { return mSceneTexture.IsValid(); }
+    bool HasScene() const override { return mSceneTexture.IsValid(); }
     uint32 GetWidth() const { return mWidth; }
     uint32 GetHeight() const { return mHeight; }
     FramePhase GetPhase() const { return mPhase; }
@@ -112,8 +129,7 @@ public:
     void BeginLitScene();
     // Вид сцены. Виды не вкладываются; вне вида рисование идёт в цель сцены
     void BeginView(const FrameViewDesc& view);
-    // Рисование идёт в главный вид кадра
-    bool InPrimaryView() const { return mViewOpen && mView.mPrimary && !InOffscreenView(); }
+    bool InPrimaryView() const override { return mViewOpen && mView.mPrimary && !InOffscreenView(); }
     // Рисование идёт в побочный вид: вид кадра, кроме главного, или вид вне кадра
     bool InSecondaryView() const { return InOffscreenView() || (mViewOpen && !mView.mPrimary); }
     uint8 GetViewLabel() const { return mViewOpen ? mView.mLabel : 0; }
@@ -121,21 +137,17 @@ public:
     // Копия цели сцены для стадии Scene3D с подложкой: снимается перед первой
     // такой отрисовкой вида, в ней всё нарисованное до неё. В своей цели вида, в
     // виде вне кадра и в фазах отложенного освещения копии нет
-    rhi::Texture UpdateSceneBackdrop();
+    rhi::Texture UpdateSceneBackdrop() override;
     // Отрисовка с проверкой глубины. В виде с mDepthExpendable после копии сцены
     // глубины уже нет: копия закрывает проход без неё, чтобы тайловая видеокарта
     // не выгружала и не загружала глубину всего кадра
-    void NoteDepthDraw();
-    // Вид вне кадра (тени, грани кубов окружения, отладочный вид) внутри любого
-    // вида кадра: участок своей цели, вьюпорт рендерера в координатах кадра
-    // сжимается до него. Номер вида кадра не меняется, состояние Scene3D после
-    // вида прежнее. Не вкладывается
+    void NoteDepthDraw() override;
+    // Проход вида вне кадра внутри любого вида кадра: рисует вызывающий, прямо в
+    // устройство. Номер вида кадра и состояние Scene3D не меняются. Не вкладывается
     void BeginOffscreenView(const OffscreenView& view);
-    // Вся цель width x height с очисткой цвета и глубины, трёхмерное - на всю цель
-    void BeginOffscreenView(rhi::RenderTarget target, uint32 width, uint32 height);
-    // Глубина всей цели вида вне кадра (вида на всю цель)
-    void ClearOffscreenDepth(float z);
     void EndOffscreenView();
+    // Вид вне кадра, записанный в свой список команд (ViewRecorder)
+    void DrawRecordedView(const OffscreenView& view, rhi::CommandList& commands);
     bool InOffscreenView() const { return mOffscreenTarget.IsValid(); }
     // Текстура в прямоугольник кадра поверх него (отладочные виды)
     void DrawImage(rhi::Texture texture, const Rect& rect);
@@ -145,9 +157,8 @@ public:
 
     // count == 0 или rects == nullptr - весь кадр; флаги CLEAR_*
     void Clear(uint32 count, const Rect* rects, uint32 flags, uint32 color, float z);
-    // Проход трёхмерного рисования открыт; вьюпорт игры в координатах кадра,
-    // nullptr - вся цель
-    bool Bind3D(const Rect* viewport);
+    bool Bind3D(const Rect* viewport) override;
+    bool FlushCanvas() override;
     // Текстура размера кадра поверх кадра, без смешивания
     void DrawFrameImage(rhi::Texture texture);
 
@@ -315,8 +326,6 @@ private:
     uint32 mGBufferViewDrawn {};
     rhi::RenderTarget mOffscreenTarget;
     // Участок цели вида вне кадра в её пикселях
-    Rect mOffscreenRegion {};
-    bool mOffscreenFill {};
     bool mOffscreenKeepPass {};
     // Глубина открытого прохода не сохраняется
     bool mPassDepthDiscarded {};

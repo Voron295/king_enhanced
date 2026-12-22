@@ -93,7 +93,7 @@ void CommandPlayer::Play(const uint8* begin, const uint8* end) {
     if (mLog) {
         logLock.lock();
     }
-    mPlayStart = gFrameTiming ? platform::PerfCounter() : 0;
+    mPlayStart = gFrameTiming && !mDirect ? platform::PerfCounter() : 0;
     CommandBuffer::ForEachIn(begin, end, [this](const CommandBuffer::Header& header, const void* payload) {
         const CommandType type = static_cast<CommandType>(header.mType);
         if (mLog) {

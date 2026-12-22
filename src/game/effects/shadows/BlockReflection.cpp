@@ -17,7 +17,6 @@
 #include "graphics/DisplayState.h"
 #include "graphics/Material.h"
 #include "graphics/Renderer.h"
-#include "graphics/frame/FrameRenderer.h"
 #include "graphics/scene3d/Scene3D.h"
 #include "math/EngineAxes.h"
 #include "math/Matrix.h"
@@ -119,7 +118,7 @@ BlockReflection::~BlockReflection() {
 // 0x4C8A50 - без отражений render-состояния не трогаются, возврат 0. Очередь кадра рисует
 // только главный вид: кабина, зеркала и виды вне кадра её не видят
 int BlockReflection::Render(int renderFlags, Renderer* renderer) {
-    if (mReflections.empty() || !gFrameRenderer.InPrimaryView()) {
+    if (mReflections.empty() || !renderer->InPrimaryView()) {
         return 0;
     }
 

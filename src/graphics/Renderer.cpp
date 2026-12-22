@@ -311,7 +311,7 @@ void Renderer::ReplayLights(FrameLights::Stage stage) {
 // до которого дошёл только обход отрисовки, дописывается в список здесь
 void Renderer::ApplyLight(LightData* light, const BoundSphere* subtree, const BlockLamp* source) {
     rhi::LightCounters& stats = rhi::gFrameCounters.mLights;
-    const bool mainView       = gFrameRenderer.InPrimaryView();
+    const bool mainView       = InPrimaryView();
     const bool deferred       = gFrameRenderer.IsDeferredLighting() && mainView;
 
     const Matrix& wm = mCollector.GetWorldMatrix();
@@ -660,4 +660,8 @@ Renderer::Renderer(Scene3D& scene)
 
 GraphicsPalette* Renderer::GetPalette() const {
     return gGameApp.mRootScreen->pGraphicsData->GetPalette();
+}
+
+bool Renderer::InPrimaryView() const {
+    return mScene.InPrimaryView();
 }

@@ -1,5 +1,7 @@
 #include "graphics/rhi/Device.h"
 
+#include "graphics/rhi/CommandList.h"
+#include "graphics/rhi/CommandPlayer.h"
 #include "graphics/rhi/PersistentAccess.h"
 #include "graphics/rhi/ThreadedDevice.h"
 #include "graphics/rhi/gl/DeviceGL.h"
@@ -9,6 +11,13 @@
 #endif
 
 namespace rhi {
+
+void Device::InsertCommands(CommandList& list) {
+    CommandPlayer player;
+    player.SetDirect(this);
+    list.GetCommands().TakeUnsent([&player](const uint8* begin, const uint8* end) { player.Play(begin, end); });
+    list.Reset();
+}
 
 Device* CreateBackendDevice(Backend backend, PersistentAccess** persistent) {
     if (persistent) {

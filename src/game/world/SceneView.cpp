@@ -5,7 +5,6 @@
 #include "game/world/GameModule.h"
 #include "game/world/RoomRenderParams.h"
 #include "graphics/CollectedView.h"
-#include "graphics/frame/FrameRenderer.h"
 #include "graphics/scene3d/Scene3D.h"
 
 #include <algorithm>
@@ -185,7 +184,7 @@ void DrawSceneView(const SceneViewDesc& desc, Renderer* renderer) {
         renderer->BeginView(*desc.mBackgroundCollected);
         scene.SetCull(rhi::CullMode::Front);
         renderer->ReplayView(*desc.mBackgroundCollected, desc.mBackgroundFlags);
-        gFrameRenderer.ClearOffscreenDepth(1.0f);
+        scene.ClearDepth(1.0f);
     }
     // Корни без своего модуля рисуются материалами комнаты начала обхода
     if (desc.mRoom) {

@@ -75,6 +75,8 @@ public:
     explicit Renderer(Scene3D& scene);
     // Контекст, в который пишет рендерер
     Scene3D& GetScene() const { return mScene; }
+    // Рисование идёт в главный вид кадра
+    bool InPrimaryView() const;
 
     // 0x5B4CD0 - блит маски по id блиттером DrawMask2: проекция полной матрицей при
     // projectByCamera == 1, привязка alignType kAlign*, отсев вне вьюпорта; счётчик gMasksCount
@@ -439,5 +441,5 @@ private:
     void BuildAppliedMaterial(Material* mat, int32 lightmapFlag, int32 showFaceMode);
 };
 
-// Рендерер игры: рисует все виды по очереди
+// Рендерер видов кадра: пишет в gScene3D
 extern Renderer gRenderer;

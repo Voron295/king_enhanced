@@ -3,13 +3,12 @@
 #include "core/JobPool.h"
 #include "graphics/CpuSurface.h"
 #include "graphics/DisplayState.h"
-#include "graphics/canvas/Canvas.h"
 #include "graphics/canvas/CanvasImageSource.h"
 #include "graphics/frame/DeferredRenderer.h"
-#include "graphics/frame/FrameRenderer.h"
 #include "graphics/frame/ShadowMaps.h"
 #include "graphics/rhi/FrameCounters.h"
 #include "graphics/scene3d/LateDrawList.h"
+#include "graphics/scene3d/SceneHost.h"
 #include "math/Matrix.h"
 
 #include <algorithm>
@@ -251,46 +250,38 @@ Scene3D::Scene3D()
     memcpy(mView.mCurrent.proj, &identity, sizeof(identity));
 }
 
-struct Scene3D::SavedState {
-    scene3d::LateState mState;
-    rhi::SceneViewConstants mView {};
-    rhi::SceneEnvironmentConstants mEnvironment {};
-    DeferredPhase mPhase {};
-};
-
 Scene3D::~Scene3D() = default;
 
-void Scene3D::SaveState() {
-    FlushBatch();
-    mSaved                 = std::make_unique<SavedState>();
-    scene3d::LateState& st = mSaved->mState;
-    st.mWorld              = mWorld;
-    st.mTime               = mFrame.mCurrent.time[0];
-    memcpy(st.mEnvMatrix, mObject.mCurrent.envMatrix, sizeof(st.mEnvMatrix));
-    memcpy(st.mEnvCamera, mObject.mCurrent.envCamera, sizeof(st.mEnvCamera));
-    st.mViewport         = mViewport;
-    st.mViewportSet      = mViewportSet;
-    st.mCull             = mCull;
-    mSaved->mView        = mView.mCurrent;
-    mSaved->mEnvironment = mEnvironment.mCurrent;
-    mSaved->mPhase       = mDeferredPhase;
-    mDeferredPhase       = DeferredPhase::Off;
+void Scene3D::CopyState(const Scene3D& from) {
+    assert(!HasBatch());
+    Edit(mView, rhi::kSceneBlockView)               = from.mView.mCurrent;
+    Edit(mEnvironment, rhi::kSceneBlockEnvironment) = from.mEnvironment.mCurrent;
+    Edit(mObject, rhi::kSceneBlockObject)           = from.mObject.mCurrent;
+    Edit(mFrame, rhi::kSceneBlockFrame)             = from.mFrame.mCurrent;
+    mWorld                                          = from.mWorld;
+    mViewport                                       = from.mViewport;
+    mViewportSet                                    = from.mViewportSet;
+    mCull                                           = from.mCull;
+    mDeferredPhase                                  = DeferredPhase::Off;
 }
 
-void Scene3D::RestoreSavedState() {
-    if (!mSaved) {
-        return;
-    }
+void Scene3D::ClearDepth(float z) {
     FlushBatch();
-    RestoreState(mSaved->mState, mSaved->mView, mSaved->mEnvironment);
-    mDeferredPhase = mSaved->mPhase;
-    mSaved.reset();
+    if (mHost->Bind3D(nullptr)) {
+        mCommands->ClearDepth(z);
+    }
+}
+
+bool Scene3D::InPrimaryView() const {
+    return mHost && mHost->InPrimaryView();
 }
 
 // Вид, окружение, мир, вьюпорт и отсечение могли быть записаны до создания
 // устройства: Init их не сбрасывает
-bool Scene3D::Init(rhi::Device* device) {
+bool Scene3D::Init(rhi::Device* device, rhi::CommandContext* commands, SceneHost* host) {
     mDevice                 = device;
+    mCommands               = commands;
+    mHost                   = host;
     mView.mValid            = false;
     mEnvironment.mValid     = false;
     mMaterial               = {};
@@ -314,7 +305,7 @@ bool Scene3D::Init(rhi::Device* device) {
     buffer.mSize  = mIndexCapacity;
     buffer.mBind  = rhi::BufferBind::Index;
     mIndexBuffer  = device->CreateBuffer(buffer, nullptr);
-    return mVertexBuffer.IsValid() && mIndexBuffer.IsValid() && mConstants.Init(device, kConstantBytesPerFrame);
+    return mVertexBuffer.IsValid() && mIndexBuffer.IsValid() && mConstants.Init(device, commands, kConstantBytesPerFrame);
 }
 
 void Scene3D::Shutdown() {
@@ -330,8 +321,10 @@ void Scene3D::Shutdown() {
         }
         *buffer = {};
     }
-    mProgram = {};
-    mDevice  = nullptr;
+    mProgram  = {};
+    mDevice   = nullptr;
+    mCommands = nullptr;
+    mHost     = nullptr;
 }
 
 void Scene3D::SetWorld(const RenderMatrix& world) {
@@ -533,9 +526,9 @@ bool Scene3D::BindConstants(rhi::Buffer materialBuffer, uint32 materialOffset) {
     }
     for (uint32 i = 0; i < blockCount; ++i) {
         if (ringBlocks & (1u << i)) {
-            mDevice->SetConstantBuffer(rhi::kStageVertex | rhi::kStagePixel, i, mConstants.GetBuffer(), *blocks[i].mOffset, blocks[i].mSize);
+            mCommands->SetConstantBuffer(rhi::kStageVertex | rhi::kStagePixel, i, mConstants.GetBuffer(), *blocks[i].mOffset, blocks[i].mSize);
         } else {
-            mDevice->SetConstantBuffer(rhi::kStageVertex | rhi::kStagePixel, i, materialBuffer, materialOffset, blocks[i].mSize);
+            mCommands->SetConstantBuffer(rhi::kStageVertex | rhi::kStagePixel, i, materialBuffer, materialOffset, blocks[i].mSize);
         }
     }
     return true;
@@ -620,7 +613,7 @@ bool Scene3D::PrepareStages(const MaterialDesc& material, rhi::Texture* textures
         if (stage < material.mStageCount && material.mStages[stage].mKind == StageKind::Texture) {
             const StageDesc& st = material.mStages[stage];
             if (st.mBackdrop) {
-                const rhi::Texture backdrop = gFrameRenderer.UpdateSceneBackdrop();
+                const rhi::Texture backdrop = mHost->UpdateSceneBackdrop();
                 if (!backdrop.IsValid()) {
                     return false;
                 }
@@ -689,10 +682,10 @@ void Scene3D::ResolveDepth(scene3d::DepthMode mode, bool* test, bool* write, rhi
 bool Scene3D::BeginDraw(const MaterialDesc& material, rhi::Texture* textures, rhi::Sampler* samplers, uint8* present, int32* gbufferFlags) {
     assert(!JobPool::IsInJob());
     if (material.mDepth != scene3d::DepthMode::Off) {
-        gFrameRenderer.NoteDepthDraw();
+        mHost->NoteDepthDraw();
     }
-    if (gCanvas.HasPending() && mDeferredPhase == DeferredPhase::Off) {
-        gCanvas.Flush();
+    if (mDeferredPhase == DeferredPhase::Off) {
+        mHost->FlushCanvas();
     }
     return PrepareStages(material, textures, samplers, present, gbufferFlags);
 }
@@ -819,12 +812,12 @@ bool Scene3D::WriteRing(rhi::Buffer buffer, uint32 capacity, uint32* cursor, uin
             ++*laps;
         }
     }
-    void* const mapped = mDevice->MapBuffer(buffer, start, bytes, start == 0 ? rhi::MapMode::Discard : rhi::MapMode::NoOverwrite);
+    void* const mapped = mCommands->MapBuffer(buffer, start, bytes, start == 0 ? rhi::MapMode::Discard : rhi::MapMode::NoOverwrite);
     if (!mapped) {
         return false;
     }
     memcpy(mapped, data, bytes);
-    mDevice->UnmapBuffer(buffer);
+    mCommands->UnmapBuffer(buffer);
     *cursor = start + bytes;
     *offset = start;
     *counter += bytes;
@@ -833,21 +826,21 @@ bool Scene3D::WriteRing(rhi::Buffer buffer, uint32 capacity, uint32* cursor, uin
 
 void Scene3D::SubmitDraw(const Submit& submit, const rhi::Texture* textures, const rhi::Sampler* samplers) {
     rhi::SwitchSection(rhi::kSectionBind);
-    if (!gFrameRenderer.Bind3D(submit.mViewport)) {
+    if (!mHost->Bind3D(submit.mViewport)) {
         return;
     }
-    mDevice->SetPipeline(submit.mPipeline);
-    mDevice->SetVertexBuffer(submit.mVertexBuffer, submit.mStride);
+    mCommands->SetPipeline(submit.mPipeline);
+    mCommands->SetVertexBuffer(submit.mVertexBuffer, submit.mStride);
     if (submit.mIndexCount != 0) {
-        mDevice->SetIndexBuffer(submit.mIndexBuffer);
+        mCommands->SetIndexBuffer(submit.mIndexBuffer);
     }
     rhi::SwitchSection(rhi::kSectionUpload);
     if (!BindConstants(submit.mMaterialBuffer, submit.mMaterialOffset)) {
         return;
     }
     rhi::SwitchSection(rhi::kSectionBind);
-    mDevice->SetTextures(0, rhi::kSceneStages, textures);
-    mDevice->SetSamplers(0, rhi::kSceneStages, samplers);
+    mCommands->SetTextures(0, rhi::kSceneStages, textures);
+    mCommands->SetSamplers(0, rhi::kSceneStages, samplers);
     if ((mObject.mCurrent.flags[0] & scene3d::kGObjectWaterEnv) != 0) {
         gDeferredRenderer.BindWaterReflections();
     } else if (mPuddles && mDeferredPhase == DeferredPhase::GBuffer && (mObject.mCurrent.flags[0] & scene3d::kGObjectWet) != 0) {
@@ -857,17 +850,17 @@ void Scene3D::SubmitDraw(const Submit& submit, const rhi::Texture* textures, con
     ++rhi::gFrameCounters.mDraws3D;
     rhi::gFrameCounters.mVertices3D += submit.mVertexCount;
     if (submit.mIndexCount == 0) {
-        mDevice->Draw(submit.mVertexCount, submit.mBaseVertex);
+        mCommands->Draw(submit.mVertexCount, submit.mBaseVertex);
     } else {
         rhi::gFrameCounters.mIndices3D += submit.mIndexCount;
-        mDevice->DrawIndexed(submit.mIndexCount, submit.mFirstIndex, static_cast<int32>(submit.mBaseVertex), submit.mVertexCount);
+        mCommands->DrawIndexed(submit.mIndexCount, submit.mFirstIndex, static_cast<int32>(submit.mBaseVertex), submit.mVertexCount);
     }
 }
 
 void Scene3D::DrawDynamic(const MaterialDesc& material, const scene3d::DynamicDraw& draw) {
     FlushBatch();
     const bool lit = scene3d::FormatLit(draw.mFormat);
-    if (!mDevice || draw.mVertexCount == 0 || (material.mLit && !lit) || !gFrameRenderer.HasScene()) {
+    if (!mDevice || draw.mVertexCount == 0 || (material.mLit && !lit) || !mHost->HasScene()) {
         return;
     }
     const DrawClass drawClass = ClassifyDynamic(material, draw, lit);
@@ -988,12 +981,13 @@ bool Scene3D::PrepareFrameVertices(const scene3d::DynamicDraw& draw, uint32 stri
     chunk.mCount      = draw.mVertexCount;
     chunk.mFrame      = gSceneResources.GetFrameSerial();
     chunk.mLap        = mVertexLap;
+    chunk.mScene      = this;
     return true;
 }
 
 void Scene3D::DrawStatic(const MaterialDesc& material, const scene3d::StaticDraw& draw) {
     FlushBatch();
-    if (!mDevice || draw.mVertexCount == 0 || !gFrameRenderer.HasScene()) {
+    if (!mDevice || draw.mVertexCount == 0 || !mHost->HasScene()) {
         return;
     }
     const bool lit            = scene3d::MeshLayoutLit(draw.mLayout);
@@ -1076,7 +1070,7 @@ bool Scene3D::SameBatchState(const rhi::SceneMaterialConstants& material, rhi::P
 void Scene3D::DrawBatched(const MaterialDesc& material, const scene3d::DynamicDraw& draw) {
     const bool meshColor = draw.mFormat == scene3d::VertexFormat::Color2;
     assert((draw.mFormat == scene3d::VertexFormat::PositionColorUv || meshColor) && draw.mTopology == rhi::Topology::Triangles && draw.mIndices);
-    if (!mDevice || draw.mVertexCount == 0 || draw.mIndexCount == 0 || material.mLit || !gFrameRenderer.HasScene()) {
+    if (!mDevice || draw.mVertexCount == 0 || draw.mIndexCount == 0 || material.mLit || !mHost->HasScene()) {
         return;
     }
     if (draw.mVertexCount > kBatchMaxVertices || draw.mIndexCount > kBatchMaxIndices) {
@@ -1184,8 +1178,8 @@ void Scene3D::FlushBatch() {
     if (!HasBatch() || mBatchFlushing) {
         return;
     }
-    if (gCanvas.HasPending() && !gCanvas.IsFlushing() && mDeferredPhase == DeferredPhase::Off) {
-        gCanvas.Flush();
+    // Очередь 2D перед своим выводом сама рисует этот пакет
+    if (mDeferredPhase == DeferredPhase::Off && mHost->FlushCanvas()) {
         return;
     }
     mBatchFlushing = true;

@@ -21,6 +21,7 @@
 #include "graphics/frame/DeferredRenderer.h"
 #include "graphics/frame/FrameRenderer.h"
 #include "graphics/frame/ReflectionSettings.h"
+#include "graphics/frame/ViewRecorder.h"
 #include "graphics/rhi/FrameCounters.h"
 #include "math/EngineAxes.h"
 #include "platform/Platform.h"
@@ -340,9 +341,8 @@ void EnvProbeViews::AddFaceView(SceneElement* game, FaceSlot& slot) {
 void EnvProbeViews::DrawFace(FaceSlot& slot) {
     const uint32 size   = gEnvProbe.GetSize();
     const uint32 draws0 = rhi::gFrameCounters.mDraws3D;
-    gFrameRenderer.BeginOffscreenView(gEnvProbe.GetFaceTarget(), size, size);
-    DrawSceneView(slot.mDesc, &gRenderer);
-    gFrameRenderer.EndOffscreenView();
+    DrawSceneView(slot.mDesc, &gViewRecorder.Begin(OffscreenView::Whole(gEnvProbe.GetFaceTarget(), size, size)));
+    gViewRecorder.End();
     mLastDraws                 = rhi::gFrameCounters.mDraws3D - draws0;
     mLastRooms                 = slot.mCapture.mRooms;
     rhi::EnvCounters& counters = rhi::gFrameCounters.mEnv;

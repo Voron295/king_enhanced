@@ -5,8 +5,6 @@ namespace rhi {
 namespace {
 
 constexpr size_t kCommandBlockSize = 256 * 1024;
-constexpr size_t kUploadBlockSize  = 4 * 1024 * 1024;
-constexpr size_t kLargeUploadSize  = kUploadBlockSize / 4;
 // Блоков загрузок, которые остаются после Reset: загрузка уровня не держит память до выхода
 constexpr size_t kKeptUploadBlocks = 4;
 constexpr size_t kUploadAlignment  = 16;
@@ -47,14 +45,14 @@ CommandBuffer::Block* CommandBuffer::NextCommandBlock() {
 
 uint8* CommandBuffer::AllocUpload(size_t size) {
     mUploadBytes += size;
-    if (size > kLargeUploadSize) {
+    if (size > mUploadBlockSize / 4) {
         mLargeUploads.push_back(std::make_unique<uint8[]>(size + kUploadAlignment));
         const uintptr_t base = reinterpret_cast<uintptr_t>(mLargeUploads.back().get());
         return mLargeUploads.back().get() + (AlignUp(base, kUploadAlignment) - base);
     }
     while (true) {
         if (mUploadBlock == mUploadBlocks.size()) {
-            mUploadBlocks.push_back({std::make_unique<uint8[]>(kUploadBlockSize + kUploadAlignment), kUploadBlockSize + kUploadAlignment, 0});
+            mUploadBlocks.push_back({std::make_unique<uint8[]>(mUploadBlockSize + kUploadAlignment), mUploadBlockSize + kUploadAlignment, 0});
         }
         Block& block         = mUploadBlocks[mUploadBlock];
         const uintptr_t base = reinterpret_cast<uintptr_t>(block.mData.get());

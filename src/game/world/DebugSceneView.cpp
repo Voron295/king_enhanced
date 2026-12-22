@@ -8,6 +8,7 @@
 #include "game/world/Room.h"
 #include "game/world/SceneView.h"
 #include "graphics/frame/FrameRenderer.h"
+#include "graphics/frame/ViewRecorder.h"
 #include "graphics/scene3d/SceneResources.h"
 
 DebugSceneView gDebugSceneView;
@@ -79,9 +80,8 @@ void DebugSceneView::Render() {
         return;
     }
     mCollected = false;
-    gFrameRenderer.BeginOffscreenView(mTarget, kSize, kSize);
-    DrawSceneView(mDesc, &gRenderer);
-    gFrameRenderer.EndOffscreenView();
+    DrawSceneView(mDesc, &gViewRecorder.Begin(OffscreenView::Whole(mTarget, kSize, kSize)));
+    gViewRecorder.End();
     mDrawn = true;
 }
 

@@ -10,6 +10,7 @@
 // LightData (mFlickerMode/mFadeLevel/mLastFrameStamp).
 
 class Renderer;
+class Scene3D;
 struct LightManager;
 
 // Тип источника света
@@ -92,7 +93,7 @@ struct LightManager {
     void SetSlotLight(int32 slot, const RenderLight& light);
     void EnableSlot(int32 slot, bool enable);
     // Первые rhi::kSceneMaxLights включённых слотов по номеру - в Scene3D
-    void PublishLights() const;
+    void PublishLights(Scene3D& scene) const;
     // Включить или снять mHideHeadlights и перепубликовать слоты
     void SetHideHeadlights(bool hide);
 

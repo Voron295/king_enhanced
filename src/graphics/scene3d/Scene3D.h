@@ -13,6 +13,8 @@
 
 class Matrix;
 
+class Scene3D;
+
 namespace scene3d {
 
 // Формат вершин динамической отрисовки
@@ -33,8 +35,8 @@ inline bool FormatLit(VertexFormat format) {
     return format == VertexFormat::Lit1 || format == VertexFormat::Lit2 || format == VertexFormat::Lit3;
 }
 
-// Вершины в кольце кадра: одна заливка на кадр для всех отрисовок кадра во всех
-// видах. После перехода кольца через начало кусок не годен (D3D11 отбрасывает
+// Вершины в кольце кадра: одна заливка на кадр для всех отрисовок подряд в одном
+// контексте записи, у каждого контекста кольцо своё. После перехода кольца через начало кусок не годен (D3D11 отбрасывает
 // содержимое буфера) - заливается заново
 struct FrameVertices {
     VertexFormat mFormat {};
@@ -43,6 +45,8 @@ struct FrameVertices {
     // Кадр и круг кольца заливки; кадр 0 - не залит
     uint32 mFrame {};
     uint32 mLap {};
+    // Контекст, в чьё кольцо залито
+    const Scene3D* mScene {};
 };
 
 // Веер first, first + 1, ... -> треугольники (first, first + i, first + i + 1)
@@ -156,7 +160,9 @@ struct LateState;
 
 } // namespace scene3d
 
-// Контекст записи трёхмерной сцены в rhi::Device: блоки констант по частоте смены (вид,
+class SceneHost;
+
+// Контекст записи трёхмерной сцены в устройство или список команд: блоки констант по частоте смены (вид,
 // окружение, материал, объект), кольца кадра и отрисовка по MaterialDesc. Общее для всех
 // контекстов - в SceneResources. Вид, проекция, мировая матрица, вьюпорт, отсечение вида и
 // окружение - текущие значения: действуют до следующей записи, кто бы её ни сделал
@@ -165,8 +171,8 @@ public:
     Scene3D();
     ~Scene3D();
 
-    // После SceneResources::Init
-    bool Init(rhi::Device* device);
+    // После SceneResources::Init. commands - куда идут команды: device или список команд
+    bool Init(rhi::Device* device, rhi::CommandContext* commands, SceneHost* host);
     void Shutdown();
 
     // --- состояние вида и окружения
@@ -228,7 +234,7 @@ public:
     bool HasBatch() const { return mBatch.mVertexCount != 0; }
     bool IsFlushingBatch() const { return mBatchFlushing; }
     // Кусок залит в этом кадре и с тех пор кольцо не проходило через начало
-    bool IsFrameCurrent(const scene3d::FrameVertices& vertices) const { return vertices.mFrame == gSceneResources.GetFrameSerial() && vertices.mLap == mVertexLap; }
+    bool IsFrameCurrent(const scene3d::FrameVertices& vertices) const { return vertices.mScene == this && vertices.mFrame == gSceneResources.GetFrameSerial() && vertices.mLap == mVertexLap; }
 
     // --- отложенное освещение
     void SetDeferredPhase(scene3d::DeferredPhase phase) { mDeferredPhase = phase; }
@@ -254,10 +260,13 @@ public:
     void ResetShadowRaster();
     // Текущие вид и проекция; viewport - вьюпорт в координатах кадра, false - вся цель вида
     bool GetCurrentView(RenderMatrix& view, RenderMatrix& projection, Rect& viewport) const;
-    // Текущее состояние (вид, окружение, мир, вьюпорт, отсечение) и фаза
-    // отложенного освещения на время вложенного прохода; без вложения
-    void SaveState();
-    void RestoreSavedState();
+    // Состояние вида, окружения, кадра, мира, вьюпорта и отсечения - как у from, вне фаз
+    // отложенного освещения
+    void CopyState(const Scene3D& from);
+    // Глубина всей цели вида
+    void ClearDepth(float z);
+    // Рисование идёт в главный вид кадра
+    bool InPrimaryView() const;
 
 private:
     template <typename T>
@@ -380,6 +389,8 @@ private:
     bool SameBatchState(const rhi::SceneMaterialConstants& material, rhi::Pipeline pipeline, const rhi::Texture* textures, const rhi::Sampler* samplers) const;
 
     rhi::Device* mDevice {};
+    rhi::CommandContext* mCommands {};
+    SceneHost* mHost {};
     rhi::ConstantStream mConstants;
     BlockState<rhi::SceneViewConstants> mView;
     BlockState<rhi::SceneEnvironmentConstants> mEnvironment;
@@ -419,8 +430,6 @@ private:
     // Смещение и зажим глубины конвейеров, 0 - без смещения
     uint32 mRasterVariant {};
     bool mShadowTwoSided {};
-    struct SavedState;
-    std::unique_ptr<SavedState> mSaved;
     scene3d::ViewBase mViewBase;
     std::unique_ptr<scene3d::LateDrawList> mLate;
 };

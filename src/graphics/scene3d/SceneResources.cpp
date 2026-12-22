@@ -93,7 +93,7 @@ bool SceneResources::Init(rhi::Device* device, CanvasImageSource* images) {
     }
     mDeviceThread = platform::CurrentThreadId();
     mStoreLap     = 0;
-    return mMaterialStore.Init(device, kMaterialStoreBytes);
+    return mMaterialStore.Init(device, device, kMaterialStoreBytes);
 }
 
 void SceneResources::Shutdown() {
@@ -206,8 +206,9 @@ uint32 SceneResources::GetRasterVariant(const rhi::RasterState& raster) {
 
 bool SceneResources::StoreMaterial(const rhi::SceneMaterialConstants& block, scene3d::MaterialSlot& slot) {
     if (mStoreLap != 0 && mMaterialStore.WillRestart(sizeof(block))) {
-        mMaterialStore.Shutdown();
-        if (!mMaterialStore.Init(mDevice, kMaterialStoreBytes)) {
+        // Прежний буфер читают и отрисовки списков, ещё не вставленных в кадр
+        DeferRelease(mMaterialStore.Detach());
+        if (!mMaterialStore.Init(mDevice, mDevice, kMaterialStoreBytes)) {
             return false;
         }
     }
@@ -248,6 +249,10 @@ void SceneResources::ReleaseBuffer(rhi::Buffer buffer) {
         }
         return;
     }
+    DeferRelease(buffer);
+}
+
+void SceneResources::DeferRelease(rhi::Buffer buffer) {
     const std::lock_guard<std::mutex> lock(mArenaMutex);
     mDeferredBuffers.push_back(buffer);
 }

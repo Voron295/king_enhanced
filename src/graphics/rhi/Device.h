@@ -1,4 +1,5 @@
 #pragma once
+#include "graphics/rhi/CommandContext.h"
 #include "graphics/rhi/Programs.h"
 #include "graphics/rhi/RhiTypes.h"
 #include "graphics/rhi/SceneShaderKey.h"
@@ -21,12 +22,12 @@ inline uint32 gRenderThread = 0;
 // render_commands.log при thread != 0
 inline uint32 gCommandLogFrames = 0;
 
-// Низкоуровневое устройство рендера. Команды исполняются сразу, в порядке вызова.
-// Привязки, совпадающие с уже выставленными, бэкенд может пропускать
-class Device {
-public:
-    virtual ~Device() = default;
+class CommandList;
 
+// Низкоуровневое устройство рендера: объекты, проходы и вывод. Команды исполняются
+// сразу, в порядке вызова
+class Device : public CommandContext {
+public:
     virtual bool Init(const WindowHandles& window) = 0;
     // Освобождает все объекты; хэндлы после этого пусты
     virtual void Shutdown()                        = 0;
@@ -64,9 +65,6 @@ public:
     virtual void DestroyTexture(Texture texture)    = 0;
 
     // --- запись и чтение ---
-    // Указатель на байт offset; размер - до конца записываемой области
-    virtual void* MapBuffer(Buffer buffer, uint32 offset, uint32 size, MapMode mode) = 0;
-    virtual void UnmapBuffer(Buffer buffer)                                          = 0;
     // Уровень 0 целиком (у массива и куба - слой 0), строки сверху вниз
     virtual void UpdateTexture(Texture texture, const void* data, uint32 pitch) = 0;
     // Прямоугольник уровня 0, строки сверху вниз; не для kTextureStream
@@ -98,25 +96,12 @@ public:
     // Сохранение вложений открытого прохода, когда его последнее использование
     // выясняется уже после BeginPass
     virtual void SetPassStore(StoreAction colorStore, StoreAction depthStore) = 0;
-    // Вложения цели открытого прохода целиком; прямоугольник очищается отрисовкой.
-    // ClearColor - все цветовые вложения, ClearColorTarget - одно по номеру
+    // Вложения цели открытого прохода целиком: ClearColor - все цветовые вложения, ClearColorTarget - одно по номеру
     virtual void ClearColor(const float* rgba)                     = 0;
     virtual void ClearColorTarget(uint32 index, const float* rgba) = 0;
-    virtual void ClearDepth(float z)                               = 0;
-    // BeginPass выставляет вьюпорт на всю цель с глубиной [0, 1], отсечения нет
-    virtual void SetViewport(const Viewport& viewport) = 0;
-
-    // --- отрисовка ---
-    virtual void SetPipeline(Pipeline pipeline)                = 0;
-    virtual void SetVertexBuffer(Buffer buffer, uint32 stride) = 0;
-    virtual void SetIndexBuffer(Buffer buffer)                 = 0;
-    // size == 0 - буфер целиком; участок задаётся только у ConstantStream
-    virtual void SetConstantBuffer(uint32 stages, uint32 slot, Buffer buffer, uint32 offset, uint32 size) = 0;
-    virtual void SetTextures(uint32 first, uint32 count, const Texture* textures)                         = 0;
-    virtual void SetSamplers(uint32 first, uint32 count, const Sampler* samplers)                         = 0;
-    virtual void Draw(uint32 vertexCount, uint32 firstVertex)                                             = 0;
-    // Индексы лежат в [0, vertexCount) относительно baseVertex
-    virtual void DrawIndexed(uint32 indexCount, uint32 firstIndex, int32 baseVertex, uint32 vertexCount) = 0;
+    // Записанное в список исполняется здесь, внутри открытого прохода; список после этого
+    // пуст. Дальше действуют привязки и вьюпорт списка
+    virtual void InsertCommands(CommandList& list);
 
     // Вне прохода
     virtual void Present(bool vsync) = 0;

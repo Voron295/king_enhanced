@@ -13,6 +13,7 @@
 #include "graphics/frame/HeadlightSettings.h"
 #include "graphics/frame/ReflectionSettings.h"
 #include "graphics/frame/ShadowMaps.h"
+#include "graphics/frame/ViewRecorder.h"
 #include "graphics/rhi/RhiSelfTest.h"
 #include "graphics/scene3d/Scene3D.h"
 #include "platform/Platform.h"
@@ -197,6 +198,7 @@ void GraphicsDevice::Shutdown() {
         return;
     }
     gCanvas.Shutdown();
+    gViewRecorder.Shutdown();
     gScene3D.Shutdown();
     gSceneResources.Shutdown();
     gFrameRenderer.ClosePass();
@@ -273,7 +275,7 @@ bool GraphicsDevice::CreateDevice() {
         return false;
     }
 
-    if (!gSceneResources.Init(mDevice, &gSurfaces) || !gScene3D.Init(mDevice)) {
+    if (!gSceneResources.Init(mDevice, &gSurfaces) || !gScene3D.Init(mDevice, mDevice, &gFrameRenderer) || !gViewRecorder.Init(mDevice)) {
         return false;
     }
     return gCanvas.Init(mDevice, &gFrameRenderer, &gSurfaces);

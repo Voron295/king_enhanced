@@ -99,13 +99,16 @@ public:
     void UnregisterArena(StaticMeshArena* arena);
     // Буфер уничтожается сразу в потоке устройства, иначе на следующем выводе кадра
     void ReleaseBuffer(rhi::Buffer buffer);
-    // Поток устройства: уничтожение буферов, отданных из других потоков
+    // Поток устройства: уничтожение отложенных буферов
     void ReleaseDeferred();
     // Арены, чьи копии данных отрисовки ждут освобождения (залиты с отрисовки);
     // visit зовётся под замком реестра: модуль не удаляется, пока его обходят
     void VisitArenasWithPendingCopies(void (*visit)(StaticMeshArena& arena));
 
 private:
+    // Буфер уничтожается на следующем выводе кадра
+    void DeferRelease(rhi::Buffer buffer);
+
     rhi::Device* mDevice {};
     CanvasImageSource* mImages {};
     uint32 mDeviceThread {};

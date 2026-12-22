@@ -12,6 +12,7 @@
 #include "graphics/frame/FrameRenderer.h"
 #include "graphics/frame/HeadlightSettings.h"
 #include "graphics/frame/LightClusters.h"
+#include "graphics/frame/ViewRecorder.h"
 #include "graphics/rhi/FrameCounters.h"
 #include "graphics/scene3d/Scene3D.h"
 #include "math/EngineAxes.h"
@@ -571,11 +572,11 @@ void ShadowViews::DrawView(SourceView& sourceView) {
         offscreen.mClear    = OffscreenView::Clear::Region;
         offscreen.mKeepPass = true;
         const uint32 draws0 = rhi::gFrameCounters.mDraws3D;
-        gFrameRenderer.BeginOffscreenView(offscreen);
-        gScene3D.SetShadowRaster(gShadowSettings.depthBias, gShadowSettings.slopeBias, true, gShadowSettings.twoSided);
-        DrawSceneView(sourceView.mDesc, &gRenderer);
-        gScene3D.ResetShadowRaster();
-        gFrameRenderer.EndOffscreenView();
+        Renderer& renderer  = gViewRecorder.Begin(offscreen);
+        renderer.GetScene().SetShadowRaster(gShadowSettings.depthBias, gShadowSettings.slopeBias, true, gShadowSettings.twoSided);
+        DrawSceneView(sourceView.mDesc, &renderer);
+        renderer.GetScene().ResetShadowRaster();
+        gViewRecorder.End();
         source.mDraws      = rhi::gFrameCounters.mDraws3D - draws0;
         source.mRooms      = capture.mRooms;
         source.mRoomsTotal = capture.mRoomsTotal;
