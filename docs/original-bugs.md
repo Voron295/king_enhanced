@@ -373,7 +373,7 @@
 | `game/marine/MarineNode.cpp` | MarineNode::ArmWaterDraw | mMesh не проверяется | падение при вызове после teardown меша |
 | `game/marine/MarineNode.cpp` | MarineNode::GetSeaView | нормировка уплощённого взгляда без проверки нулевой длины | при взгляде строго вертикально в горизонт и меш уходят inf/NaN |
 | `game/marine/MarineNode.cpp` | MarineNode::MarineNode | при отсутствии "rain_node" после ассерта rainNode разыменовывается | падение на уровне без "rain_node" в модуле common |
-| `game/marine/MarineNode.cpp` | TaskTvCameraMonitor::OnPostCamera (морская фаза) -> ArmHorizonDraw | ячейка поиска "mat_horizon" не обнуляется после поиска "mat_sea0" | без материала горизонта полоса горизонта рисуется материалом воды |
+| `game/marine/MarineNode.cpp` | TaskTvCameraMonitor::OnView (морская фаза) -> ArmHorizonDraw | ячейка поиска "mat_horizon" не обнуляется после поиска "mat_sea0" | без материала горизонта полоса горизонта рисуется материалом воды |
 | `game/marine/MarineRoam.cpp` | MarineRoam::Build | при отказе new корневой ячейки выход без освобождения surface и созданных ячеек; отказ malloc временных массивов только логируется | утечка; при отказе malloc - падение |
 | `game/marine/MarineRoam.cpp` | MarineRoam::DestroyCarvedTriangle | непрошедшая проверка взаимности соседей только логируется, поле зануляется всё равно; корневая ячейка не удаляется | возможная порча связей соседей; утечка корневой ячейки |
 | `game/marine/MarineRoam.cpp` | MarineRoam::DestroyCarvedTriangle | после RemoveEdge поле tri->mEdge перечитывается (уже null), delete ребра не выполняется | утечка ребра при каждом вырезании треугольника с ребром |
@@ -464,7 +464,7 @@
 | `game/tasks/TaskTvCameraMonitor.cpp` | RoomModuleName | При room == nullptr блок берётся нулевым и разыменовывается | Разыменование нуля |
 | `game/tasks/viewer/OrbitCamera.cpp` | OrbitCamera (нормализация mYaw) | `while (!(mYaw >= -pi))` с NaN-углом не завершается | Зависание при NaN в mYaw |
 | `game/tasks/viewer/Viewer.cpp` | Viewer::GetCabCameraLocal | Матрица только с yaw и её обратная считаются, но не читаются; наружу всегда mCabViewBasis | Лишние вычисления; задуманная поправка камеры кабины по углам не применяется |
-| `game/tasks/viewer/Viewer.cpp` | Viewer::OnCamera (фаза B) | Трёхступенчатый каскад порога автоповтора: вторая и третья ступени в обоих исходах дают 0 | Порог фактически `dt < 0.06 ? 1 : 0`, промежуточные значения не работают |
+| `game/tasks/viewer/Viewer.cpp` | Viewer::UpdateSideView | Трёхступенчатый каскад порога автоповтора: вторая и третья ступени в обоих исходах дают 0 | Порог фактически `dt < 0.06 ? 1 : 0`, промежуточные значения не работают |
 | `game/tasks/viewer/ViewerSounds.cpp` | ViewerSounds::Init | Фолбэк mPss1 перевёрнут: подмена на "pss2Sound" при удачном поиске "pssSound" | mPss1 = pss2Sound, когда pssSound есть, и nullptr, когда его нет |
 
 ## Ядро приложения

@@ -269,9 +269,6 @@ static void ProcessMenuKeys() {
 static void ProcessServiceKeys() {
     if (GetActionKeyState(kActionTv) && gMirrorObj.GetVehicle()) {
         gTopMirrorOn ^= 1;
-        if (gViewerInstance) {
-            gMirrorObj.ReselectView(*gViewerInstance);
-        }
     }
     if (GetActionKeyState(kActionQuickSave) && gMenuControls->GetRecordPlayState() < kReplayPlayback && gMenuControls->GetMultiplayerMode() == 0) {
         QuickSaveGame();
@@ -583,9 +580,9 @@ static void RefreshEnvironmentAfterMove() {
 }
 
 TaskTvCameraMonitor::TaskTvCameraMonitor()
-    : Task("tvcameramonitor", TaskPhase::kPostCamera) {}
+    : Task("tvcameramonitor", TaskPhase::kService | TaskPhase::kView) {}
 
-void TaskTvCameraMonitor::OnPostCamera() {
+void TaskTvCameraMonitor::OnService() {
     ClampReplaySpeed();
     if (mRunCount <= 3) {
         gSeaSound = NamedResourceStorage::GetByName<Sound>("seaSound");
@@ -600,11 +597,14 @@ void TaskTvCameraMonitor::OnPostCamera() {
     ProcessMessageKeys();
     ServiceAiVehicles();
     ProcessWearAndHudTimeout();
-    ProcessSeaSegment();
 
     SendWeatherSync();
-    UpdateRoomViewScale(gMenuControls->GetTheGame());
     gParticleBrightness = gTaskWeather->mDayBrightness;
     UpdateSeaSoundAndRain();
+}
+
+void TaskTvCameraMonitor::OnView() {
+    ProcessSeaSegment();
+    UpdateRoomViewScale(gMenuControls->GetTheGame());
     RefreshEnvironmentAfterMove();
 }

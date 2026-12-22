@@ -199,13 +199,6 @@ void MirrorObj::ApplyViewShape() {
     mRoom->SetViewScaleY(static_cast<float>(static_cast<double>(height) * mRoom->GetViewScaleX() / width));
 }
 
-void MirrorObj::ReselectView(const Viewer& viewer) {
-    SelectView(viewer);
-    if (mTaskTvCamera && mTaskTvCamera->IsActive()) {
-        mTaskTvCamera->OnCamera();
-    }
-}
-
 // 0x597500. Комната - ItemBase::mRootBlock подобъекта MovingBox.
 void MirrorObj::UpdateVehicleRoom(Vehicle* vehicle) {
     mVehicle = vehicle;

@@ -11,10 +11,12 @@ using PhaseHandler = void (Task::*)();
 const PhaseHandler kPhaseHandlers[TaskPhase::kCount] = {
     &Task::OnPhysics,
     &Task::OnWorld,
-    &Task::OnCamera,
-    &Task::OnPostCamera,
+    &Task::OnPlayer,
+    &Task::OnService,
     &Task::OnHud,
     &Task::OnLate,
+    &Task::OnCamera,
+    &Task::OnView,
     &Task::OnEffects,
 };
 

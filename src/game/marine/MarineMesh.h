@@ -27,7 +27,7 @@ public:
     void SetFoamMaterial(Material* material);
 
     // 0x60DFE0 - привязать материалы воды к surface при активации морского сегмента;
-    // массив из одного материала "mat_sea0" приносит TaskTvCameraMonitor::OnPostCamera
+    // массив из одного материала "mat_sea0" приносит TaskTvCameraMonitor::OnView
     // при входе в сегменты bd/be/bf/bg
     MaterialSequence* ArmWaterGeom(uint32 count, Material* const* materials);
 

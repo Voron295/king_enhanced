@@ -26,5 +26,5 @@ protected:
     double mLife;
 };
 
-// 0x67FA60 - яркость частиц; каждый кадр пишет TaskTvCameraMonitor::OnPostCamera
+// 0x67FA60 - яркость частиц; каждый кадр пишет TaskTvCameraMonitor::OnService
 inline double gParticleBrightness = 1.0;

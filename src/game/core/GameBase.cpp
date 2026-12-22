@@ -229,6 +229,7 @@ void GameBase::Update() {
     mFrameStages      = mFrameStagesActive;
     mUpdatedThisFrame = true;
     UpdateFrame(mFrameStages);
+    UpdateCameraStage(mFrameStages);
     if (mFrameStages) {
         PrepareFrame();
     }
@@ -640,19 +641,25 @@ void GameBase::UpdateFrame(bool stages) {
     }
     mTaskManager.RunPhase(TaskPhase::kPhysics);
     mTaskManager.RunPhase(TaskPhase::kWorld);
-    mTaskManager.RunPhase(TaskPhase::kCamera);
-    mTaskManager.RunPhase(TaskPhase::kPostCamera);
-    if (stages) {
-        if (mIsViewUpdateTaskEnabled) {
-            UpdateView();
-        }
-        UpdateBackgroundStage();
-    }
+    mTaskManager.RunPhase(TaskPhase::kPlayer);
+    mTaskManager.RunPhase(TaskPhase::kService);
     mTaskManager.RunPhase(TaskPhase::kHud);
     if (stages) {
         mForegroundOverlay = UpdateForegroundStage();
     }
     mTaskManager.RunPhase(TaskPhase::kLate);
+}
+
+// Камера кадра по итогу расчёта, затем всё, что от неё зависит
+void GameBase::UpdateCameraStage(bool stages) {
+    mTaskManager.RunPhase(TaskPhase::kCamera);
+    if (stages && mIsViewUpdateTaskEnabled) {
+        UpdateView();
+    }
+    mTaskManager.RunPhase(TaskPhase::kView);
+    if (stages) {
+        UpdateBackgroundStage();
+    }
 }
 
 // Данные кадра по состоянию игры и окончательной позе камеры. Идёт в каждом кадре, в том

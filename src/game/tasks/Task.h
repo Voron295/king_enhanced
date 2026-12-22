@@ -25,10 +25,12 @@ public:
 
     virtual void OnPhysics() {}
     virtual void OnWorld() {}
-    virtual void OnCamera() {}
-    virtual void OnPostCamera() {}
+    virtual void OnPlayer() {}
+    virtual void OnService() {}
     virtual void OnHud() {}
     virtual void OnLate() {}
+    virtual void OnCamera() {}
+    virtual void OnView() {}
     virtual void OnEffects() {}
 
     // 0x5D3330 - работа со следующего кадра, счётчик кадров с нуля

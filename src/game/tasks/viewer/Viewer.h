@@ -100,7 +100,7 @@ public:
     float mDriftNoiseAmplitude[4] {};     // 0xB8
     float mViewerTangent {};              // 0xC8 - tan(FOV) наблюдателя
     Vector3 mCameraPos;                   // 0xCC - позиция камеры (Init: = mCameraMatrix.pos)
-    // 0xD8 - направление "вперёд" привязанной машины в мировых осях: OnCamera кладёт сюда
+    // 0xD8 - направление "вперёд" привязанной машины в мировых осях: OnPlayer кладёт сюда
     // gWorldFront, повёрнутый базисом позы машины. Init/AttachVehicle заливают gWorldRight {1,0,0}.
     Vector3 mVehicleFrontWorld;
     // 0xE4 - имя комнаты машины.
@@ -276,11 +276,11 @@ public:
     // 0x531900
     ~Viewer() override;
 
-    // 0x536310 - покадровая камера: валидация машины, боковой обзор и переключение вида,
-    // saddle-таймер подрыва, поза камеры (интерьер / погоня), публикация gCameraMatrix*,
-    // точка обзора -> мир и дорожные параметры, HUD и звуки. Debug-накладки под флагами prn_*
-    // не реализованы.
+    // 0x536310 - шаг наблюдателя за кадр: OnPlayer - логика, OnCamera - поза камеры по итогу
+    // расчёта, OnView - приборы и звуки. Debug-накладки под флагами prn_* не реализованы.
+    void OnPlayer() override;
     void OnCamera() override;
+    void OnView() override;
 
     // 0x53D4E0 - показания приборов привязанной машины (скорость, одометр, обороты, передача,
     // топливо, лампы): крутит стрелки 3D-приборов.
@@ -291,6 +291,14 @@ public:
     void DrawSoftwareHud();
 
 private:
+    // Части OnPlayer в порядке тела; позу камеры они не читают
+    void UpdateSideView();
+    void UpdateViewMode();
+    void UpdateSaddleBlast();
+    void VisitDriverShapes();
+    void RememberRoadPoint();
+    void UpdateCamera();
+
     // 0x53D1A0 - стрелки 3D-приборов в виде из кабины. Читаются только speed, rpm и fuel.
     void UpdateGaugeNeedles(int32 x, int32 y, float speed, const int32* odoDigits, float rpm, int32 gear, int32 autoGear, int32 parkBrake, float fuel, int32 lowFuel, int32 trailer);
     // 0x53D870 - левый верхний угол плоской панели кабины по стороне бокового обзора; side вне

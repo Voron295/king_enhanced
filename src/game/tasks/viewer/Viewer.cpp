@@ -66,7 +66,7 @@ static float gSmokeEmitWindow = 1.0f; // 0x678784
 
 // 0x531240
 Viewer::Viewer(TheGame* game, GameApp* gameApp)
-    : Task("_Viewer", TaskPhase::kCamera) {
+    : Task("_Viewer", TaskPhase::kPlayer | TaskPhase::kCamera | TaskPhase::kView) {
     mThrottleAxisFilter.Init(FilterKernelRamp, 1.0f, nullptr, 0);
     mSteerAxisFilter.Init(FilterKernelParabola, 0.2f, nullptr, 0);
     mSteerDriftFilter.Init(FilterKernelSqrt, 1.0f, nullptr, 0);
@@ -662,18 +662,59 @@ static void EmitVehicleSmokePlume(Vehicle* veh, const Vector3* dir) {
     }
 }
 
-// 0x536310 - главный покадровый шаг камеры. Фазы: A валидация -> B темп кадра -> C боковой
-// обзор -> D переключение вида -> E настройки и saddle-подрыв -> F снимок -> G поза камеры
-// (интерьер либо погоня) -> H публикация -> I точка обзора и дорога -> J HUD, свет, звук ->
-// K debug.
-void Viewer::OnCamera() {
-    // ---- A - привязанная машина ещё в глобальном списке? ----
+// 0x536310, расчёт: обзор и вид, события вокруг водителя, дым
+void Viewer::OnPlayer() {
+    // Машину могли удалить
     mAttachedVehicle = FindVehicleInList(mAttachedVehicle);
     if (!mAttachedVehicle) {
         return;
     }
 
-    // ---- B - темп кадра и порог автоповтора клавиш обзора ----
+    UpdateSideView();
+    UpdateViewMode();
+    UpdateSaddleBlast();
+    if (mAttachedVehicle) {
+        VisitDriverShapes();
+        RememberRoadPoint();
+    }
+
+    if (mAttachedVehicle && GetGameTickCount() >= mSmokeEmitStartTime) {
+        const float windowEnd = (float)((double)gSmokeEmitWindow + mSmokeEmitStartTime);
+        // Живая ветка - "не больше" вместе с NaN.
+        if (!(GetGameTickCount() > windowEnd)) {
+            EmitVehicleSmokePlume(mAttachedVehicle, &mSmokeEmitDir);
+        }
+    }
+}
+
+// 0x536310, поза камеры
+void Viewer::OnCamera() {
+    // За остаток расчёта машину могли удалить или сменить
+    mAttachedVehicle = FindVehicleInList(mAttachedVehicle);
+    if (mAttachedVehicle) {
+        UpdateCamera();
+    }
+}
+
+// 0x536310, приборы и звуки
+void Viewer::OnView() {
+    if (!mAttachedVehicle) {
+        return;
+    }
+    UpdateHudGauges(0, 0);
+    if (mFlags & kViewerSounds) {
+        MakeSounds();
+    }
+
+    // debug-накладки (truck.ini [ENV] prn_dynamics / prn_time_statistics)
+    if (gPrintDynamics || gPrintTimeStatistics || gPrintJoy) {
+        // TODO: debug-накладки не реализованы.
+        FlushWarnLog();
+    }
+}
+
+// Боковой обзор из кабины: шаг по клавишам и возврат к центру
+void Viewer::UpdateSideView() {
     // Каскад трёхступенчатый, но вторая и третья ступени в обоих исходах оставляют 0: фактически
     // это !(dt >= 0.06) ? 1 : 0 ценой до трёх вызовов GetClampedFrameDt. NaN уходит в живую ветку.
     int32 repeatThreshold = 0;
@@ -685,7 +726,6 @@ void Viewer::OnCamera() {
         repeatThreshold = 0;
     }
 
-    // ---- C - машина состояний бокового обзора ----
     if (mCameraMode != kCameraCab) {
         // Вне кабины боковой обзор сбрасывается целиком.
         gCabViewAngle      = 0.0f;
@@ -732,8 +772,10 @@ void Viewer::OnCamera() {
             mSideView = -2;
         }
     }
+}
 
-    // ---- D - переключение интерьер/внешний вид (kActionOutsideView) ----
+// Переключение кабины и внешнего вида (kActionOutsideView)
+void Viewer::UpdateViewMode() {
     if ((mFlags & kViewerAllowViewToggle) && GetActionKeyState(kActionOutsideView) == 1) {
         if (mCameraMode == kCameraCab) {
             mCameraMode = kCameraExternal;
@@ -750,8 +792,10 @@ void Viewer::OnCamera() {
         }
         gMenuControls->SetVmodeIni(mCameraMode);
     }
+}
 
-    // ---- E - настройки руля и saddle-таймер подрыва ----
+// Чувствительность руля из настроек и отсчёт до подрыва при перегрузе седла
+void Viewer::UpdateSaddleBlast() {
     if (mAttachedVehicle && mAttachedVehicle->mCarData) {
         // Чувствительность/центровка руля из меню управления (int16 -> градусы).
         mAttachedVehicle->mCarData->mCabState.mSteerRate =
@@ -778,160 +822,130 @@ void Viewer::OnCamera() {
             mSaddleBlastStartTime = 1000000.0f;
         }
     }
+}
 
-    // ---- F..I - весь блок работает только с живой машиной ----
-    if (mAttachedVehicle) {
-        // UpdateViewAngle сам пишет gCabViewAngle, здесь та же величина пишется повторно.
-        gCabViewAngle = (float)CabChan::UpdateViewAngle();
+// Поза камеры кадра и комната, в которой она стоит
+void Viewer::UpdateCamera() {
+    // UpdateViewAngle сам пишет gCabViewAngle, здесь та же величина пишется повторно.
+    gCabViewAngle = (float)CabChan::UpdateViewAngle();
 
-        BlockBase* room = nullptr;
+    BlockBase* room = nullptr;
 
-        if (mCameraMode != kCameraCab) {
-            // ---- G1 - внешняя камера: поза берётся у gOrbitCamera (зум, обход препятствий), матрицы
-            // тряски кабины обнуляются, боковой обзор гасится.
-            room = gOrbitCamera.UpdatePose(&mCameraWorldMatrix, gCameraSettings.chaseSmoothing);
+    if (mCameraMode != kCameraCab) {
+        // Внешняя камера: поза берётся у gOrbitCamera (зум, обход препятствий), матрицы
+        // тряски кабины обнуляются, боковой обзор гасится.
+        room = gOrbitCamera.UpdatePose(&mCameraWorldMatrix, gCameraSettings.chaseSmoothing);
 
-            mAttachedVehicle->LeaveCabView();
-            mCabShakeMatrix = kIdentityMatrix;
-            mSmoothedSkid   = 0.0f;
-            mSmoothedAccelX = gZeroVector.x;
-            mSmoothedAccelY = gZeroVector.y;
-            mSmoothedAccelZ = gZeroVector.z;
-            mCabViewBasis   = kIdentityMatrix;
+        mAttachedVehicle->LeaveCabView();
+        mCabShakeMatrix = kIdentityMatrix;
+        mSmoothedSkid   = 0.0f;
+        mSmoothedAccelX = gZeroVector.x;
+        mSmoothedAccelY = gZeroVector.y;
+        mSmoothedAccelZ = gZeroVector.z;
+        mCabViewBasis   = kIdentityMatrix;
 
-            mCamRollFilter.AddVal(0.0f, "_Viewer::run tilt #1");
-            mCamPitchFilter.AddVal(0.0f, "_Viewer::run tang #2");
-            if (gCabChan) {
-                gCabChan->ResetCabView();
-            }
-        } else {
-            // ---- G2 - вид из кабины: тряска кабины, базис бокового обзора, CabChan::UpdateCabView
-            // показывает 3D-модель кабины и подменяет пространство корневой комнаты.
-            mAttachedVehicle->EnterCabView();
-            UpdateCabShake();
+        mCamRollFilter.AddVal(0.0f, "_Viewer::run tilt #1");
+        mCamPitchFilter.AddVal(0.0f, "_Viewer::run tang #2");
+        if (gCabChan) {
+            gCabChan->ResetCabView();
+        }
+    } else {
+        // Вид из кабины: тряска кабины, базис бокового обзора, CabChan::UpdateCabView
+        // показывает 3D-модель кабины и подменяет пространство корневой комнаты.
+        mAttachedVehicle->EnterCabView();
+        UpdateCabShake();
 
-            mCabViewBasis = GetCabCameraBasis(0);
+        mCabViewBasis = GetCabCameraBasis(0);
 
-            Matrix camLocal;
-            GetCabCameraLocal(&camLocal);
+        Matrix camLocal;
+        GetCabCameraLocal(&camLocal);
 
-            // НЕ const: ветка флага 0x100 ниже пересобирает матрицу на месте.
-            Matrix attachSpace = mAttachedVehicle->GetTask()->GetAttachSpaceMatrix(); // a10
+        // НЕ const: ветка флага 0x100 ниже пересобирает матрицу на месте.
+        Matrix attachSpace = mAttachedVehicle->GetTask()->GetAttachSpaceMatrix(); // a10
 
-            mCameraWorldMatrix = camLocal * GetEyeMatrix();
+        mCameraWorldMatrix = camLocal * GetEyeMatrix();
 
-            // Флаг 0x100 читается через глобал gViewerInstance, а не через this.
-            const float cosAbs = (float)std::fabs(std::cos((double)gCabViewAngle));
-            if (gViewerInstance->mFlags & kViewerFollowHorizon) {
-                double px, py, pz, rX, rY, rZ;
-                attachSpace.GetPosAndRot(&px, &py, &pz, &rX, &rY, &rZ);
-                mCamRollFilter.AddVal((float)(rZ * 0.6), "_Viewer::run tilt #3");
-                mCamPitchFilter.AddVal((float)(rY * 0.6), "_Viewer::run tang #4");
-                // Уменьшаемое - rY: зеркальная запись накренит камеру в противоположную сторону.
-                const float tangY     = (float)(rY - mCamPitchFilter.Calculate() * cosAbs);
-                const double halfTilt = ((double)cosAbs + 1.0f) * rZ * 0.5;
-                const double tiltZ =
-                    halfTilt - mCamRollFilter.Calculate() * cosAbs * 0.5;
-                attachSpace =
-                    Matrix::FromPosAndRot(px, py, pz, rX, (double)tangY, tiltZ);
-            }
-
-            mCameraWorldMatrix = mCameraWorldMatrix * attachSpace;
-
-            const Matrix vehPose      = mAttachedVehicle->GetTaskPosMatrix();
-            const Vector3& posePos    = vehPose.pos;
-            BlockBase* const vehBlock = mAttachedVehicle->GetTaskBlock();
-            room                      = ResolveRoomForBoxSegment(static_cast<BlockContainer*>(vehBlock),
-                &posePos,
-                &mCameraWorldMatrix.pos);
-            if (!room) {
-                room = mAttachedVehicle->GetTaskBlock();
-            }
-            gCabChan->UpdateCabView();
+        // Флаг 0x100 читается через глобал gViewerInstance, а не через this.
+        const float cosAbs = (float)std::fabs(std::cos((double)gCabViewAngle));
+        if (gViewerInstance->mFlags & kViewerFollowHorizon) {
+            double px, py, pz, rX, rY, rZ;
+            attachSpace.GetPosAndRot(&px, &py, &pz, &rX, &rY, &rZ);
+            mCamRollFilter.AddVal((float)(rZ * 0.6), "_Viewer::run tilt #3");
+            mCamPitchFilter.AddVal((float)(rY * 0.6), "_Viewer::run tang #4");
+            // Уменьшаемое - rY: зеркальная запись накренит камеру в противоположную сторону.
+            const float tangY     = (float)(rY - mCamPitchFilter.Calculate() * cosAbs);
+            const double halfTilt = ((double)cosAbs + 1.0f) * rZ * 0.5;
+            const double tiltZ =
+                halfTilt - mCamRollFilter.Calculate() * cosAbs * 0.5;
+            attachSpace =
+                Matrix::FromPosAndRot(px, py, pz, rX, (double)tangY, tiltZ);
         }
 
-        // ---- H - публикация матриц камеры ----
-        mGameInstance->PlaceViewInRoom(static_cast<BlockRoom*>(room), &mCameraWorldMatrix);
-        mCameraWorldMatrixInv = mCameraWorldMatrix.GetInverse();
-        // Prev забирает старую gCameraMatrix строго до того, как в неё ляжет mCameraWorldMatrix.
-        gCameraMatrixPrev = gCameraMatrix;
-        gCameraMatrix     = mCameraWorldMatrix;
-        gCameraMatrixInv  = mCameraWorldMatrixInv;
-        gMirrorObj.SelectView(*this);
+        mCameraWorldMatrix = mCameraWorldMatrix * attachSpace;
 
-        BlockBase* const prevRoom = gCurrentRoomBlock;
-        if (prevRoom != room) {
-            std::snprintf(gCurrentRoomName, sizeof(gCurrentRoomName), "%s", room->mName);
+        const Matrix vehPose      = mAttachedVehicle->GetTaskPosMatrix();
+        const Vector3& posePos    = vehPose.pos;
+        BlockBase* const vehBlock = mAttachedVehicle->GetTaskBlock();
+        room                      = ResolveRoomForBoxSegment(static_cast<BlockContainer*>(vehBlock),
+            &posePos,
+            &mCameraWorldMatrix.pos);
+        if (!room) {
+            room = mAttachedVehicle->GetTaskBlock();
         }
+        gCabChan->UpdateCabView();
+    }
 
-        // ---- I - точка обзора -> мир, дорога, свет ----
-        gCurrentRoomBlock = room;
+    // Публикация матриц камеры
+    mGameInstance->PlaceViewInRoom(static_cast<BlockRoom*>(room), &mCameraWorldMatrix);
+    mCameraWorldMatrixInv = mCameraWorldMatrix.GetInverse();
+    // Prev забирает старую gCameraMatrix строго до того, как в неё ляжет mCameraWorldMatrix.
+    gCameraMatrixPrev = gCameraMatrix;
+    gCameraMatrix     = mCameraWorldMatrix;
+    gCameraMatrixInv  = mCameraWorldMatrixInv;
+    gMirrorObj.SelectView(*this);
 
-        Vector3 viewPoint = -gWorldUp;
-        GetEyeMatrix().OffsetPoint(viewPoint);
-        const Matrix attachSpaceI = mAttachedVehicle->GetTask()->GetAttachSpaceMatrix();
-        attachSpaceI.OffsetPoint(viewPoint);
+    BlockBase* const prevRoom = gCurrentRoomBlock;
+    if (prevRoom != room) {
+        std::snprintf(gCurrentRoomName, sizeof(gCurrentRoomName), "%s", room->mName);
+    }
+    gCurrentRoomBlock = room;
+}
 
-        {
-            // Результат этого вызова не используется.
-            const Matrix probePose      = mAttachedVehicle->GetTaskPosMatrix();
-            const Vector3& probePos     = probePose.pos;
-            BlockBase* const probeBlock = mAttachedVehicle->GetTaskBlock();
-            ResolveRoomForBoxSegment(static_cast<BlockContainer*>(probeBlock),
-                &probePos,
-                &viewPoint);
-        }
+// События триггер-объёмов в точке под глазом водителя
+void Viewer::VisitDriverShapes() {
+    Vector3 viewPoint = -gWorldUp;
+    GetEyeMatrix().OffsetPoint(viewPoint);
+    const Matrix attachSpaceI = mAttachedVehicle->GetTask()->GetAttachSpaceMatrix();
+    attachSpaceI.OffsetPoint(viewPoint);
 
-        const ShapeQueryCallback shapeCb = &GameplayEventCallback;
-        VisitShapesAtPoint(mAttachedVehicle->GetTaskBlock(), viewPoint.x, viewPoint.y, viewPoint.z, shapeCb, nullptr);
-        VisitShapesAtPoint(mGameInstance->mBackgroundObject, viewPoint.x, viewPoint.y, viewPoint.z, shapeCb, nullptr);
+    const ShapeQueryCallback shapeCb = &GameplayEventCallback;
+    VisitShapesAtPoint(mAttachedVehicle->GetTaskBlock(), viewPoint.x, viewPoint.y, viewPoint.z, shapeCb, nullptr);
+    VisitShapesAtPoint(mGameInstance->mBackgroundObject, viewPoint.x, viewPoint.y, viewPoint.z, shapeCb, nullptr);
+}
 
-        CarVBase* const car = mAttachedVehicle->mCarData;
-        if (car && car->mSaddleOverload == 0 && mAttachedVehicle->mPlayerId != gPlayersPool.end()) {
-            PositionId pos = GetPlayerPositionId(mAttachedVehicle->mPlayerId);
+// Последнее место машины у дороги: сюда её возвращает JumpToEvent
+void Viewer::RememberRoadPoint() {
+    CarVBase* const car = mAttachedVehicle->mCarData;
+    if (car && car->mSaddleOverload == 0 && mAttachedVehicle->mPlayerId != gPlayersPool.end()) {
+        PositionId pos = GetPlayerPositionId(mAttachedVehicle->mPlayerId);
 
-            LocalRoadParameters rp;
+        LocalRoadParameters rp;
 
-            if (pos.mRoadId != -1) {
-                GetRoadParameters(pos, &rp);
-                Vector3 roadPoint = GetCoordinatesByPosId(pos);
+        if (pos.mRoadId != -1) {
+            GetRoadParameters(pos, &rp);
+            Vector3 roadPoint = GetCoordinatesByPosId(pos);
 
-                const Matrix poseM  = mAttachedVehicle->GetTaskPosMatrix();
-                const Vector3 delta = roadPoint - poseM.pos;
-                const double gap    = delta.Length() - rp.mRoadWidth;
-                // NaN уходит в пропуск.
-                if ((double)car->mCurrentPlanarSpeed * 0.3 > gap) {
-                    const Matrix p     = mAttachedVehicle->GetTaskPosMatrix();
-                    mVehicleFrontWorld = p.TransformDir(gWorldFront);
-                    mCameraPos         = mAttachedVehicle->GetTaskPosMatrix().pos;
-                    std::strcpy(mRoomName, mAttachedVehicle->GetTaskBlock()->mName);
-                }
+            const Matrix poseM  = mAttachedVehicle->GetTaskPosMatrix();
+            const Vector3 delta = roadPoint - poseM.pos;
+            const double gap    = delta.Length() - rp.mRoadWidth;
+            // NaN уходит в пропуск.
+            if ((double)car->mCurrentPlanarSpeed * 0.3 > gap) {
+                const Matrix p     = mAttachedVehicle->GetTaskPosMatrix();
+                mVehicleFrontWorld = p.TransformDir(gWorldFront);
+                mCameraPos         = mAttachedVehicle->GetTaskPosMatrix().pos;
+                std::strcpy(mRoomName, mAttachedVehicle->GetTaskBlock()->mName);
             }
         }
-    }
-
-    // ---- J - HUD, окно пересчёта света, звуки камеры ----
-    if (mAttachedVehicle) {
-        UpdateHudGauges(0, 0);
-    }
-    if (mAttachedVehicle && GetGameTickCount() >= mSmokeEmitStartTime) {
-        const float windowEnd = (float)((double)gSmokeEmitWindow + mSmokeEmitStartTime);
-        // Живая ветка - "не больше" вместе с NaN.
-        if (!(GetGameTickCount() > windowEnd)) {
-            EmitVehicleSmokePlume(mAttachedVehicle, &mSmokeEmitDir);
-        }
-    }
-    if (mFlags & kViewerSounds) {
-        MakeSounds();
-    }
-
-    // ---- K - debug-накладки (truck.ini [ENV] prn_dynamics / prn_time_statistics) ----
-    if (gPrintDynamics || gPrintTimeStatistics || gPrintJoy) {
-        // TODO: debug-накладки не реализованы.
-    }
-
-    if (gPrintDynamics || gPrintTimeStatistics || gPrintJoy) {
-        FlushWarnLog();
     }
 }
 

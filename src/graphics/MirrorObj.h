@@ -87,8 +87,6 @@ public:
     const MirrorView& GetView() const { return mView; }
     // Зеркало по взгляду из кабины; зовётся после того, как камера кабины встала на кадр
     void SelectView(const Viewer& viewer);
-    // Выбор заново после расчёта камеры: камера зеркала встаёт в новую точку в том же кадре
-    void ReselectView(const Viewer& viewer);
     void ClearView() { mView = {}; }
     // Обзор наблюдателя зеркала по форме выбранного зеркала
     void ApplyViewShape();

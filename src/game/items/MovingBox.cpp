@@ -2008,15 +2008,14 @@ void MovingBox::CheckBoxModes() {
     if ((mBoxFlags & kBoxAutoDetail) != 0) {
         const int32 detail = mBoxCollisionDetail;
         if (detail == kBoxDetailNone || detail == 1 || detail == kBoxDetailBall) {
-            const Vector3 local = gCameraMatrixInv.TransformPoint(mPosMatrixA.pos);
-            const double distSq = dVector3(local).LengthSq();
-            // NaN проходит каждую проверку
-            const bool inView = !(std::fabs(local.x) >= local.y) || !(std::fabs(local.z) >= local.y);
+            constexpr float kBallToBoxDistance = 30.0f;
+            constexpr float kNoneToBoxDistance = 100.0f;
+            const double distance              = (GetPlayerReferencePos() - mPosMatrixA.pos).Length();
             if (detail == kBoxDetailBall) {
-                if (!(distSq >= 49.0f) || (!(distSq >= 900.0f) && inView)) {
+                if (distance < kBallToBoxDistance) {
                     mBoxCollisionDetail = kBoxDetailBox;
                 }
-            } else if (!(distSq >= 225.0f) || (!(distSq >= 10000.0f) && inView)) {
+            } else if (distance < kNoneToBoxDistance) {
                 mBoxDetailRequest = kBoxDetailBox;
             }
         }

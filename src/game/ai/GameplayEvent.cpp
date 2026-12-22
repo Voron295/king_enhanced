@@ -219,8 +219,8 @@ void UpdateJumpEventPoints(const ShapeParams* params, const Vector3* vehPos, Jum
 
     BlockBase* block = BlockContainer::FindBlockByName(nullptr, name);
     if (!block) {
-        Room* const room = gTheGame->mCurrentRoom;
-        block            = room ? room->GetRoom() : nullptr;
+        Vehicle* const veh = gViewerInstance->mAttachedVehicle;
+        block              = veh ? veh->GetTaskBlock() : nullptr;
     }
     if (block) {
         std::strcpy(table->mRoomName, block->mName);

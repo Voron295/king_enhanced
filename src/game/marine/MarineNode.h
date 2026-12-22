@@ -57,7 +57,7 @@ public:
     void DrawHorizonQuad(const Vector3* camPos, const Vector3* flatDir, Renderer* renderer);
     void GetSeaView(Vector3* camPos, Vector3* flatDir) const;
 
-    // Активация моря; всех четверых зовёт TaskTvCameraMonitor::OnPostCamera
+    // Активация моря; всех четверых зовёт TaskTvCameraMonitor::OnView
 
     // 0x60E9E0 - материалы воды пришли: взвести mWaterArmed и передать их мешу
     MaterialSequence* ArmWaterDraw(uint32 count, Material* const* materials);

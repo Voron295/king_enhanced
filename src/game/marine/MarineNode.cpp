@@ -299,7 +299,7 @@ void MarineNode::DrawHorizonQuad(const Vector3* camPos, const Vector3* flatDir, 
     gScene3D.DrawDynamic(material, draw);
 }
 
-// 0x60E9E0 - материалы воды пришли из TaskTvCameraMonitor::OnPostCamera (массив из
+// 0x60E9E0 - материалы воды пришли из TaskTvCameraMonitor::OnView (массив из
 // одного "mat_sea0"). mMesh не проверяется: вызов после teardown упадёт
 MaterialSequence* MarineNode::ArmWaterDraw(uint32 count, Material* const* materials) {
     mWaterArmed = 1;

@@ -276,6 +276,7 @@ private:
     void RedrawFrame();
     // Расчёт кадра и шаг эффектов; stages - исполнять ли логику стадий движка
     void UpdateFrame(bool stages);
+    void UpdateCameraStage(bool stages);
     void StepEffects(bool stages);
     void PrepareFrame();
     // Камера главного вида по окончательной позе комнаты

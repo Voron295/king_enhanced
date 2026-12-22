@@ -85,7 +85,7 @@ public:
     void Draw() const;
 
     // 0x56A990 - перечитать строку истории по mHistoryReadIndex и показать её при закрытом
-    // пейджере. Вызыватель - клавиша kActionPagerNext в TaskTvCameraMonitor::OnPostCamera.
+    // пейджере. Вызыватель - клавиша kActionPagerNext в TaskTvCameraMonitor::OnService.
     void RecallLastMessage();
 
     // 0x569940 - поставить строку в очередь входящих.

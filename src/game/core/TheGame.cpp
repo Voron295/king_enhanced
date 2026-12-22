@@ -300,7 +300,7 @@ static void InitPaletteKeyColors(GraphicsPalette* palette) {
 
 // 0x597260 - FOV-множители текущей комнаты: X = 2.0 при Viewer::mCameraMode != 0, иначе ini EFFECTS/xpyramid
 // (1.6, читается один раз); Y = 3/4 от X; затем X расширяется под форму кадра. Второй вызыватель -
-// TaskTvCameraMonitor::OnPostCamera. В кабине те же множители получает комната кабины
+// TaskTvCameraMonitor::OnView. В кабине те же множители получает комната кабины
 void UpdateRoomViewScale(TheGame* game) {
     if (gViewerInstance->mCameraMode != Viewer::kCameraCab) {
         game->mCurrentRoom->SetViewScaleX(2.0f);
