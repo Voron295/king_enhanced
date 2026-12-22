@@ -9,7 +9,8 @@ class Texture;
 
 // 0x64FE34 - строка всплывающих сообщений HUD (vtable). ShowMessage(state, text) копирует текст
 // в кучу игры, запоминает состояние и время показа. OnHud каждый кадр гасит состояние
-// по таймауту (3 с у kMessRaceResult и kMessBanner, иначе 4 с). Строку рисует DrawHudLine.
+// по таймауту (3 с у kMessRaceResult и kMessBanner, иначе 4 с) и шлёт отметку загрузки.
+// Строку рисует DrawHudLine, состояние она не меняет.
 class TaskMess : public Task {
 public:
     // Момент начала показа текущего сообщения в миллисекундах игрового времени
@@ -29,18 +30,21 @@ public:
     enum : int32 {
         kMessNone        = 0,
         kMessWaitClients = 1, // без таймаута
-        kMessWaitServer  = 2, // без таймаута, каждый кадр шлёт серверу отметку загрузки
+        kMessWaitServer  = 2, // без таймаута, каждый тик шлёт серверу отметку загрузки
         kMessLaps        = 3, // mMessageArg - пройдено кругов, mMessageValue - всего
         kMessRaceResult  = 5, // экран результата; не перебивается ничем
         kMessRouteBroken = 6,
         kMessCheckpoint  = 7,
-        // Начиная с kMessHint сообщение перебивает любое текущее. Подсказка
-        // живёт один кадр отрисовки
+        // Начиная с kMessHint сообщение перебивает любое текущее. Подсказка живёт
+        // тик, в котором её показали: её ставят заново каждый тик, пока она нужна
         kMessHint   = 8,
         kMessText   = 9,
         kMessBanner = 10,            // mMessageArg - вид баннера, mMessageValue - сумма
     };
     int32 mMessageState {kMessNone}; // 0x3C
+    int32 mHintTick {};
+    // Экран результата показан, овации ещё не звучали
+    bool mOvationPending {};
 
     // Виды баннера kMessBanner - номер маски mess%d.msk
     enum : int32 {
@@ -69,7 +73,10 @@ public:
     void OnHud() override;
 
     // 0x56B030 - нарисовать строку сообщения на HUD.
-    void DrawHudLine();
+    void DrawHudLine() const;
+
+    // Состояние для расчёта: подсказка прошлого тика уже погасла
+    int32 GetState() const;
 
     // 0x56AF70 - показать сообщение: гейт приоритетов -> копия текста -> состояние и время.
     // Возврат: 1 принято, 0 отказ.
@@ -82,7 +89,7 @@ extern TaskMess* gTaskMess;
 
 // 0x56AE10 - состояние текущего сообщения, без задачи - 0.
 inline int32 GetTaskMessageState() {
-    return gTaskMess ? gTaskMess->mMessageState : TaskMess::kMessNone;
+    return gTaskMess ? gTaskMess->GetState() : TaskMess::kMessNone;
 }
 
 // Текст подсказки с клавишами по текущим привязкам: клавиша по умолчанию и клавиша без имени

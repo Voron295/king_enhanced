@@ -1,10 +1,13 @@
 #include "game/tasks/TaskMess.h"
 
+#include "audio/Sound.h"
 #include "game/core/SceneElement.h" // GetDepthModeForRes
 #include "game/core/TheGame.h"
 #include "game/world/NamedResourceStorage.h"
 #include "input/InputDeviceRecord.h"
 #include "input/InputManager.h"
+#include "net/InetMessage.h"
+#include "net/NetSession.h"
 #include "ui/menu/MenuControls.h"
 
 #include <cstring>
@@ -101,13 +104,46 @@ TaskMess::~TaskMess() {
     }
 }
 
+namespace {
+
+// Пакет 951 - три байта, заполняются два; третий нулевой
+void SendLoadedMark() {
+    uint8 payload[3] = {};
+    payload[0]       = static_cast<uint8>(gNetSession.mLobbySlot);
+    InetMessage msg;
+    msg.AddDataBlock(kNetMsgPlayerLoaded, payload, static_cast<int32>(sizeof(payload)));
+    SendMessageToAllPlayers(msg.GetData(), msg.GetDataLength());
+}
+
+} // namespace
+
+int32 TaskMess::GetState() const {
+    if (mMessageState == kMessHint && mHintTick != mTheGame->mTaskManager.mTickCount) {
+        return kMessNone;
+    }
+    return mMessageState;
+}
+
 // 0x56B980. Время берётся прямо из gTheGame->mTimePassed, без debug-заморозки GetGameTickCount.
 void TaskMess::OnHud() {
     if (mRunCount < 2) {
         mShowStartMs = gTheGame->mTimePassed * 1000.0;
     }
 
+    mMessageState     = GetState();
     const int32 state = mMessageState;
+    if (state == kMessWaitServer) {
+        SendLoadedMark();
+    }
+    // Победу сначала показывает ролик, экран игры на это время скрыт: овации - после него.
+    // Без побед этот же экран показывает итог обычной доставки
+    if (mOvationPending && (mTheGame->bFlags & ScreenElement::kScreenVisible) != 0) {
+        mOvationPending  = false;
+        Sound* const snd = NamedResourceStorage::GetByName<Sound>("ovationSound");
+        if (snd && state == kMessRaceResult && mMessageArg > 0) {
+            snd->Play(1.0f, 1.0f);
+        }
+    }
     if (state >= kMessLaps) {
         if (state == kMessRaceResult || state == kMessBanner) {
             if (gTheGame->mTimePassed * 1000.0 > mShowStartMs + 3000.0) {
@@ -124,7 +160,7 @@ void TaskMess::OnHud() {
 // Текст адресуется через глобал gTaskMess, а состояние и время - через this: на другом
 // экземпляре текст уйдёт в gTaskMess; gTaskMess на ноль не проверяется.
 int32 TaskMess::ShowMessage(int32 state, const char* message) {
-    const int32 current = mMessageState;
+    const int32 current = GetState();
     if (state >= current && current != kMessNone && state < kMessHint) {
         return 0;
     }
@@ -140,8 +176,10 @@ int32 TaskMess::ShowMessage(int32 state, const char* message) {
         strcpy(gTaskMess->mMessageText, message);
     }
 
-    mMessageState = state;
-    mShowStartMs  = gTheGame->mTimePassed * 1000.0;
+    mMessageState   = state;
+    mOvationPending = state == kMessRaceResult;
+    mHintTick       = mTheGame->mTaskManager.mTickCount;
+    mShowStartMs    = gTheGame->mTimePassed * 1000.0;
     return 1;
 }
 

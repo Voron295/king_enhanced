@@ -460,8 +460,7 @@ void DrawMapAndEtc() {
             volumeBar = static_cast<int32>(
                 merch.mUnitVolume * order.mCount * 76.0 / playerData.mVolume + volumeBar);
 
-            // Блок ниже исполняется только на первой итерации: если заказов нет, звук пустого бака в
-            // панели F3 не звучит никогда.
+            // Блок ниже исполняется только на первой итерации
             if (firstDone == 0) {
                 VehCoeff systems[19];
                 for (int32 i = 0; i < 19; ++i) {
@@ -472,7 +471,6 @@ void DrawMapAndEtc() {
                 GetVehicleSystemsState(self, systems);
 
                 if (systems[kSystemCargoScanner].mId != 0 && order.mMerchName2Text != nullptr) {
-                    gTaskPager->mEmptyTankSound->UpdateSoundVoice(1.0f, 1.0f, 1);
                     // Чередование раз в секунду: чётная секунда - имя первого
                     // груза шрифтом matrix1, нечётная - второго шрифтом matrix2.
                     const int32 second = static_cast<int32>(GameTimeMs() * 0.001);
@@ -556,6 +554,27 @@ static bool sMessagesDue   = false;
 // Панели и карта рисуются, только когда активный экранный элемент - сама игра
 static bool IsGameHudScreen() {
     return gGameApp.mInputScreen == gTheGame;
+}
+
+// Сканер груза пищит, пока панель F3 показывает первый заказ со вторым грузом
+void UpdateStatusPanelSound() {
+    if (!IsGameHudScreen() || !gMenuControls->IsHudStatusPanelOpen()) {
+        return;
+    }
+    const PlayerId self = GetCurrentPlayerId();
+    OrderInfo order;
+    if (GetOrderInfo(self, 0, &order) != 0 || order.mMerchName2Text == nullptr) {
+        return;
+    }
+    VehCoeff systems[19];
+    for (int32 i = 0; i < 19; ++i) {
+        systems[i].mCoeff = 1.0;
+        systems[i].mId    = 0;
+    }
+    GetVehicleSystemsState(self, systems);
+    if (systems[kSystemCargoScanner].mId != 0) {
+        gTaskPager->mEmptyTankSound->UpdateSoundVoice(1.0f, 1.0f, 1);
+    }
 }
 
 // 0x56CDD0 - верхний композитор 2D-слоя HUD.
@@ -691,16 +710,12 @@ void DrawHudAfterInput() {
         gGameApp.mRootScreen->SetupViewport();
     }
 
-    // Подсказку инфопанели строка сообщений показывает в том же кадре
-    if (gTaskInfo != nullptr) {
-        if (rightPanel) {
-            GfxSurface* const surface = gTheGame->pGraphicsData;
-            const HudSpace space      = GetSideHudSpaceForSurface(surface->GetWindowRect().top);
-            const DrawTransformScope transform(space.mScale, space.mOriginX, space.mOriginY, space.mClipTop);
-            gTaskInfo->DrawRightSideHud();
-        } else {
-            gTaskInfo->mPanelEvent = TaskInfo::kPanelNone;
-        }
+    // Под стоящим миром заявку на панель никто не обновляет
+    if (gTaskInfo != nullptr && rightPanel && !gTheGame->IsWorldStopped()) {
+        GfxSurface* const surface = gTheGame->pGraphicsData;
+        const HudSpace space      = GetSideHudSpaceForSurface(surface->GetWindowRect().top);
+        const DrawTransformScope transform(space.mScale, space.mOriginX, space.mOriginY, space.mClipTop);
+        gTaskInfo->DrawRightSideHud();
     }
     if (messages && gTaskMess != nullptr) {
         gTaskMess->DrawHudLine();

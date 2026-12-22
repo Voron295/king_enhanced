@@ -117,11 +117,11 @@ void ShowSomeMessageToPlayer(const char* text) {
     }
 }
 
-// 0x5696A0 - сброс счётчика кадров пейджера (TaskPager::mDrawCounter), по которому
-// Draw троттлит пересъём значений HUD и мигание: возврат из меню перезапускает
+// 0x5696A0 - сброс счётчика пересчёта приборов (TaskPager::mRefreshCounter), по которому
+// троттлится пересъём значений HUD и мигание: возврат из меню перезапускает
 // отсчёт с нуля. gTaskPager на null не проверяется.
 void ResetPagerFlag() {
-    gTaskPager->mDrawCounter = 0;
+    gTaskPager->mRefreshCounter = 0;
 }
 
 // 0x511780 - teardown игры при выходе в главное меню.

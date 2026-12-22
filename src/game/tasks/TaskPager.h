@@ -62,13 +62,13 @@ public:
     // Время (мс, усечённое до int32) последней принятой строки; PushMessage по нему давит повтор
     // той же строки < 10 с.
     int32 mLastPushTimeMs; // 0x4F8
-    // Счётчик вызовов Draw: по нему троттлится пересъём значений HUD (раз в ~секунду) и мигание;
+    // Счётчик тиков HUD: по нему троттлится пересъём значений приборов (раз в ~секунду) и мигание;
     // ResetPagerFlag обнуляет его при каждом возврате из внутриигрового меню.
-    int32 mDrawCounter {};  // 0x4FC
-    Sound* mPagerSound;     // 0x500 - ресурс "pagerSound"
-    Sound* mEmptyTankSound; // 0x504 - ресурс "emptytankSound"
-    Font* mMatrixFont;      // 0x508 - "matrix.fon" (подписи)
-    Font* mIconFont;        // 0x50C - "icon.fon" (цифры и пиктограммы)
+    int32 mRefreshCounter {}; // 0x4FC
+    Sound* mPagerSound;       // 0x500 - ресурс "pagerSound"
+    Sound* mEmptyTankSound;   // 0x504 - ресурс "emptytankSound"
+    Font* mMatrixFont;        // 0x508 - "matrix.fon" (подписи)
+    Font* mIconFont;          // 0x50C - "icon.fon" (цифры и пиктограммы)
 
     // 0x5696F0
     TaskPager(TheGame* game);
@@ -76,13 +76,13 @@ public:
     // 0x5698C0
     ~TaskPager() override;
 
-    void DrawBarSideFill(GfxSurface* surface, const HudSpace& space, int32 tabloRight);
+    void DrawBarSideFill(GfxSurface* surface, const HudSpace& space, int32 tabloRight) const;
 
     // 0x56AA00
     void OnHud() override;
 
-    // 0x569A40 - вся 2D-отрисовка HUD заезда и панели пейджера.
-    void Draw();
+    // 0x569A40 - вся 2D-отрисовка HUD заезда и панели пейджера по снимку UpdateHud.
+    void Draw() const;
 
     // 0x56A990 - перечитать строку истории по mHistoryReadIndex и показать её при закрытом
     // пейджере. Вызыватель - клавиша kActionPagerNext в TaskTvCameraMonitor::OnPostCamera.
@@ -92,10 +92,11 @@ public:
     void PushMessage(const char* text);
 
 private:
-    // Приборная строка: пересчёт значений в кадры гейта Draw и отрисовка по последнему пересчёту
-    // каждый кадр.
+    // Приборная строка: пересчёт значений, мигание и тревога в тике, отрисовка по последнему
+    // пересчёту каждый кадр.
+    void UpdateHud();
     void UpdateInstruments(Vehicle* veh, int32 fps);
-    void DrawInstruments(ScreenElement* screen, int32 hudX);
+    void DrawInstruments(ScreenElement* screen, int32 hudX) const;
 };
 
 // 0x6F3458 - живой экземпляр; ставит его InitHudAndSpawnTasks.
