@@ -59,20 +59,24 @@ int BlockModel7::Render(int renderFlags, Renderer* renderer) {
         return 0;
     }
     const Renderer::SubtreeAcceptScope accept(renderer, visibility);
-    RenderMesh(renderFlags, renderer);
-    return 1;
-}
-
-int BlockModel7::RenderListed(int renderFlags, Renderer* renderer) {
-    RenderMesh(renderFlags, renderer);
-    return 1;
-}
-
-void BlockModel7::RenderMesh(int renderFlags, Renderer* renderer) {
-    const bool indexed = mFormatFlag == kMeshNormals || mFormatFlag == kMeshVertexColors || mFormatFlag == kMeshIntensity;
-    renderer->SetMesh(indexed ? &mPrimData : nullptr);
     RenderChildList(0, renderFlags, renderer);
-    renderer->SetMesh(nullptr);
+    return 1;
+}
+
+void BlockModel7::Collect(int renderFlags, RenderCollector& collector) {
+    if (!ModelElement::CanCollectModel(*this)) {
+        CollectAsRoot(collector);
+        return;
+    }
+    if (IsExcludedByView(collector)) {
+        return;
+    }
+    const int visibility = GetViewVisibility(collector);
+    if (!visibility) {
+        collector.CountCulled();
+        return;
+    }
+    ModelElement::CollectModel(*this, renderFlags, visibility == kClipInside, collector);
 }
 
 int BlockModel7::GetViewVisibility(RenderCollector& collector) {

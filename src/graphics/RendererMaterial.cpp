@@ -11,8 +11,10 @@
 #include "graphics/rhi/FrameCounters.h"
 #include "graphics/scene3d/Scene3D.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <iterator>
 
 using scene3d::MaterialDesc;
 using scene3d::StageDesc;
@@ -249,31 +251,17 @@ MaterialDesc Renderer::BuildMaterialDesc(const Material* mat, int32 lightmapFlag
     return desc;
 }
 
-int32 Renderer::GetMaterialChainFlags(const Material* mat) const {
+int32 GetMaterialChainFlags(const Material* materials, const Material* mat) {
     int32 flags = 0;
     for (uint32 depth = 0; mat && depth < 16; ++depth) {
         flags |= mat->mFlags;
-        mat = mat->mInternalId >= 0 ? &mMaterials[mat->mInternalId] : nullptr;
+        mat = mat->mInternalId >= 0 ? &materials[mat->mInternalId] : nullptr;
     }
     return flags;
 }
 
 bool Renderer::IsMaterialAnimated(const Material* mat) const {
-    return (GetMaterialChainFlags(mat) & (MATERIAL_MOVE | MATERIAL_HAS_ROTATION | MATERIAL_ENV)) != 0;
-}
-
-bool Renderer::CanDrawStatic(const StaticMeshRange& range, bool lit) {
-    if (!range.IsValid() || scene3d::MeshLayoutLit(range.mLayout) != lit) {
-        return false;
-    }
-    StaticMeshArena* const arena = range.mArena;
-    if (!arena->IsUploaded()) {
-        if (!gSceneResources.IsDeviceThread() || !arena->IsBuilt()) {
-            return false;
-        }
-        arena->Upload();
-    }
-    return arena->GetVertexBuffer(range.mChunk).IsValid();
+    return (GetMaterialChainFlags(mMaterials, mat) & (MATERIAL_MOVE | MATERIAL_HAS_ROTATION | MATERIAL_ENV)) != 0;
 }
 
 bool Renderer::BuildUvAnimation(const Material* mat, bool face, scene3d::UvAnimation* animation) const {
@@ -310,37 +298,36 @@ bool Renderer::BuildUvAnimation(const Material* mat, bool face, scene3d::UvAnima
     return animated;
 }
 
-bool Renderer::DrawStatic(const StaticMeshRange& range, uint32 firstIndex, uint32 indexCount, uint32 uvCount, bool vertexSpecular, const Material* animation, bool faceAnimation, bool reverseCull) {
-    if (!mAppliedMaterialValid || !range.IsValid() || mAppliedMaterial.mLit != scene3d::MeshLayoutLit(range.mLayout)) {
-        return false;
-    }
+void Renderer::DrawPiece(const ModelPiece& piece) {
+    const StaticMeshRange& range = *piece.mRange;
     StaticMeshArena* const arena = range.mArena;
     if (!arena->IsUploaded()) {
         if (!gSceneResources.IsDeviceThread() || !arena->IsBuilt()) {
-            return false;
+            return;
         }
         arena->Upload();
     }
     scene3d::StaticDraw draw;
     draw.mVertexBuffer = arena->GetVertexBuffer(range.mChunk);
     draw.mIndexBuffer  = arena->GetIndexBuffer(range.mChunk);
-    if (!draw.mVertexBuffer.IsValid() || (indexCount != 0 && !draw.mIndexBuffer.IsValid())) {
-        return false;
+    if (!draw.mVertexBuffer.IsValid() || (piece.mIndexCount != 0 && !draw.mIndexBuffer.IsValid())) {
+        return;
+    }
+    if (!PrepareStaticMaterial(piece.mMaterial, scene3d::MeshLayoutLit(range.mLayout) ? 1 : 0, piece.mShowFace)) {
+        return;
     }
     draw.mLayout         = range.mLayout;
     draw.mBaseVertex     = range.mBaseVertex;
     draw.mVertexCount    = range.mVertexCount;
-    draw.mFirstIndex     = firstIndex;
-    draw.mIndexCount     = indexCount;
-    draw.mUvCount        = static_cast<uint8>(uvCount < 4 ? uvCount : 4);
-    draw.mVertexSpecular = vertexSpecular;
-    draw.mCull           = reverseCull ? scene3d::CullOverride::Reverse : scene3d::CullOverride::Inherit;
-    if (mDrawBounds) {
-        draw.mBounds[0] = mDrawBounds->center.x;
-        draw.mBounds[1] = mDrawBounds->center.y;
-        draw.mBounds[2] = mDrawBounds->center.z;
-        draw.mBounds[3] = mDrawBounds->radius;
-    }
+    draw.mFirstIndex     = piece.mFirstIndex;
+    draw.mIndexCount     = piece.mIndexCount;
+    draw.mUvCount        = std::min<uint8>(piece.mUvCount, 4);
+    draw.mVertexSpecular = piece.mVertexSpecular;
+    draw.mCull           = piece.mReverseCull ? scene3d::CullOverride::Reverse : scene3d::CullOverride::Inherit;
+    draw.mBounds[0]      = piece.mBounds->center.x;
+    draw.mBounds[1]      = piece.mBounds->center.y;
+    draw.mBounds[2]      = piece.mBounds->center.z;
+    draw.mBounds[3]      = piece.mBounds->radius;
     // Альфа материала без прозрачности объекта - та же формула при mDrawFade 255
     double opaqueAlpha = (1.0f - mAppliedSource->mTransparency) * 255.0 * 0.0039215689f;
     if (opaqueAlpha > 0.99) {
@@ -351,7 +338,7 @@ bool Renderer::DrawStatic(const StaticMeshRange& range, uint32 firstIndex, uint3
     draw.mTransparency = mAppliedSource->mTransparency;
     mScene.SetTime((float)mView.mTimePassed);
     scene3d::UvAnimation uvAnimation;
-    if (animation && BuildUvAnimation(animation, faceAnimation, &uvAnimation)) {
+    if (piece.mAnimated && BuildUvAnimation(piece.mMaterial, piece.mFaceAnimation, &uvAnimation)) {
         draw.mUvAnimation = &uvAnimation;
         if (uvAnimation.mEnv) {
             mScene.SetEnvironmentTransform(&mCollector.GetFullMatrix().right.x, &mCollector.GetFullInverse().pos.x);
@@ -360,33 +347,33 @@ bool Renderer::DrawStatic(const StaticMeshRange& range, uint32 firstIndex, uint3
     // Блок на отрисовку: отладочная раскраска; анимация чужой цепочки (материал
     // заменён родителем прохода) и отрисовка анимированного материала без
     // анимации (упрощённый путь граней) не ложатся в слот материала
-    const bool ownAnimation = draw.mUvAnimation ? animation == mAppliedSource : !IsMaterialAnimated(mAppliedSource);
+    const bool ownAnimation = draw.mUvAnimation ? piece.mMaterial == mAppliedSource : !IsMaterialAnimated(mAppliedSource);
     if (!mAppliedShowFace && ownAnimation) {
         const RGB& color = GetPalette()->mColors[mAppliedSource->mColorId];
-        draw.mSlot       = &mAppliedSource->mSlots[(mAppliedLit ? 1 : 0) + (draw.mUvAnimation && faceAnimation ? 2 : 0)];
+        draw.mSlot       = &mAppliedSource->mSlots[(mAppliedLit ? 1 : 0) + (draw.mUvAnimation && piece.mFaceAnimation ? 2 : 0)];
         draw.mColor      = (static_cast<uint32>(color.r) << 16) | (static_cast<uint32>(color.g) << 8) | color.b;
     }
     mScene.DrawStatic(mAppliedMaterial, draw);
     ++rhi::gFrameCounters.mMesh.mStatic;
-    return true;
 }
 
-void Renderer::CountMeshDraw(uint32 path, const Material* mat, bool cullCcw) {
+void Renderer::CountModels(const ModelStats& stats) {
+    for (uint32 i = 0; i < std::size(stats.mElementFaces); ++i) {
+        mStatHwFaces[i] += stats.mElementFaces[i];
+    }
+    mStatHwMeshes += stats.mElements;
+    mStatSwFaces += stats.mRunFaces;
+    mStatStripFaces[0] += stats.mStripTriangles[0];
+    mStatStripFaces[1] += stats.mStripTriangles[1];
+    mStatStripFaces[8] += stats.mStrips;
     rhi::MeshDrawCounters& counters = rhi::gFrameCounters.mMesh;
-    ++counters.mDraws[path];
-    const int32 flags = GetMaterialChainFlags(mat);
-    if (flags & (MATERIAL_MOVE | MATERIAL_HAS_ROTATION | MATERIAL_ENV)) {
-        ++counters.mAnimated;
+    for (uint32 path = 0; path < rhi::kMeshPathCount; ++path) {
+        counters.mDraws[path] += stats.mDraws.mDraws[path];
     }
-    if (mDrawFade != 0xFF) {
-        ++counters.mFaded;
-    }
-    if (flags & MATERIAL_HAS_BUMP) {
-        ++counters.mBump;
-    }
-    if (cullCcw) {
-        ++counters.mCullCcw;
-    }
+    counters.mAnimated += stats.mDraws.mAnimated;
+    counters.mFaded += stats.mDraws.mFaded;
+    counters.mBump += stats.mDraws.mBump;
+    counters.mCullCcw += stats.mDraws.mCullCcw;
 }
 
 bool Renderer::DescribeMaterial(Material* mat, int32 lightmapFlag, MaterialDesc* desc, const EffectMaterialOverride* effect) {
@@ -425,9 +412,8 @@ void Renderer::BuildAppliedMaterial(Material* mat, int32 lightmapFlag, int32 sho
     mAppliedRegion        = GetRegionFlags() & (kRenderFog | kRenderZBuffer);
 }
 
-bool Renderer::PrepareStaticMaterial(Material* mat, int32 lightmapFlag, int32 showFaceMode, int32 passIdx) {
-    while (GetPaint() > passIdx && mat->mParentId >= 0) {
-        ++passIdx;
+bool Renderer::PrepareStaticMaterial(Material* mat, int32 lightmapFlag, int32 showFaceMode) {
+    for (int32 pass = 0; GetPaint() > pass && mat->mParentId >= 0; ++pass) {
         mat = &mMaterials[mat->mParentId];
     }
     const int32 region = GetRegionFlags() & (kRenderFog | kRenderZBuffer);

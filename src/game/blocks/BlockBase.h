@@ -150,9 +150,6 @@ public:
     // Видимость корня отрисовки в текущем состоянии обхода: 0 - ничего не нарисует, сбор
     // не кладёт его в список; kClipInside - целиком в виде, его части проверку не проходят
     virtual int GetViewVisibility(RenderCollector& collector) { return kClipFrustumMask; }
-    // Отрисовка корня из списка: GetViewVisibility уже ответил при том же состоянии
-    // рендерера
-    virtual int RenderListed(int renderFlags, Renderer* renderer) { return Render(renderFlags, renderer); }
     // Подготовка корня, собранного с пометкой prepared: после сбора вида, до его
     // отрисовки, при том же состоянии рендерера
     virtual void PrepareListed(int renderFlags, Renderer* renderer) {}

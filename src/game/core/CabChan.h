@@ -69,11 +69,10 @@ private:
     float mCabRadius {};
     // Лобовое стекло - плоская модель на настоящей глубине, а кабина нарисована
     // на цилиндре: при сдвиге глаза (крен, ход сиденья) плоскость уезжает
-    // относительно нарисованных стоек. На время вида кабины элемент стекла
-    // рисует сетку, лежащую на цилиндре. Модуль кабин выгружается раньше конца
-    // сессии, поэтому данные модуля вне вида кабины не меняются
+    // относительно нарисованных стоек. В виде кабины элемент стекла рисует
+    // сетку, лежащую на цилиндре
     ModelElement* mGlassElement {};
-    ModelElement::FaceRun mGlassRun;
+    ModelFaceRun mGlassRun;
     std::unique_ptr<StaticMeshArena> mGlassArena;
     // Модель стекла: углы по развёртке (u0, v0), (u1, v0), (u0, v1), (u1, v1) и
     // матрица пространства стекла на момент сборки сетки
@@ -91,6 +90,10 @@ private:
     void InitNeckAngles();
 
 public:
+    // Элемент лобового стекла кабины и прогон, которым его рисует вид кабины; nullptr - стекло модуля
+    const ModelElement* GetGlassElement() const { return mGlassElement; }
+    const ModelFaceRun& GetGlassRun() const { return mGlassRun; }
+
     // Накопители тряски кабины пишет и читает только Viewer::UpdateCabShake
     float GetCabShakeRotX() const { return mCabShakeRotX; }
     void SetCabShakeRotX(float v) { mCabShakeRotX = v; }

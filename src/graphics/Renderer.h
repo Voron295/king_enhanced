@@ -3,6 +3,7 @@
 #include "graphics/DisplayState.h"
 #include "graphics/FrameLights.h"
 #include "graphics/LightData.h"
+#include "graphics/ModelPiece.h"
 #include "graphics/RenderCollector.h"
 #include "graphics/RenderList.h"
 #include "graphics/RenderView.h"
@@ -33,7 +34,6 @@ struct MeshVertex;
 class RendererBase;
 class Renderer;
 class Scene3D;
-struct MeshPrimitiveData;
 
 class BlockBase;
 struct BlockGlowElement;
@@ -86,46 +86,22 @@ public:
     // MATERIAL_HAS_MASK)
     void BlitMaterialMask(int32 projectByCamera, int32 alignType, float x, float y, float z, int32 materialId);
 
-    // 0x5B0FB0 - материал отрисовки из арены: по цепочке родителей mParentId
-    // проходится раскраска экземпляра (от passIdx), lightmapFlag - освещение
-    // нормалями, showFaceMode kShowFace* - отладочный R/G/B диффуз. Описание для
-    // Scene3D пересобирается при смене материала, прохода, прозрачности или флагов
-    // тумана и глубины области. false - палитры нет, рисовать нечем
-    bool PrepareStaticMaterial(Material* mat, int32 lightmapFlag, int32 showFaceMode, int32 passIdx);
-
     // Полное состояние отрисовки материала без записи в устройство: стадии по цепочке
     // mInternalId, цвета, смешивание, туман и глубина
     scene3d::MaterialDesc BuildMaterialDesc(const Material* mat, int32 lightmapFlag, int32 showFaceMode, const EffectMaterialOverride* effect = nullptr) const;
 
     // Описание материала для отрисовки Scene3D: та же цепочка родителей, что у
-    // PrepareStaticMaterial от прохода 0. false - палитры нет, рисовать нечем
+    // отрисовки модели. false - палитры нет, рисовать нечем
     bool DescribeMaterial(Material* mat, int32 lightmapFlag, scene3d::MaterialDesc* desc, const EffectMaterialOverride* effect = nullptr);
-    // Флаги всех слоёв цепочки mInternalId
-    int32 GetMaterialChainFlags(const Material* mat) const;
-    // Учёт отрисовки модели в статистике кадра (rhi::MeshPath)
-    void CountMeshDraw(uint32 path, const Material* mat, bool cullCcw);
     // Цепочка материала анимирует координаты текстур (MOVE, ROTATION, ENV)
     bool IsMaterialAnimated(const Material* mat) const;
-    // Отрисовка из арены модуля материалом последнего PrepareStaticMaterial: вершины
-    // range, индексы [firstIndex, firstIndex + indexCount) (0 - без индексов).
-    // false - не нарисовано
-    // animation - материал элемента, чья цепочка анимирует координаты текстур в
-    // вершинной стадии (faceAnimation - вариант граней); reverseCull - отсечение,
-    // обратное отсечению вида (грани Face::kCullCCW)
-    bool DrawStatic(const StaticMeshRange& range, uint32 firstIndex, uint32 indexCount, uint32 uvCount, bool vertexSpecular, const Material* animation = nullptr, bool faceAnimation = false, bool reverseCull = false);
-    // Сфера следующих DrawStatic в пространстве текущей матрицы (выбор ламп
-    // отложенного прозрачного); nullptr - неизвестна
-    void SetDrawBounds(const BoundSphere* bounds) { mDrawBounds = bounds; }
-    // Вершины меша, индексами в которые рисуются его элементы; nullptr - у меша их нет
-    void SetMesh(const MeshPrimitiveData* mesh) { mMesh = mesh; }
-    const MeshPrimitiveData* GetMesh() const { return mMesh; }
+    // Кусок модели материалами текущего модуля: освещение - по раскладке вершин
+    void DrawPiece(const ModelPiece& piece);
+    // Статистика моделей в счётчики кадра
+    void CountModels(const ModelStats& stats);
     // Анимация координат текстур цепочки mat по наборам UV в вершинной стадии; false - цепочка не
     // анимирует
     bool BuildUvAnimation(const Material* mat, bool face, scene3d::UvAnimation* animation) const;
-    // Буферы арены готовы (или создаются сейчас) для отрисовки материалом с
-    // освещением lit
-    bool CanDrawStatic(const StaticMeshRange& range, bool lit);
-
     // 0x5B2FA0 - billboard-рендер элемента BlockGlow (TRIANGLEFAN вокруг pos по осям right/up к
     // камере). Реализация в BlockGlow.cpp
     void RenderGlowElement(BlockGlowElement* elem, Vector3 pos, rhi::EffectPath path, const EffectMaterialOverride* effect = nullptr);
@@ -371,8 +347,6 @@ private:
     static void CountLight(LightData* light, bool subtree);
 
     Scene3D& mScene;
-    // Меш, чьи элементы рисуются
-    const MeshPrimitiveData* mMesh {};
     bool mLightPass {};
 
     void ReplayList(const RenderList& list, int renderFlags);
@@ -424,7 +398,6 @@ private:
     // пропуска родителей), освещение и отладочная раскраска
     scene3d::MaterialDesc mAppliedMaterial {};
     bool mAppliedMaterialValid {};
-    const BoundSphere* mDrawBounds {};
     Material* mAppliedSource {};
     bool mAppliedLit {};
     bool mAppliedShowFace {};
@@ -437,6 +410,12 @@ private:
     float mAppliedTransparency {};
     int32 mAppliedRegion {};
 
+    // 0x5B0FB0 - материал отрисовки из арены: по цепочке родителей mParentId
+    // проходится раскраска экземпляра, lightmapFlag - освещение
+    // нормалями, showFaceMode kShowFace* - отладочный R/G/B диффуз. Описание для
+    // Scene3D пересобирается при смене материала, прохода, прозрачности или флагов
+    // тумана и глубины области. false - палитры нет, рисовать нечем
+    bool PrepareStaticMaterial(Material* mat, int32 lightmapFlag, int32 showFaceMode);
     // Описание материала mat (уже после пропуска родителей) в mAppliedMaterial
     void BuildAppliedMaterial(Material* mat, int32 lightmapFlag, int32 showFaceMode);
 };

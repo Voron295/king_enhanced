@@ -8,14 +8,14 @@ private:
     BlockBase** mChildren;
     int mChildrenCount;
 
-    // Дети списка id в порядке обхода (при kDrawReverse - от хвоста к голове)
-    template <class Visit>
-    void VisitChildList(int id, int renderFlags, Visit visit);
-
 protected:
     BlockBase* GetChildListHead(int id) const { return mChildren[id]; }
 
 public:
+    // Дети списка id в порядке обхода (при kDrawReverse - от хвоста к голове)
+    template <class Visit>
+    void VisitChildren(int id, int renderFlags, Visit visit);
+
     BlockContainer(const char* name, BlockType type, int childCount);
     ~BlockContainer() override;
 
@@ -48,6 +48,31 @@ public:
         return static_cast<T*>(FindBlockByName(container, name));
     }
 };
+
+template <class Visit>
+void BlockContainer::VisitChildren(int id, int renderFlags, Visit visit) {
+    if (id >= mChildrenCount || id < 0) {
+        return;
+    }
+
+    BlockBase* child = mChildren[id];
+    if (!child) {
+        return;
+    }
+    if (renderFlags & kDrawReverse) {
+        // Обратный порядок: от хвоста к голове
+        while (child->mNext) {
+            child = static_cast<BlockBase*>(child->mNext);
+        }
+        for (; child; child = static_cast<BlockBase*>(child->mPrev)) {
+            visit(child);
+        }
+    } else {
+        for (; child; child = static_cast<BlockBase*>(child->mNext)) {
+            visit(child);
+        }
+    }
+}
 
 // Контекст визитора поиска блока по имени: живёт между FindBlockByName и её колбэком
 struct BlockSearchData {

@@ -506,6 +506,17 @@ void RenderCollector::AddRoot(BlockBase* block, bool inside, bool prepared) {
     entry.mInside            = inside;
 }
 
+void RenderCollector::EndModel(BlockBase* model, uint32 begin) {
+    const uint32 count = static_cast<uint32>(mList.mPieces.size()) - begin;
+    if (count == 0) {
+        return;
+    }
+    RenderList::Entry& entry = AddEntry(RenderList::Kind::Model, CurrentContext());
+    entry.mBlock             = model;
+    entry.mPieceBegin        = begin;
+    entry.mPieceCount        = count;
+}
+
 void RenderCollector::AddLightPush(LightData* light, const BoundSphere* subtree, const BlockLamp* source) {
     RenderList::Entry& entry = AddEntry(RenderList::Kind::LightPush, CurrentContext());
     entry.mLight             = light;

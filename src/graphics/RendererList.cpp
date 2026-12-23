@@ -32,6 +32,7 @@ void Renderer::ReplayList(const RenderList& list, int renderFlags) {
     for (uint32 path = 0; path < rhi::kEffectPathCount; ++path) {
         rhi::gFrameCounters.mEffects.mDraws[path] += list.mEffectDraws[path];
     }
+    CountModels(list.mModelStats);
     const uint8 fade = GetFadeAlpha();
     // Сбор в сцену ничего не ставит: первая запись восстанавливает свой контекст
     uint32 current = UINT32_MAX;
@@ -52,7 +53,16 @@ void Renderer::ReplayList(const RenderList& list, int renderFlags) {
                 SetFadeAlpha(entry.mFadeAlpha);
                 {
                     const SubtreeAcceptScope accept(this, entry.mInside ? kClipInside : 0);
-                    entry.mBlock->RenderListed(renderFlags, this);
+                    entry.mBlock->Render(renderFlags, this);
+                }
+                break;
+            case RenderList::Kind::Model:
+                if (entry.mBlock->mModule != mCurrentGameModule) {
+                    SetupFromGameModule(entry.mBlock->mModule);
+                }
+                SetFadeAlpha(entry.mFadeAlpha);
+                for (uint32 k = 0; k < entry.mPieceCount; ++k) {
+                    DrawPiece(list.mPieces[entry.mPieceBegin + k]);
                 }
                 break;
             case RenderList::Kind::LightPush:

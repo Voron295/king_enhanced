@@ -72,3 +72,6 @@ public:
 };
 
 #endif
+
+// Флаги материала mat и всех его слоёв по цепочке mInternalId; materials - материалы модуля
+int32 GetMaterialChainFlags(const Material* materials, const Material* mat);

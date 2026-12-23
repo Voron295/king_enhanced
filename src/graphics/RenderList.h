@@ -1,5 +1,6 @@
 #pragma once
 #include "core/common.h"
+#include "graphics/ModelPiece.h"
 #include "graphics/rhi/FrameCounters.h"
 #include "math/Matrix.h"
 
@@ -15,9 +16,9 @@ struct LightData;
 
 // Список отрисовки вида. Обход дерева в режиме сбора проходит контейнеры (комнаты,
 // порталы, группы, ключи, LOD) и вместо рисования корня отрисовки кладёт его сюда
-// вместе с контекстом - состоянием рендерера, в котором обход до него дошёл. Затем
-// список проигрывается в порядке обхода: контекст восстанавливается при смене, у
-// корня зовётся RenderListed (по умолчанию - обычный Render)
+// вместе с контекстом - состоянием рендерера, в котором обход до него дошёл. Модель кладёт
+// видимые куски. Затем список проигрывается в порядке обхода: контекст восстанавливается
+// при смене, куски рисуются сразу, у корня зовётся Render
 struct RenderList {
     // Уровень стеков рендерера выше базового: окно портала или пространство объекта
     struct Level {
@@ -63,6 +64,8 @@ struct RenderList {
     // после него
     enum class Kind : uint8 {
         Root,
+        // Куски модели mBlock: mPieces[mPieceBegin .. mPieceBegin + mPieceCount)
+        Model,
         LightPush,
         LightPop,
         // Отладочный оверлей блока (BlockBase::RenderOverlay)
@@ -76,6 +79,8 @@ struct RenderList {
         uint8 mFadeAlpha {0xFF};
         // Корень целиком в виде: его части проверку видимости не проходят
         bool mInside {};
+        uint32 mPieceBegin {};
+        uint32 mPieceCount {};
         // Лампа поддерева: аргументы Renderer::ApplyLight
         LightData* mLight {};
         const BoundSphere* mSubtree {};
@@ -86,6 +91,8 @@ struct RenderList {
         mLevels.clear();
         mContexts.clear();
         mEntries.clear();
+        mPieces.clear();
+        mModelStats = {};
         mPrepared.clear();
         mCulled      = 0;
         mBlockVisits = 0;
@@ -95,6 +102,8 @@ struct RenderList {
     std::vector<Level> mLevels;
     std::vector<Context> mContexts;
     std::vector<Entry> mEntries;
+    std::vector<ModelPiece> mPieces;
+    ModelStats mModelStats;
     // Номера записей корней, которые до отрисовки вида выпускают в сцену своё
     // (BlockBase::PrepareListed): свечения и двойники
     std::vector<uint32> mPrepared;

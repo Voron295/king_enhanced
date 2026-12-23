@@ -11,7 +11,9 @@
 #include <vector>
 
 class BlockBase;
+class ModelElement;
 class ModelInstanceState;
+struct ModelFaceRun;
 struct RenderView;
 
 // Обход вида: стеки мировых, полных и проекционных матриц, стек вьюпортов окон порталов,
@@ -155,6 +157,13 @@ public:
     }
     const BlockBase* GetForcedRefSource() const { return mForcedRefSource; }
     int32 GetForcedRefList() const { return mForcedRefList; }
+    // Элемент element этого вида рисует прогон run вместо своего; nullptr снимает подмену. Сам элемент
+    // не меняется: его модель в это время могут собирать другие виды
+    void ForceElementRun(const ModelElement* element, const ModelFaceRun* run) {
+        mForcedElement = element;
+        mForcedRun     = run;
+    }
+    const ModelFaceRun* GetForcedRun(const ModelElement* element) const { return element == mForcedElement ? mForcedRun : nullptr; }
 
     // Состояние экземпляра, чья модель сейчас обходится
     const ModelInstanceState* GetInstanceState() const { return mInstanceState; }
@@ -194,6 +203,12 @@ public:
     RenderList::Entry& AddEntry(RenderList::Kind kind, uint32 context);
     // Корень отрисовки в текущем контексте; inside - целиком в виде
     void AddRoot(BlockBase* block, bool inside, bool prepared = false);
+    // Куски модели model в текущем контексте: между BeginModel и EndModel их добавляет AddPiece. Без
+    // кусков записи в списке нет
+    uint32 BeginModel() const { return static_cast<uint32>(mList.mPieces.size()); }
+    void AddPiece(const ModelPiece& piece) { mList.mPieces.push_back(piece); }
+    void EndModel(BlockBase* model, uint32 begin);
+    ModelStats& EditModelStats() { return mList.mModelStats; }
     // Свет лампы source на записи до парного AddLightPop; аргументы Renderer::ApplyLight
     void AddLightPush(LightData* light, const BoundSphere* subtree, const BlockLamp* source);
     void AddLightPop() { AddEntry(RenderList::Kind::LightPop, CurrentContext()); }
@@ -298,6 +313,8 @@ private:
     uint8 mFadeAlpha {0xFF};
     const BlockBase* mForcedRefSource {};
     int32 mForcedRefList {};
+    const ModelElement* mForcedElement {};
+    const ModelFaceRun* mForcedRun {};
     const ModelInstanceState* mInstanceState {};
 
     RenderList mList;

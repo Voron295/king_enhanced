@@ -206,7 +206,7 @@ void StaticMeshBuilder::AddFaceRuns(ModelElement* element) {
             return;
         }
     }
-    std::vector<ModelElement::FaceRun> runs;
+    std::vector<ModelFaceRun> runs;
     std::vector<uint8> faceVertices;
     for (uint32 first = 0; first < faceCount;) {
         const Face& head = element->mFaces[first];
@@ -226,7 +226,7 @@ void StaticMeshBuilder::AddFaceRuns(ModelElement* element) {
         }
         const scene3d::MeshLayout layout = StaticMeshLayout(head.mPrimData.mProcessedA != nullptr, uvStreams);
         const uint32 stride              = scene3d::MeshLayoutStride(layout);
-        ModelElement::FaceRun run;
+        ModelFaceRun run;
         run.mFaceCount       = end - first;
         run.mFormat          = head.mFormat;
         run.mMaterialId      = head.mMaterialId;

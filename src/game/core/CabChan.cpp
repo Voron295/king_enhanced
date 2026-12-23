@@ -54,7 +54,7 @@ static const float gDegToRad = 0.0174532924f; // 0x672D88
 namespace {
 
 // Узел кабины обходит её модель с состоянием машины игрока: капот берёт у неё уровень
-// повреждения передней зоны
+// повреждения передней зоны. Лобовое стекло в виде кабины - сетка на цилиндре
 class CabNode : public BlockAnmObj {
 public:
     using BlockAnmObj::BlockAnmObj;
@@ -62,6 +62,12 @@ public:
     const ModelInstanceState* GetModelState() const override {
         const Viewer* const viewer = gViewerInstance;
         return viewer && viewer->mAttachedVehicle ? viewer->mAttachedVehicle->GetModelState() : nullptr;
+    }
+
+    void Collect(int renderFlags, RenderCollector& collector) override {
+        collector.ForceElementRun(gCabChan->GetGlassElement(), &gCabChan->GetGlassRun());
+        BlockAnmObj::Collect(renderFlags, collector);
+        collector.ForceElementRun(nullptr, nullptr);
     }
 };
 
@@ -112,17 +118,9 @@ void CabChan::Render() {
     if (!mLayersCollected) {
         return;
     }
-    ModelElement::FaceRun moduleRun;
-    if (mGlassElement) {
-        moduleRun                   = mGlassElement->mFaceRuns[0];
-        mGlassElement->mFaceRuns[0] = mGlassRun;
-    }
     gFrameRenderer.BeginView(DescribeGameView(GameView::Cab));
     SceneElement::Render();
     gFrameRenderer.EndView();
-    if (mGlassElement) {
-        mGlassElement->mFaceRuns[0] = moduleRun;
-    }
 }
 
 void CabChan::ResetCabView() {
@@ -744,7 +742,7 @@ void CabChan::InitCylinderGlass(const char* prefix) {
         DebugLog("Cab glass %s: glass mesh is not a single quad", prefix);
         return;
     }
-    const ModelElement::FaceRun& moduleRun = mesh.mElement->mFaceRuns[0];
+    const ModelFaceRun& moduleRun = mesh.mElement->mFaceRuns[0];
     if (moduleRun.mRange.mLayout != scene3d::MeshLayout::Lit2 || moduleRun.mRange.mVertexCount != 4) {
         DebugLog("Cab glass %s: glass mesh layout %d, %u vertices", prefix, static_cast<int>(moduleRun.mRange.mLayout), static_cast<unsigned>(moduleRun.mRange.mVertexCount));
         return;
@@ -819,8 +817,8 @@ void CabChan::InitCylinderGlass(const char* prefix) {
         indices.insert(indices.end(), indices.begin() + 3 * i, indices.begin() + 3 * i + 3);
     }
 
-    mGlassArena               = std::make_unique<StaticMeshArena>();
-    ModelElement::FaceRun run = moduleRun;
+    mGlassArena      = std::make_unique<StaticMeshArena>();
+    ModelFaceRun run = moduleRun;
     mGlassArena->BeginMesh(static_cast<uint32>(grid.size() * sizeof(GlassVertex)));
     run.mRange             = mGlassArena->AddVertices(scene3d::MeshLayout::Lit2, grid.data(), static_cast<uint32>(grid.size()));
     run.mRange.mIndexCount = forwardCount;
