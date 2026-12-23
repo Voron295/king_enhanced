@@ -10,11 +10,6 @@
 
 namespace {
 
-// Листья рисуются группами: вдали в каждой группе остаются первые. Доля
-// листьев, с которой виден лист, растёт к концу группы шагами 1 / kLodSteps
-constexpr uint32 kLodGroup = 20;
-constexpr float kLodSteps  = 30.0f;
-
 // Место пуфа на оси кроны (отрезок и доля на нём) и длина в отрезках
 struct PuffPlace {
     uint32 mSegment;
@@ -59,18 +54,18 @@ uint32 PackLeafColor(const float* color, float ramp, float bright) {
     return 0xFF000000u | (PackChannel(color[0] * ramp + bright) << 16) | (PackChannel(color[1] * ramp + bright) << 8) | PackChannel(color[2] * ramp + bright);
 }
 
+// Яркость по высоте вершины: 0.35 внизу, 0.7 на границе тёмной части, 1 наверху
+float LeafRamp(float height, float darkPart) {
+    height = std::clamp(height, 0.0f, 1.0f);
+    if (height >= darkPart) {
+        return (height - darkPart) * 0.3f / (1.0f - darkPart) + 0.7f;
+    }
+    return height * 0.35f / darkPart + 0.35f;
+}
+
 constexpr float kWhite[3] = {1.0f, 1.0f, 1.0f};
 
 } // namespace
-
-// Яркость по высоте вершины: 0.35 внизу, 0.7 на границе тёмной части, 1 наверху
-float TreeCrown::Ramp(float z) const {
-    const float height = std::clamp((z - mBase.z) / mHeight, 0.0f, 1.0f);
-    if (height >= mDarkPart) {
-        return (height - mDarkPart) * 0.3f / (1.0f - mDarkPart) + 0.7f;
-    }
-    return height * 0.35f / mDarkPart + 0.35f;
-}
 
 // 0x5CCAE0, пуф - 0x5CCA20
 void TreeCrown::Build(const BlockGenerator& gen, CrownBuilder& builder) {
@@ -96,40 +91,30 @@ void TreeCrown::Build(const BlockGenerator& gen, CrownBuilder& builder) {
     for (uint32 i = 1; i < 4; ++i) {
         spine[i] = spine[i - 1] + gWorldUp * segment + drift * (type.mDriftBase + type.mDriftStep * static_cast<float>(i));
     }
-    mBase     = spine[0];
-    mCenter   = (spine[0] + spine[3]) * 0.5f;
-    mHeight   = segment * 3.0f;
-    mDarkPart = type.mDarkPart;
+    mCenter = (spine[0] + spine[3]) * 0.5f;
 
     const CrownBuilder::Puff* const puffs = builder.GetPuffs();
-    uint32 total                          = 0;
-    for (uint32 i = 0; i < CrownBuilder::kPuffCount; ++i) {
-        total += puffs[i].mCount;
-    }
-    const float puffScale = IsTreeBroken(params) && type.mPuffs == kNarrowPuffs ? kBrokenPuffScale : 1.0f;
+    const float puffScale                 = IsTreeBroken(params) && type.mPuffs == kNarrowPuffs ? kBrokenPuffScale : 1.0f;
     for (uint32 i = 0; i < CrownBuilder::kPuffCount; ++i) {
         const PuffPlace& place = type.mPuffs[i];
         const float length     = segment * place.mLength * puffScale / type.mPuffDivisor;
         const Vector3 pos      = spine[place.mSegment] + (spine[place.mSegment + 1] - spine[place.mSegment]) * place.mPart + gWorldUp * kPuffRise;
         for (uint32 k = 0; k < puffs[i].mCount; ++k) {
             const CrownLeaf& leaf = puffs[i].mLeaves[k];
-            // Вдали первыми исчезают начальные листья группы, поэтому она хранится с конца
-            const uint32 group    = mLeafCount - mLeafCount % kLodGroup;
-            const uint32 slot     = group + std::min(kLodGroup, total - group) - 1 - mLeafCount % kLodGroup;
             const Vector3 bottom  = pos + leaf.mOffset * length;
             const Vector3 left    = bottom + leaf.mLeft * length;
             const Vector3 top     = bottom + leaf.mTop * length;
             const Vector3 right   = bottom + leaf.mRight * length;
-            TreeVertex* const out = &mVertices[4 * slot];
+            TreeVertex* const out = &mVertices[4 * mLeafCount];
             out[0]                = {bottom.x, bottom.y, bottom.z, 0, 1.0f, 0.0f};
             out[1]                = {left.x, left.y, left.z, 0, 0.0f, 0.0f};
             out[2]                = {top.x, top.y, top.z, 0, 0.0f, 1.0f};
             out[3]                = {right.x, right.y, right.z, 0, 1.0f, 1.0f};
-            mBrights[slot]        = leaf.mBright;
+            mBrights[mLeafCount]  = leaf.mBright;
             for (uint32 v = 0; v < 4; ++v) {
-                const float ramp     = Ramp(out[v].z);
-                mRamps[4 * slot + v] = ramp;
-                out[v].diffuse       = PackLeafColor(kWhite, ramp, leaf.mBright);
+                const float ramp           = LeafRamp((out[v].z - spine[0].z) / (segment * 3.0f), type.mDarkPart);
+                mRamps[4 * mLeafCount + v] = ramp;
+                out[v].diffuse             = PackLeafColor(kWhite, ramp, leaf.mBright);
             }
             ++mLeafCount;
         }
@@ -137,33 +122,10 @@ void TreeCrown::Build(const BlockGenerator& gen, CrownBuilder& builder) {
 }
 
 // 0x5CBC70
-uint32 TreeCrown::Emit(float fade, const float* color, TreeVertex* out) const {
-    TreeVertex* const begin = out;
-    for (uint32 group = 0; group < mLeafCount; group += kLodGroup) {
-        const uint32 size = std::min(kLodGroup, mLeafCount - group);
-        for (uint32 i = 0; i < size; ++i) {
-            const float threshold = (kLodSteps - static_cast<float>(size - i)) / kLodSteps;
-            if (fade <= threshold) {
-                break;
-            }
-            // На границе доли лист растёт из нижнего угла
-            const float scale      = std::min((fade - threshold) * kLodSteps, 1.0f);
-            const uint32 leaf      = group + i;
-            const TreeVertex* from = &mVertices[4 * leaf];
-            memcpy(out, from, 4 * sizeof(TreeVertex));
-            for (uint32 v = 1; v < 4 && scale < 1.0f; ++v) {
-                out[v].x = from[0].x + (from[v].x - from[0].x) * scale;
-                out[v].y = from[0].y + (from[v].y - from[0].y) * scale;
-                out[v].z = from[0].z + (from[v].z - from[0].z) * scale;
-            }
-            if (color || scale < 1.0f) {
-                for (uint32 v = 0; v < 4; ++v) {
-                    const float ramp = scale < 1.0f ? Ramp(out[v].z) : mRamps[4 * leaf + v];
-                    out[v].diffuse   = PackLeafColor(color ? color : kWhite, ramp, mBrights[leaf]);
-                }
-            }
-            out += 4;
-        }
+void TreeCrown::Colorize(const float* color, TreeVertex* out) const {
+    const uint32 count = GetVertexCount();
+    memcpy(out, mVertices, count * sizeof(TreeVertex));
+    for (uint32 i = 0; i < count; ++i) {
+        out[i].diffuse = PackLeafColor(color, mRamps[i], mBrights[i / 4]);
     }
-    return static_cast<uint32>(out - begin);
 }

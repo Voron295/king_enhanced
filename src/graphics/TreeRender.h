@@ -30,7 +30,7 @@ enum : int32 {
 // Значений ShapeParams у построенного дерева: первые восемь - ветер
 constexpr int32 kTreeLiveValues = 12;
 
-// Сбитое дерево (TreeBox): без ветра, рисуется целиком на любом расстоянии
+// Сбитое дерево (TreeBox): без ветра
 inline bool IsTreeBroken(const ShapeParams& params) {
     return params.mValueCount == 2 && params.mParam == 1;
 }

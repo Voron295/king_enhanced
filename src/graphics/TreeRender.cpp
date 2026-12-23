@@ -507,13 +507,6 @@ static std::mutex sLiveTreesMutex;
 // VisualRand дождя, капель и грязи на стекле
 static uint32 sWindRandState = 0x57494E44u;
 
-// Дальше листья не рисуются
-static constexpr float kCrownDistance = 100.0f;
-// Быстрая проверка по корню дерева: низ кроны не дальше высоты дерева от него
-static bool IsCrownInRange(const BlockGenerator& gen, float distance) {
-    return IsTreeBroken(gen.mParams) || distance <= kCrownDistance + gen.mPos.radius;
-}
-
 // Кроны кадра, место дерева - BlockGenerator::mCrownIndex. Номер кадра меняется, когда
 // ветер или состав крон прежнего кадра больше не годится
 static std::vector<std::unique_ptr<TreeCrown>> sCrowns;
@@ -532,32 +525,26 @@ static const TreeCrown& GetCrown(const BlockGenerator* gen) {
     return sLooseCrown;
 }
 
-// 0x5C6540 - крона одного дерева: чем дальше от глаза LOD, тем меньше листьев. Сбитое
-// дерево рисуется целиком на любом расстоянии
+// 0x5C6540 - крона одного дерева
 static void DrawTreeCrown(Renderer* renderer, Material* material, const BlockGenerator* gen) {
-    if (!gCrownBuilder || !IsCrownInRange(*gen, renderer->GetLodDistance(gen->mPos.center))) {
+    if (!gCrownBuilder) {
         return;
     }
     const TreeCrown& crown = GetCrown(gen);
-    float fade             = 1.0f;
-    if (!IsTreeBroken(gen->mParams)) {
-        Vector3 base = crown.GetBase();
-        renderer->GetWorldMatrix().OffsetPoint(base);
-        const double distance = (renderer->GetLodWorldPos() - base).Length() / kCrownDistance;
-        if (distance > 1.0) {
-            return;
-        }
-        fade = static_cast<float>(1.0 - std::max(distance - 0.25, 0.0));
-    }
-    const uint32 count = crown.Emit(fade, sTreeDraw.mTone ? nullptr : gCrownColor, gCrownVerts);
+    const uint32 count     = crown.GetVertexCount();
     if (count == 0) {
         return;
+    }
+    const TreeVertex* vertices = crown.GetVertices();
+    if (!sTreeDraw.mTone) {
+        crown.Colorize(gCrownColor, gCrownVerts);
+        vertices = gCrownVerts;
     }
     SetCrownSphere(crown.GetCenter());
     if (material) {
         sTreeDraw.mValid = renderer->DescribeMaterial(material, 0, &sTreeDraw.mMaterial);
     }
-    SubmitTreeTriangles(gCrownVerts, count, gCrownIndices, count / 4 * 6);
+    SubmitTreeTriangles(vertices, count, gCrownIndices, count / 4 * 6);
 }
 
 // --- Отрисовщик одного дерева и цвета ---
@@ -1061,9 +1048,7 @@ void TreeRender::RequestCrown(BlockGenerator* gen, const RenderCollector& collec
     if (collector.GetView().mPass == RenderPass::EnvFace && !gReflectionSettings.Active().probeTrees) {
         return;
     }
-    if (IsCrownInRange(*gen, collector.GetLodDistance(gen->mPos.center))) {
-        gen->mCrownWanted.store(true, std::memory_order_relaxed);
-    }
+    gen->mCrownWanted.store(true, std::memory_order_relaxed);
 }
 
 void TreeRender::PrepareCrowns() {
@@ -1298,8 +1283,7 @@ int TreeRender::TreeGeneratorCallback1(int renderFlags, Renderer* renderer, Bloc
     BeginTreeDraw(renderer, trunkMat, scene3d::CullOverride::Inherit);
 
     // Отрисовка по типу. В отличие от DrawGeneratedTree: стволы с ветровым
-    // дрейфом, LOD-гейт fade > 0.2 у типов 1-3, кроны редеют с
-    // расстоянием, типы 5/6 - одиночный билборд (не лист-крест), тип 6 - TrunkA.
+    // дрейфом, LOD-гейт fade > 0.2 у типов 1-3, типы 5/6 - одиночный билборд (не лист-крест), тип 6 - TrunkA.
     Matrix invView;
     Vector3 axis;
     Vector3 base;
