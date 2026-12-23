@@ -1,6 +1,8 @@
 #pragma once
 #include "game/blocks/collision/BlockCollisionShape.h"
 
+#include <atomic>
+
 class BlockGenerator;
 class Material;
 
@@ -35,6 +37,11 @@ public:
     // Номер вида отложенного освещения (DeferredRenderer::GetViewSerial), в котором
     // главный вид в последний раз нарисовал дерево
     uint32 mMainViewSerial = 0;
+    // Крона дерева: нужна какому-то виду кадра (отмечает сбор, он идёт в заданиях) и
+    // готовая крона TreeRender - номер кадра и место
+    std::atomic<bool> mCrownWanted {false};
+    uint32 mCrownFrame = 0;
+    uint32 mCrownIndex = 0;
 
     BlockGenerator(const char* name);
     ~BlockGenerator() override;                                   // 0x57C2B0 - освобождение mParams.mValues

@@ -12,11 +12,10 @@
 #include "game/weather/WeatherGlobals.h"
 #include "game/world/GameModule.h"
 #include "graphics/CrownBuilder.h"
-#include "graphics/CrownCluster.h"
 #include "graphics/Material.h"
 #include "graphics/Renderer.h"
 #include "graphics/Texture.h"
-#include "graphics/TreeCrownColor.h"
+#include "graphics/TreeCrown.h"
 #include "graphics/TreeLampGrid.h"
 #include "graphics/TreeVertex.h"
 #include "graphics/frame/DeferredRenderer.h"
@@ -34,6 +33,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <memory>
 #include <mutex>
 #include <vector>
 
@@ -45,6 +45,8 @@
 static uint32 gTreeColorFull = 0xFFFFFFFF; // 0x67F940
 static uint32 gTreeColorMid  = 0xFFB2B2B2; // 0x67F944
 static uint32 gTreeColorDark = 0xFF595959; // 0x67F948
+// Цвет листвы кроны RGB
+static float gCrownColor[3] = {1.0f, 1.0f, 1.0f}; // 0x67F94C
 // Делитель ширины билборда (пишет DrawGeneratedTree: ширина текстуры ствола)
 static float gTreeWidthDiv = 255.0f; // 0x67F93C
 // Опорные оси крестового билборда - мировые константы (math/EngineAxes.h)
@@ -71,7 +73,7 @@ constexpr float kFoliageUpMix = 0.3f;
 // высоты билборда: середина билборда смотрит на глаз, края - вбок
 constexpr float kBillboardSphereDepth = 0.7f;
 // Вершин в одной отрисовке дерева не больше, чем в буфере кроны
-constexpr uint32 kTreeMaxDrawVertices = 801;
+constexpr uint32 kTreeMaxDrawVertices = kCrownMaxVertices;
 
 // Вершина листвы (VertexFormat::Color2): набор UV 1 - нормаль октаэдром в [0, 1]
 struct TreeLitVertex {
@@ -95,6 +97,8 @@ struct TreeDrawState {
     scene3d::CullOverride mCull {scene3d::CullOverride::Inherit};
     // Дерево рисуется в G-фазе: цвета вершин - тон дерева
     bool mLit {};
+    // Цвета вершин - тон дерева: в G-фазе и в тени, где цвет не виден
+    bool mTone {};
     // Свет кадра дерева без фонарей: им тон умножается у материала, который в
     // G-буфер не пишет
     float mLight[3] {1.0f, 1.0f, 1.0f};
@@ -115,6 +119,7 @@ static void BeginTreeDraw(Renderer* renderer, Material* trunk, scene3d::CullOver
 static void BeginTreeLighting(Renderer* renderer) {
     sTreeDraw.mScene = &renderer->GetScene();
     sTreeDraw.mLit   = sTreeDraw.mScene->GetDeferredPhase() == scene3d::DeferredPhase::GBuffer;
+    sTreeDraw.mTone  = sTreeDraw.mLit || renderer->GetView().mPass == RenderPass::Shadow;
     if (sTreeDraw.mLit) {
         sTreeDraw.mEye = renderer->GetWorldMatrix().GetInverse().TransformPoint(renderer->GetLodWorldPos());
     }
@@ -489,9 +494,8 @@ static void TreeDrawCrossBillboard(int flag, float p1x, float p1y, float p1z, fl
 }
 
 // --- Крона ---
-// Крона дерева - набор кластеров-биллбордов (пуфов листвы), которые строит рекурсивный
-// фрактальный генератор веток CrownBuilder. DrawTreeCrown строит кластеры, затем LOD-фильтром
-// эмитит биллборды одной отрисовкой.
+// Кроны готовятся раз за кадр до первого вида (PrepareCrowns): сбор видов отмечает деревья,
+// которые кто-то нарисует, отрисовка вида берёт готовые вершины.
 
 // Указатель на объект-строитель (создаёт TreeEngineInit)
 static CrownBuilder* gCrownBuilder = nullptr; // 0x70EC04
@@ -503,65 +507,61 @@ static std::mutex sLiveTreesMutex;
 // VisualRand дождя, капель и грязи на стекле
 static uint32 sWindRandState = 0x57494E44u;
 
-// Скретч-буферы кроны. Индексы заполняет TreeEngineInit, emit пишет только вершины.
-static TreeVertex gCrownVerts[801] = {}; // 0x708470
-static uint16 gCrownIndices[602]   = {}; // 0x707FBC
+// Дальше листья не рисуются
+static constexpr float kCrownDistance = 100.0f;
+// Быстрая проверка по корню дерева: низ кроны не дальше высоты дерева от него
+static bool IsCrownInRange(const BlockGenerator& gen, float distance) {
+    return IsTreeBroken(gen.mParams) || distance <= kCrownDistance + gen.mPos.radius;
+}
 
-// 0x5C6540 - отрисовка кроны одного дерева: строит кластеры билдером, затем двумя
-// LOD-проходами эмитит биллборды (ближе к камере - больше деталей) одной отрисовкой.
-static void DrawTreeCrown(Renderer* renderer, Material* material, Vector3* spine, Vector3* a4, float a5, int treeType, float a6hi, float a7, int flag) {
-    float fade = 1.0f;
-    if (!flag) {
-        // Дистанционный фейд от камеры: за пределом (dist>1) крона не рисуется.
-        Vector3 worldBase = *spine;
-        renderer->GetWorldMatrix().OffsetPoint(worldBase);
-        const Vector3 eye  = renderer->GetLodWorldPos();
-        const Vector3* cam = &eye;
-        Vector3 d {cam->x - worldBase.x, cam->y - worldBase.y, cam->z - worldBase.z};
-        double dist = d.Length() * 0.0099999998;
-        if (dist > 1.0) {
+// Кроны кадра, место дерева - BlockGenerator::mCrownIndex. Номер кадра меняется, когда
+// ветер или состав крон прежнего кадра больше не годится
+static std::vector<std::unique_ptr<TreeCrown>> sCrowns;
+static uint32 sCrownFrame = 1;
+static TreeVertex gCrownVerts[kCrownMaxVertices]; // 0x708470
+static uint16 gCrownIndices[kCrownMaxIndices];    // 0x707FBC
+
+// Крона, которую сбор не отметил, строится на месте: дерево внутри чужого корня отрисовки или
+// без своего материала кроны
+static const TreeCrown& GetCrown(const BlockGenerator* gen) {
+    if (gen->mCrownFrame == sCrownFrame) {
+        return *sCrowns[gen->mCrownIndex];
+    }
+    static TreeCrown sLooseCrown;
+    sLooseCrown.Build(*gen, *gCrownBuilder);
+    return sLooseCrown;
+}
+
+// 0x5C6540 - крона одного дерева: чем дальше от глаза LOD, тем меньше листьев. Сбитое
+// дерево рисуется целиком на любом расстоянии
+static void DrawTreeCrown(Renderer* renderer, Material* material, const BlockGenerator* gen) {
+    if (!gCrownBuilder || !IsCrownInRange(*gen, renderer->GetLodDistance(gen->mPos.center))) {
+        return;
+    }
+    const TreeCrown& crown = GetCrown(gen);
+    float fade             = 1.0f;
+    if (!IsTreeBroken(gen->mParams)) {
+        Vector3 base = crown.GetBase();
+        renderer->GetWorldMatrix().OffsetPoint(base);
+        const double distance = (renderer->GetLodWorldPos() - base).Length() / kCrownDistance;
+        if (distance > 1.0) {
             return;
         }
-        double fadeOff = dist - 0.25;
-        if (fadeOff < 0.0) {
-            fadeOff = 0.0;
-        }
-        fade = (float)(1.0 - fadeOff);
+        fade = static_cast<float>(1.0 - std::max(distance - 0.25, 0.0));
     }
-
-    SetCrownSphere((spine[0] + spine[3]) * 0.5f);
-    gCrownBuilder->BuildTreeCrownClusters(spine, a4, a5, treeType, a6hi, flag);
-    const int count = gCrownBuilder->count;
-
-    float divisor = a5 * 3.0f;
-    float refZ    = spine->z;
-    int emitted   = 0;
-
-    // Группы по 20 кластеров, последняя - остаток. Кластер base + j - 1 (j от размера
-    // группы до 1) рисуется при fade выше порога LOD (30 - j)/30: вдали остаются
-    // только старшие кластеры каждой группы
-    for (int base = 0; base < count; base += 20) {
-        const int size = std::min(20, count - base);
-        for (int j = size; j > 0; --j) {
-            float lod = (30.0f - (float)j) * 0.033333335f;
-            if (fade <= lod) {
-                break;
-            }
-            float scale = (fade - lod) * 30.0f;
-            emitted     = gCrownBuilder->clusters[base + j - 1].EmitBillboard(gCrownVerts, emitted, scale, refZ, divisor, a7);
-        }
+    const uint32 count = crown.Emit(fade, sTreeDraw.mTone ? nullptr : gCrownColor, gCrownVerts);
+    if (count == 0) {
+        return;
     }
-
-    if (emitted) {
-        if (material) {
-            sTreeDraw.mValid = renderer->DescribeMaterial(material, 0, &sTreeDraw.mMaterial);
-        }
-        SubmitTreeTriangles(gCrownVerts, 4 * emitted, gCrownIndices, 6 * emitted);
+    SetCrownSphere(crown.GetCenter());
+    if (material) {
+        sTreeDraw.mValid = renderer->DescribeMaterial(material, 0, &sTreeDraw.mMaterial);
     }
+    SubmitTreeTriangles(gCrownVerts, count, gCrownIndices, count / 4 * 6);
 }
 
 // --- Отрисовщик одного дерева и цвета ---
-// DrawGeneratedTree обновляет цвета кадра от мировой позиции, строит спайны ствола и кроны
+// DrawGeneratedTree обновляет цвета кадра от мировой позиции, строит спайн ствола
 // вдоль оси роста gWorldUp и по типу дерева (7 типов) зовёт эмиттеры ствола и кроны. Цвет =
 // база погоды + (лампа солнца + лампа луны) * 0.7 + подсветка от ближних фонарей
 // (TreeLampGrid).
@@ -590,7 +590,7 @@ static uint32 PackTreeGray(double brightness) {
     return PackTreeColor(channel, channel, channel);
 }
 
-// Цвета G-фазы: тон дерева при белом свете (яркость 1/0.7/0.35 по высоте, у
+// Цвета G-фазы и теней: тон дерева при белом свете (яркость 1/0.7/0.35 по высоте, у
 // кроны - её спад по высоте), без подсветки фонарями. Свет кадра запоминается
 static void SetTreeTone(const TaskWeatherAndTime* task) {
     if (task) {
@@ -605,18 +605,15 @@ static void SetTreeTone(const TaskWeatherAndTime* task) {
     gTreeColorFull = PackTreeGray(1.0);
     gTreeColorMid  = PackTreeGray(0.69999999f);
     gTreeColorDark = PackTreeGray(0.34999999f);
-    gCrownColorR   = 1.0f;
-    gCrownColorG   = 1.0f;
-    gCrownColorB   = 1.0f;
 }
 
 // 0x5CA620 - цвета движка деревьев на кадр: канал = clamp01(подсветка фонарей +
 // (луна + солнце) * 0.7 + база погоды); gTreeColorFull/Mid/Dark - ARGB с яркостью
-// 1/0.7/0.35, gCrownColorR/G/B - float-каналы для кроны. R/G округляются до float до клампа,
+// 1/0.7/0.35, gCrownColor - float-каналы для кроны. R/G округляются до float до клампа,
 // B остаётся double до финальной записи.
 static void UpdateTreeColors(const Vector3* worldPos) {
     TaskWeatherAndTime* task = gWeatherTask;
-    if (sTreeDraw.mLit) {
+    if (sTreeDraw.mTone) {
         SetTreeTone(task);
         return;
     }
@@ -656,9 +653,9 @@ static void UpdateTreeColors(const Vector3* worldPos) {
     gTreeColorDark = PackTreeColor((int32)((double)r * 0.34999999f * 255.0f),
         (int32)((double)g * 0.34999999f * 255.0f),
         (int32)(b * 0.34999999f * 255.0f));
-    gCrownColorR   = r;
-    gCrownColorG   = g;
-    gCrownColorB   = (float)b;
+    gCrownColor[0] = r;
+    gCrownColor[1] = g;
+    gCrownColor[2] = (float)b;
     // Копии без читателей
     gTreeColorRCopy    = r;
     gTreeColorGCopy    = g;
@@ -672,7 +669,7 @@ static int DrawGeneratedTree(int /*unused*/, Renderer* renderer, BlockGenerator*
     if (!gen) {
         return 0;
     }
-    if (gen->mParams.mValueCount != 2 || gen->mParams.mParam != 1) {
+    if (!IsTreeBroken(gen->mParams)) {
         return 0;
     }
     Material* const materials[2] = {gen->mTreeTrunkMaterial, gen->mTreeCrownMaterial};
@@ -706,67 +703,10 @@ static int DrawGeneratedTree(int /*unused*/, Renderer* renderer, BlockGenerator*
     trunkSpine[2] = trunkSpine[1] + step;
     trunkSpine[3] = trunkSpine[2] + step;
 
-    // Масштаб кроны и высота её базы вдоль оси роста - по типу дерева
-    float crownScale; // полная длина кроны
-    float crownBase;  // подъём базы кроны от корня
-    switch (treeType) {
-        case kTreeCrossBillboard: {
-            crownScale = size;
-            crownBase  = 0.0f;
-            break;
-        }
-        case kTreeTrunkBHighCrown: {
-            crownScale = size * 0.66666669f;
-            crownBase  = size * 0.5f;
-            break;
-        }
-        case kTreeTrunkBMidCrown: {
-            crownScale = size * 1.0416666f;
-            crownBase  = size * 0.20833333f;
-            break;
-        }
-        case kTreeTrunkAWideCrown: {
-            crownScale = size * 0.83333331f;
-            crownBase  = size * 0.21666665f;
-            break;
-        }
-        case kTreeWideBillboard: {
-            crownScale = size * 0.89999998f;
-            crownBase  = 0.0f;
-            break;
-        }
-        case kTreeThickTrunkA: {
-            crownScale = size * 0.625f;
-            crownBase  = crownScale;
-            break;
-        }
-        case kTreeVeryThickTrunk: {
-            crownScale = size * 0.75f;
-            crownBase  = size * 0.3125f;
-            break;
-        }
-        default: {
-            // Типы 7..15 не встречаются; для них crownScale и crownBase берутся из шага спайна ствола
-            crownScale = step.z;
-            crownBase  = step.y;
-            break;
-        }
-    }
-    float crownSegLen = crownScale * 0.33333334f; // шаг спайна кроны
-
-    // Спайн кроны: 4 точки от (корень + crownBase вдоль оси) с шагом crownSegLen
-    Vector3 crownStep {crownSegLen * gWorldUp.x, crownSegLen * gWorldUp.y, crownSegLen * gWorldUp.z};
-    Vector3 crownSpine[4];
-    crownSpine[0] = Vector3 {crownBase * gWorldUp.x + pos.x, crownBase * gWorldUp.y + pos.y, crownBase * gWorldUp.z + pos.z};
-    crownSpine[1] = crownSpine[0] + crownStep;
-    crownSpine[2] = crownSpine[1] + crownStep;
-    crownSpine[3] = crownSpine[2] + crownStep;
-
     BeginTreeDraw(renderer, materials[0], scene3d::CullOverride::None);
 
     Vector3 base {};
     Vector3 tip {};
-    Vector3 a4 {};                  // angleParams кроны - нули (билдер их игнорирует)
     switch (treeType) {
         case kTreeCrossBillboard: { // один скрещённый билборд на всю высоту
             base     = trunkSpine[0];
@@ -774,7 +714,7 @@ static int DrawGeneratedTree(int /*unused*/, Renderer* renderer, BlockGenerator*
             float w1 = (variant & 1) ? 0.5f : 0.0f;
             TreeDrawCrossBillboard(flip, base.x, base.y, base.z, tip.x, tip.y, tip.z, w1, 2.0f, 0.2f);
             if (flags & kTreeHasCrown) {
-                DrawTreeCrown(renderer, materials[1], crownSpine, &a4, crownSegLen, treeType, 2.0f, 0.2f, 1);
+                DrawTreeCrown(renderer, materials[1], gen);
             }
             break;
         }
@@ -785,7 +725,7 @@ static int DrawGeneratedTree(int /*unused*/, Renderer* renderer, BlockGenerator*
             tip  = trunkSpine[3] + (trunkSpine[3] - trunkSpine[2]) * 0.5f;
             TreeDrawCrossBillboard(flip, base.x, base.y, base.z, tip.x, tip.y, tip.z, w1, 2.0f, 0.2f);
             if (flags & kTreeHasCrown) {
-                DrawTreeCrown(renderer, materials[1], crownSpine, &a4, crownSegLen, treeType, 2.0f, 0.2f, 1);
+                DrawTreeCrown(renderer, materials[1], gen);
             }
             break;
         }
@@ -796,7 +736,7 @@ static int DrawGeneratedTree(int /*unused*/, Renderer* renderer, BlockGenerator*
             base = trunkSpine[0] + (trunkSpine[1] - trunkSpine[0]) * 0.5f;
             TreeDrawCrossBillboard(flip, base.x, base.y, base.z, tip.x, tip.y, tip.z, w1, 1.5f, 0.30000001f);
             if (flags & kTreeHasCrown) {
-                DrawTreeCrown(renderer, materials[1], crownSpine, &a4, crownSegLen, treeType, 2.0f, 0.30000001f, 1);
+                DrawTreeCrown(renderer, materials[1], gen);
             }
             break;
         }
@@ -806,7 +746,7 @@ static int DrawGeneratedTree(int /*unused*/, Renderer* renderer, BlockGenerator*
             base = trunkSpine[0] + (trunkSpine[1] - trunkSpine[0]) * 0.5f;
             TreeDrawCrossBillboard(flip, base.x, base.y, base.z, tip.x, tip.y, tip.z, -1.0f, 1.0f, 0.30000001f);
             if (flags & kTreeHasCrown) {
-                DrawTreeCrown(renderer, materials[1], crownSpine, &a4, crownSegLen, treeType, 1.0f, 0.30000001f, 1);
+                DrawTreeCrown(renderer, materials[1], gen);
             }
             break;
         }
@@ -815,7 +755,7 @@ static int DrawGeneratedTree(int /*unused*/, Renderer* renderer, BlockGenerator*
             tip  = trunkSpine[3];
             TreeDrawCrossBillboard(flip, base.x, base.y, base.z, tip.x, tip.y, tip.z, -1.0f, 1.0f, 0.30000001f);
             if (flags & kTreeHasCrown) {
-                DrawTreeCrown(renderer, materials[1], crownSpine, &a4, crownSegLen, treeType, 1.0f, 0.30000001f, 1);
+                DrawTreeCrown(renderer, materials[1], gen);
             }
             break;
         }
@@ -825,7 +765,7 @@ static int DrawGeneratedTree(int /*unused*/, Renderer* renderer, BlockGenerator*
             base = trunkSpine[1] + (trunkSpine[2] - trunkSpine[1]) / 2.0f;
             TreeDrawLeafCross(flip, &base, &tip, 1.0f, 0.5f);
             if (flags & kTreeHasCrown) {
-                DrawTreeCrown(renderer, materials[1], crownSpine, &a4, crownSegLen, treeType, 1.0f, 0.5f, 1);
+                DrawTreeCrown(renderer, materials[1], gen);
             }
             break;
         }
@@ -835,7 +775,7 @@ static int DrawGeneratedTree(int /*unused*/, Renderer* renderer, BlockGenerator*
             base = trunkSpine[0] + (trunkSpine[3] - trunkSpine[0]) / 4.0f;
             TreeDrawLeafCross(flip, &base, &tip, 1.0f, 0.40000001f);
             if (flags & kTreeHasCrown) {
-                DrawTreeCrown(renderer, materials[1], crownSpine, &a4, crownSegLen, treeType, 1.0f, 0.40000001f, 1);
+                DrawTreeCrown(renderer, materials[1], gen);
             }
             break;
         }
@@ -904,48 +844,6 @@ static double TreeWindStep(float* accel, float* vel, float* offset, float amplit
         *accel = (float)(wind + *accel);
     } while (--count);
     return (double)phase + dt;
-}
-
-// 0x5C80F0 - раскладка ветрового дрейфа спайна по квадранту: квадрант = (int)(3.1426001 * sel)
-// % 4 (знаковый остаток; "пи" движка - именно 3.1426001; sel - статичный пер-дерево селектор,
-// длина сегмента = len/3), по нему четвёрка выходов {d0..d3} получает ротацию пары скоростей
-// качания {velX, velZ} с коэффициентами +-0.125 / +-1/6. При отрицательном квадранте выходы
-// не записываются.
-static void TreeDriftFromQuadrant(float sel, float velX, float velZ, float* d0, float* d1, float* d2, float* d3) {
-    const float pi = 3.1426001f;
-    switch ((int)(int64)((double)pi * sel) % 4) {
-        case 0: {
-            *d0 = pi * velX * 0.125f;
-            *d1 = pi * velZ * 0.16666667f;
-            *d2 = pi * velX * -0.16666667f;
-            *d3 = pi * velZ * -0.125f;
-            break;
-        }
-        case 1: {
-            *d3 = pi * velX * 0.125f;
-            *d0 = pi * velZ * 0.16666667f;
-            *d1 = pi * velX * -0.16666667f;
-            *d2 = pi * velZ * -0.125f;
-            break;
-        }
-        case 2: {
-            *d2 = pi * velX * 0.125f;
-            *d3 = pi * velZ * 0.16666667f;
-            *d0 = pi * velX * -0.16666667f;
-            *d1 = pi * velZ * -0.125f;
-            break;
-        }
-        case 3: {
-            *d1 = pi * velX * 0.125f;
-            *d2 = pi * velZ * 0.16666667f;
-            *d3 = pi * velX * -0.16666667f;
-            *d0 = pi * velZ * -0.125f;
-            break;
-        }
-        default: {
-            break;
-        }
-    }
 }
 
 // 0x5C8460 - материал кроны "tree%d" в модуле генератора (variant - биты 4-7 mFlags инстанса).
@@ -1089,7 +987,7 @@ void TreeRender::BuildTree(BlockGenerator* gen) {
     const int variant   = (uint8)params.mFlags >> kTreeVariantShift;
     const int treeType  = (int)(((uint32)params.mFlags >> kTreeTypeShift) & kTreeTypeMask);
 
-    int32 values[12] = {};
+    int32 values[kTreeLiveValues] = {};
     for (int i = 0; i < 8; ++i) {
         values[i] = params.mValues[i + 2];
     }
@@ -1106,9 +1004,9 @@ void TreeRender::BuildTree(BlockGenerator* gen) {
         gen->mTreeSharpBlock = AddSharpTerrainTree(gen, &p);
     }
     delete[] params.mValues;
-    params.mValueCount = 12;
+    params.mValueCount = kTreeLiveValues;
     params.mParam      = 0;
-    params.mValues     = new int32[12];
+    params.mValues     = new int32[kTreeLiveValues];
     memcpy(params.mValues, values, sizeof(values));
     const std::lock_guard<std::mutex> lock(sLiveTreesMutex);
     if (gen->mLiveTreeIndex < 0) {
@@ -1141,12 +1039,13 @@ void TreeRender::ResetLamps() {
 // инстанс без ветра
 void TreeRender::PrepareFrame(float dt) {
     ResetLamps();
+    ++sCrownFrame;
     if (gCrownBuilder) {
         gCrownBuilder->SetSwayTime((float)(GameTimeMs() * 0.001));
     }
     const std::lock_guard<std::mutex> lock(sLiveTreesMutex);
     for (BlockGenerator* const gen : sLiveTrees) {
-        if (gen->mParams.mValueCount != 12) {
+        if (gen->mParams.mValueCount != kTreeLiveValues) {
             continue;
         }
         float* const w     = reinterpret_cast<float*>(gen->mParams.mValues);
@@ -1155,6 +1054,36 @@ void TreeRender::PrepareFrame(float dt) {
         w[3]               = (float)TreeWindStep(&w[2], &w[1], &w[0], segLen, gust, w[3], dt);
         gust               = (float)((double)MsvcRandNext(sWindRandState) * kKingRandScale);
         w[7]               = (float)TreeWindStep(&w[6], &w[5], &w[4], segLen, gust, w[7], dt);
+    }
+}
+
+void TreeRender::RequestCrown(BlockGenerator* gen, const RenderCollector& collector) {
+    if (collector.GetView().mPass == RenderPass::EnvFace && !gReflectionSettings.Active().probeTrees) {
+        return;
+    }
+    if (IsCrownInRange(*gen, collector.GetLodDistance(gen->mPos.center))) {
+        gen->mCrownWanted.store(true, std::memory_order_relaxed);
+    }
+}
+
+void TreeRender::PrepareCrowns() {
+    ++sCrownFrame;
+    if (!gCrownBuilder) {
+        return;
+    }
+    const std::lock_guard<std::mutex> lock(sLiveTreesMutex);
+    uint32 count = 0;
+    for (BlockGenerator* const gen : sLiveTrees) {
+        if (!gen->mCrownWanted.load(std::memory_order_relaxed)) {
+            continue;
+        }
+        gen->mCrownWanted.store(false, std::memory_order_relaxed);
+        if (count == sCrowns.size()) {
+            sCrowns.push_back(std::make_unique<TreeCrown>());
+        }
+        sCrowns[count]->Build(*gen, *gCrownBuilder);
+        gen->mCrownIndex = count++;
+        gen->mCrownFrame = sCrownFrame;
     }
 }
 
@@ -1298,7 +1227,7 @@ int TreeRender::TreeGeneratorCallback1(int renderFlags, Renderer* renderer, Bloc
             crownMat = FindTreeCrownMaterial(gen, variant);
         }
         v = values;
-    } else if (params.mValueCount == 12) {
+    } else if (params.mValueCount == kTreeLiveValues) {
         v = params.mValues; // живой инстанс
     } else {
         return 0;
@@ -1334,13 +1263,10 @@ int TreeRender::TreeGeneratorCallback1(int renderFlags, Renderer* renderer, Bloc
     // Ветер (только у живых 10/12-инстансов; у лёгких - нулевой дрейф)
     float driftX = 0.0f;                  // дрейф спайна за сегмент по X (offsetX/3)
     float driftY = 0.0f;                  // по Y (offsetZ-группа/3)
-    Vector3 driftQuad {};                 // квадрант-раскладка скоростей качания (выходы 0..2)
-    float driftQuadW = 0.0f;              // выход 3; уходят в DrawTreeCrown как angleParams, билдер кроны их игнорирует
     if (params.mValueCount != 2) {
         const float* w = (const float*)v; // шагает TreeRender::PrepareFrame
         driftX         = w[0] * 0.33333334f;
         driftY         = w[4] * 0.33333334f;
-        TreeDriftFromQuadrant(segLen, w[1], w[5], &driftQuad.x, &driftQuad.y, &driftQuad.z, &driftQuadW);
     }
 
     if (trunkMat && trunkMat->mTexture) {
@@ -1369,116 +1295,11 @@ int TreeRender::TreeGeneratorCallback1(int renderFlags, Renderer* renderer, Bloc
     trunkSpine[3].y = dy3 + (trunkSpine[2].y + stepY);
     trunkSpine[3].z = trunkSpine[2].z + stepZ;
 
-    // Масштаб кроны/подъём базы + дрейф-факторы спайна кроны - по типу дерева
-    float crownScale;      // полная длина кроны
-    float crownBase;       // подъём базы кроны от корня
-    float crownDriftBaseX; // статичный сдвиг всех точек спайна кроны (x)
-    float crownDriftBaseY;
-    float crownDriftX;     // пошаговый дрейф спайна кроны (x)
-    float crownDriftY;
-    switch (treeType) {
-        case kTreeCrossBillboard: {
-            crownScale      = size;
-            crownBase       = 0.0f;
-            crownDriftBaseX = 0.0f;
-            crownDriftBaseY = 0.0f;
-            crownDriftX     = driftX;
-            crownDriftY     = driftY;
-            break;
-        }
-        case kTreeTrunkBHighCrown: {
-            crownScale      = size * 0.66666669f;
-            crownBase       = size * 0.5f;
-            crownDriftBaseX = driftX;
-            crownDriftBaseY = driftY;
-            crownDriftX     = driftX * 0.66666669f;
-            crownDriftY     = driftY * 0.66666669f;
-            break;
-        }
-        case kTreeTrunkBMidCrown: {
-            crownScale      = size * 1.0416666f;
-            crownBase       = size * 0.20833333f;
-            crownDriftBaseX = driftX * 0.5f;
-            crownDriftBaseY = driftY * 0.5f;
-            crownDriftX     = driftX * 0.83333331f;
-            crownDriftY     = driftY * 0.83333331f;
-            break;
-        }
-        case kTreeTrunkAWideCrown: {
-            crownScale      = size * 0.83333331f;
-            crownBase       = size * 0.21666665f;
-            crownDriftBaseX = driftX * 0.5f;
-            crownDriftBaseY = driftY * 0.5f;
-            crownDriftX     = driftX * 0.83333331f;
-            crownDriftY     = driftY * 0.83333331f;
-            break;
-        }
-        case kTreeWideBillboard: {
-            crownScale      = size * 0.89999998f;
-            crownBase       = 0.0f;
-            crownDriftBaseX = 0.0f;
-            crownDriftBaseY = 0.0f;
-            crownDriftX     = driftX;
-            crownDriftY     = driftY;
-            break;
-        }
-        case kTreeThickTrunkA: {
-            crownScale      = size * 0.625f;
-            crownBase       = crownScale;
-            crownDriftBaseX = driftX * 1.5f;
-            crownDriftBaseY = driftY * 1.5f;
-            crownDriftX     = driftX * 0.5f;
-            crownDriftY     = driftY * 0.5f;
-            break;
-        }
-        case kTreeVeryThickTrunk: {
-            crownScale      = size * 0.75f;
-            crownBase       = size * 0.3125f;
-            crownDriftBaseX = driftX * 0.75f;
-            crownDriftBaseY = driftY * 0.75f;
-            crownDriftX     = crownDriftBaseX;
-            crownDriftY     = crownDriftBaseY;
-            break;
-        }
-        default: {
-            // Типы 7..15 не встречаются, draw-switch для них ничего не рисует - нули
-            crownScale      = 0.0f;
-            crownBase       = 0.0f;
-            crownDriftBaseX = 0.0f;
-            crownDriftBaseY = 0.0f;
-            crownDriftX     = 0.0f;
-            crownDriftY     = 0.0f;
-            break;
-        }
-    }
-    float crownSegLen = crownScale * 0.33333334f; // шаг спайна кроны
-
-    // Спайн кроны: 4 точки от (корень + crownBase вдоль оси) с шагом crownSegLen; дрейф:
-    // статичный сдвиг (i+1) * crownDriftBase + треугольный по crownDrift. X-цепочки без
-    // промежуточных округлений.
-    double cStepX = (double)crownSegLen * gWorldUp.x;
-    float cStepY  = crownSegLen * gWorldUp.y;
-    float cStepZ  = crownSegLen * gWorldUp.z;
-    Vector3 crownSpine[4];
-    crownSpine[0].x = (float)((double)crownBase * gWorldUp.x + pos.x + crownDriftBaseX);
-    crownSpine[0].y = crownDriftBaseY + (crownBase * gWorldUp.y + pos.y);
-    crownSpine[0].z = pos.z + crownBase * gWorldUp.z;
-    crownSpine[1].x = (float)(cStepX + crownSpine[0].x + (crownDriftX + crownDriftBaseX));
-    crownSpine[1].y = (crownDriftY + crownDriftBaseY) + (crownSpine[0].y + cStepY);
-    crownSpine[1].z = crownSpine[0].z + cStepZ;
-    crownSpine[2].x =
-        (float)(cStepX + crownSpine[1].x + crownDriftX + crownDriftX + crownDriftBaseX);
-    crownSpine[2].y = (crownDriftY + crownDriftY + crownDriftBaseY) + (crownSpine[1].y + cStepY);
-    crownSpine[2].z = crownSpine[1].z + cStepZ;
-    crownSpine[3].x = (float)(cStepX + crownSpine[2].x + (crownDriftX * 3.0f + crownDriftBaseX));
-    crownSpine[3].y = (crownDriftY * 3.0f + crownDriftBaseY) + (crownSpine[2].y + cStepY);
-    crownSpine[3].z = crownSpine[2].z + cStepZ;
-
     BeginTreeDraw(renderer, trunkMat, scene3d::CullOverride::Inherit);
 
     // Отрисовка по типу. В отличие от DrawGeneratedTree: стволы с ветровым
-    // дрейфом, LOD-гейт fade > 0.2 у типов 1-3, кроны с включённым фейдом
-    // (flag=0), типы 5/6 - одиночный билборд (не лист-крест), тип 6 - TrunkA.
+    // дрейфом, LOD-гейт fade > 0.2 у типов 1-3, кроны редеют с
+    // расстоянием, типы 5/6 - одиночный билборд (не лист-крест), тип 6 - TrunkA.
     Matrix invView;
     Vector3 axis;
     Vector3 base;
@@ -1495,7 +1316,7 @@ int TreeRender::TreeGeneratorCallback1(int renderFlags, Renderer* renderer, Bloc
             if (!(params.mFlags & kTreeHasCrown)) {
                 return 1;
             }
-            DrawTreeCrown(renderer, crownMat, crownSpine, &driftQuad, crownSegLen, treeType, 2.0f, 0.2f, 0);
+            DrawTreeCrown(renderer, crownMat, gen);
             return 1;
         }
         case kTreeTrunkBHighCrown: { // ствол-B (1 сегмент) + билборд от 2-й точки с продлением
@@ -1513,7 +1334,7 @@ int TreeRender::TreeGeneratorCallback1(int renderFlags, Renderer* renderer, Bloc
             if (!(params.mFlags & kTreeHasCrown)) {
                 return 1;
             }
-            DrawTreeCrown(renderer, crownMat, crownSpine, &driftQuad, crownSegLen, treeType, 2.0f, 0.2f, 0);
+            DrawTreeCrown(renderer, crownMat, gen);
             return 1;
         }
         case kTreeTrunkBMidCrown: { // ствол-B + билборд от середины 1-го сегмента
@@ -1530,7 +1351,7 @@ int TreeRender::TreeGeneratorCallback1(int renderFlags, Renderer* renderer, Bloc
             if (!(params.mFlags & kTreeHasCrown)) {
                 return 1;
             }
-            DrawTreeCrown(renderer, crownMat, crownSpine, &driftQuad, crownSegLen, treeType, 2.0f, 0.30000001f, 0);
+            DrawTreeCrown(renderer, crownMat, gen);
             return 1;
         }
         case kTreeTrunkAWideCrown: { // ствол-A + широкий билборд (w1=-1: полный диапазон U)
@@ -1545,7 +1366,7 @@ int TreeRender::TreeGeneratorCallback1(int renderFlags, Renderer* renderer, Bloc
             if (!(params.mFlags & kTreeHasCrown)) {
                 return 1;
             }
-            DrawTreeCrown(renderer, crownMat, crownSpine, &driftQuad, crownSegLen, treeType, 1.0f, 0.30000001f, 0);
+            DrawTreeCrown(renderer, crownMat, gen);
             return 1;
         }
         case kTreeWideBillboard: { // без ствола: широкий билборд на всю высоту
@@ -1555,7 +1376,7 @@ int TreeRender::TreeGeneratorCallback1(int renderFlags, Renderer* renderer, Bloc
             axis    = invView.TransformDir(-gWorldFront);
             TreeDrawBillboardPair(flip, base.x, base.y, base.z, tip.x, tip.y, tip.z, axis.x, axis.y, axis.z, -1.0f, 1.0f, 0.30000001f);
             if (params.mFlags & kTreeHasCrown) {
-                DrawTreeCrown(renderer, crownMat, crownSpine, &driftQuad, crownSegLen, treeType, 1.0f, 0.30000001f, 0);
+                DrawTreeCrown(renderer, crownMat, gen);
             }
             return 1;
         }
@@ -1569,7 +1390,7 @@ int TreeRender::TreeGeneratorCallback1(int renderFlags, Renderer* renderer, Bloc
             if (!(params.mFlags & kTreeHasCrown)) {
                 return 1;
             }
-            DrawTreeCrown(renderer, crownMat, crownSpine, &driftQuad, crownSegLen, treeType, 1.0f, 0.5f, 0);
+            DrawTreeCrown(renderer, crownMat, gen);
             return 1;
         }
         case kTreeVeryThickTrunk: { // очень толстый ствол-A + билборд от четверти высоты
@@ -1582,7 +1403,7 @@ int TreeRender::TreeGeneratorCallback1(int renderFlags, Renderer* renderer, Bloc
             if (!(params.mFlags & kTreeHasCrown)) {
                 return 1;
             }
-            DrawTreeCrown(renderer, crownMat, crownSpine, &driftQuad, crownSegLen, treeType, 1.0f, 0.40000001f, 0);
+            DrawTreeCrown(renderer, crownMat, gen);
             return 1;
         }
         default: {
@@ -1593,13 +1414,13 @@ int TreeRender::TreeGeneratorCallback1(int renderFlags, Renderer* renderer, Bloc
 
 // --- Сессия движка деревьев ---
 
-// 0x5C63C0. Индексы кроны - 100 квадов по два треугольника {4i, 4i+1, 4i+2, 4i, 4i+2, 4i+3}.
+// 0x5C63C0. Индексы кроны - квады по два треугольника {4i, 4i+1, 4i+2, 4i, 4i+2, 4i+3}.
 // Список фонарей создаётся, только если его ещё нет
 void TreeEngineInit(Material* shadTree1, Material* shadTree0) {
     gCrownBuilder   = new CrownBuilder();
     gTreeShadowMat1 = shadTree1;
     gTreeShadowMat0 = shadTree0;
-    for (int32 i = 0; i < 100; ++i) {
+    for (uint32 i = 0; i < kCrownMaxLeaves; ++i) {
         const uint16 base        = (uint16)(4 * i);
         gCrownIndices[6 * i]     = base;
         gCrownIndices[6 * i + 1] = (uint16)(base + 1);
@@ -1619,6 +1440,8 @@ void TreeEngineShutdown() {
         delete gCrownBuilder;
         gCrownBuilder = nullptr;
     }
+    ++sCrownFrame;
+    sCrowns.clear();
     if (gTreeLampGrid) {
         delete gTreeLampGrid;
         gTreeLampGrid = nullptr;

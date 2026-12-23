@@ -64,6 +64,9 @@ int BlockGenerator::Render(int renderFlags, Renderer* renderer) {
 
 void BlockGenerator::Collect(int renderFlags, RenderCollector& collector) {
     CollectAsRoot(collector, FindPrepareCallback() != nullptr);
+    if (mTreeCrownMaterial && IsRenderable() && collector.IsPointVisible(&mPos)) {
+        TreeRender::RequestCrown(this, collector);
+    }
 }
 
 void BlockGenerator::PrepareListed(int renderFlags, Renderer* renderer) {

@@ -7,6 +7,7 @@
 #include "game/vehicle/tech/TechDataLoader.h"
 #include "game/world/CollisionQuery.h"
 #include "game/world/GameModule.h"
+#include "graphics/TreeRender.h"
 #include "math/EngineAxes.h"
 
 #include <cstring>  // memcpy блока mValues
@@ -183,7 +184,7 @@ void ApplyTreeBend(const Vector3* impulse, BlockGenerator* gen, int32 skip) {
     if (gen == nullptr) {
         return;
     }
-    if (gen->mParams.mValueCount != 12) {
+    if (gen->mParams.mValueCount != kTreeLiveValues) {
         return;
     }
     if (gen->mParams.mValues == nullptr) {
@@ -252,7 +253,7 @@ void ApplyTreeBend(const Vector3* impulse, BlockGenerator* gen, int32 skip) {
 int32 BreakTreeGenerator(BlockGenerator* gen, int32 skip) {
     ShapeParams& params = gen->mParams;
 
-    if (params.mValueCount != 12) {
+    if (params.mValueCount != kTreeLiveValues) {
         return 0;
     }
     if (gTreeBoxFactory == nullptr) {
@@ -285,7 +286,7 @@ int32 BreakTreeGenerator(BlockGenerator* gen, int32 skip) {
     if (spawned == nullptr) {
         delete[] params.mValues;
         params.mValues     = saved;
-        params.mValueCount = 12;
+        params.mValueCount = kTreeLiveValues;
         root->AddBlock(0, gen);
         return 0;
     }

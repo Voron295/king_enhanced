@@ -1,31 +1,29 @@
 #pragma once
 
-// Узел фрактал-генератора веток (vtable 0x651D14): вырастить левого/правого ребёнка (лениво
+// Узел фрактал-генератора веток: вырастить левого/правого ребёнка (лениво
 // создаёт и кэширует) и продвинуть курсор.
 struct TreeNode final {
-    TreeNode* right {};       // 0x04 - кэш ребёнка GrowRight
-    TreeNode* left {};        // 0x08 - кэш ребёнка GrowLeft
-    TreeNode* next {};        // 0x0C - кэш узла Advance
-    TreeNode* parent;         // 0x10
-    float vigorDecay {0.75f}; // 0x14 - доля случайной потери запаса у детей
-    // 0x18 - запас роста: слоты при отрицательном (или NaN) запасе детей не
+    TreeNode* right {};       // кэш ребёнка GrowRight
+    TreeNode* left {};        // кэш ребёнка GrowLeft
+    TreeNode* next {};        // кэш узла Advance
+    float vigorDecay {0.75f}; // доля случайной потери запаса у детей
+    // Запас роста: слоты при отрицательном (или NaN) запасе детей не
     // растят, ребёнок наследует запас родителя минус случайную долю
     float vigor;
-    float wobbleBase; // 0x1C - база угла ветрового колебания
-    float length;     // 0x20 - длина/масштаб ветки (пишет PlaceCrownPuff)
-    float leafBright; // 0x24 - яркость листа
+    float wobbleBase; // база угла ветрового колебания
+    float leafBright; // яркость листа
 
-    // 0x5CB9C0. Три выборки VisualRand по порядку: wobbleBase, leafBright, затем запас
-    TreeNode(TreeNode* parentNode, float len);
-    // 0x5CBA80 - рекурсивно удаляет детей (left, right, next)
+    // 0x5CB9C0. Три случайных числа по порядку: wobbleBase, leafBright, затем запас
+    explicit TreeNode(const TreeNode* parent);
+    // 0x5CBA80
     ~TreeNode();
 
     // 0x5CBAF0 - левый ребёнок; nullptr при отрицательном или NaN запасе роста.
-    virtual TreeNode* GrowLeft(float len);
+    TreeNode* GrowLeft();
     // 0x5CBB40 - правый ребёнок.
-    virtual TreeNode* GrowRight(float len);
+    TreeNode* GrowRight();
     // 0x5CBB90 - следующий узел-курсор; новый получает полный запас 1.0.
-    virtual TreeNode* Advance(float len);
+    TreeNode* Advance();
 
     // 0x5CBBF0 - ветровое колебание узла; cosTime = cos((double)t) от времени в секундах
     double Wobble(double cosTime) const;

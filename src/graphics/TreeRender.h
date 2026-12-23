@@ -1,6 +1,8 @@
 #pragma once
-#include "core/common.h" // int32 у gTreeShadowsEnabled: заголовок включают первым
+#include "core/common.h"
+#include "game/blocks/collision/ShapeParams.h"
 
+class RenderCollector;
 class Renderer;
 class BlockGenerator;
 class GameModule;
@@ -25,6 +27,14 @@ enum : int32 {
     kTreeVeryThickTrunk  = 6,
 };
 
+// Значений ShapeParams у построенного дерева: первые восемь - ветер
+constexpr int32 kTreeLiveValues = 12;
+
+// Сбитое дерево (TreeBox): без ветра, рисуется целиком на любом расстоянии
+inline bool IsTreeBroken(const ShapeParams& params) {
+    return params.mValueCount == 2 && params.mParam == 1;
+}
+
 // Процедурный движок деревьев ($$TreeGenerator1).
 namespace TreeRender {
 // 0x5C8AA0 - render-callback блока-генератора деревьев; регистрирует его
@@ -43,6 +53,11 @@ void ForgetTree(BlockGenerator* gen);
 // качания крон и смена списка фонарей подсветки. Отрисовка в любом виде только
 // читает их
 void PrepareFrame(float dt);
+// Отметить дерево, крону которого нарисует вид сборщика; зовётся из заданий сбора
+void RequestCrown(BlockGenerator* gen, const RenderCollector& collector);
+// Построить кроны деревьев, попавших в собранные виды; после сбора всех видов кадра и до
+// отрисовки первого
+void PrepareCrowns();
 // Очистить список фонарей подсветки перед видом, который рисуется без StepScene
 void ResetLamps();
 } // namespace TreeRender

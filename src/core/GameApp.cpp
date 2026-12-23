@@ -34,6 +34,7 @@
 #include "graphics/GraphicsDevice.h"
 #include "graphics/MirrorObj.h"
 #include "graphics/RenderStats.h"
+#include "graphics/TreeRender.h"
 #include "graphics/frame/FrameRenderer.h"
 #include "input/GamepadLayout.h"
 #include "input/InputDevices.h"
@@ -546,6 +547,7 @@ void GameApp::PrepareScreenElements() {
     }
     // Задания сбора теней и отражений ещё читают сцену, а отрисовка её меняет: дождаться их до первого вида
     gSceneViewCollection.Wait();
+    TreeRender::PrepareCrowns();
 }
 
 void GameApp::RenderScreenElements(bool sceneViews) {

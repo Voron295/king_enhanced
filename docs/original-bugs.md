@@ -531,7 +531,6 @@
 | `graphics/Renderer.cpp` | Renderer::BlitMask | Маска по id разыменовывается сразу после LogError о неверном id | Падение при неверном id маски |
 | `graphics/Screenshot.cpp` | WriteReplayPreviewMvp | Результат CompoundFile::Create не проверяется | Падение, если файл превью не создался |
 | `graphics/Texture.cpp` | AdjustBrightness | В ветке brightness >= 0 результат маскируется 0xF000 без сдвига на 12 | Старший ниббл (альфа) 4444-пикселя обнуляется при 0 <= brightness <= 0.99 |
-| `graphics/TreeRender.cpp` | DrawGeneratedTree | Для типов дерева 7..15 масштаб и база кроны берутся из шага спайна ствола (остаток стековых слотов оригинала) | Типы 7..15 в данных не встречаются; при появлении крона будет случайного размера |
 
 ## Сеть
 

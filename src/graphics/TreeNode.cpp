@@ -2,68 +2,63 @@
 
 #include "core/KingRand.h"
 
+// Свой поток случайных чисел: кадр, в котором построена первая крона, не сдвигает VisualRand
+// дождя, капель и частиц
+static uint32 sBranchRandState = 0x43524F57u;
+
+static int32 BranchRand() {
+    return MsvcRandNext(sBranchRandState);
+}
+
 // 0x5CB9C0
-TreeNode::TreeNode(TreeNode* parentNode, float len) {
-    parent     = parentNode;
-    wobbleBase = (float)(VisualRand() * (double)kKingRandScale);
+TreeNode::TreeNode(const TreeNode* parent) {
+    wobbleBase = (float)(BranchRand() * (double)kKingRandScale);
     // 0.1/32767
-    leafBright = (float)(VisualRand() * (double)3.051851e-06f);
+    leafBright = (float)(BranchRand() * (double)3.051851e-06f);
     if (!parent) {
-        length = len;
         // 0.5/32767
-        vigor = (float)(VisualRand() * (double)1.5259255e-05f + 1.0f);
+        vigor = (float)(BranchRand() * (double)1.5259255e-05f + 1.0f);
     } else {
-        length = len;
-        vigor  = (float)(parent->vigor - VisualRand() * (double)kKingRandScale * vigorDecay);
+        vigor = (float)(parent->vigor - BranchRand() * (double)kKingRandScale * vigorDecay);
     }
 }
 
-// 0x5CBA80. Порядок удаления детей: left, right, next; parent обнуляется последним
+// 0x5CBA80
 TreeNode::~TreeNode() {
-    if (left) {
-        delete left;
-        left = nullptr;
-    }
-    if (right) {
-        delete right;
-        right = nullptr;
-    }
-    if (next) {
-        delete next;
-        next = nullptr;
-    }
-    parent = nullptr;
+    delete left;
+    delete right;
+    delete next;
 }
 
 // 0x5CBAF0. Рост только при упорядоченном vigor >= 0.
-TreeNode* TreeNode::GrowLeft(float len) {
+TreeNode* TreeNode::GrowLeft() {
     if (!(vigor >= 0.0f)) {
         return nullptr;
     }
     if (!left) {
-        left = new TreeNode(this, len);
+        left = new TreeNode(this);
     }
     return left;
 }
 
 // 0x5CBB40
-TreeNode* TreeNode::GrowRight(float len) {
+TreeNode* TreeNode::GrowRight() {
     if (!(vigor >= 0.0f)) {
         return nullptr;
     }
     if (!right) {
-        right = new TreeNode(this, len);
+        right = new TreeNode(this);
     }
     return right;
 }
 
 // 0x5CBB90
-TreeNode* TreeNode::Advance(float len) {
+TreeNode* TreeNode::Advance() {
     if (!(vigor >= 0.0f)) {
         return nullptr;
     }
     if (!next) {
-        next        = new TreeNode(this, len);
+        next        = new TreeNode(this);
         next->vigor = 1.0f;
     }
     return next;
