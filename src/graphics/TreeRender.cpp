@@ -1,6 +1,7 @@
 #include "TreeRender.h"
 
 #include "core/GameClock.h"
+#include "core/JobPool.h"
 #include "core/KingRand.h"
 #include "core/Log.h"
 #include "core/common.h"
@@ -494,8 +495,9 @@ static void TreeDrawCrossBillboard(int flag, float p1x, float p1y, float p1z, fl
 }
 
 // --- Крона ---
-// Кроны готовятся раз за кадр до первого вида (PrepareCrowns): сбор видов отмечает деревья,
-// которые кто-то нарисует, отрисовка вида берёт готовые вершины.
+// Сбор видов отмечает деревья, которые кто-то нарисует, отрисовка вида берёт готовые вершины.
+// Кроны строит задание сразу после шага ветра - по отметкам прошлого кадра, а кроны деревьев,
+// которых в нём не было, - второе, после сбора
 
 // Указатель на объект-строитель (создаёт TreeEngineInit)
 static CrownBuilder* gCrownBuilder = nullptr; // 0x70EC04
@@ -507,21 +509,25 @@ static std::mutex sLiveTreesMutex;
 // VisualRand дождя, капель и грязи на стекле
 static uint32 sWindRandState = 0x57494E44u;
 
-// Кроны кадра, место дерева - BlockGenerator::mCrownIndex. Номер кадра меняется, когда
-// ветер или состав крон прежнего кадра больше не годится
+// Кроны кадра, место дерева - BlockGenerator::mCrownIndex. Номер кадра меняется с шагом ветра:
+// пока мир стоит, кроны остаются прежними
 static std::vector<std::unique_ptr<TreeCrown>> sCrowns;
+static uint32 sCrownCount = 0;
 static uint32 sCrownFrame = 1;
+// Построение крон кадра: до его окончания кроны и форму ветвей никто больше не трогает
+static JobGroup sCrownJob;
 static TreeVertex gCrownVerts[kCrownMaxVertices]; // 0x708470
 static uint16 gCrownIndices[kCrownMaxIndices];    // 0x707FBC
 
 // Крона, которую сбор не отметил, строится на месте: дерево внутри чужого корня отрисовки или
 // без своего материала кроны
 static const TreeCrown& GetCrown(const BlockGenerator* gen) {
+    TreeRender::WaitCrowns();
     if (gen->mCrownFrame == sCrownFrame) {
         return *sCrowns[gen->mCrownIndex];
     }
     static TreeCrown sLooseCrown;
-    sLooseCrown.Build(*gen, *gCrownBuilder);
+    sLooseCrown.Build(*gen, gCrownBuilder->GetPuffs());
     return sLooseCrown;
 }
 
@@ -1024,12 +1030,7 @@ void TreeRender::ResetLamps() {
 // Ветер живых деревьев: [0..3] X-группа, [4..7] Z-группа {offset,vel,accel,time};
 // амплитуда - длина сегмента ствола. Сломанное дерево (TreeBox) уходит в 2-int
 // инстанс без ветра
-void TreeRender::PrepareFrame(float dt) {
-    ResetLamps();
-    ++sCrownFrame;
-    if (gCrownBuilder) {
-        gCrownBuilder->SetSwayTime((float)(GameTimeMs() * 0.001));
-    }
+static void StepWind(float dt) {
     const std::lock_guard<std::mutex> lock(sLiveTreesMutex);
     for (BlockGenerator* const gen : sLiveTrees) {
         if (gen->mParams.mValueCount != kTreeLiveValues) {
@@ -1044,6 +1045,50 @@ void TreeRender::PrepareFrame(float dt) {
     }
 }
 
+static void BuildCrown(BlockGenerator* gen, const CrownBuilder::Puff* puffs) {
+    if (sCrownCount == sCrowns.size()) {
+        sCrowns.push_back(std::make_unique<TreeCrown>());
+    }
+    sCrowns[sCrownCount]->Build(*gen, puffs);
+    gen->mCrownIndex = sCrownCount++;
+    gen->mCrownFrame = sCrownFrame;
+}
+
+// Кроны деревьев, которые рисовались в прошлом кадре: в этом они почти наверняка нужны.
+// Мьютекс держится до конца построения: выгрузка модуля удаляет деревья в потоке загрузки
+static void BuildLastCrowns() {
+    const CrownBuilder::Puff* const puffs = gCrownBuilder->GetPuffs();
+    const std::lock_guard<std::mutex> lock(sLiveTreesMutex);
+    for (BlockGenerator* const gen : sLiveTrees) {
+        if (gen->mCrownWanted.exchange(false, std::memory_order_relaxed)) {
+            BuildCrown(gen, puffs);
+        }
+    }
+}
+
+// Кроны деревьев, которые появились в видах этого кадра. Отметка остаётся до следующего
+static void BuildNewCrowns() {
+    const CrownBuilder::Puff* const puffs = gCrownBuilder->GetPuffs();
+    const std::lock_guard<std::mutex> lock(sLiveTreesMutex);
+    for (BlockGenerator* const gen : sLiveTrees) {
+        if (gen->mCrownFrame != sCrownFrame && gen->mCrownWanted.load(std::memory_order_relaxed)) {
+            BuildCrown(gen, puffs);
+        }
+    }
+}
+
+void TreeRender::PrepareFrame(float dt) {
+    ResetLamps();
+    WaitCrowns();
+    StepWind(dt);
+    ++sCrownFrame;
+    sCrownCount = 0;
+    if (gCrownBuilder) {
+        gCrownBuilder->SetSwayTime((float)(GameTimeMs() * 0.001));
+        gJobs.Run(sCrownJob, BuildLastCrowns);
+    }
+}
+
 void TreeRender::RequestCrown(BlockGenerator* gen, const RenderCollector& collector) {
     if (collector.GetView().mPass == RenderPass::EnvFace && !gReflectionSettings.Active().probeTrees) {
         return;
@@ -1051,25 +1096,15 @@ void TreeRender::RequestCrown(BlockGenerator* gen, const RenderCollector& collec
     gen->mCrownWanted.store(true, std::memory_order_relaxed);
 }
 
-void TreeRender::PrepareCrowns() {
-    ++sCrownFrame;
-    if (!gCrownBuilder) {
-        return;
+void TreeRender::StartNewCrowns() {
+    WaitCrowns();
+    if (gCrownBuilder) {
+        gJobs.Run(sCrownJob, BuildNewCrowns);
     }
-    const std::lock_guard<std::mutex> lock(sLiveTreesMutex);
-    uint32 count = 0;
-    for (BlockGenerator* const gen : sLiveTrees) {
-        if (!gen->mCrownWanted.load(std::memory_order_relaxed)) {
-            continue;
-        }
-        gen->mCrownWanted.store(false, std::memory_order_relaxed);
-        if (count == sCrowns.size()) {
-            sCrowns.push_back(std::make_unique<TreeCrown>());
-        }
-        sCrowns[count]->Build(*gen, *gCrownBuilder);
-        gen->mCrownIndex = count++;
-        gen->mCrownFrame = sCrownFrame;
-    }
+}
+
+void TreeRender::WaitCrowns() {
+    sCrownJob.Wait();
 }
 
 // Обход в два прохода. Первый - как у отрисовки: скрытые поддеревья пропускаются, у
@@ -1420,11 +1455,13 @@ void TreeEngineInit(Material* shadTree1, Material* shadTree0) {
 
 // 0x5C64B0
 void TreeEngineShutdown() {
+    TreeRender::WaitCrowns();
     if (gCrownBuilder) {
         delete gCrownBuilder;
         gCrownBuilder = nullptr;
     }
     ++sCrownFrame;
+    sCrownCount = 0;
     sCrowns.clear();
     if (gTreeLampGrid) {
         delete gTreeLampGrid;

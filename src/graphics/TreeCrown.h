@@ -12,7 +12,8 @@ constexpr uint32 kCrownMaxIndices  = 6 * kCrownMaxLeaves;
 // только цвет
 class TreeCrown {
 public:
-    void Build(const BlockGenerator& gen, CrownBuilder& builder);
+    // puffs - форма кроны кадра (CrownBuilder::GetPuffs)
+    void Build(const BlockGenerator& gen, const CrownBuilder::Puff* puffs);
 
     // По 4 вершины на лист; цвет - тон листвы при белом свете
     const TreeVertex* GetVertices() const { return mVertices; }

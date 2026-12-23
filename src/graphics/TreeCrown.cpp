@@ -68,7 +68,7 @@ constexpr float kWhite[3] = {1.0f, 1.0f, 1.0f};
 } // namespace
 
 // 0x5CCAE0, пуф - 0x5CCA20
-void TreeCrown::Build(const BlockGenerator& gen, CrownBuilder& builder) {
+void TreeCrown::Build(const BlockGenerator& gen, const CrownBuilder::Puff* puffs) {
     mLeafCount                = 0;
     const ShapeParams& params = gen.mParams;
     const uint32 typeIndex    = (static_cast<uint32>(params.mFlags) >> kTreeTypeShift) & kTreeTypeMask;
@@ -93,8 +93,7 @@ void TreeCrown::Build(const BlockGenerator& gen, CrownBuilder& builder) {
     }
     mCenter = (spine[0] + spine[3]) * 0.5f;
 
-    const CrownBuilder::Puff* const puffs = builder.GetPuffs();
-    const float puffScale                 = IsTreeBroken(params) && type.mPuffs == kNarrowPuffs ? kBrokenPuffScale : 1.0f;
+    const float puffScale = IsTreeBroken(params) && type.mPuffs == kNarrowPuffs ? kBrokenPuffScale : 1.0f;
     for (uint32 i = 0; i < CrownBuilder::kPuffCount; ++i) {
         const PuffPlace& place = type.mPuffs[i];
         const float length     = segment * place.mLength * puffScale / type.mPuffDivisor;

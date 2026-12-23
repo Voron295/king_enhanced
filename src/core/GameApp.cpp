@@ -479,6 +479,7 @@ void GameApp::DrawFrame() {
         gMirrorObj.RenderTopMirror();
         gDebugSceneView.Render();
     }
+    TreeRender::WaitCrowns();
     gFrameRenderer.EndScene();
     RenderScreenElements(false);
 
@@ -547,7 +548,7 @@ void GameApp::PrepareScreenElements() {
     }
     // Задания сбора теней и отражений ещё читают сцену, а отрисовка её меняет: дождаться их до первого вида
     gSceneViewCollection.Wait();
-    TreeRender::PrepareCrowns();
+    TreeRender::StartNewCrowns();
 }
 
 void GameApp::RenderScreenElements(bool sceneViews) {
