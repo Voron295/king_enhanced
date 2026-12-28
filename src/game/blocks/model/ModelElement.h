@@ -74,5 +74,5 @@ private:
     // Куски элемента в порядке отрисовки: visit(const ModelPiece&). forcedRun - вместо прогона
     // граней элемента с единственным прогоном
     template <class Visit>
-    void VisitPieces(int renderFlags, Material* materials, int32 detailPercent, uint8 fadeAlpha, ModelStats& stats, const ModelFaceRun* forcedRun, Visit visit) const;
+    void VisitPieces(int renderFlags, Material* materials, int32 paint, int32 detailPercent, uint8 fadeAlpha, ModelStats& stats, const ModelFaceRun* forcedRun, Visit visit) const;
 };

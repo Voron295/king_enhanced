@@ -12,6 +12,7 @@
 #include "graphics/scene3d/Scene3D.h"
 
 #include <algorithm>
+#include <cassert>
 #include <cmath>
 #include <cstdio>
 #include <iterator>
@@ -260,6 +261,32 @@ int32 GetMaterialChainFlags(const Material* materials, const Material* mat) {
     return flags;
 }
 
+Material* GetPaintedMaterial(Material* materials, Material* mat, int32 paint) {
+    for (; paint > 0 && mat->mParentId >= 0; --paint) {
+        mat = &materials[mat->mParentId];
+    }
+    return mat;
+}
+
+// Обход слоёв - по правилам BuildMaterialDesc
+bool BlendsByTextures(const Material* materials, const Material* mat) {
+    const bool alphaMirror = (gRenderStateFlags & kRenderAlphaMirror) != 0;
+    // Альфа отражения стадии 0 уходит следующим слоям: их альфа смешивания не требует
+    bool mirrored = false;
+    for (uint32 stage = 0; stage < scene3d::kMaxStages && (mat->mFlags & MATERIAL_HAS_TEXTURE); ++stage) {
+        const bool mirror = (mat->mFlags & MATERIAL_HAS_ALPHAMIR) != 0;
+        if (mat->mTexture->HasAlpha() && !mirror && !mirrored) {
+            return true;
+        }
+        if ((mirror && !alphaMirror) || mat->mInternalId < 0 || (mat->mFlags & MATERIAL_SKIP_INTERNAL)) {
+            return false;
+        }
+        mirrored = mirrored || (mirror && stage == 0);
+        mat      = &materials[mat->mInternalId];
+    }
+    return false;
+}
+
 bool Renderer::IsMaterialAnimated(const Material* mat) const {
     return (GetMaterialChainFlags(mMaterials, mat) & (MATERIAL_MOVE | MATERIAL_HAS_ROTATION | MATERIAL_ENV)) != 0;
 }
@@ -298,7 +325,7 @@ bool Renderer::BuildUvAnimation(const Material* mat, bool face, scene3d::UvAnima
     return animated;
 }
 
-void Renderer::DrawPiece(const ModelPiece& piece) {
+void Renderer::DrawPiece(const ModelPiece& piece, const OpaqueQueue::Group* group) {
     const StaticMeshRange& range = *piece.mRange;
     StaticMeshArena* const arena = range.mArena;
     if (!arena->IsUploaded()) {
@@ -313,7 +340,7 @@ void Renderer::DrawPiece(const ModelPiece& piece) {
     if (!draw.mVertexBuffer.IsValid() || (piece.mIndexCount != 0 && !draw.mIndexBuffer.IsValid())) {
         return;
     }
-    if (!PrepareStaticMaterial(piece.mMaterial, scene3d::MeshLayoutLit(range.mLayout) ? 1 : 0, piece.mShowFace)) {
+    if (!PrepareStaticMaterial(piece.mPainted, scene3d::MeshLayoutLit(range.mLayout) ? 1 : 0, piece.mShowFace)) {
         return;
     }
     draw.mLayout         = range.mLayout;
@@ -324,10 +351,19 @@ void Renderer::DrawPiece(const ModelPiece& piece) {
     draw.mUvCount        = std::min<uint8>(piece.mUvCount, 4);
     draw.mVertexSpecular = piece.mVertexSpecular;
     draw.mCull           = piece.mReverseCull ? scene3d::CullOverride::Reverse : scene3d::CullOverride::Inherit;
-    draw.mBounds[0]      = piece.mBounds->center.x;
-    draw.mBounds[1]      = piece.mBounds->center.y;
-    draw.mBounds[2]      = piece.mBounds->center.z;
-    draw.mBounds[3]      = piece.mBounds->radius;
+    if (group) {
+        assert(!mAppliedMaterial.mBlend && mAppliedMaterial.mDepth == scene3d::DepthMode::TestWrite);
+        draw.mIndexBuffer = mScene.GetListIndexBuffer();
+        draw.mIndexFormat = rhi::IndexFormat::Uint32;
+        draw.mBaseVertex  = group->mBaseVertex;
+        draw.mVertexCount = group->mVertexSpan;
+        draw.mFirstIndex  = mListFirstIndex + group->mFirstIndex;
+        draw.mIndexCount  = group->mIndexCount;
+    }
+    draw.mBounds[0] = piece.mBounds->center.x;
+    draw.mBounds[1] = piece.mBounds->center.y;
+    draw.mBounds[2] = piece.mBounds->center.z;
+    draw.mBounds[3] = piece.mBounds->radius;
     // Альфа материала без прозрачности объекта - та же формула при mDrawFade 255
     double opaqueAlpha = (1.0f - mAppliedSource->mTransparency) * 255.0 * 0.0039215689f;
     if (opaqueAlpha > 0.99) {
@@ -378,9 +414,7 @@ void Renderer::CountModels(const ModelStats& stats) {
 
 bool Renderer::DescribeMaterial(Material* mat, int32 lightmapFlag, MaterialDesc* desc, const EffectMaterialOverride* effect) {
     const Material* const own = mat;
-    for (int32 pass = 0; GetPaint() > pass && mat->mParentId >= 0; ++pass) {
-        mat = &mMaterials[mat->mParentId];
-    }
+    mat                       = GetPaintedMaterial(mMaterials, mat, GetPaint());
     if (!GetPalette()) {
         return false;
     }
@@ -413,9 +447,6 @@ void Renderer::BuildAppliedMaterial(Material* mat, int32 lightmapFlag, int32 sho
 }
 
 bool Renderer::PrepareStaticMaterial(Material* mat, int32 lightmapFlag, int32 showFaceMode) {
-    for (int32 pass = 0; GetPaint() > pass && mat->mParentId >= 0; ++pass) {
-        mat = &mMaterials[mat->mParentId];
-    }
     const int32 region = GetRegionFlags() & (kRenderFog | kRenderZBuffer);
     if (!(mAppliedMaterialValid && mAppliedPass == gMaterialCachePass && mAppliedSource == mat && mAppliedLit == (lightmapFlag != 0) && mAppliedFade == mDrawFade && mAppliedTransparency == mat->mTransparency &&
             mAppliedRegion == region)) {

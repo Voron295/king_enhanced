@@ -4,6 +4,7 @@
 #include "graphics/FrameLights.h"
 #include "graphics/LightData.h"
 #include "graphics/ModelPiece.h"
+#include "graphics/OpaqueQueue.h"
 #include "graphics/RenderCollector.h"
 #include "graphics/RenderList.h"
 #include "graphics/RenderView.h"
@@ -96,7 +97,8 @@ public:
     // Цепочка материала анимирует координаты текстур (MOVE, ROTATION, ENV)
     bool IsMaterialAnimated(const Material* mat) const;
     // Кусок модели материалами текущего модуля: освещение - по раскладке вершин
-    void DrawPiece(const ModelPiece& piece);
+    // group - вместо индексов куска общие индексы его группы, залитые ReplayList
+    void DrawPiece(const ModelPiece& piece, const OpaqueQueue::Group* group = nullptr);
     // Статистика моделей в счётчики кадра
     void CountModels(const ModelStats& stats);
     // Анимация координат текстур цепочки mat по наборам UV в вершинной стадии; false - цепочка не
@@ -351,9 +353,13 @@ private:
 
     void ReplayList(const RenderList& list, int renderFlags);
     void RestoreContext(const RenderList& list, uint32 index);
+    // Блок непрозрачных кусков списка; current - номер стоящего контекста
+    void DrawOpaqueBlock(const RenderList& list, uint32 block, uint32& current);
 
     // Состояние обхода до проигрывания списка: восстанавливается после него
     RenderList mReplayOuter;
+    // Место общих индексов проигрываемого списка в кольце Scene3D; kNoListIndices - не залиты
+    uint32 mListFirstIndex {};
     int32 mBlockVisits {};
     GfxSurface* mOverlaySurface {};
 
@@ -410,8 +416,7 @@ private:
     float mAppliedTransparency {};
     int32 mAppliedRegion {};
 
-    // 0x5B0FB0 - материал отрисовки из арены: по цепочке родителей mParentId
-    // проходится раскраска экземпляра, lightmapFlag - освещение
+    // 0x5B0FB0 - материал отрисовки из арены: lightmapFlag - освещение
     // нормалями, showFaceMode kShowFace* - отладочный R/G/B диффуз. Описание для
     // Scene3D пересобирается при смене материала, прохода, прозрачности или флагов
     // тумана и глубины области. false - палитры нет, рисовать нечем

@@ -12,6 +12,7 @@
 
 class BlockBase;
 class ModelElement;
+class Material;
 class ModelInstanceState;
 struct ModelFaceRun;
 struct RenderView;
@@ -197,21 +198,23 @@ public:
 
     // Список отрисовки вида. Между BeginList и EndList идёт сбор
     void BeginList();
+    // Конец сбора. Группы непрозрачных кусков собирает FinishList: в любом потоке, до отрисовки
     void EndList() { mCollecting = false; }
+    void FinishList();
     bool IsCollecting() const { return mCollecting; }
     const RenderList& GetList() const { return mList; }
     RenderList::Entry& AddEntry(RenderList::Kind kind, uint32 context);
     // Корень отрисовки в текущем контексте; inside - целиком в виде
     void AddRoot(BlockBase* block, bool inside, bool prepared = false);
-    // Куски модели model в текущем контексте: между BeginModel и EndModel их добавляет AddPiece. Без
-    // кусков записи в списке нет
-    uint32 BeginModel() const { return static_cast<uint32>(mList.mPieces.size()); }
-    void AddPiece(const ModelPiece& piece) { mList.mPieces.push_back(piece); }
-    void EndModel(BlockBase* model, uint32 begin);
+    // Куски модели model с материалами materials в текущем контексте: между BeginModel и EndModel их
+    // добавляет AddPiece. Непрозрачный идёт в очередь, остальные - записью модели
+    void BeginModel(BlockBase* model, const Material* materials);
+    void AddPiece(const ModelPiece& piece);
+    void EndModel();
     ModelStats& EditModelStats() { return mList.mModelStats; }
     // Свет лампы source на записи до парного AddLightPop; аргументы Renderer::ApplyLight
     void AddLightPush(LightData* light, const BoundSphere* subtree, const BlockLamp* source);
-    void AddLightPop() { AddEntry(RenderList::Kind::LightPop, CurrentContext()); }
+    void AddLightPop();
     // Отладочный оверлей блока в текущем контексте
     void AddOverlay(BlockBase* block) { AddEntry(RenderList::Kind::Overlay, CurrentContext()).mBlock = block; }
     void CountEffect(rhi::EffectPath path) { ++mList.mEffectDraws[path]; }
@@ -246,6 +249,12 @@ private:
     void UpdateUnclippedMatrix();
     void PushViewport();
     RenderList::Key ContextKey() const;
+    // То, что рисуется без проверки глубины, делит непрозрачное: порядок относительно него важен
+    void EndOpaqueBlocks();
+    // Накопленные куски модели - записью списка
+    void FlushModel();
+    // Для каждого контекста - первый с тем же состоянием отрисовки куска
+    void MatchContexts();
     void SaveLevels(RenderList& list, RenderList::Context& context) const;
     void RestoreLevels(const RenderList& list, const RenderList::Context& context);
 
@@ -318,6 +327,13 @@ private:
     const ModelInstanceState* mInstanceState {};
 
     RenderList mList;
+    // Блок очереди непрозрачного для каждой лампы, чей свет сейчас действует, и для света вне ламп
+    std::vector<uint32> mOpaqueBlocks;
+    std::vector<uint32> mSameContext;
+    BlockBase* mModel {};
+    const Material* mModelMaterials {};
+    // Первый кусок модели, ещё не вошедший в запись
+    uint32 mModelPieces {};
     bool mCollecting {};
     SortBuffer mSortBuffer;
 };

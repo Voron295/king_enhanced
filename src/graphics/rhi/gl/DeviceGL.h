@@ -64,7 +64,7 @@ public:
 
     void SetPipeline(Pipeline pipeline) override;
     void SetVertexBuffer(Buffer buffer, uint32 stride) override;
-    void SetIndexBuffer(Buffer buffer) override;
+    void SetIndexBuffer(Buffer buffer, IndexFormat format) override;
     void SetConstantBuffer(uint32 stages, uint32 slot, Buffer buffer, uint32 offset, uint32 size) override;
     void SetTextures(uint32 first, uint32 count, const Texture* textures) override;
     void SetSamplers(uint32 first, uint32 count, const Sampler* samplers) override;
@@ -253,6 +253,7 @@ private:
     GLuint mVertexBuffer {};
     uint32 mVertexStride {};
     GLuint mIndexBuffer {};
+    IndexFormat mIndexFormat {};
     // Цель открытого прохода; 0 - прохода нет
     uint32 mPassTarget {};
     PassActions mPassActions;

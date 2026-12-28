@@ -1214,11 +1214,12 @@ void DeviceD3D11::SetVertexBuffer(Buffer buffer, uint32 stride) {
     }
 }
 
-void DeviceD3D11::SetIndexBuffer(Buffer buffer) {
+void DeviceD3D11::SetIndexBuffer(Buffer buffer, IndexFormat format) {
     BufferEntry* const entry   = mBuffers.Get(buffer.mId);
     ID3D11Buffer* const object = entry ? entry->mBuffer : nullptr;
-    if (mBoundIndexBuffer.Change(object)) {
-        mContext->IASetIndexBuffer(object, DXGI_FORMAT_R16_UINT, 0);
+    if (mBoundIndexBuffer.Change(object) || mBoundIndexFormat != format) {
+        mBoundIndexFormat = format;
+        mContext->IASetIndexBuffer(object, format == IndexFormat::Uint32 ? DXGI_FORMAT_R32_UINT : DXGI_FORMAT_R16_UINT, 0);
     }
 }
 

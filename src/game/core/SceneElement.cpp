@@ -506,6 +506,7 @@ void SceneElement::CollectLayers(const RoomRenderParams& params) {
 
 void SceneElement::CollectLayer(CollectedView& view, BlockBase* block, const RoomRenderParams& params, const ModelInstanceState* state) {
     CollectRoomLayer(view, mCurrentRoom, block, params, 1, mView, state);
+    gSceneViewCollection.Finish(view);
     gRenderer.PrepareListed(view, 1);
 }
 

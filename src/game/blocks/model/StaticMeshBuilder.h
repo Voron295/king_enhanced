@@ -7,6 +7,7 @@
 
 class BlockBase;
 class GameModule;
+class Material;
 class ModelElement;
 struct MeshPrimitiveData;
 struct MeshVertex;
@@ -17,7 +18,7 @@ struct MeshVertex;
 // из потоков примитива
 class StaticMeshBuilder {
 public:
-    explicit StaticMeshBuilder(StaticMeshArena* arena);
+    StaticMeshBuilder(StaticMeshArena* arena, Material* materials);
 
     // Колбэк обхода дерева модуля (контекст - StaticMeshBuilder)
     static int Visit(BlockBase* block, void* context);
@@ -25,12 +26,15 @@ public:
 private:
     void AddMesh(MeshVertex* vertices, MeshPrimitiveData* prim);
     void AddElement(ModelElement* element);
+    void RankMaterial(int32 materialId);
     void AddIndexedElement(ModelElement* element);
     void AddFaceRuns(ModelElement* element);
     // Вершины примитива в раскладке арены; false - у примитива нет позиций
     bool PackPrimitive(const MeshPrimitiveData& prim, scene3d::MeshLayout layout, std::vector<uint8>& out) const;
 
     StaticMeshArena* mArena;
+    Material* mMaterials;
+    uint32 mRank {};
     // Меш по массиву вершин, который получают его элементы
     std::unordered_map<const MeshVertex*, MeshPrimitiveData*> mMeshes;
     std::vector<uint8> mVertices;

@@ -45,6 +45,8 @@ public:
     int32 mParentId {-1};
     int32 mTextureId {};
     int32 mMaskId {};
+    // Место последнего элемента с этим материалом в дереве модуля
+    uint32 mDrawRank {};
     // Развёртка env-текстуры: "env" - kEnvPlanar, "envN" - N
     enum : int32 {
         kEnvPlanar     = 0,
@@ -75,3 +77,7 @@ public:
 
 // Флаги материала mat и всех его слоёв по цепочке mInternalId; materials - материалы модуля
 int32 GetMaterialChainFlags(const Material* materials, const Material* mat);
+// Материал экземпляра с раскраской paint: шагов по цепочке родителей mParentId
+Material* GetPaintedMaterial(Material* materials, Material* mat, int32 paint);
+// Материал смешивается из-за альфы текстур своих слоёв
+bool BlendsByTextures(const Material* materials, const Material* mat);

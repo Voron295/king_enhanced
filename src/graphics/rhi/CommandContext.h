@@ -19,9 +19,9 @@ public:
     // BeginPass выставляет вьюпорт на всю цель с глубиной [0, 1], отсечения нет
     virtual void SetViewport(const Viewport& viewport) = 0;
 
-    virtual void SetPipeline(Pipeline pipeline)                = 0;
-    virtual void SetVertexBuffer(Buffer buffer, uint32 stride) = 0;
-    virtual void SetIndexBuffer(Buffer buffer)                 = 0;
+    virtual void SetPipeline(Pipeline pipeline)                                          = 0;
+    virtual void SetVertexBuffer(Buffer buffer, uint32 stride)                           = 0;
+    virtual void SetIndexBuffer(Buffer buffer, IndexFormat format = IndexFormat::Uint16) = 0;
     // size == 0 - буфер целиком; участок задаётся только у ConstantStream
     virtual void SetConstantBuffer(uint32 stages, uint32 slot, Buffer buffer, uint32 offset, uint32 size) = 0;
     virtual void SetTextures(uint32 first, uint32 count, const Texture* textures)                         = 0;

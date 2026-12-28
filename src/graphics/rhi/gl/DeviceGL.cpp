@@ -1581,9 +1581,10 @@ void DeviceGL::SetVertexBuffer(Buffer buffer, uint32 stride) {
     mVertexStride            = stride;
 }
 
-void DeviceGL::SetIndexBuffer(Buffer buffer) {
+void DeviceGL::SetIndexBuffer(Buffer buffer, IndexFormat format) {
     BufferEntry* const entry = mBuffers.Get(buffer.mId);
     mIndexBuffer             = entry ? entry->mBuffer : 0;
+    mIndexFormat             = format;
 }
 
 void DeviceGL::SetConstantBuffer(uint32, uint32 slot, Buffer buffer, uint32 offset, uint32 size) {
@@ -1814,22 +1815,24 @@ void DeviceGL::DrawIndexed(uint32 indexCount, uint32 firstIndex, int32 baseVerte
     if (mIndexBuffer == 0 || baseVertex < 0 || vertexCount == 0) {
         return;
     }
-    const void* const indices = reinterpret_cast<const void*>(static_cast<uintptr_t>(firstIndex) * sizeof(uint16));
+    const bool wide           = mIndexFormat == IndexFormat::Uint32;
+    const GLenum type         = wide ? GL_UNSIGNED_INT : GL_UNSIGNED_SHORT;
+    const void* const indices = reinterpret_cast<const void*>(static_cast<uintptr_t>(firstIndex) * (wide ? sizeof(uint32) : sizeof(uint16)));
     const GLuint last         = vertexCount - 1;
     if (mGl.DrawRangeElementsBaseVertex) {
         if (PrepareDraw(0)) {
-            mGl.DrawRangeElementsBaseVertex(mPipelines[mPipeline - 1].mMode, 0, last, static_cast<GLsizei>(indexCount), GL_UNSIGNED_SHORT, indices, baseVertex);
+            mGl.DrawRangeElementsBaseVertex(mPipelines[mPipeline - 1].mMode, 0, last, static_cast<GLsizei>(indexCount), type, indices, baseVertex);
         }
         return;
     }
     if (mGl.DrawElementsBaseVertex) {
         if (PrepareDraw(0)) {
-            mGl.DrawElementsBaseVertex(mPipelines[mPipeline - 1].mMode, static_cast<GLsizei>(indexCount), GL_UNSIGNED_SHORT, indices, baseVertex);
+            mGl.DrawElementsBaseVertex(mPipelines[mPipeline - 1].mMode, static_cast<GLsizei>(indexCount), type, indices, baseVertex);
         }
         return;
     }
     if (PrepareDraw(static_cast<uintptr_t>(baseVertex) * mVertexStride)) {
-        mGl.DrawRangeElements(mPipelines[mPipeline - 1].mMode, 0, last, static_cast<GLsizei>(indexCount), GL_UNSIGNED_SHORT, indices);
+        mGl.DrawRangeElements(mPipelines[mPipeline - 1].mMode, 0, last, static_cast<GLsizei>(indexCount), type, indices);
     }
 }
 

@@ -10,6 +10,8 @@
 #include <cassert>
 #include <cstring>
 
+constexpr uint32 kNoListIndices = ~0u;
+
 void Renderer::BeginView(const CollectedView& view) {
     assert(!JobPool::IsInJob());
     mView = view.GetView();
@@ -33,6 +35,12 @@ void Renderer::ReplayList(const RenderList& list, int renderFlags) {
         rhi::gFrameCounters.mEffects.mDraws[path] += list.mEffectDraws[path];
     }
     CountModels(list.mModelStats);
+    rhi::gFrameCounters.mListOpaque += static_cast<uint32>(list.mOpaque.GetItems().size());
+    rhi::gFrameCounters.mListGroups += list.mOpaque.GetGroupCount();
+    const std::vector<uint32>& indices = list.mOpaque.GetIndices();
+    if (!indices.empty() && !mScene.UploadListIndices(indices, &mListFirstIndex)) {
+        mListFirstIndex = kNoListIndices;
+    }
     const uint8 fade = GetFadeAlpha();
     // Сбор в сцену ничего не ставит: первая запись восстанавливает свой контекст
     uint32 current = UINT32_MAX;
@@ -65,6 +73,9 @@ void Renderer::ReplayList(const RenderList& list, int renderFlags) {
                     DrawPiece(list.mPieces[entry.mPieceBegin + k]);
                 }
                 break;
+            case RenderList::Kind::Opaque:
+                DrawOpaqueBlock(list, entry.mPieceBegin, current);
+                break;
             case RenderList::Kind::LightPush:
                 ApplyLight(entry.mLight, entry.mSubtree, entry.mSource);
                 break;
@@ -78,6 +89,27 @@ void Renderer::ReplayList(const RenderList& list, int renderFlags) {
     }
     SetFadeAlpha(fade);
     RestoreContext(mReplayOuter, 0);
+}
+
+void Renderer::DrawOpaqueBlock(const RenderList& list, uint32 block, uint32& current) {
+    SetFadeAlpha(0xFF);
+    list.mOpaque.VisitBlock(block, [&](const OpaqueQueue::Group& group) {
+        const OpaqueQueue::Item& first = list.mOpaque.GetItem(group, 0);
+        if (first.mContext != current) {
+            current = first.mContext;
+            RestoreContext(list, current);
+        }
+        if (first.mModule != mCurrentGameModule) {
+            SetupFromGameModule(first.mModule);
+        }
+        if (group.mCount > 1 && mListFirstIndex != kNoListIndices) {
+            DrawPiece(first.mPiece, &group);
+            return;
+        }
+        for (uint32 i = 0; i < group.mCount; ++i) {
+            DrawPiece(list.mOpaque.GetItem(group, i).mPiece);
+        }
+    });
 }
 
 void Renderer::PrepareListed(const CollectedView& view, int renderFlags) {

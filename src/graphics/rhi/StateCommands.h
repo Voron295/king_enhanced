@@ -15,7 +15,11 @@ public:
         cmd->mId                      = buffer.mId;
         cmd->mStride                  = stride;
     }
-    void SetIndexBuffer(Buffer buffer) override { Push<CmdSetIndexBuffer>()->mId = buffer.mId; }
+    void SetIndexBuffer(Buffer buffer, IndexFormat format) override {
+        CmdSetIndexBuffer* const cmd = Push<CmdSetIndexBuffer>();
+        cmd->mId                     = buffer.mId;
+        cmd->mFormat                 = format;
+    }
     void SetConstantBuffer(uint32 stages, uint32 slot, Buffer buffer, uint32 offset, uint32 size) override {
         CmdSetConstantBuffer* const cmd = Push<CmdSetConstantBuffer>();
         cmd->mStages                    = stages;

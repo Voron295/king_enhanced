@@ -98,7 +98,6 @@ void StaticMeshArena::Upload() {
             mIndexBytes += desc.mSize;
         }
         std::vector<uint8>().swap(chunk.mVertices);
-        std::vector<uint16>().swap(chunk.mIndices);
     }
     mCopiesPending = true;
 }

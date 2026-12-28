@@ -123,6 +123,10 @@ void SceneViewCollection::Start() {
     mViews.clear();
 }
 
+void SceneViewCollection::Finish(CollectedView& view) {
+    gJobs.Run(mJobs, [&view] { view.GetCollector().FinishList(); });
+}
+
 static bool HasSceneViewSource(const SceneViewDesc& desc) {
     return desc.mCollected && (desc.mRoom || desc.mModules) && desc.mParams;
 }
@@ -156,6 +160,7 @@ void CollectSceneView(const SceneViewDesc& desc) {
         desc.mBackground->Collect(desc.mBackgroundFlags, backgroundCollector);
         backgroundCollector.SetInstanceState(nullptr);
         backgroundCollector.EndList();
+        backgroundCollector.FinishList();
     }
     SetViewPlanes(desc, view);
     collector.BeginList();
@@ -171,6 +176,7 @@ void CollectSceneView(const SceneViewDesc& desc) {
         desc.mExtraBlocks[i]->Collect(desc.mFlags, collector);
     }
     collector.EndList();
+    collector.FinishList();
 }
 
 void DrawSceneView(const SceneViewDesc& desc, Renderer* renderer) {

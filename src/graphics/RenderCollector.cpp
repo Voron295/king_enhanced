@@ -1,12 +1,16 @@
 #include "graphics/RenderCollector.h"
 
+#include "game/blocks/BlockBase.h"
 #include "graphics/DisplayState.h"
+#include "graphics/Material.h"
 #include "graphics/RenderView.h"
+#include "graphics/scene3d/StaticMeshArena.h"
 #include "math/EngineAxes.h"
 
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <utility>
 
 namespace {
 
@@ -486,6 +490,7 @@ uint32 RenderCollector::GetRegionFlags() const {
 
 void RenderCollector::BeginList() {
     mList.Clear();
+    mOpaqueBlocks.assign(1, OpaqueQueue::kNoBlock);
     mCollecting = true;
 }
 
@@ -498,6 +503,9 @@ RenderList::Entry& RenderCollector::AddEntry(RenderList::Kind kind, uint32 conte
 }
 
 void RenderCollector::AddRoot(BlockBase* block, bool inside, bool prepared) {
+    if (!(GetRegionFlags() & kRenderZBuffer)) {
+        EndOpaqueBlocks();
+    }
     if (prepared) {
         mList.mPrepared.push_back(static_cast<uint32>(mList.mEntries.size()));
     }
@@ -506,15 +514,49 @@ void RenderCollector::AddRoot(BlockBase* block, bool inside, bool prepared) {
     entry.mInside            = inside;
 }
 
-void RenderCollector::EndModel(BlockBase* model, uint32 begin) {
-    const uint32 count = static_cast<uint32>(mList.mPieces.size()) - begin;
-    if (count == 0) {
+void RenderCollector::BeginModel(BlockBase* model, const Material* materials) {
+    mModel          = model;
+    mModelMaterials = materials;
+    mModelPieces    = static_cast<uint32>(mList.mPieces.size());
+}
+
+void RenderCollector::AddPiece(const ModelPiece& piece) {
+    const Material& material = *piece.mPainted;
+    if (!(GetRegionFlags() & kRenderZBuffer) || (material.mFlags & MATERIAL_NOZ)) {
+        EndOpaqueBlocks();
+        mList.mPieces.push_back(piece);
+        return;
+    }
+    if (mFadeAlpha != 0xFF || (material.mFlags & (MATERIAL_NOZWRITE | MATERIAL_IS_TRANSPARENT)) || BlendsByTextures(mModelMaterials, &material) || !piece.mRange->mArena->IsBuilt()) {
+        mList.mPieces.push_back(piece);
+        return;
+    }
+    uint32& block        = mOpaqueBlocks.back();
+    const uint32 context = CurrentContext();
+    if (block == OpaqueQueue::kNoBlock) {
+        // Среди накопленных могут быть куски без проверки глубины: блок рисуется после них
+        FlushModel();
+        block                                                   = mList.mOpaque.AddBlock();
+        AddEntry(RenderList::Kind::Opaque, context).mPieceBegin = block;
+    }
+    mList.mOpaque.Add({piece, context, block, mModel->mModule});
+}
+
+void RenderCollector::FlushModel() {
+    const uint32 end = static_cast<uint32>(mList.mPieces.size());
+    if (end == mModelPieces) {
         return;
     }
     RenderList::Entry& entry = AddEntry(RenderList::Kind::Model, CurrentContext());
-    entry.mBlock             = model;
-    entry.mPieceBegin        = begin;
-    entry.mPieceCount        = count;
+    entry.mBlock             = mModel;
+    entry.mPieceBegin        = mModelPieces;
+    entry.mPieceCount        = end - mModelPieces;
+    mModelPieces             = end;
+}
+
+void RenderCollector::EndModel() {
+    FlushModel();
+    mModel = nullptr;
 }
 
 void RenderCollector::AddLightPush(LightData* light, const BoundSphere* subtree, const BlockLamp* source) {
@@ -522,6 +564,58 @@ void RenderCollector::AddLightPush(LightData* light, const BoundSphere* subtree,
     entry.mLight             = light;
     entry.mSubtree           = subtree;
     entry.mSource            = source;
+    mOpaqueBlocks.push_back(OpaqueQueue::kNoBlock);
+}
+
+void RenderCollector::AddLightPop() {
+    AddEntry(RenderList::Kind::LightPop, CurrentContext());
+    mOpaqueBlocks.pop_back();
+}
+
+void RenderCollector::EndOpaqueBlocks() {
+    std::fill(mOpaqueBlocks.begin(), mOpaqueBlocks.end(), OpaqueQueue::kNoBlock);
+}
+
+void RenderCollector::MatchContexts() {
+    struct State {
+        Matrix mWorld;
+        Matrix mProj;
+        uint32 mRegionOn;
+        uint32 mRegionOff;
+    };
+    static_assert(sizeof(State) == 2 * sizeof(Matrix) + 2 * sizeof(uint32));
+    constexpr uint32 kUnknown = ~0u;
+    std::vector<std::pair<State, uint32>> states;
+    mSameContext.assign(mList.mContexts.size(), kUnknown);
+    for (const OpaqueQueue::Item& item : mList.mOpaque.GetItems()) {
+        if (mSameContext[item.mContext] != kUnknown) {
+            continue;
+        }
+        mSameContext[item.mContext]        = item.mContext;
+        const RenderList::Context& context = mList.mContexts[item.mContext];
+        const RenderList::Key& key         = context.mKey;
+        const auto level                   = [&](int32 top) -> const RenderList::Level& { return mList.mLevels[context.mLevelBegin + static_cast<uint32>(top - kBaseLevel - 1)]; };
+        State state;
+        state.mWorld     = key.mWorldTop > kBaseLevel ? level(key.mWorldTop).mWorld : Matrix();
+        state.mProj      = key.mProjTop > kBaseLevel ? level(key.mProjTop).mProj : mView.mProjection;
+        state.mRegionOn  = key.mRegionOn;
+        state.mRegionOff = key.mRegionOff;
+        states.emplace_back(state, item.mContext);
+    }
+    std::sort(states.begin(), states.end(), [](const auto& a, const auto& b) {
+        const int order = memcmp(&a.first, &b.first, sizeof(State));
+        return order < 0 || (order == 0 && a.second < b.second);
+    });
+    for (size_t i = 1; i < states.size(); ++i) {
+        if (memcmp(&states[i - 1].first, &states[i].first, sizeof(State)) == 0) {
+            mSameContext[states[i].second] = mSameContext[states[i - 1].second];
+        }
+    }
+}
+
+void RenderCollector::FinishList() {
+    MatchContexts();
+    mList.mOpaque.Build(mSameContext);
 }
 
 uint32 RenderCollector::CurrentContext() {

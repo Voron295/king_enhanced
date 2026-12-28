@@ -127,6 +127,7 @@ struct StaticDraw {
     uint32 mVertexCount {};
     uint32 mFirstIndex {};
     uint32 mIndexCount {};
+    rhi::IndexFormat mIndexFormat {rhi::IndexFormat::Uint16};
     // Наборы UV, которые видит отрисовка (остальные нулевые)
     uint8 mUvCount {};
     // У вершин есть второй цвет (нулевой): без освещения он идёт в блик
@@ -221,6 +222,9 @@ public:
 
     // Отрисовка материала текущим видом, окружением и мировой матрицей
     void DrawDynamic(const scene3d::MaterialDesc& material, const scene3d::DynamicDraw& draw);
+    // Общие индексы групп списка в кольцо индексов списков; first - место первого. false - не поместились
+    bool UploadListIndices(const std::vector<uint32>& indices, uint32* first);
+    rhi::Buffer GetListIndexBuffer() const { return mListIndexBuffer; }
     void DrawStatic(const scene3d::MaterialDesc& material, const scene3d::StaticDraw& draw);
     // Треугольники PositionColorUv или Color2 с индексами из памяти: подряд идущие
     // отрисовки с тем же материалом, конвейером, текстурами, мировой матрицей и
@@ -293,6 +297,7 @@ private:
         rhi::Buffer mVertexBuffer;
         uint32 mStride {};
         rhi::Buffer mIndexBuffer;
+        rhi::IndexFormat mIndexFormat {rhi::IndexFormat::Uint16};
         // Постоянный блок материала; пусто - блок из кольца
         rhi::Buffer mMaterialBuffer;
         uint32 mMaterialOffset {};
@@ -421,6 +426,10 @@ private:
     rhi::Buffer mIndexBuffer;
     uint32 mIndexCapacity {};
     uint32 mIndexOffset {};
+    // Кольцо общих индексов списков видов, uint32
+    rhi::Buffer mListIndexBuffer;
+    uint32 mListIndexCapacity {};
+    uint32 mListIndexOffset {};
 
     Batch mBatch;
     bool mBatchFlushing {};

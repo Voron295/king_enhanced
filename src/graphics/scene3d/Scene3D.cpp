@@ -28,9 +28,10 @@ using scene3d::StageKind;
 namespace {
 
 // Объём констант кадра: блоки объектов на каждую отрисовку, по участку на блок
-constexpr uint32 kConstantBytesPerFrame = 4 * 1024 * 1024;
-constexpr uint32 kVertexBytesPerFrame   = 4 * 1024 * 1024;
-constexpr uint32 kIndexBytesPerFrame    = 512 * 1024;
+constexpr uint32 kConstantBytesPerFrame  = 4 * 1024 * 1024;
+constexpr uint32 kVertexBytesPerFrame    = 4 * 1024 * 1024;
+constexpr uint32 kIndexBytesPerFrame     = 512 * 1024;
+constexpr uint32 kListIndexBytesPerFrame = 2 * 1024 * 1024;
 // Постоянно отображённое кольцо пишется, пока видеокарта читает два прошлых кадра
 constexpr uint32 kPersistentRingFrames = 3;
 // Пакет: индексы uint16 от первой вершины пакета
@@ -298,14 +299,18 @@ bool Scene3D::Init(rhi::Device* device, rhi::CommandContext* commands, SceneHost
     mIndexCapacity = kIndexBytesPerFrame * ringFrames;
     mIndexOffset   = 0;
     rhi::BufferDesc buffer;
-    buffer.mSize  = mVertexCapacity;
-    buffer.mBind  = rhi::BufferBind::Vertex;
-    buffer.mUsage = rhi::BufferUsage::Dynamic;
-    mVertexBuffer = device->CreateBuffer(buffer, nullptr);
-    buffer.mSize  = mIndexCapacity;
-    buffer.mBind  = rhi::BufferBind::Index;
-    mIndexBuffer  = device->CreateBuffer(buffer, nullptr);
-    return mVertexBuffer.IsValid() && mIndexBuffer.IsValid() && mConstants.Init(device, commands, kConstantBytesPerFrame);
+    buffer.mSize       = mVertexCapacity;
+    buffer.mBind       = rhi::BufferBind::Vertex;
+    buffer.mUsage      = rhi::BufferUsage::Dynamic;
+    mVertexBuffer      = device->CreateBuffer(buffer, nullptr);
+    buffer.mSize       = mIndexCapacity;
+    buffer.mBind       = rhi::BufferBind::Index;
+    mIndexBuffer       = device->CreateBuffer(buffer, nullptr);
+    mListIndexCapacity = kListIndexBytesPerFrame * ringFrames;
+    mListIndexOffset   = 0;
+    buffer.mSize       = mListIndexCapacity;
+    mListIndexBuffer   = device->CreateBuffer(buffer, nullptr);
+    return mVertexBuffer.IsValid() && mIndexBuffer.IsValid() && mListIndexBuffer.IsValid() && mConstants.Init(device, commands, kConstantBytesPerFrame);
 }
 
 void Scene3D::Shutdown() {
@@ -315,7 +320,7 @@ void Scene3D::Shutdown() {
     mBatch.mVertexCount = 0;
     mLate->Clear();
     mDeferredPhase = DeferredPhase::Off;
-    for (rhi::Buffer* const buffer : {&mVertexBuffer, &mIndexBuffer}) {
+    for (rhi::Buffer* const buffer : {&mVertexBuffer, &mIndexBuffer, &mListIndexBuffer}) {
         if (mDevice && buffer->IsValid()) {
             mDevice->DestroyBuffer(*buffer);
         }
@@ -824,6 +829,15 @@ bool Scene3D::WriteRing(rhi::Buffer buffer, uint32 capacity, uint32* cursor, uin
     return true;
 }
 
+bool Scene3D::UploadListIndices(const std::vector<uint32>& indices, uint32* first) {
+    uint32 offset = 0;
+    if (!mDevice || !WriteRing(mListIndexBuffer, mListIndexCapacity, &mListIndexOffset, nullptr, sizeof(uint32), indices.data(), static_cast<uint32>(indices.size() * sizeof(uint32)), &offset, &rhi::gFrameCounters.mSceneIndexBytes)) {
+        return false;
+    }
+    *first = offset / sizeof(uint32);
+    return true;
+}
+
 void Scene3D::SubmitDraw(const Submit& submit, const rhi::Texture* textures, const rhi::Sampler* samplers) {
     rhi::SwitchSection(rhi::kSectionBind);
     if (!mHost->Bind3D(submit.mViewport)) {
@@ -832,7 +846,7 @@ void Scene3D::SubmitDraw(const Submit& submit, const rhi::Texture* textures, con
     mCommands->SetPipeline(submit.mPipeline);
     mCommands->SetVertexBuffer(submit.mVertexBuffer, submit.mStride);
     if (submit.mIndexCount != 0) {
-        mCommands->SetIndexBuffer(submit.mIndexBuffer);
+        mCommands->SetIndexBuffer(submit.mIndexBuffer, submit.mIndexFormat);
     }
     rhi::SwitchSection(rhi::kSectionUpload);
     if (!BindConstants(submit.mMaterialBuffer, submit.mMaterialOffset)) {
@@ -848,7 +862,8 @@ void Scene3D::SubmitDraw(const Submit& submit, const rhi::Texture* textures, con
     }
     rhi::SwitchSection(rhi::kSectionDraw);
     ++rhi::gFrameCounters.mDraws3D;
-    rhi::gFrameCounters.mVertices3D += submit.mVertexCount;
+    // У группы кусков mVertexCount - длина участка буфера, а не число вершин
+    rhi::gFrameCounters.mVertices3D += submit.mIndexCount != 0 ? std::min(submit.mVertexCount, submit.mIndexCount) : submit.mVertexCount;
     if (submit.mIndexCount == 0) {
         mCommands->Draw(submit.mVertexCount, submit.mBaseVertex);
     } else {
@@ -1047,6 +1062,7 @@ void Scene3D::DrawStatic(const MaterialDesc& material, const scene3d::StaticDraw
     submit.mVertexBuffer            = draw.mVertexBuffer;
     submit.mStride                  = layout.mStride;
     submit.mIndexBuffer             = draw.mIndexBuffer;
+    submit.mIndexFormat             = draw.mIndexFormat;
     submit.mBaseVertex              = draw.mBaseVertex;
     submit.mVertexCount             = draw.mVertexCount;
     submit.mFirstIndex              = draw.mFirstIndex;

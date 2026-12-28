@@ -200,6 +200,9 @@ struct FrameCounters {
     uint32 mListRoots {};
     uint32 mListCulled {};
     uint32 mListContexts {};
+    // Непрозрачные куски очередей и группы, которыми они нарисованы
+    uint32 mListOpaque {};
+    uint32 mListGroups {};
     // Переносы уменьшенной трёхмерной сцены в кадр полного размера и обратно
     uint32 mSceneStretches {};
     MeshDrawCounters mMesh {};

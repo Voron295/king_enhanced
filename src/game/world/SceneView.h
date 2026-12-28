@@ -105,6 +105,8 @@ public:
     // Описание и всё, на что оно указывает, живут до отрисовки вида
     void Add(const SceneViewDesc& desc) { mViews.push_back(&desc); }
     void Start();
+    // Группы непрозрачных кусков вида, собранного в главном потоке
+    void Finish(CollectedView& view);
     void Wait() { mJobs.Wait(); }
 
 private:

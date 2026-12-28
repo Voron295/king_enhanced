@@ -2,6 +2,7 @@
 
 #include "core/Log.h"
 #include "game/blocks/BlockContainer.h"
+#include "game/blocks/ModelInstanceState.h"
 #include "game/blocks/model/StaticMeshBuilder.h"
 #include "game/world/GameModule.h"
 #include "graphics/DisplayState.h"
@@ -109,7 +110,7 @@ static void CountDraws(ModelStats& stats, uint32 path, uint32 count, int32 chain
 
 // 0x5F15E0
 template <class Visit>
-void ModelElement::VisitPieces(int renderFlags, Material* materials, int32 detailPercent, uint8 fadeAlpha, ModelStats& stats, const ModelFaceRun* forcedRun, Visit visit) const {
+void ModelElement::VisitPieces(int renderFlags, Material* materials, int32 paint, int32 detailPercent, uint8 fadeAlpha, ModelStats& stats, const ModelFaceRun* forcedRun, Visit visit) const {
     const bool faded = fadeAlpha != 0xFF;
     ModelPiece piece;
     piece.mBounds = &mPos;
@@ -124,6 +125,7 @@ void ModelElement::VisitPieces(int renderFlags, Material* materials, int32 detai
         piece.mFirstIndex  = indexed ? range.mFirstIndex : 0;
         piece.mIndexCount  = indexed ? range.mIndexCount : 0;
         piece.mUvCount     = range.mUvCount;
+        piece.mPainted     = GetPaintedMaterial(materials, piece.mMaterial, paint);
         piece.mAnimated    = true;
         if (gShowFaceMode) {
             piece.mShowFace = indexed ? Renderer::kShowFaceBlue : Renderer::kShowFaceGreen;
@@ -155,6 +157,7 @@ void ModelElement::VisitPieces(int renderFlags, Material* materials, int32 detai
         }
         piece.mRange          = &run.mRange;
         piece.mMaterial       = mat;
+        piece.mPainted        = GetPaintedMaterial(materials, mat, paint);
         piece.mFirstIndex     = reverse ? run.mReverseFirstIndex : run.mRange.mFirstIndex;
         piece.mIndexCount     = run.mRange.mIndexCount;
         piece.mUvCount        = detailed ? run.mRange.mUvCount : 1;
@@ -179,7 +182,7 @@ int ModelElement::Render(int renderFlags, Renderer* renderer) {
         return 0;
     }
     ModelStats stats;
-    VisitPieces(renderFlags, renderer->mMaterials, renderer->GetView().mDetailPercent, renderer->GetFadeAlpha(), stats, nullptr, [renderer](const ModelPiece& piece) { renderer->DrawPiece(piece); });
+    VisitPieces(renderFlags, renderer->mMaterials, renderer->GetPaint(), renderer->GetView().mDetailPercent, renderer->GetFadeAlpha(), stats, nullptr, [renderer](const ModelPiece& piece) { renderer->DrawPiece(piece); });
     renderer->CountModels(stats);
     return 1;
 }
@@ -200,17 +203,19 @@ void ModelElement::CollectModel(BlockContainer& model, int renderFlags, bool ins
     if (!gModelRenderEnabled) {
         return;
     }
-    const uint32 begin        = collector.BeginModel();
-    Material* const materials = model.mModule->mMaterials;
+    Material* const materials             = model.mModule->mMaterials;
+    const ModelInstanceState* const state = collector.GetInstanceState();
+    const int32 paint                     = state ? state->GetPaint() : 0;
+    collector.BeginModel(&model, materials);
     model.VisitChildren(0, renderFlags, [&](BlockBase* child) {
         ModelElement* const element = static_cast<ModelElement*>(child);
         collector.CountBlockVisit();
         if (!element->IsRenderable() || (!inside && !collector.IsPointVisible(&element->mPos))) {
             return;
         }
-        element->VisitPieces(renderFlags, materials, collector.GetView().mDetailPercent, collector.GetFadeAlpha(), collector.EditModelStats(), collector.GetForcedRun(element), [&collector](const ModelPiece& piece) { collector.AddPiece(piece); });
+        element->VisitPieces(renderFlags, materials, paint, collector.GetView().mDetailPercent, collector.GetFadeAlpha(), collector.EditModelStats(), collector.GetForcedRun(element), [&collector](const ModelPiece& piece) { collector.AddPiece(piece); });
     });
-    collector.EndModel(&model, begin);
+    collector.EndModel();
 }
 
 // 0x5E64C0 - сфера одной грани: центроид вершин грани и максимальный радиус. При нуле вершин деление 0/0
