@@ -1980,12 +1980,10 @@ int32 MovingBox::MarkAllRayCorners() {
 }
 
 // 0x58B4F0
-void MovingBox::SetColPlane(ColPlane& slot, const float* plane) {
-    slot.mNormal.x = plane[0];
-    slot.mNormal.y = plane[1];
-    slot.mNormal.z = plane[2];
-    slot.mDist     = plane[3];
-    slot.mPoint    = slot.mNormal * -slot.mDist;
+void MovingBox::SetColPlane(ColPlane& slot, const Plane& plane) {
+    slot.mNormal = plane.normal;
+    slot.mDist   = plane.dist;
+    slot.mPoint  = slot.mNormal * -slot.mDist;
 }
 
 // 0x58F270

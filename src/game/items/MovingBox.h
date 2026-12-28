@@ -1,5 +1,6 @@
 #pragma once
 #include "game/items/MovingItem.h"
+#include "math/Plane.h"
 
 #include <stddef.h>
 
@@ -269,9 +270,9 @@ public:
     // 0x58D230 - пустая.
     void Sub58D230() {}
 
-    // 0x58B4F0 - заполнить запись mColPlanes[i] из четвёрки {nx, ny, nz, d} техданных:
+    // 0x58B4F0 - заполнить запись mColPlanes[i] из плоскости техданных:
     // нормаль, дистанция и точка -d*нормаль.
-    static void SetColPlane(ColPlane& slot, const float* plane);
+    static void SetColPlane(ColPlane& slot, const Plane& plane);
 
     // Виртуалы: слоты 0..55 приходят от MovingItem, здесь собственные слоты 56..58 и
     // переопределения. Порядок объявления новых виртуалов = порядок слотов.

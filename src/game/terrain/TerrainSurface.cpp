@@ -89,8 +89,8 @@ double TerrainSurface::SampleHeightAt(const Vector3* pos) {
     return (vC - (double)vAB) * tf + vAB;
 }
 
-// 0x61B9A0 - LOD-вес треугольника. mFrustum[0..3] - грубое усечение, [4..7] -
-// половинный вес при частичном (dist >= 500, lod >= 8)
+// 0x61B9A0 - LOD-вес треугольника. Вне mOuterWedge - 0, вне mInnerWedge -
+// половинный вес (dist >= 500, lod >= 8)
 float TerrainSurface::TriWeight(const TerrainRoamFacet* facet) {
     if ((uint32)facet->mLodLevel >= (uint32)Terrain_GetMaxSubdivDepth()) {
         return 0.0f; // достигнут потолок дробления
@@ -110,23 +110,14 @@ float TerrainSurface::TriWeight(const TerrainRoamFacet* facet) {
     if (dist < 50.0f) {
         return 1000.0f; // очень близко
     }
-    const float negER = -er;
-    // Грубое усечение (2D сверху, пары планов [0,1] и [2,3])
-    if (dy * mFrustum[0] - dx * mFrustum[1] < negER ||
-        dy * mFrustum[2] - dx * mFrustum[3] < negER) {
+    if (!mOuterWedge.Touches(dx, dy, er)) {
         return 0.0f;
     }
     if ((uint32)facet->mLodLevel < 8u) {
         return 10.0f / (dist + 1.0f);
     }
-    if (dist >= 500.0f) {
-        // Частичное усечение (пары [4,5] и [6,7]) - половинный вес
-        if (dy * mFrustum[4] - dx * mFrustum[5] < negER) {
-            return facet->mError * 0.5f / dist;
-        }
-        if (dy * mFrustum[6] - dx * mFrustum[7] < negER) {
-            return facet->mError * 0.5f / dist;
-        }
+    if (dist >= 500.0f && !mInnerWedge.Touches(dx, dy, er)) {
+        return facet->mError * 0.5f / dist;
     }
     return facet->mError / dist;
 }
@@ -165,20 +156,6 @@ VertexData TerrainSurface::BuildVertexData(const uint32* gridPair) {
     return out;
 }
 
-// 0x6083D0. 1 - окружность внутри обеих полуплоскостей клина
-int Terrain_CircleInWedge(const float* circle, float px, float py, float na, float nb, float nc, float nd) {
-    const float dx = circle[0] - px;
-    const float dy = circle[1] - py;
-    const float nr = -circle[2];
-    if (dy * na - dx * nb < nr) {
-        return 0;
-    }
-    if (dy * nc - dx * nd < nr) {
-        return 0;
-    }
-    return 1;
-}
-
 // 0x609740 - экранный вес фасета для рёберной очереди. За 1500 и вне грубого
 // клина - 1e-5 / dist (не 0); lod-гейт - 8 (не глобальный потолок); формула
 // mError / dist + 0.05, вдвое меньше вне внутреннего клина. mError рёберных
@@ -200,14 +177,13 @@ float TerrainSurface::FacetWeight(const TerrainRoamFacet* facet) {
     if (dist < 50.0f) {
         return 1000.0f;
     }
-    const float nr = -er;
-    if (dy * mFrustum[0] - dx * mFrustum[1] < nr || dy * mFrustum[2] - dx * mFrustum[3] < nr) {
+    if (!mOuterWedge.Touches(dx, dy, er)) {
         return 1e-5f / dist;
     }
     if ((uint32)facet->mLodLevel < 8u) {
         return (float)(10.0 / ((double)dist + 1.0));
     }
-    if (dist < 500.0f || (dy * mFrustum[4] - dx * mFrustum[5] >= nr && dy * mFrustum[6] - dx * mFrustum[7] >= nr)) {
+    if (dist < 500.0f || mInnerWedge.Touches(dx, dy, er)) {
         return (float)((double)facet->mError / dist + 0.05f);
     }
     return (float)(((double)facet->mError / dist + 0.05f) * 0.5f);
@@ -328,14 +304,13 @@ void TerrainSurface::StoreViewParams(const Vector3* pos, const Vector3* fwd, con
 
 // 0x614C70 - сохранить вид, прокрутить тороидальный UV-origin с гистерезисом
 // (порог mOriginStepX/Y = 24; перескок взводит mInitFlag - RebuildBuffers
-// регенерирует UV) и построить 4 пары планов усечения из forward.xy, повёрнутого на
+// регенерирует UV) и построить клинья усечения из forward.xy, повёрнутого на
 // +-полууглы конфига
 void TerrainSurface::BuildFrustum(const Vector3* pos, const Vector3* fwd, const Vector3* up) {
     StoreViewParams(pos, fwd, up);
     if (mProbeView) {
-        for (float& plane : mFrustum) {
-            plane = 0.0f;
-        }
+        mOuterWedge = {};
+        mInnerWedge = {};
         return;
     }
 
@@ -376,7 +351,7 @@ void TerrainSurface::BuildFrustum(const Vector3* pos, const Vector3* fwd, const 
         }
     }
 
-    // Планы усечения из нормализованного 2D-forward
+    // Клинья усечения из нормализованного 2D-forward
     const float fx = mViewDir.x;
     const float fy = mViewDir.y;
     const float n  = (float)sqrt((double)fy * fy + (double)fx * fx);
@@ -385,17 +360,11 @@ void TerrainSurface::BuildFrustum(const Vector3* pos, const Vector3* fwd, const 
 
     const float c1 = (float)cos((double)gTerrainHalfFovOuter);
     const float s1 = (float)sin((double)gTerrainHalfFovOuter);
-    mFrustum[0]    = c1 * cx + s1 * cy;
-    mFrustum[1]    = c1 * cy - s1 * cx;
-    mFrustum[2]    = -(c1 * cx - s1 * cy);
-    mFrustum[3]    = -(s1 * cx + c1 * cy);
+    mOuterWedge    = {c1 * cx + s1 * cy, c1 * cy - s1 * cx, -(c1 * cx - s1 * cy), -(s1 * cx + c1 * cy)};
 
     const float c2 = (float)cos((double)gTerrainHalfFovInner);
     const float s2 = (float)sin((double)gTerrainHalfFovInner);
-    mFrustum[4]    = c2 * cx + s2 * cy;
-    mFrustum[5]    = c2 * cy - s2 * cx;
-    mFrustum[6]    = -(c2 * cx - s2 * cy);
-    mFrustum[7]    = -(s2 * cx + c2 * cy);
+    mInnerWedge    = {c2 * cx + s2 * cy, c2 * cy - s2 * cx, -(c2 * cx - s2 * cy), -(s2 * cx + c2 * cy)};
 }
 
 void TerrainSurface::FollowUvOrigin(const TerrainSurface& source) {

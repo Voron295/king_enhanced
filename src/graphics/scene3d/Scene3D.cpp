@@ -199,7 +199,7 @@ uint32 AreaKeyFlags(uint32 area) {
 
 // Сфера вершин: центр рамки и наибольшее расстояние до него. Позиция - первые
 // три числа вершины
-bool VertexSphere(const void* vertices, uint32 count, uint32 stride, float* sphere) {
+bool VertexSphere(const void* vertices, uint32 count, uint32 stride, BoundSphere& sphere) {
     if (count == 0) {
         return false;
     }
@@ -217,28 +217,29 @@ bool VertexSphere(const void* vertices, uint32 count, uint32 stride, float* sphe
         }
     }
     float radius2 = 0.0f;
-    for (uint32 axis = 0; axis < 3; ++axis) {
-        sphere[axis] = (low[axis] + high[axis]) * 0.5f;
-    }
+    sphere.center = {(low[0] + high[0]) * 0.5f, (low[1] + high[1]) * 0.5f, (low[2] + high[2]) * 0.5f};
     for (uint32 i = 0; i < count; ++i) {
         float p[3];
         memcpy(p, bytes + i * stride, sizeof(p));
-        const float dx = p[0] - sphere[0];
-        const float dy = p[1] - sphere[1];
-        const float dz = p[2] - sphere[2];
+        const float dx = p[0] - sphere.center.x;
+        const float dy = p[1] - sphere.center.y;
+        const float dz = p[2] - sphere.center.z;
         radius2        = std::max(radius2, dx * dx + dy * dy + dz * dz);
     }
-    sphere[3] = sqrtf(radius2);
+    sphere.radius = sqrtf(radius2);
     return true;
 }
 
 // Сфера объекта в мир: центр по матрице, радиус - на наибольший масштаб осей
-void SphereToWorld(const RenderMatrix& m, const float* local, float* world) {
-    world[0]          = local[0] * m._11 + local[1] * m._21 + local[2] * m._31 + m._41;
-    world[1]          = local[0] * m._12 + local[1] * m._22 + local[2] * m._32 + m._42;
-    world[2]          = local[0] * m._13 + local[1] * m._23 + local[2] * m._33 + m._43;
+BoundSphere SphereToWorld(const RenderMatrix& m, const BoundSphere& local) {
+    const Vector3& c = local.center;
+    BoundSphere world;
+    world.center.x    = c.x * m._11 + c.y * m._21 + c.z * m._31 + m._41;
+    world.center.y    = c.x * m._12 + c.y * m._22 + c.z * m._32 + m._42;
+    world.center.z    = c.x * m._13 + c.y * m._23 + c.z * m._33 + m._43;
     const float scale = sqrtf(std::max({m._11 * m._11 + m._12 * m._12 + m._13 * m._13, m._21 * m._21 + m._22 * m._22 + m._23 * m._23, m._31 * m._31 + m._32 * m._32 + m._33 * m._33}));
-    world[3]          = local[3] * scale;
+    world.radius      = local.radius * scale;
+    return world;
 }
 
 } // namespace
@@ -1342,18 +1343,18 @@ void Scene3D::RecordLate(const MaterialDesc& material, const scene3d::DynamicDra
     st.mLit         = material.mLit && lit && !material.mEmissive;
     st.mLightSet    = mLightSet;
     if (st.mLit) {
-        float local[4] {};
+        BoundSphere local;
         bool known = false;
         if (dynamic) {
             uint32 layoutId = 0;
             known           = VertexSphere(dynamic->mVertices, dynamic->mVertexCount, FormatLayout(dynamic->mFormat, &layoutId).mStride, local);
-        } else if (staticDraw->mBounds[3] > 0.0f) {
-            memcpy(local, staticDraw->mBounds, sizeof(local));
+        } else if (staticDraw->mBounds.radius > 0.0f) {
+            local = staticDraw->mBounds;
             known = true;
         }
-        SphereToWorld(mWorld, local, st.mBounds);
+        st.mBounds = SphereToWorld(mWorld, local);
         if (!known) {
-            st.mBounds[3] = -1.0f;
+            st.mBounds.radius = -1.0f;
         }
     }
     const uint32 bytesBefore = mLate->GetByteCount();

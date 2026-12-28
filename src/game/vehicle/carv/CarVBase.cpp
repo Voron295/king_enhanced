@@ -5710,7 +5710,7 @@ void CarVBase::UpdateAntiSpinBasis() {
 }
 
 // 0x4F41A0 - кламп аэро-сил.
-void CarVBase::ClampAeroDragForces(Vector3* dragForce, Vector3* dragTorque, Vector3* linVel, float* angVel, float dt) {
+void CarVBase::ClampAeroDragForces(Vector3* dragForce, Vector3* dragTorque, Vector3* linVel, const Vector3& angVel, float dt) {
     // Проекция v на ось ax = (v·ax)*ax.
     auto projectOnto = [](const Vector3& v, const Vector3& ax) -> Vector3 {
         return ax * v.Dot(ax);
@@ -5755,14 +5755,13 @@ void CarVBase::ClampAeroDragForces(Vector3* dragForce, Vector3* dragTorque, Vect
         }
     }
 
-    // --- Часть 2: раскладка момента dragTorque по осям угл.скорости angVel(a5) ---
+    // --- Часть 2: раскладка момента dragTorque по осям угл.скорости angVel ---
     if (!mAirborneFlags[0]) {
         // Проекции части 2 округляют скаляр dot во float перед масштабированием
         auto projectOntoF = [](const Vector3& v, const Vector3& ax) -> Vector3 {
             return ax * ax.Dot(v);
         };
-        // av = mInvMatrix * a5.
-        const Vector3 av = mInvMatrix.TransformDir(Vector3 {angVel[0], angVel[1], angVel[2]});
+        const Vector3 av = mInvMatrix.TransformDir(angVel);
         // Опорная ось = mSteerAngularDir масштаб mAngScale, либо gWorldUp при малой длине
         Vector3 base = mSteerAngularDir;
         if (!(mSteerAngularDir.Length() >= 0.001)) {
@@ -5954,7 +5953,7 @@ int CarVBase::IntegrateStep() {
     SumSuspensionForces(&dragForce, &dragTorque);
     double subN = std::floor((double)mSolverState.mFrameDt * 33.33333333333334);
     float subDt = (float)((double)dt / (subN + 1.0)); // dt суб-шага = полный dt / число суб-шагов
-    ClampAeroDragForces(&dragForce, &dragTorque, &mPlanarVelocity, &mRotationVelocity.x, subDt);
+    ClampAeroDragForces(&dragForce, &dragTorque, &mPlanarVelocity, mRotationVelocity, subDt);
     if (!mAirborneFlags[0]) {
         Vector3 slipVecSum = gZeroVector;
         float slipSpeedSum = 0.0f;
@@ -6337,7 +6336,7 @@ int CarVBase::SolverIterationStep(int /*placementMode - телом не испо
         }
 
         SumSuspensionForces(&accumVec, &axisVec);
-        ClampAeroDragForces(&accumVec, &axisVec, &planarVel, &s.mRotVelocity.x, s.mSubstepDtAng);
+        ClampAeroDragForces(&accumVec, &axisVec, &planarVel, s.mRotVelocity, s.mSubstepDtAng);
 
         mDriveForceSum  = gZeroVector;
         mDriveTorqueSum = gZeroVector;

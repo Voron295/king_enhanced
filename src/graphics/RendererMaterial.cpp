@@ -385,10 +385,7 @@ void Renderer::DrawPiece(const ModelPiece& piece, const OpaqueQueue::Group* grou
     assert(!group || (!mAppliedMaterial.mBlend && mAppliedMaterial.mDepth == scene3d::DepthMode::TestWrite));
     draw.mUvCount        = std::min<uint8>(piece.mUvCount, 4);
     draw.mVertexSpecular = piece.mVertexSpecular;
-    draw.mBounds[0]      = piece.mBounds->center.x;
-    draw.mBounds[1]      = piece.mBounds->center.y;
-    draw.mBounds[2]      = piece.mBounds->center.z;
-    draw.mBounds[3]      = piece.mBounds->radius;
+    draw.mBounds         = *piece.mBounds;
     // Альфа материала без прозрачности объекта - та же формула при mDrawFade 255
     double opaqueAlpha = (1.0f - mAppliedSource->mTransparency) * 255.0 * 0.0039215689f;
     if (opaqueAlpha > 0.99) {

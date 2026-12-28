@@ -55,16 +55,10 @@ VertexData TerrainRoam::CopyNodeVertexData(const uint16* indexPtr) {
 
 // 0x61C1E0
 VertexData VertexData_Midpoint(const VertexData* a, const VertexData* b) {
-    VertexData out;
-    const float* const fa = reinterpret_cast<const float*>(a);
-    const float* const fb = reinterpret_cast<const float*>(b);
-    float* const fo       = reinterpret_cast<float*>(&out);
-    for (int i = 0; i < 6; ++i) {
-        fo[i] = (fa[i] + fb[i]) * 0.5f;
-    }
-    for (int i = 6; i < 10; ++i) {
-        fo[i] = fb[i];
-    }
+    // UV - от b
+    VertexData out = *b;
+    out.mPos       = (a->mPos + b->mPos) * 0.5f;
+    out.mNormal    = (a->mNormal + b->mNormal) * 0.5f;
     return out;
 }
 
@@ -371,13 +365,13 @@ static float TerrainEdgeFacetWeight(TerrainSurface* surf, const TerrainRoamFacet
     if (dist < 50.0f) {
         return 1000.0f;
     }
-    if (!Terrain_CircleInWedge(&facet->mCentroidX, viewX, viewY, surf->mFrustum[0], surf->mFrustum[1], surf->mFrustum[2], surf->mFrustum[3])) {
+    if (!surf->mOuterWedge.Touches(dx0, dy0, facet->mErrorRadius)) {
         return 1e-5f / dist;
     }
     if (facet->mLodLevel < 8) {
         return (float)(10.0 / ((double)dist + 1.0));
     }
-    if (dist < 500.0f || Terrain_CircleInWedge(&facet->mCentroidX, viewX, viewY, surf->mFrustum[4], surf->mFrustum[5], surf->mFrustum[6], surf->mFrustum[7])) {
+    if (dist < 500.0f || surf->mInnerWedge.Touches(dx0, dy0, facet->mErrorRadius)) {
         return (float)((double)facet->mError / dist + 0.05f);
     }
     return (float)(((double)facet->mError / dist + 0.05f) * 0.5f);
@@ -932,10 +926,8 @@ static VertexRec* gTerrainGcStack[500] = {};
 static int32 gTerrainGcTop             = 0;
 
 // 0x60C090 - дистанция камера - фасет с вычетом errorRadius, кламп снизу нулём
-static float Terrain_FacetViewDistance(const float* centroid, float viewX, float viewY) {
-    const float dx = centroid[0] - viewX;
-    const float dy = centroid[1] - viewY;
-    float dist     = (float)(sqrt((double)dx * dx + (double)dy * dy) - centroid[2]);
+static float Terrain_FacetViewDistance(float dx, float dy, float radius) {
+    float dist = (float)(sqrt((double)dx * dx + (double)dy * dy) - radius);
     if (dist < 0.0f) {
         dist = 0.0f;
     }
@@ -993,27 +985,15 @@ void TerrainRoam::RecomputeWeights() {
             const TerrainRoamFacet* const facet = &tri->mFacet;
             float w;
             if (facet->mLodLevel < (uint32)Terrain_GetMaxSubdivDepth()) {
-                const float dist = Terrain_FacetViewDistance(&facet->mCentroidX,
-                    surf->mViewPos.x,
-                    surf->mViewPos.y);
+                const float dx   = facet->mCentroidX - surf->mViewPos.x;
+                const float dy   = facet->mCentroidY - surf->mViewPos.y;
+                const float dist = Terrain_FacetViewDistance(dx, dy, facet->mErrorRadius);
                 if (dist <= 1500.0f) {
                     if (dist < 50.0f) {
                         w = 1000.0f;
-                    } else if (Terrain_CircleInWedge(&facet->mCentroidX,
-                                   surf->mViewPos.x,
-                                   surf->mViewPos.y,
-                                   surf->mFrustum[0],
-                                   surf->mFrustum[1],
-                                   surf->mFrustum[2],
-                                   surf->mFrustum[3])) {
+                    } else if (surf->mOuterWedge.Touches(dx, dy, facet->mErrorRadius)) {
                         if (facet->mLodLevel >= 8u) {
-                            if (dist < 500.0f || Terrain_CircleInWedge(&facet->mCentroidX,
-                                                     surf->mViewPos.x,
-                                                     surf->mViewPos.y,
-                                                     surf->mFrustum[4],
-                                                     surf->mFrustum[5],
-                                                     surf->mFrustum[6],
-                                                     surf->mFrustum[7])) {
+                            if (dist < 500.0f || surf->mInnerWedge.Touches(dx, dy, facet->mErrorRadius)) {
                                 w = facet->mError / dist;
                             } else {
                                 w = facet->mError * 0.5f / dist;

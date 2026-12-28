@@ -366,7 +366,6 @@
 
 | Файл | Функция | Что не так | Последствие |
 |---|---|---|---|
-| `game/marine/MarineFoam.cpp` | MarineFoam::MarineFoam | результат malloc не проверяется перед memset | падение при нехватке памяти |
 | `game/marine/MarineFoam.h` | MarineFoam::InitParticle / SpawnParticle | mExpiryTime считается из mLifespan до того, как SpawnParticle запишет новый mLifespan | первый спавн слота получает прежний срок (0 у нового пула - частица гаснет сразу), mLifetime действует со следующего спавна |
 | `game/marine/MarineGlobals.h` | MarineRoam::SplitCell, стек gSplitStack | вершина gSplitStackTop не сверяется с размером gSplitStack[57] | длинная цепочка mBaseNeighbor при засеве пишет за массив (затирание соседних глобалов) |
 | `game/marine/MarineLut.h` | MarineCosLut / MarineSinLut | обработка знака аргумента перепутана: cos получает sign(x)*cos( | x |

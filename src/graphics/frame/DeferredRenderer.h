@@ -1,6 +1,7 @@
 #pragma once
 #include "graphics/frame/LightClusters.h"
 #include "graphics/rhi/Device.h"
+#include "math/BoundSphere.h"
 
 #include <array>
 #include <vector>
@@ -89,11 +90,11 @@ public:
     uint32 FindLightSet(const uint32* mask);
     // Источники отложенной освещаемой отрисовки в пространстве вида view:
     // направленные (не больше kLateMaxDirectional) и до kLateMaxLights прочих из
-    // глобальных и ламп набора set, чья дальность задевает сферу объекта (центр в
-    // мире и радиус; радиус < 0 - сфера неизвестна, отбор по центру). При избытке
+    // глобальных и ламп набора set, чья дальность задевает сферу объекта (в
+    // мире; радиус < 0 - сфера неизвестна, отбор по центру). При избытке
     // берутся источники с наибольшим вкладом в ближайшей к источнику точке сферы.
     // Пишет число и источники out; false - кандидатов больше предела
-    bool SelectObjectLights(const float* sphere, uint32 set, const RenderMatrix& view, rhi::SceneLightsConstants& out);
+    bool SelectObjectLights(const BoundSphere& sphere, uint32 set, const RenderMatrix& view, rhi::SceneLightsConstants& out);
 
     // Проходы; цель открыта вызывающим, вьюпорт - вся цель
     void DrawImport(rhi::Texture sceneColor);

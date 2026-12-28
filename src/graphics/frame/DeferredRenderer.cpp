@@ -580,8 +580,9 @@ uint32 DeferredRenderer::FindLightSet(const uint32* mask) {
     return rhi::kDeferredMaxLightSets - 1;
 }
 
-bool DeferredRenderer::SelectObjectLights(const float* sphere, uint32 set, const RenderMatrix& view, rhi::SceneLightsConstants& out) {
-    const float radius            = std::max(sphere[3], 0.0f);
+bool DeferredRenderer::SelectObjectLights(const BoundSphere& sphere, uint32 set, const RenderMatrix& view, rhi::SceneLightsConstants& out) {
+    const float radius            = std::max(sphere.radius, 0.0f);
+    const float center[3]         = {sphere.center.x, sphere.center.y, sphere.center.z};
     const uint32* const mask      = set < mLightSets.size() ? mLightSets[set].data() : nullptr;
     const float handedness        = Handedness(view);
     const scene3d::ViewBase& base = gScene3D.GetViewBase();
@@ -612,9 +613,9 @@ bool DeferredRenderer::SelectObjectLights(const float* sphere, uint32 set, const
             }
             continue;
         }
-        const float dx   = light.position[0] - sphere[0];
-        const float dy   = light.position[1] - sphere[1];
-        const float dz   = light.position[2] - sphere[2];
+        const float dx   = light.position[0] - center[0];
+        const float dy   = light.position[1] - center[1];
+        const float dz   = light.position[2] - center[2];
         const float dist = sqrtf(dx * dx + dy * dy + dz * dz);
         const float near = std::max(dist - radius, 0.0f);
         if (near >= light.position[3]) {
@@ -622,7 +623,7 @@ bool DeferredRenderer::SelectObjectLights(const float* sphere, uint32 set, const
         }
         // Конус и луч - только объектам, чью сферу задевает их конус
         if (type == rhi::kDeferredLightSpot || type == rhi::kDeferredLightBeam) {
-            if (!LightClusters::TouchesSphere(LightClusters::BoundsOf(light), sphere, radius)) {
+            if (!LightClusters::TouchesSphere(LightClusters::BoundsOf(light), center, radius)) {
                 continue;
             }
         }

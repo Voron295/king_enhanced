@@ -87,8 +87,7 @@ int WeldingSparklesResourceCallback(int renderFlags, Renderer* renderer, BlockGe
         return 0;
     }
 
-    const float* values = reinterpret_cast<const float*>(params->mValues);
-    gVisiblePosts.push_back({{values[0], values[1], values[2]}, {values[3], values[4], values[5]}});
+    gVisiblePosts.push_back({params->GetVector(0), params->GetVector(3)});
     return 1;
 }
 

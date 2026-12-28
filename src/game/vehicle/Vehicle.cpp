@@ -1247,12 +1247,11 @@ int Vehicle::OnShapeZone(ShapeParams* zone) {
                 std::sprintf(text, "_Vehicle::checkEvent #%d (\xE4\xEB\xFF \xE5\xE6\xE0) - \xF1\xEB\xE8\xF8\xEA\xEE\xEC \xEC\xED\xEE\xE3\xEE \xF1\xEE\xE1\xFB\xF2\xE8\xE9 \xE2 \xEE\xE4\xED\xEE\xEC \xEC\xE5\xF1\xF2\xE5 %d", zone->mFlags, count + 1);
                 WriteLogError(text);
             }
-            const float* values = reinterpret_cast<const float*>(zone->mValues);
-            const Vector3 p1    = {values[0], values[1], values[2]};
-            const Vector3 p2    = {values[3], values[4], values[5]};
-            Vector3 dir         = p2 - p1;
-            const float len     = static_cast<float>(dir.Length());
-            const float width   = values[6];
+            const Vector3 p1  = zone->GetVector(0);
+            const Vector3 p2  = zone->GetVector(3);
+            Vector3 dir       = p2 - p1;
+            const float len   = static_cast<float>(dir.Length());
+            const float width = zone->GetFloat(6);
             if (!(width >= 0.01) || width > 1.5 || len > 100.0f || !(len >= 0.1)) {
                 char head[128];
                 char body[512];

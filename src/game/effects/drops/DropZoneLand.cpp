@@ -36,7 +36,7 @@ int DropZoneLandShapeCallback(ShapeParams* params, void* arg) {
 
     const float x = probe->mPoint.x;
     const float y = probe->mPoint.y;
-    const float z = *reinterpret_cast<const float*>(params->mValues);
+    const float z = params->GetFloat(0);
 
     DropZoneLand* const zone = probe->mZone;
     Vector3& slot            = zone->mPoints[static_cast<uint32>(zone->mCount) % 50u];

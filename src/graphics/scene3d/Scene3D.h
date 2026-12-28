@@ -6,6 +6,7 @@
 #include "graphics/scene3d/SceneResources.h"
 #include "graphics/scene3d/StaticMeshArena.h"
 #include "graphics/scene3d/ViewBase.h"
+#include "math/BoundSphere.h"
 #include "math/Rect.h"
 
 #include <memory>
@@ -143,8 +144,8 @@ struct StaticDraw {
     // Анимация координат текстур; nullptr - без неё
     const UvAnimation* mUvAnimation {};
     CullOverride mCull {CullOverride::Inherit};
-    // Сфера меша в пространстве мировой матрицы: центр и радиус, радиус 0 - неизвестна
-    float mBounds[4] {};
+    // Сфера меша в пространстве мировой матрицы, радиус 0 - неизвестна
+    BoundSphere mBounds;
 };
 
 // Отложенное освещение в главном виде: G-фаза пишет непрозрачное в G-буфер, а
