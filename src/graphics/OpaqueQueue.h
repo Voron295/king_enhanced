@@ -17,7 +17,7 @@ public:
         ModelPiece mPiece;
         uint32 mContext {};
         uint32 mBlock {};
-        // Модуль материалов куска
+        // Модуль материалов куска; у куска без материала - nullptr
         GameModule* mModule {};
     };
     // Куски mOrder[mBegin .. mBegin + mCount) с одним состоянием, по порядку в буфере вершин. У

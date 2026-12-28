@@ -103,6 +103,8 @@ ShaderSourceGL GetShaderSourceGL(rhi::ProgramId id, bool es) {
             return {File("gbuf_mesh_anim_vs", es), File("hdr_variant_ps", es), File("hdr_variant_ps", es)};
         case rhi::ProgramId::Scene3DHMeshColorAnimated:
             return {File("gbuf_mesh_color_anim_vs", es), File("hdr_variant_ps", es), File("hdr_variant_ps", es)};
+        case rhi::ProgramId::Scene3DDepth:
+            return {File("scene_depth_vs", es), File("scene_depth_ps", es)};
         case rhi::ProgramId::Frame:
             return {File("frame_vs", es), File("frame_ps", es)};
         case rhi::ProgramId::FrameSharp:

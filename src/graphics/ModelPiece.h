@@ -9,7 +9,8 @@ struct StaticMeshRange;
 // Кусок модели - одна отрисовка из буферов модуля. Указатели - на данные модуля, живут вместе с ним
 struct ModelPiece {
     const StaticMeshRange* mRange {};
-    // Материал из файла: его слои анимируют координаты текстур
+    // Материал из файла: его слои анимируют координаты текстур. nullptr - сплошной кусок карты
+    // теней: рисуется только глубина
     Material* mMaterial {};
     // Материал отрисовки: mMaterial с раскраской экземпляра
     Material* mPainted {};
@@ -28,6 +29,18 @@ struct ModelPiece {
     bool mFaceAnimation {};
     // Отсечение, обратное отсечению вида
     bool mReverseCull {};
+
+    bool IsDepthOnly() const { return !mMaterial; }
+    // Тот же кусок без материала: в очереди одинаковы все куски с общей раскладкой вершин
+    ModelPiece WithoutMaterial() const {
+        ModelPiece piece;
+        piece.mRange       = mRange;
+        piece.mBounds      = mBounds;
+        piece.mFirstIndex  = mFirstIndex;
+        piece.mIndexCount  = mIndexCount;
+        piece.mReverseCull = mReverseCull;
+        return piece;
+    }
 };
 
 // Статистика отрисовки моделей

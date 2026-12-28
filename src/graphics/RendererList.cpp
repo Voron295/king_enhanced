@@ -99,7 +99,7 @@ void Renderer::DrawOpaqueBlock(const RenderList& list, uint32 block, uint32& cur
             current = first.mContext;
             RestoreContext(list, current);
         }
-        if (first.mModule != mCurrentGameModule) {
+        if (first.mModule && first.mModule != mCurrentGameModule) {
             SetupFromGameModule(first.mModule);
         }
         if (group.mCount > 1 && mListFirstIndex != kNoListIndices) {

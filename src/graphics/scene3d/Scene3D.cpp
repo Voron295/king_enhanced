@@ -292,6 +292,7 @@ bool Scene3D::Init(rhi::Device* device, rhi::CommandContext* commands, SceneHost
     mDirty                  = (1u << rhi::kSceneBlockCount) - 1;
     mProgramKey             = {};
     mProgram                = {};
+    mDepthProgram           = device->CreateProgram(rhi::ProgramId::Scene3DDepth);
     const uint32 ringFrames = device->HasPersistentBuffers() ? kPersistentRingFrames : 1;
     mVertexCapacity         = kVertexBytesPerFrame * ringFrames;
     mVertexOffset           = 0;
@@ -326,10 +327,11 @@ void Scene3D::Shutdown() {
         }
         *buffer = {};
     }
-    mProgram  = {};
-    mDevice   = nullptr;
-    mCommands = nullptr;
-    mHost     = nullptr;
+    mProgram      = {};
+    mDepthProgram = {};
+    mDevice       = nullptr;
+    mCommands     = nullptr;
+    mHost         = nullptr;
 }
 
 void Scene3D::SetWorld(const RenderMatrix& world) {
@@ -468,12 +470,12 @@ rhi::Program Scene3D::GetProgram(const rhi::SceneShaderKey& key) {
     return mProgram;
 }
 
-bool Scene3D::BindConstants(rhi::Buffer materialBuffer, uint32 materialOffset) {
+bool Scene3D::BindConstants(rhi::Buffer materialBuffer, uint32 materialOffset, uint32 blockMask) {
     const BlockRef blocks[rhi::kSceneBlockCount + 1] = {Ref(mView), Ref(mEnvironment), Ref(mMaterial), Ref(mObject), Ref(mFrame), Ref(mLights)};
     const uint32 blockCount                          = mDeferredPhase == DeferredPhase::Late ? rhi::kSceneBlockCount + 1 : rhi::kSceneBlockCount;
     // Блок материала из хранилища: в кольцо не идёт, следующая отрисовка из
     // кольца заливает свой
-    const uint32 ringBlocks = materialBuffer.IsValid() ? ~(1u << rhi::kSceneBlockMaterial) : ~0u;
+    const uint32 ringBlocks = materialBuffer.IsValid() ? blockMask & ~(1u << rhi::kSceneBlockMaterial) : blockMask;
     if (materialBuffer.IsValid()) {
         mMaterial.mValid = false;
     }
@@ -494,7 +496,8 @@ bool Scene3D::BindConstants(rhi::Buffer materialBuffer, uint32 materialOffset) {
         bytes += mConstants.Align(block.mSize);
     }
     mDirty &= ~ringBlocks;
-    // Новый круг кольца сбрасывает прежние участки: заливаются все блоки
+    // Новый круг кольца сбрасывает прежние участки: блоки этой отрисовки заливаются все, прочие -
+    // при следующей привязке
     if (changed != 0 && mConstants.WillRestart(bytes)) {
         bytes = 0;
         for (uint32 i = 0; i < blockCount; ++i) {
@@ -502,7 +505,7 @@ bool Scene3D::BindConstants(rhi::Buffer materialBuffer, uint32 materialOffset) {
                 changed |= 1u << i;
                 bytes += mConstants.Align(blocks[i].mSize);
             } else {
-                mMaterial.mValid = false;
+                *blocks[i].mValid = false;
             }
         }
     }
@@ -510,7 +513,7 @@ bool Scene3D::BindConstants(rhi::Buffer materialBuffer, uint32 materialOffset) {
         uint32 offset     = 0;
         uint8* const data = mConstants.Map(bytes, &offset);
         if (!data) {
-            mDirty = changed;
+            mDirty |= changed;
             return false;
         }
         uint32 position = 0;
@@ -532,7 +535,7 @@ bool Scene3D::BindConstants(rhi::Buffer materialBuffer, uint32 materialOffset) {
     for (uint32 i = 0; i < blockCount; ++i) {
         if (ringBlocks & (1u << i)) {
             mCommands->SetConstantBuffer(rhi::kStageVertex | rhi::kStagePixel, i, mConstants.GetBuffer(), *blocks[i].mOffset, blocks[i].mSize);
-        } else {
+        } else if (blockMask & (1u << i)) {
             mCommands->SetConstantBuffer(rhi::kStageVertex | rhi::kStagePixel, i, materialBuffer, materialOffset, blocks[i].mSize);
         }
     }
@@ -838,6 +841,16 @@ bool Scene3D::UploadListIndices(const std::vector<uint32>& indices, uint32* firs
     return true;
 }
 
+void Scene3D::BindSurface(const rhi::Texture* textures, const rhi::Sampler* samplers) {
+    mCommands->SetTextures(0, rhi::kSceneStages, textures);
+    mCommands->SetSamplers(0, rhi::kSceneStages, samplers);
+    if ((mObject.mCurrent.flags[0] & scene3d::kGObjectWaterEnv) != 0) {
+        gDeferredRenderer.BindWaterReflections();
+    } else if (mPuddles && mDeferredPhase == DeferredPhase::GBuffer && (mObject.mCurrent.flags[0] & scene3d::kGObjectWet) != 0) {
+        gDeferredRenderer.BindPuddles();
+    }
+}
+
 void Scene3D::SubmitDraw(const Submit& submit, const rhi::Texture* textures, const rhi::Sampler* samplers) {
     rhi::SwitchSection(rhi::kSectionBind);
     if (!mHost->Bind3D(submit.mViewport)) {
@@ -849,16 +862,13 @@ void Scene3D::SubmitDraw(const Submit& submit, const rhi::Texture* textures, con
         mCommands->SetIndexBuffer(submit.mIndexBuffer, submit.mIndexFormat);
     }
     rhi::SwitchSection(rhi::kSectionUpload);
-    if (!BindConstants(submit.mMaterialBuffer, submit.mMaterialOffset)) {
+    const uint32 blockMask = textures ? ~0u : (1u << rhi::kSceneBlockView) | (1u << rhi::kSceneBlockObject);
+    if (!BindConstants(submit.mMaterialBuffer, submit.mMaterialOffset, blockMask)) {
         return;
     }
     rhi::SwitchSection(rhi::kSectionBind);
-    mCommands->SetTextures(0, rhi::kSceneStages, textures);
-    mCommands->SetSamplers(0, rhi::kSceneStages, samplers);
-    if ((mObject.mCurrent.flags[0] & scene3d::kGObjectWaterEnv) != 0) {
-        gDeferredRenderer.BindWaterReflections();
-    } else if (mPuddles && mDeferredPhase == DeferredPhase::GBuffer && (mObject.mCurrent.flags[0] & scene3d::kGObjectWet) != 0) {
-        gDeferredRenderer.BindPuddles();
+    if (textures) {
+        BindSurface(textures, samplers);
     }
     rhi::SwitchSection(rhi::kSectionDraw);
     ++rhi::gFrameCounters.mDraws3D;
@@ -1069,6 +1079,35 @@ void Scene3D::DrawStatic(const MaterialDesc& material, const scene3d::StaticDraw
     submit.mIndexCount              = draw.mIndexCount;
     submit.mViewport                = GetViewport();
     SubmitDraw(submit, textures, samplers);
+}
+
+void Scene3D::DrawStaticDepth(const scene3d::StaticDraw& draw) {
+    assert(mDepthOnly);
+    FlushBatch();
+    if (!mDevice || draw.mVertexCount == 0 || !mHost->HasScene() || !mDepthProgram.IsValid()) {
+        return;
+    }
+    rhi::DeviceTimeScope timeScope(rhi::kSectionPrepare);
+    mHost->NoteDepthDraw();
+    if (mDeferredPhase == DeferredPhase::Off) {
+        mHost->FlushCanvas();
+    }
+    if (memcmp(mObject.mCurrent.world, &mWorld, sizeof(mWorld)) != 0) {
+        memcpy(Edit(mObject, rhi::kSceneBlockObject).world, &mWorld, sizeof(mWorld));
+    }
+    const rhi::VertexLayout& layout = MeshLayoutDesc(draw.mLayout);
+    Submit submit;
+    submit.mPipeline     = GetPipeline(mDepthProgram, layout, kLayoutMeshFirst + static_cast<uint32>(draw.mLayout), BlendMode::Off, true, true, rhi::CompareFunc::LessEqual, DrawCull(draw.mCull), rhi::Topology::Triangles);
+    submit.mVertexBuffer = draw.mVertexBuffer;
+    submit.mStride       = layout.mStride;
+    submit.mIndexBuffer  = draw.mIndexBuffer;
+    submit.mIndexFormat  = draw.mIndexFormat;
+    submit.mBaseVertex   = draw.mBaseVertex;
+    submit.mVertexCount  = draw.mVertexCount;
+    submit.mFirstIndex   = draw.mFirstIndex;
+    submit.mIndexCount   = draw.mIndexCount;
+    submit.mViewport     = GetViewport();
+    SubmitDraw(submit, nullptr, nullptr);
 }
 
 bool Scene3D::SameBatchState(const rhi::SceneMaterialConstants& material, rhi::Pipeline pipeline, const rhi::Texture* textures, const rhi::Sampler* samplers) const {

@@ -522,6 +522,11 @@ void RenderCollector::BeginModel(BlockBase* model, const Material* materials) {
 
 void RenderCollector::AddPiece(const ModelPiece& piece) {
     const Material& material = *piece.mPainted;
+    const bool shadow        = mView.mPass == RenderPass::Shadow;
+    // Без записи глубины тени нет
+    if (shadow && (!(GetRegionFlags() & kRenderZBuffer) || mFadeAlpha != 0xFF || (material.mFlags & (MATERIAL_NOZ | MATERIAL_NOZWRITE | MATERIAL_IS_TRANSPARENT)))) {
+        return;
+    }
     if (!(GetRegionFlags() & kRenderZBuffer) || (material.mFlags & MATERIAL_NOZ)) {
         EndOpaqueBlocks();
         mList.mPieces.push_back(piece);
@@ -538,6 +543,10 @@ void RenderCollector::AddPiece(const ModelPiece& piece) {
         FlushModel();
         block                                                   = mList.mOpaque.AddBlock();
         AddEntry(RenderList::Kind::Opaque, context).mPieceBegin = block;
+    }
+    if (shadow && !HasColorKeyTexture(mModelMaterials, &material)) {
+        mList.mOpaque.Add({piece.WithoutMaterial(), context, block, nullptr});
+        return;
     }
     mList.mOpaque.Add({piece, context, block, mModel->mModule});
 }

@@ -71,6 +71,8 @@ ShaderSourceD3D11 GetShaderSourceD3D11(rhi::ProgramId id) {
             return {Stage("gbuf_mesh_anim_vs.dxbc"), Stage("hdr_ps.dxbc")};
         case rhi::ProgramId::Scene3DHMeshColorAnimated:
             return {Stage("gbuf_mesh_color_anim_vs.dxbc"), Stage("hdr_ps.dxbc")};
+        case rhi::ProgramId::Scene3DDepth:
+            return {Stage("scene_depth_vs.dxbc"), Stage("scene_depth_ps.dxbc")};
         case rhi::ProgramId::Frame:
             return {Stage("frame_vs.dxbc"), Stage("frame_ps.dxbc")};
         case rhi::ProgramId::FrameSharp:

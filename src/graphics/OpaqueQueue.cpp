@@ -81,8 +81,9 @@ void OpaqueQueue::Build(const std::vector<uint32>& sameContext) {
     // Из граней в одной плоскости видна нарисованная последней, поэтому порядок материалов не зависит
     // от набора видимых кусков. Дерево рисуется с конца, и материалы идут так же
     const auto place = [&](const Group& group) {
-        const Item& item = mItems[group.mFirstItem];
-        return std::make_tuple(item.mBlock, sameContext[item.mContext], ~item.mPiece.mMaterial->mDrawRank, group.mFirstItem);
+        const Item& item  = mItems[group.mFirstItem];
+        const uint32 rank = item.mPiece.IsDepthOnly() ? 0 : ~item.mPiece.mMaterial->mDrawRank;
+        return std::make_tuple(item.mBlock, sameContext[item.mContext], rank, group.mFirstItem);
     };
     std::sort(mGroups.begin(), mGroups.end(), [&](const Group& a, const Group& b) { return place(a) < place(b); });
     mBlockBegin.assign(mBlockCount + 1, 0);

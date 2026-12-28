@@ -35,6 +35,9 @@ struct MeshVertex;
 class RendererBase;
 class Renderer;
 class Scene3D;
+namespace scene3d {
+struct StaticDraw;
+}
 
 class BlockBase;
 struct BlockGlowElement;
@@ -99,6 +102,8 @@ public:
     // Кусок модели материалами текущего модуля: освещение - по раскладке вершин
     // group - вместо индексов куска общие индексы его группы, залитые ReplayList
     void DrawPiece(const ModelPiece& piece, const OpaqueQueue::Group* group = nullptr);
+    // Буферы и участок куска или его группы; false - буферы модуля не готовы
+    bool DescribeGeometry(const ModelPiece& piece, const OpaqueQueue::Group* group, scene3d::StaticDraw& draw) const;
     // Статистика моделей в счётчики кадра
     void CountModels(const ModelStats& stats);
     // Анимация координат текстур цепочки mat по наборам UV в вершинной стадии; false - цепочка не

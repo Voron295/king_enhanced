@@ -61,6 +61,8 @@ ENTRIES = [
     Entry('scene_ps', 'Scene3D.slang', 'PSMain', 'fragment', ('hlsl',), defines={'SCENE_DISCARD': 0}),
     Entry('scene_variant_ps', 'Scene3D.slang', 'PSVariant', 'fragment', ('gl',), SCENE_RELAXED, {'SCENE_DISCARD': 0}),
     Entry('scene_variant_discard_ps', 'Scene3D.slang', 'PSVariant', 'fragment', ('gl',), SCENE_RELAXED, {'SCENE_DISCARD': 1}),
+    Entry('scene_depth_vs', 'Scene3D.slang', 'VSDepth', 'vertex', ('hlsl', 'gl'), defines={'SCENE_DISCARD': 0}),
+    Entry('scene_depth_ps', 'Scene3D.slang', 'PSDepth', 'fragment', ('hlsl', 'gl'), defines={'SCENE_DISCARD': 0}),
     # Сравнение по массиву текстур есть только с 4_1
     Entry('rhitest_vs', 'RhiTest.slang', 'VSTest', 'vertex', ('hlsl', 'gl'), profile='5_0'),
     Entry('rhitest_far_vs', 'RhiTest.slang', 'VSFar', 'vertex', ('hlsl', 'gl'), profile='5_0'),
@@ -115,6 +117,7 @@ GL_PROGRAMS = [
     ('Scene3DMeshAnimated', 'scene_mesh_anim_vs', 'scene_variant_discard_ps'),
     ('Scene3DMeshColorAnimated', 'scene_mesh_color_anim_vs', 'scene_variant_ps'),
     ('Scene3DMeshColorAnimated', 'scene_mesh_color_anim_vs', 'scene_variant_discard_ps'),
+    ('Scene3DDepth', 'scene_depth_vs', 'scene_depth_ps'),
     ('RhiTestWrite', 'rhitest_vs', 'rhitest_write_ps'),
     ('RhiTestFar', 'rhitest_far_vs', 'rhitest_write_ps'),
     ('RhiTestRead', 'rhitest_vs', 'rhitest_read_ps'),

@@ -287,6 +287,19 @@ bool BlendsByTextures(const Material* materials, const Material* mat) {
     return false;
 }
 
+bool HasColorKeyTexture(const Material* materials, const Material* mat) {
+    for (uint32 stage = 0; stage < scene3d::kMaxStages && (mat->mFlags & MATERIAL_HAS_TEXTURE); ++stage) {
+        if (mat->mTexture->mFlags & TEXTURE_COLOR_KEY) {
+            return true;
+        }
+        if (mat->mInternalId < 0) {
+            return false;
+        }
+        mat = &materials[mat->mInternalId];
+    }
+    return false;
+}
+
 bool Renderer::IsMaterialAnimated(const Material* mat) const {
     return (GetMaterialChainFlags(mMaterials, mat) & (MATERIAL_MOVE | MATERIAL_HAS_ROTATION | MATERIAL_ENV)) != 0;
 }
@@ -325,34 +338,27 @@ bool Renderer::BuildUvAnimation(const Material* mat, bool face, scene3d::UvAnima
     return animated;
 }
 
-void Renderer::DrawPiece(const ModelPiece& piece, const OpaqueQueue::Group* group) {
+bool Renderer::DescribeGeometry(const ModelPiece& piece, const OpaqueQueue::Group* group, scene3d::StaticDraw& draw) const {
     const StaticMeshRange& range = *piece.mRange;
     StaticMeshArena* const arena = range.mArena;
     if (!arena->IsUploaded()) {
         if (!gSceneResources.IsDeviceThread() || !arena->IsBuilt()) {
-            return;
+            return false;
         }
         arena->Upload();
     }
-    scene3d::StaticDraw draw;
     draw.mVertexBuffer = arena->GetVertexBuffer(range.mChunk);
     draw.mIndexBuffer  = arena->GetIndexBuffer(range.mChunk);
     if (!draw.mVertexBuffer.IsValid() || (piece.mIndexCount != 0 && !draw.mIndexBuffer.IsValid())) {
-        return;
+        return false;
     }
-    if (!PrepareStaticMaterial(piece.mPainted, scene3d::MeshLayoutLit(range.mLayout) ? 1 : 0, piece.mShowFace)) {
-        return;
-    }
-    draw.mLayout         = range.mLayout;
-    draw.mBaseVertex     = range.mBaseVertex;
-    draw.mVertexCount    = range.mVertexCount;
-    draw.mFirstIndex     = piece.mFirstIndex;
-    draw.mIndexCount     = piece.mIndexCount;
-    draw.mUvCount        = std::min<uint8>(piece.mUvCount, 4);
-    draw.mVertexSpecular = piece.mVertexSpecular;
-    draw.mCull           = piece.mReverseCull ? scene3d::CullOverride::Reverse : scene3d::CullOverride::Inherit;
+    draw.mLayout      = range.mLayout;
+    draw.mBaseVertex  = range.mBaseVertex;
+    draw.mVertexCount = range.mVertexCount;
+    draw.mFirstIndex  = piece.mFirstIndex;
+    draw.mIndexCount  = piece.mIndexCount;
+    draw.mCull        = piece.mReverseCull ? scene3d::CullOverride::Reverse : scene3d::CullOverride::Inherit;
     if (group) {
-        assert(!mAppliedMaterial.mBlend && mAppliedMaterial.mDepth == scene3d::DepthMode::TestWrite);
         draw.mIndexBuffer = mScene.GetListIndexBuffer();
         draw.mIndexFormat = rhi::IndexFormat::Uint32;
         draw.mBaseVertex  = group->mBaseVertex;
@@ -360,10 +366,29 @@ void Renderer::DrawPiece(const ModelPiece& piece, const OpaqueQueue::Group* grou
         draw.mFirstIndex  = mListFirstIndex + group->mFirstIndex;
         draw.mIndexCount  = group->mIndexCount;
     }
-    draw.mBounds[0] = piece.mBounds->center.x;
-    draw.mBounds[1] = piece.mBounds->center.y;
-    draw.mBounds[2] = piece.mBounds->center.z;
-    draw.mBounds[3] = piece.mBounds->radius;
+    return true;
+}
+
+void Renderer::DrawPiece(const ModelPiece& piece, const OpaqueQueue::Group* group) {
+    scene3d::StaticDraw draw;
+    if (!DescribeGeometry(piece, group, draw)) {
+        return;
+    }
+    if (piece.IsDepthOnly()) {
+        mScene.DrawStaticDepth(draw);
+        ++rhi::gFrameCounters.mMesh.mStatic;
+        return;
+    }
+    if (!PrepareStaticMaterial(piece.mPainted, scene3d::MeshLayoutLit(draw.mLayout) ? 1 : 0, piece.mShowFace)) {
+        return;
+    }
+    assert(!group || (!mAppliedMaterial.mBlend && mAppliedMaterial.mDepth == scene3d::DepthMode::TestWrite));
+    draw.mUvCount        = std::min<uint8>(piece.mUvCount, 4);
+    draw.mVertexSpecular = piece.mVertexSpecular;
+    draw.mBounds[0]      = piece.mBounds->center.x;
+    draw.mBounds[1]      = piece.mBounds->center.y;
+    draw.mBounds[2]      = piece.mBounds->center.z;
+    draw.mBounds[3]      = piece.mBounds->radius;
     // Альфа материала без прозрачности объекта - та же формула при mDrawFade 255
     double opaqueAlpha = (1.0f - mAppliedSource->mTransparency) * 255.0 * 0.0039215689f;
     if (opaqueAlpha > 0.99) {

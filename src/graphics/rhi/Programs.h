@@ -32,6 +32,8 @@ enum class ProgramId : uint8 {
     Scene3DHMeshColor,
     Scene3DHMeshAnimated,
     Scene3DHMeshColorAnimated,
+    // Глубина сплошной геометрии без материала: блоки SceneView и SceneObject, без текстур
+    Scene3DDepth,
     // Полноэкранный треугольник по номеру вершины, текстура 0, альфа = 1
     Frame,
     // То же, увеличенный тексель остаётся одноцветным (линейный сэмплер)
@@ -102,7 +104,7 @@ enum class ProgramId : uint8 {
     EnvProbeFarFill,
 };
 
-// Программы Scene3D* (прямые, G-прохода, отложенного прозрачного) идут в ProgramId первыми
+// Программы с вариантами SceneShaderKey (прямые, G-прохода, отложенного прозрачного) идут в ProgramId первыми
 constexpr uint32 kSceneProgramCount = 15;
 constexpr uint32 kSceneStages       = 4;
 constexpr uint32 kSceneMaxLights    = 8;

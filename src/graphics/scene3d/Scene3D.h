@@ -226,6 +226,8 @@ public:
     bool UploadListIndices(const std::vector<uint32>& indices, uint32* first);
     rhi::Buffer GetListIndexBuffer() const { return mListIndexBuffer; }
     void DrawStatic(const scene3d::MaterialDesc& material, const scene3d::StaticDraw& draw);
+    // Сплошной меш в карту теней: материал и блок материала draw не читаются
+    void DrawStaticDepth(const scene3d::StaticDraw& draw);
     // Треугольники PositionColorUv или Color2 с индексами из памяти: подряд идущие
     // отрисовки с тем же материалом, конвейером, текстурами, мировой матрицей и
     // вьюпортом сливаются в одну. Пакет рисуется перед любой другой отрисовкой,
@@ -346,9 +348,9 @@ private:
     // Программа варианта; повторный запрос того же ключа не идёт в устройство
     rhi::Program GetProgram(const rhi::SceneShaderKey& key);
     rhi::Pipeline GetPipeline(rhi::Program program, const rhi::VertexLayout& layout, uint32 layoutId, scene3d::BlendMode blend, bool depthTest, bool depthWrite, rhi::CompareFunc func, rhi::CullMode cull, rhi::Topology topology);
-    // Изменённые блоки - одной записью в кольцо, привязка всех блоков к обеим
+    // Изменённые блоки из blockMask - одной записью в кольцо, привязка этих блоков к обеим
     // стадиям. false - бэкенд отказал в записи
-    bool BindConstants(rhi::Buffer materialBuffer = {}, uint32 materialOffset = 0);
+    bool BindConstants(rhi::Buffer materialBuffer = {}, uint32 materialOffset = 0, uint32 blockMask = ~0u);
     // Сброс Canvas, текстуры стадий. false - текстура стадии не готова.
     // gbufferFlags - G-проход: текстуры видом sRGB, иначе бит перевода в шейдере
     bool BeginDraw(const scene3d::MaterialDesc& material, rhi::Texture* textures, rhi::Sampler* samplers, uint8* present, int32* gbufferFlags = nullptr);
@@ -372,6 +374,9 @@ private:
     void RecordLate(const scene3d::MaterialDesc& material, const scene3d::DynamicDraw* dynamic, const scene3d::StaticDraw* staticDraw, bool batched, bool lit);
     // Состояние вида, окружения, мира, вьюпорта и отсечения из списка
     void RestoreState(const scene3d::LateState& state, const rhi::SceneViewConstants& view, const rhi::SceneEnvironmentConstants& environment);
+    // Текстуры и сэмплеры стадий, отражения воды или лужи поверхности
+    void BindSurface(const rhi::Texture* textures, const rhi::Sampler* samplers);
+    // textures == nullptr - программа без материала: ни текстур, ни его блоков
     void SubmitDraw(const Submit& submit, const rhi::Texture* textures, const rhi::Sampler* samplers);
     // Туман (бит 0) и блик (бит 1) мешей: в блоке объекта и в ключе программы
     static uint32 AreaFlags(const scene3d::MaterialDesc& material);
@@ -417,6 +422,7 @@ private:
 
     rhi::SceneShaderKey mProgramKey;
     rhi::Program mProgram;
+    rhi::Program mDepthProgram;
 
     rhi::Buffer mVertexBuffer;
     uint32 mVertexCapacity {};

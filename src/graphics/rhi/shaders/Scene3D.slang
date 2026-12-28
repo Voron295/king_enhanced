@@ -408,6 +408,29 @@ VSOut VSMeshColorAnimated(VSMeshColorIn i
     return o;
 }
 
+// Сплошная геометрия карт теней (ProgramId::Scene3DDepth): только глубина, из блоков
+// читаются матрицы вида и объекта
+struct VSDepthIn {
+    [[vk::location(0)]] float3 pos : POSITION;
+};
+
+[shader("vertex")]
+float4 VSDepth(VSDepthIn i
+#if RHI_GL
+               ,
+               out float pointSize : SV_PointSize
+#endif
+) : SV_Position {
+#if RHI_GL
+    pointSize = 1.0;
+#endif
+    return RhiPosition(MulRow(MulRow(MulRow(float4(i.pos, 1.0), gWorld), gView), gProj));
+}
+
+[shader("fragment")]
+void PSDepth() {
+}
+
 RHI_TEXTURE2D(tex0, 0);
 RHI_TEXTURE2D(tex1, 1);
 RHI_TEXTURE2D(tex2, 2);

@@ -81,3 +81,5 @@ int32 GetMaterialChainFlags(const Material* materials, const Material* mat);
 Material* GetPaintedMaterial(Material* materials, Material* mat, int32 paint);
 // Материал смешивается из-за альфы текстур своих слоёв
 bool BlendsByTextures(const Material* materials, const Material* mat);
+// В цепочке слоёв есть текстура с цветовым ключом: материал с вырезами
+bool HasColorKeyTexture(const Material* materials, const Material* mat);
