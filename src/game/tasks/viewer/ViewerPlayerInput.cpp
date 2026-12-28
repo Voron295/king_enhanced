@@ -23,8 +23,10 @@
 #include "game/vehicle/copter/VehicleCopterData.h"
 #include "graphics/GfxSurface.h"
 #include "input/InputManager.h"
+#include "input/TouchControls.h"
 #include "math/EngineAxes.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -336,6 +338,11 @@ void Viewer::ReadCabControls(CarVBase* car) {
             car->mCabState.mBrakeInput    = 0.0f;
         }
     }
+    if (gTouchControls.IsEnabled()) {
+        mTouchThrottleFilter.AddVal(gTouchControls.GetThrottle(), "touchthrottle");
+        car->mCabState.mThrottleInput = std::max(car->mCabState.mThrottleInput, static_cast<float>(mTouchThrottleFilter.Calculate()));
+        car->mCabState.mBrakeInput    = std::max(car->mCabState.mBrakeInput, gTouchControls.GetBrake());
+    }
     if (car->mCabState.mSeatMode == 0) {
         car->mCabState.mBrakeKey   = 1;
         car->mCabState.mBrakeInput = 1.0f;
@@ -344,7 +351,11 @@ void Viewer::ReadCabControls(CarVBase* car) {
 
     // Руль: смесь сырого и сглаженного значения оси с долей сырого по рывку,
     // затем кубическая кривая по модулю.
-    const float steer = static_cast<float>(GetActionAxis(0));
+    float steer = static_cast<float>(GetActionAxis(0));
+    // Ось действия положительна влево, экранный руль - вправо
+    if (std::fabs(gTouchControls.GetSteer()) > std::fabs(steer)) {
+        steer = -gTouchControls.GetSteer();
+    }
     mSteerAxisFilter.AddVal(steer, "injoyfilterS");
     const double smooth = mSteerAxisFilter.Calculate();
     double rawShare     = std::sqrt(std::fabs(steer - smooth)) * 3.0 + 0.1;

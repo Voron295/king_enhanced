@@ -2,6 +2,7 @@
 
 #include "core/GameApp.h"
 #include "input/InputDevices.h"
+#include "input/TouchControls.h"
 #include "io/FfbBounce.h"
 #include "io/FfbConstant.h"
 #include "io/FfbOffRoad.h"
@@ -100,7 +101,7 @@ void InputManager::CreateJoystickEffects(int32 acquire) {
     gFfbBounce       = new FfbBounce(10000);
 }
 
-// 0x530010. Сперва основная таблица, при пустом указателе или нулевом байте - альтернативная
+// 0x530010. Сперва основная таблица, при пустом указателе или нулевом байте - альтернативная, затем экранные кнопки
 int32 GetActionKeyState(int32 action) {
     const KeyEntry* entry = gKeyBindPtrs[action];
     if (entry && entry->pressed) {
@@ -110,5 +111,5 @@ int32 GetActionKeyState(int32 action) {
     if (entry && entry->pressed) {
         return entry->pressed;
     }
-    return 0;
+    return gTouchControls.IsActionPressed(action) ? 1 : 0;
 }

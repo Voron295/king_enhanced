@@ -24,6 +24,7 @@
 #include "graphics/Texture.h"
 #include "input/InputManager.h" // KeyEntry + gKeyEntries
 #include "input/InputPoll.h"    // ReleaseUnboundKeys
+#include "input/TouchControls.h"
 #include "net/NetSession.h"
 #include "ui/Locale.h"
 #include "ui/menu/MainMenu.h" // gMenuMain, RestoreGraphicsForMainMenu
@@ -108,6 +109,7 @@ void ResetInGameKeyStates() {
     }
 
     ReleaseUnboundKeys(gKeyEntries);
+    gTouchControls.ClearActions();
 }
 
 // 0x56ADF0 - строка в пейджер игрока (без пейджера - ничего).

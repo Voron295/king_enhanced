@@ -166,14 +166,4 @@ int32 JoystickPoll(JoystickState* state);
 // высокочастотный, 0..1. Без нового вызова моторы гаснут через durationMs.
 int32 JoystickRumble(float low, float high, uint32 durationMs);
 
-// Экранное управление - виртуальный геймпад. Включается до JoystickInit и
-// встаёт в перечисление последним; его состояние задаёт игра, опрос только
-// копирует последнее заданное.
-constexpr char kVirtualPadName[] = "Touch Controls";
-void VirtualPadEnable(bool enable);
-bool JoystickIsVirtual(int32 index);
-// Стики -1..1, курки 0..1
-void VirtualPadSetAxis(GamepadAxis axis, float value);
-void VirtualPadSetButton(GamepadButton button, bool down);
-
 } // namespace platform

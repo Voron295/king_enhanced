@@ -17,15 +17,23 @@ struct TouchRect {
 };
 
 // Экранное управление для сенсорного экрана: руль, педали и кнопки поверх
-// кадра. Игре оно видно виртуальным геймпадом platform::kVirtualPadName с его
-// раскладкой привязок; показывается только за рулём, когда этот геймпад -
-// выбранное устройство ввода.
+// кадра. Показывается только за рулём. Кнопки - готовые действия игры, минуя
+// устройства ввода и привязки, поэтому работают вместе с любым устройством.
 class TouchControls {
 public:
-    // Включение и руль - gControlsSettings. Зовётся до перечисления джойстиков
+    // Включение и руль - gControlsSettings
     void Init();
-    // Раз в кадр до опроса устройства ввода
+    // Раз в кадр до расчёта
     void Update();
+    bool IsEnabled() const { return mEnabled; }
+    // Нажато ли действие (GameAction) в этом кадре
+    bool IsActionPressed(int32 action) const;
+    // Руль -1..1, вправо - положительный; педали 0..1
+    float GetSteer() const { return mSteer; }
+    float GetThrottle() const { return mThrottle; }
+    float GetBrake() const { return mBrake; }
+    // Погасить действия кадра и ещё не прочитанные касания
+    void ClearActions();
     // event - SDL_Event; true - событие забрало экранное управление
     bool HandleEvent(const void* event);
     // Видно ли управление сейчас (условие проверяется заново)
@@ -63,7 +71,6 @@ private:
 
     void UpdateLayout();
     void ReleaseAll();
-    void PushState();
     int32 HitTest(float x, float y) const;
     Finger* FindFinger(uint64 id);
     void PressControl(int32 control, float x, float y);
@@ -77,7 +84,6 @@ private:
 
     bool mEnabled       = false;
     bool mTilt          = false;
-    bool mWasVisible    = false;
     bool mSwallowMouse  = false;
     SDL_Sensor* mSensor = nullptr;
 
@@ -93,7 +99,11 @@ private:
 
     float mValue[kControlCount] {};
     bool mHeld[kControlCount] {};
-    uint8 mTapFrames[kControlCount] {};
+    bool mTapped[kControlCount] {};  // касание с прошлого Update
+    bool mPressed[kControlCount] {}; // нажато для игры в этом кадре
+    float mSteer    = 0.0f;
+    float mThrottle = 0.0f;
+    float mBrake    = 0.0f;
     Finger mFingers[kMaxFingers];
 };
 

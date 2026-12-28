@@ -7,9 +7,8 @@
 #include "game/tasks/viewer/Viewer.h"
 #include "graphics/DisplayState.h"
 #include "input/ControlsSettings.h"
-#include "input/InputDevices.h"
+#include "input/GamepadLayout.h"
 #include "input/InputManager.h"
-#include "platform/Joystick.h"
 #include "platform/Window.h"
 #include "third_party/imgui/imgui.h"
 #include "ui/hud/HudLayout.h"
@@ -28,8 +27,6 @@ namespace {
 constexpr float kTiltFullAngle = 35.0f;
 // Педаль под пальцем у нижнего края даёт этот ход, у верхнего - полный
 constexpr float kPedalMinTravel = 0.35f;
-// Касание короче кадра держит кнопку нажатой, пока опрос её не увидит
-constexpr uint8 kTapFrames = 2;
 
 // Нижний край полосы приборов в координатах окна: кадр может стоять в окне с полями
 // и в других единицах, чем окно
@@ -58,27 +55,28 @@ constexpr ImU32 kBrakeLevel  = IM_COL32(235, 75, 60, 130);
 
 struct ControlDesc {
     const char* mLabel;
-    int32 mPadButton; // -1 - не кнопка геймпада
+    int32 mAction      = -1;    // GameAction, -1 - не кнопка действия
+    bool mWhileTouched = false; // действует, пока палец на кнопке, иначе один кадр на касание
 };
 
 const ControlDesc kControls[] = {
-    {"", -1},
-    {"GAS", -1},
-    {"BRAKE", -1},
-    {"GEAR+", platform::kPadButtonRightShoulder},
-    {"GEAR-", platform::kPadButtonLeftShoulder},
-    {"HAND", platform::kPadButtonSouth},
-    {"HORN", platform::kPadButtonEast},
-    {"ENG", platform::kPadButtonWest},
-    {"LIGHT", platform::kPadButtonDpadUp},
-    {"WIPER", platform::kPadButtonDpadDown},
-    {"TRAIL", platform::kPadButtonDpadRight},
-    {"PAGER", platform::kPadButtonDpadLeft},
-    {"MAP", platform::kPadButtonBack},
-    {"CAM", platform::kPadButtonNorth},
-    {"+", platform::kPadButtonRightStick},
-    {"-", platform::kPadButtonLeftStick},
-    {"", -1},
+    {""},
+    {"GAS"},
+    {"BRAKE"},
+    {"GEAR+", kActionGearUp},
+    {"GEAR-", kActionGearDown},
+    {"HAND", kActionHandbrake},
+    {"HORN", kActionHorn, true},
+    {"ENG", kActionStartEngine},
+    {"LIGHT", kActionBeams},
+    {"WIPER", kActionWiper},
+    {"TRAIL", kActionAttachTrailer},
+    {"PAGER", kActionPagerNext},
+    {"MAP", kActionMap},
+    {"CAM", kActionOutsideView},
+    {"+", kActionBuy},
+    {"-", kActionSell},
+    {""},
 };
 
 SDL_Window* Window() {
@@ -118,7 +116,6 @@ void DrawLabel(ImDrawList* list, ImFont* font, const TouchRect& rect, const char
 
 void TouchControls::Init() {
     mEnabled = gControlsSettings.touch;
-    platform::VirtualPadEnable(mEnabled);
     if (!mEnabled) {
         return;
     }
@@ -152,10 +149,7 @@ bool TouchControls::IsVisible() const {
     if (!mEnabled || IsGameLoading() || !gTheGame || !gViewerInstance || !gViewerInstance->mAttachedVehicle) {
         return false;
     }
-    if (gGameApp.mInputScreen != gTheGame || gGameApp.mGamePause != 0) {
-        return false;
-    }
-    return IsTouchControlsRecord(gCurrentInputDevice);
+    return gGameApp.mInputScreen == gTheGame && gGameApp.mGamePause == 0;
 }
 
 void TouchControls::UpdateLayout() {
@@ -221,30 +215,29 @@ void TouchControls::ReleaseAll() {
         finger = Finger {};
     }
     for (int32 i = 0; i < kControlCount; ++i) {
-        mValue[i]     = 0.0f;
-        mHeld[i]      = false;
-        mTapFrames[i] = 0;
+        mValue[i] = 0.0f;
+        mHeld[i]  = false;
+    }
+    mSteer    = 0.0f;
+    mThrottle = 0.0f;
+    mBrake    = 0.0f;
+    ClearActions();
+}
+
+void TouchControls::ClearActions() {
+    for (int32 i = 0; i < kControlCount; ++i) {
+        mTapped[i]  = false;
+        mPressed[i] = false;
     }
 }
 
-void TouchControls::PushState() {
-    float steer = mValue[kSteer];
-    if (mTilt) {
-        steer = ReadTilt();
-    }
-    platform::VirtualPadSetAxis(platform::kPadAxisLeftX, steer);
-    platform::VirtualPadSetAxis(platform::kPadAxisRightTrigger, mValue[kGas]);
-    platform::VirtualPadSetAxis(platform::kPadAxisLeftTrigger, mValue[kBrake]);
-    for (int32 control = 0; control < kControlCount; ++control) {
-        const int32 button = kControls[control].mPadButton;
-        if (button < 0) {
-            continue;
-        }
-        platform::VirtualPadSetButton(static_cast<platform::GamepadButton>(button), mHeld[control] || mTapFrames[control] > 0);
-        if (mTapFrames[control] > 0) {
-            --mTapFrames[control];
+bool TouchControls::IsActionPressed(int32 action) const {
+    for (int32 i = 0; i < kControlCount; ++i) {
+        if (mPressed[i] && kControls[i].mAction == action) {
+            return true;
         }
     }
+    return false;
 }
 
 void TouchControls::Update() {
@@ -252,21 +245,16 @@ void TouchControls::Update() {
         return;
     }
     UpdateLayout();
-    const bool visible = IsVisible();
-    if (!visible && mWasVisible) {
+    if (!IsVisible()) {
         ReleaseAll();
-    }
-    mWasVisible = visible;
-    if (visible) {
-        PushState();
         return;
     }
-    // Скрытое управление ничего не держит нажатым
-    platform::VirtualPadSetAxis(platform::kPadAxisLeftX, 0.0f);
-    platform::VirtualPadSetAxis(platform::kPadAxisRightTrigger, 0.0f);
-    platform::VirtualPadSetAxis(platform::kPadAxisLeftTrigger, 0.0f);
-    for (int32 button = 0; button < platform::kPadButtonCount; ++button) {
-        platform::VirtualPadSetButton(static_cast<platform::GamepadButton>(button), false);
+    mSteer    = ApplyStickResponse(mTilt ? ReadTilt() : mValue[kSteer]);
+    mThrottle = ApplyTriggerResponse(mValue[kGas]);
+    mBrake    = ApplyTriggerResponse(mValue[kBrake]);
+    for (int32 i = 0; i < kControlCount; ++i) {
+        mPressed[i] = mTapped[i] || (kControls[i].mWhileTouched && mHeld[i]);
+        mTapped[i]  = false;
     }
 }
 
@@ -322,7 +310,7 @@ void TouchControls::PressControl(int32 control, float x, float y) {
             PushEscape();
             break;
         default:
-            mTapFrames[control] = kTapFrames;
+            mTapped[control] = true;
             break;
     }
     mHeld[control] = true;

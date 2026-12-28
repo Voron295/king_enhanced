@@ -15,6 +15,7 @@
 #include "input/GamepadLayout.h"
 #include "input/InputDevices.h"
 #include "input/InputManager.h"
+#include "input/TouchControls.h"
 #include "io/ConfigHelpers.h"
 #include "io/Ini.h"
 #include "platform/Events.h"
@@ -120,6 +121,11 @@ void MenuControls::ResetControlBinding() {
     if (IsGamepadRecord(gCurrentInputDevice)) {
         FillGamepadDefaultBindings(mBindingsAlt, kActionCount);
     }
+}
+
+void MenuControls::SelectDeviceWithDefaults(int32 id) {
+    mInputId = id;
+    ResetControlBinding();
 }
 
 // 0x514710. Применить привязки из полей меню в рантайм-таблицы ввода:
@@ -320,6 +326,12 @@ void MenuControls::WriteControlsToProfile() {
             return;
         }
         stream->Read(mBindings, 0x178);
+
+        // Геймпадом без единой привязки управлять нельзя: такой профиль получает раскладку по умолчанию
+        const bool unbound = std::all_of(std::begin(mBindingsAlt), std::end(mBindingsAlt), [](int32 code) { return code == input::kCodeUnbound; });
+        if (unbound && IsGamepadRecord(gCurrentInputDevice)) {
+            FillGamepadDefaultBindings(mBindingsAlt, kActionCount);
+        }
     } else {
         // старый (или пустой) профиль - перезалить дефолтами и проставить версию
         file.reset();
@@ -436,9 +448,6 @@ MenuControls::MenuControls(ScreenElement* src)
     mSpriteData[2]                = gDefaultStateDataTmp;
     mSpriteData[3]                = gDefaultStateDataTmp;
 
-    // прочитать привязки клавиатуры (устройство 0) из рантайм-таблиц ввода
-    ResetControlBinding();
-
     char retStr[80];
     IniReadString("EFFECTS", "demo", "off", retStr, 60, gGameApp.mConfigFileName);
     if (!strcmp(retStr, "on")) {
@@ -447,12 +456,10 @@ MenuControls::MenuControls(ScreenElement* src)
 
     int inputDeviceId = 0;
     GetPrivateProfileInt2("EFFECTS", "control", 0, &inputDeviceId, gGameApp.mConfigFileName);
-    mInputId = inputDeviceId;
-    if (mInputId >= gInputDeviceCount) {
-        mInputId = 0;
+    if (inputDeviceId >= gInputDeviceCount) {
+        inputDeviceId = 0;
     }
-    mInputId = ResolveInputDeviceId(mInputId);
-    SelectInputDevice(mInputId);
+    SelectDeviceWithDefaults(inputDeviceId);
 
     SpriteContainer* pageContainer = new SpriteContainer("MENU", 0);
     pageContainer->AddChild(Sprite::CreateButtonAtPos("c\\canc", kBtnCancel, 323, 490));
@@ -733,6 +740,14 @@ void MenuControls::SwitchInputDevice(int deviceId) {
 
 // 0x5149A0. Редактор привязок управления.
 void MenuControls::SpriteClicked(int spriteId) {
+    // На телефоне без внешней клавиатуры назначить клавишу нечем: касание прекращает ожидание, иначе из экрана не выйти
+    if (mEditedSlot >= 0 && gTouchControls.IsEnabled()) {
+        if (Sprite* const button = m_pSpriteControlsContainer->GetChildById(mEditedSlot + kBtnBindingFirst)) {
+            button->mStateFlags &= ~Sprite::kStateActive;
+        }
+        mEditedSlot = -1;
+    }
+
     switch (spriteId) {
         case kBtnOk: // применить и выйти
             if (mEditedSlot < 0) {

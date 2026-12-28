@@ -133,22 +133,6 @@ int32 SelectInputDevice(int32 id) {
     return 0;
 }
 
-bool IsTouchControlsRecord(const InputDeviceRecord& record) {
-    return platform::JoystickIsVirtual(record.mJoyIndex);
-}
-
-int32 ResolveInputDeviceId(int32 id) {
-    if (id != 0) {
-        return id;
-    }
-    for (int32 i = 1; i < gInputDeviceCount; ++i) {
-        if (IsTouchControlsRecord(gInputDeviceRecords[i])) {
-            return i;
-        }
-    }
-    return id;
-}
-
 bool IsGamepadRecord(const InputDeviceRecord& record) {
     return record.mJoyIndex >= 0 && record.mJoyIndex < gJoyDeviceCount && gJoyDeviceTable[record.mJoyIndex].mKind == platform::JoyDeviceKind::Gamepad;
 }

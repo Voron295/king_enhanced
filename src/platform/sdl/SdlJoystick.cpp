@@ -21,7 +21,6 @@ struct SdlDevice {
     SDL_JoystickID mId;
     JoystickInfo mInfo;
     int32 mAxisCount;
-    bool mVirtual;
 };
 
 bool sInitialized = false;
@@ -34,10 +33,6 @@ SDL_Gamepad* sGamepad    = nullptr;
 SDL_Haptic* sHaptic      = nullptr;
 uint32 sHapticGeneration = 0;
 JoystickSelectParams sParams {};
-
-bool sVirtualEnabled = false;
-float sVirtualAxis[kPadAxisCount] {};
-bool sVirtualButtons[kPadButtonCount] {};
 
 void LogSdlError(const char* what) {
     char text[300];
@@ -159,38 +154,6 @@ const char* KindName(JoyDeviceKind kind) {
     }
 }
 
-void AddVirtualDevice() {
-    if (!sVirtualEnabled || sDeviceCount >= kJoyMaxDevices) {
-        return;
-    }
-    SdlDevice& device  = sDevices[sDeviceCount];
-    device             = SdlDevice {};
-    device.mVirtual    = true;
-    JoystickInfo& info = device.mInfo;
-    info.mKind         = JoyDeviceKind::Gamepad;
-    CopyName(info.mProductName, kVirtualPadName);
-    CopyName(info.mInstanceName, kVirtualPadName);
-    info.mNumAxes    = static_cast<uint16>(kPadAxisCount);
-    info.mNumButtons = static_cast<uint16>(kPadButtonCount);
-    char text[200];
-    std::snprintf(text, sizeof(text), "\nJOYSTICK(SDL): #%d \"%s\" virtual gamepad", sDeviceCount, info.mInstanceName);
-    WriteLogLine(text);
-    ++sDeviceCount;
-}
-
-void PollVirtual(JoystickState* state) {
-    for (int32 i = 0; i < kJoyPovCount; ++i) {
-        state->mPov[i] = 0xFFFFFFFF;
-    }
-    const float range = static_cast<float>(sParams.mAxisRange);
-    for (int32 axis = 0; axis < kPadAxisCount; ++axis) {
-        state->mPadAxis[axis] = static_cast<int32>(std::lround(sVirtualAxis[axis] * range));
-    }
-    for (int32 button = 0; button < kPadButtonCount; ++button) {
-        state->mPadButtons[button] = sVirtualButtons[button] ? JoystickState::kButtonDown : 0;
-    }
-}
-
 void CloseSelected() {
     if (sHaptic) {
         SDL_CloseHaptic(sHaptic);
@@ -210,9 +173,6 @@ void CloseSelected() {
 
 bool OpenSelected(int32 index) {
     const SdlDevice& device = sDevices[index];
-    if (device.mVirtual) {
-        return true;
-    }
     if (device.mInfo.mKind == JoyDeviceKind::Gamepad) {
         sGamepad = SDL_OpenGamepad(device.mId);
         if (!sGamepad) {
@@ -378,13 +338,11 @@ int32 JoystickInit() {
     SDL_JoystickID* const ids = SDL_GetJoysticks(&count);
     if (!ids) {
         LogSdlError("SDL_GetJoysticks");
-        AddVirtualDevice();
         return kJoyResultOk;
     }
     for (int32 i = 0; i < count && sDeviceCount < kJoyMaxDevices; ++i) {
         SdlDevice& device = sDevices[sDeviceCount];
         device.mId        = ids[i];
-        device.mVirtual   = false;
         if (!DescribeDevice(device)) {
             continue;
         }
@@ -408,7 +366,6 @@ int32 JoystickInit() {
         ++sDeviceCount;
     }
     SDL_free(ids);
-    AddVirtualDevice();
     return kJoyResultOk;
 }
 
@@ -476,10 +433,6 @@ int32 JoystickPoll(JoystickState* state) {
     if (sSelected < 0) {
         return kJoyResultNotInitialized;
     }
-    if (sDevices[sSelected].mVirtual) {
-        PollVirtual(state);
-        return kJoyResultOk;
-    }
     SDL_UpdateJoysticks();
     if (!SDL_JoystickConnected(sJoystick)) {
         return kJoyResultFail;
@@ -503,23 +456,6 @@ int32 JoystickRumble(float low, float high, uint32 durationMs) {
         return kSdlResultUnsupported;
     }
     return kJoyResultOk;
-}
-
-void VirtualPadEnable(bool enable) {
-    sVirtualEnabled = enable;
-}
-
-bool JoystickIsVirtual(int32 index) {
-    return index >= 0 && index < sDeviceCount && sDevices[index].mVirtual;
-}
-
-void VirtualPadSetAxis(GamepadAxis axis, float value) {
-    const float low    = axis >= kPadAxisLeftTrigger ? 0.0f : -1.0f;
-    sVirtualAxis[axis] = std::clamp(value, low, 1.0f);
-}
-
-void VirtualPadSetButton(GamepadButton button, bool down) {
-    sVirtualButtons[button] = down;
 }
 
 } // namespace platform

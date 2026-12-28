@@ -107,6 +107,7 @@ public:
     char mRoomName[0x34] {};
     Filter mThrottleAxisFilter; // 0x118 - фильтры сглаживания камеры (5 шт.)
     Filter mSteerAxisFilter;    // 0x138
+    Filter mTouchThrottleFilter;
     Filter mSteerDriftFilter;   // 0x158 - сглаживание перепробега подвески для FFB Driftage
     Filter mCamRollFilter;      // 0x178
     Filter mCamPitchFilter;     // 0x198

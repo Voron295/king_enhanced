@@ -386,7 +386,7 @@ void ValidateLastDriverProfile() {
     strcpy(name, gMenuDriver->GetLastDriverName());
 
     if (!OpenFileForPlayer(RemoveDoubleSpacesFromString(name), kProfileRead)) {
-        gMenuControls->SetInputId(ResolveInputDeviceId(0));
+        gMenuControls->SelectDeviceWithDefaults(0);
         WritePrivateProfileInt("EFFECTS", "control", 0, gGameApp.mConfigFileName);
         gMenuDriver->SpriteClicked(Menu::kBtnOk);
     }

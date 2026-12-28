@@ -37,6 +37,7 @@
 #include "graphics/GfxSurface.h"
 #include "graphics/MirrorObj.h"
 #include "input/InputManager.h"
+#include "input/TouchControls.h"
 #include "io/Joystick.h"
 #include "math/EngineAxes.h"
 #include "net/InetMessage.h"
@@ -69,6 +70,7 @@ Viewer::Viewer(TheGame* game, GameApp* gameApp)
     : Task("_Viewer", TaskPhase::kPlayer | TaskPhase::kCamera | TaskPhase::kView) {
     mThrottleAxisFilter.Init(FilterKernelRamp, 1.0f, nullptr, 0);
     mSteerAxisFilter.Init(FilterKernelParabola, 0.2f, nullptr, 0);
+    mTouchThrottleFilter.Init(FilterKernelRamp, 1.0f, nullptr, 0);
     mSteerDriftFilter.Init(FilterKernelSqrt, 1.0f, nullptr, 0);
     mCamRollFilter.Init(FilterKernelRamp, 0.30000001f, nullptr, 0);
     mCamPitchFilter.Init(FilterKernelRamp, 0.30000001f, nullptr, 0);
@@ -297,8 +299,10 @@ void Viewer::SetupVehicleCab(Vehicle* veh) {
 // 0x53B0E0 - применить флаги устройства ввода к cab-состоянию привязанной машины.
 void Viewer::ApplyCabInputFlags() {
     if (mAttachedVehicle && mAttachedVehicle->mCarData) {
+        // Экранные руль и педали аналоговые при любом выбранном устройстве
+        const bool touch = gTouchControls.IsEnabled();
         mAttachedVehicle->mCarData->mCabState.SetInputFlags(
-            gInputFromDevice1 != 0, gInputFromDevice2 != 0);
+            touch || gInputFromDevice1 != 0, touch || gInputFromDevice2 != 0);
     }
 }
 
@@ -414,6 +418,7 @@ void Viewer::AttachVehicle(Vehicle* veh) {
     mSteerDriftFilter.SetDefaultValues((float)GetGameTickCount(), 0.0f);
     mThrottleAxisFilter.SetDefaultValues((float)GetGameTickCount(), 0.0f);
     mSteerAxisFilter.SetDefaultValues((float)GetGameTickCount(), 0.0f);
+    mTouchThrottleFilter.SetDefaultValues((float)GetGameTickCount(), 0.0f);
     mCamRollFilter.SetDefaultValues((float)GetGameTickCount(), 0.0f);
     mCamPitchFilter.SetDefaultValues((float)GetGameTickCount(), 0.0f);
 
