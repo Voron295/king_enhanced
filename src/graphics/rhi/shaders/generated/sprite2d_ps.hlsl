@@ -21,12 +21,17 @@ struct VSOut_0
     float4 uvBounds_0 : TEXCOORD1;
 };
 
-float4 PSTextured(VSOut_0 i_0) : SV_TARGET
+float4 SpriteColor_0(VSOut_0 i_0)
 {
     float2 size_0;
     spriteTex_0.GetDimensions(size_0[int(0)], size_0[int(1)]);
     float2 texel_0 = i_0.uv_0 * size_0;
     float2 seam_0 = floor(texel_0 + 0.5);
     return spriteTex_0.Sample(spriteTexSampler_0, clamp((seam_0 + clamp((texel_0 - seam_0) / (fwidth((texel_0))), (float2)-0.5, (float2)0.5)) / size_0, i_0.uvBounds_0.xy, i_0.uvBounds_0.zw)) * i_0.color_0;
+}
+
+float4 PSTextured(VSOut_0 i_1) : SV_TARGET
+{
+    return SpriteColor_0(i_1);
 }
 

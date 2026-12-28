@@ -6,6 +6,7 @@
 #include "graphics/frame/EnvProbe.h"
 #include "graphics/frame/Puddles.h"
 #include "graphics/frame/ReflectionSettings.h"
+#include "graphics/rhi/ColorSpace.h"
 #include "graphics/rhi/CommandList.h"
 #include "graphics/rhi/FrameCounters.h"
 #include "graphics/scene3d/Scene3D.h"
@@ -78,6 +79,7 @@ void FrameRenderer::Shutdown() {
         return;
     }
     ClosePass();
+    mLitScene = false;
     ReleaseTargets();
     gDeferredRenderer.Shutdown();
     mDevice             = nullptr;
@@ -185,14 +187,15 @@ void FrameRenderer::Clear(uint32 count, const Rect* rects, uint32 flags, uint32 
         if (UsePass(mOwnTarget)) {
             mDevice->ClearDepth(z);
         }
-    } else if ((flags & CLEAR_ZBUFFER) && gbufferPhase) {
-        if (whole) {
-            if (UsePass(gDeferredRenderer.GetGBufferTarget())) {
+    } else if ((flags & CLEAR_ZBUFFER) && (gbufferPhase || mLitScene)) {
+        const rhi::RenderTarget target = CurrentTarget();
+        if (whole || (mViewOpen && mView.mDepthExpendable)) {
+            if (UsePass(target)) {
                 mDevice->ClearDepth(z);
             }
         } else {
             for (uint32 i = 0; i < count; ++i) {
-                ClearDepthRect(rects[i], z, gDeferredRenderer.GetGBufferTarget());
+                ClearDepthRect(rects[i], z, target);
             }
         }
     } else if ((flags & CLEAR_ZBUFFER) && mSceneDepth.IsValid()) {
@@ -224,7 +227,12 @@ void FrameRenderer::Clear(uint32 count, const Rect* rects, uint32 flags, uint32 
 #ifdef KING_TEST_HARNESS
         harness::OnColorClear("C", 0, 0, static_cast<int32>(mWidth), static_cast<int32>(mHeight), color);
 #endif
-        const float rgba[4]            = {((color >> 16) & 0xFF) / 255.0f, ((color >> 8) & 0xFF) / 255.0f, (color & 0xFF) / 255.0f, 1.0f};
+        float rgba[4] = {((color >> 16) & 0xFF) / 255.0f, ((color >> 8) & 0xFF) / 255.0f, (color & 0xFF) / 255.0f, 1.0f};
+        if (IsCanvasLinear()) {
+            for (uint32 i = 0; i < 3; ++i) {
+                rgba[i] = rhi::SrgbToLinear(rgba[i]);
+            }
+        }
         const rhi::RenderTarget target = CurrentTarget();
         const bool fresh               = IsFresh(target);
         if (UsePass(target, rgba) && !fresh) {
@@ -256,7 +264,7 @@ bool FrameRenderer::Bind3D(const Rect* viewport) {
 // Очередь 2D G-фазы рисуется после освещения; сброс посреди G-фазы или
 // отложенного прозрачного рисует в кадр сцены, который затрёт приведение
 bool FrameRenderer::BindCanvas() {
-    if (gScene3D.GetDeferredPhase() != scene3d::DeferredPhase::Off) {
+    if (IsCanvasHeld()) {
         ++rhi::gFrameCounters.mDeferred.mCanvasLost;
         if (!mCanvasLostLogged) {
             mCanvasLostLogged = true;
@@ -280,7 +288,7 @@ bool FrameRenderer::IsSceneSized(rhi::RenderTarget target) const {
 }
 
 bool FrameRenderer::FlushCanvas() {
-    if (!gCanvas.HasPending() || gCanvas.IsFlushing()) {
+    if (!gCanvas.HasPending() || gCanvas.IsFlushing() || IsCanvasHeld()) {
         return false;
     }
     gCanvas.Flush();
@@ -302,15 +310,11 @@ rhi::RenderTarget FrameRenderer::CurrentTarget() const {
     if (IsSceneScaled() && mPhase != FramePhase::Scene) {
         return mFullFrameTarget;
     }
-    if (mPhase == FramePhase::Scene) {
-        switch (gScene3D.GetDeferredPhase()) {
-            case scene3d::DeferredPhase::GBuffer:
-                return gDeferredRenderer.GetGBufferTarget();
-            case scene3d::DeferredPhase::Late:
-                return gDeferredRenderer.GetLateTarget();
-            case scene3d::DeferredPhase::Off:
-                break;
-        }
+    if (mLitScene) {
+        return gDeferredRenderer.GetLateTarget();
+    }
+    if (mPhase == FramePhase::Scene && InGBufferPhase()) {
+        return gDeferredRenderer.GetGBufferTarget();
     }
     return mSceneTarget;
 }
@@ -355,6 +359,11 @@ Rect FrameRenderer::GetViewArea() const {
         return {0, 0, static_cast<int32>(mOwnWidth), static_cast<int32>(mOwnHeight)};
     }
     return {0, 0, static_cast<int32>(mWidth), static_cast<int32>(mHeight)};
+}
+
+void FrameRenderer::DrawOwnTarget(const Rect& area) {
+    const RectF dst = {static_cast<float>(area.left), static_cast<float>(area.top), static_cast<float>(area.right), static_cast<float>(area.bottom)};
+    gCanvas.DrawTexture(mOwnColor, mOwnWidth, mOwnHeight, dst, area);
 }
 
 void FrameRenderer::DrawFrameImage(rhi::Texture texture) {
@@ -474,6 +483,10 @@ void FrameRenderer::BeginView(const FrameViewDesc& view) {
         gCanvas.Flush();
         PrepareOwnTarget(static_cast<uint32>(view.mArea.right), static_cast<uint32>(view.mArea.bottom));
         mOwnTargetFresh = true;
+        // Своя цель хранит экранные цвета: вид в неё рисуется без отложенного освещения
+        if (mLitScene) {
+            gScene3D.SetDeferredPhase(scene3d::DeferredPhase::Off);
+        }
     }
     mView     = view;
     mViewOpen = true;
@@ -620,19 +633,31 @@ void FrameRenderer::FinishLitScene() {
         }
         mLitSceneDrawn = true;
     }
+    mLitScene = true;
     gScene3D.SetDeferredPhase(scene3d::DeferredPhase::Late);
     gDeferredRenderer.BindLateShadows(true);
+    mReplayingLate = true;
     gScene3D.ReplayLate();
-    gDeferredRenderer.BindLateShadows(false);
+    mReplayingLate = false;
     gDeferredRenderer.UnbindWaterReflections();
+    gCanvas.Flush();
+}
+
+void FrameRenderer::ResolveLitScene() {
+    if (!mLitScene) {
+        return;
+    }
+    gScene3D.FlushBatch();
+    gCanvas.Flush();
+    gDeferredRenderer.BindLateShadows(false);
     gScene3D.SetDeferredPhase(scene3d::DeferredPhase::Off);
+    mLitScene = false;
     PassLoad resolve;
     resolve.mColor = rhi::LoadAction::DontCare;
     if (UsePass(mSceneTarget, nullptr, &resolve)) {
         SetSceneViewport();
         gDeferredRenderer.DrawResolve();
     }
-    gCanvas.Flush();
 }
 
 void FrameRenderer::SetSceneViewport() {
@@ -647,6 +672,9 @@ void FrameRenderer::EndView() {
     if (InOwnTarget()) {
         gCanvas.Flush();
         DiscardDepth(mOwnTarget);
+        if (mLitScene) {
+            gScene3D.SetDeferredPhase(scene3d::DeferredPhase::Late);
+        }
     }
     if (InGBufferPhase()) {
         FinishLitScene();
@@ -667,7 +695,7 @@ rhi::Texture FrameRenderer::UpdateSceneBackdrop() {
         return mSceneBackdrop;
     }
     const rhi::Texture scene = SceneColor();
-    if (mPhase != FramePhase::Scene || InOwnTarget() || InOffscreenView() || gScene3D.GetDeferredPhase() != scene3d::DeferredPhase::Off || !scene.IsValid() || IsFresh(mSceneTarget)) {
+    if (mPhase != FramePhase::Scene || InOwnTarget() || InOffscreenView() || IsCanvasHeld() || !scene.IsValid() || (!mLitScene && IsFresh(mSceneTarget))) {
         return {};
     }
     const uint32 width  = SceneWidth();
@@ -678,24 +706,43 @@ rhi::Texture FrameRenderer::UpdateSceneBackdrop() {
         desc.mWidth          = width;
         desc.mHeight         = height;
         desc.mFormat         = rhi::Format::BGRA8;
-        desc.mFlags          = rhi::kTextureSampled;
+        desc.mFlags          = mDeferredLighting ? rhi::kTextureSampled | rhi::kTextureRenderTarget : rhi::kTextureSampled;
         mSceneBackdrop       = mDevice->CreateTexture(desc);
         mSceneBackdropWidth  = width;
         mSceneBackdropHeight = height;
         if (!mSceneBackdrop.IsValid()) {
             return {};
         }
+        if (mDeferredLighting) {
+            rhi::RenderTargetDesc target;
+            target.mColor[0]     = mSceneBackdrop;
+            mSceneBackdropTarget = mDevice->CreateRenderTarget(target);
+        }
     }
     gScene3D.FlushBatch();
     gCanvas.Flush();
     // Проход закрывается без сохранения глубины и открывается заново с очисткой
-    if (mViewOpen && mView.mDepthExpendable) {
-        DiscardDepth(mSceneTarget);
-        mDepthDropped  = true;
+    const bool dropDepth = mViewOpen && mView.mDepthExpendable;
+    if (dropDepth) {
+        DiscardDepth(CurrentTarget());
         mDepthDropView = mViewSerial;
     }
-    ClosePass();
-    mDevice->CopyTexture(mSceneBackdrop, scene);
+    if (mLitScene) {
+        // Цвет приведённой копии не ярче 1, и приведение кадра его уже не меняет
+        PassLoad overwrite;
+        overwrite.mColor = rhi::LoadAction::DontCare;
+        if (UsePass(mSceneBackdropTarget, nullptr, &overwrite)) {
+            SetSceneViewport();
+            gDeferredRenderer.DrawResolve();
+        }
+        PassLoad reopen;
+        reopen.mDepth = dropDepth ? rhi::LoadAction::Clear : rhi::LoadAction::Load;
+        UsePass(CurrentTarget(), nullptr, &reopen);
+    } else {
+        mDepthDropped = mDepthDropped || dropDepth;
+        ClosePass();
+        mDevice->CopyTexture(mSceneBackdrop, scene);
+    }
     mSceneBackdropSerial = mViewSerial;
     gScene3D.SetBackdropSize(width, height);
     return mSceneBackdrop;
@@ -703,8 +750,10 @@ rhi::Texture FrameRenderer::UpdateSceneBackdrop() {
 
 void FrameRenderer::ReleaseSceneBackdrop() {
     if (mDevice && mSceneBackdrop.IsValid()) {
+        DestroyTarget(&mSceneBackdropTarget);
         mDevice->DestroyTexture(mSceneBackdrop);
     }
+    mSceneBackdropTarget = {};
     mSceneBackdrop       = {};
     mSceneBackdropWidth  = 0;
     mSceneBackdropHeight = 0;
@@ -717,6 +766,7 @@ void FrameRenderer::EndScene() {
     gScene3D.FlushBatch();
     if (mPhase == FramePhase::Scene) {
         gCanvas.Flush();
+        ResolveLitScene();
         DrawGBufferView();
         if (IsSceneScaled()) {
             DiscardDepth(mSceneTarget);
@@ -773,7 +823,7 @@ void FrameRenderer::EndFrame() {
 // видно одинаково на всех API, и прошлый кадр не грузится в тайловую память.
 // false - цели нет
 bool FrameRenderer::UsePass(rhi::RenderTarget target, const float* fillColor, const PassLoad* load) {
-    assert(gCanvas.IsFlushing() || !gCanvas.HasPending() || InGBufferPhase() || InOffscreenView());
+    assert(gCanvas.IsFlushing() || !gCanvas.HasPending() || IsCanvasHeld() || InOffscreenView());
     assert(gScene3D.IsFlushingBatch() || !gScene3D.HasBatch());
     if (mPassOpen && mPassTarget == target) {
         if (load && load->mColor == rhi::LoadAction::Clear) {

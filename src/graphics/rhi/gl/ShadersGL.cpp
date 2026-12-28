@@ -115,6 +115,14 @@ ShaderSourceGL GetShaderSourceGL(rhi::ProgramId id, bool es) {
             return {File("quad2d_vs", es), File("color2d_ps", es)};
         case rhi::ProgramId::Line2D:
             return {File("quad2d_vs", es), File("line2d_ps", es)};
+        case rhi::ProgramId::Sprite2DLinear:
+            return {File("quad2d_vs", es), File("sprite2d_linear_ps", es)};
+        case rhi::ProgramId::Sprite2DPremultipliedLinear:
+            return {File("quad2d_vs", es), File("sprite2d_premul_linear_ps", es)};
+        case rhi::ProgramId::Color2DLinear:
+            return {File("quad2d_vs", es), File("color2d_linear_ps", es)};
+        case rhi::ProgramId::Line2DLinear:
+            return {File("quad2d_vs", es), File("line2d_linear_ps", es)};
         case rhi::ProgramId::RhiTestWrite:
             return {File("rhitest_vs", es), File("rhitest_write_ps", es)};
         case rhi::ProgramId::RhiTestFar:

@@ -627,7 +627,7 @@ bool Scene3D::PrepareStages(const MaterialDesc& material, rhi::Texture* textures
                     return false;
                 }
                 textures[stage]    = backdrop;
-                views[stage]       = backdrop;
+                allViews           = false;
                 present[stage]     = 1;
                 sampler.mClampU    = true;
                 sampler.mClampV    = true;
@@ -687,15 +687,12 @@ void Scene3D::ResolveDepth(scene3d::DepthMode mode, bool* test, bool* write, rhi
     }
 }
 
-// Очередь 2D в G-фазе ждёт приведения света: она рисуется поверх кадра
 bool Scene3D::BeginDraw(const MaterialDesc& material, rhi::Texture* textures, rhi::Sampler* samplers, uint8* present, int32* gbufferFlags) {
     assert(!JobPool::IsInJob());
     if (material.mDepth != scene3d::DepthMode::Off) {
         mHost->NoteDepthDraw();
     }
-    if (mDeferredPhase == DeferredPhase::Off) {
-        mHost->FlushCanvas();
-    }
+    mHost->FlushCanvas();
     return PrepareStages(material, textures, samplers, present, gbufferFlags);
 }
 
@@ -1235,7 +1232,7 @@ void Scene3D::FlushBatch() {
         return;
     }
     // Очередь 2D перед своим выводом сама рисует этот пакет
-    if (mDeferredPhase == DeferredPhase::Off && mHost->FlushCanvas()) {
+    if (mHost->FlushCanvas()) {
         return;
     }
     mBatchFlushing = true;
@@ -1398,19 +1395,33 @@ void Scene3D::RestoreState(const scene3d::LateState& state, const rhi::SceneView
     mCull        = state.mCull;
 }
 
+// Вне фазы Late блок источников не заливается, его прежний участок кольца мог уйти
+void Scene3D::SetDeferredPhase(DeferredPhase phase) {
+    mDeferredPhase = phase;
+    if (phase == DeferredPhase::Late) {
+        mLights.mValid = false;
+    }
+}
+
+void Scene3D::ResetObjectLights() {
+    rhi::SceneLightsConstants lights {};
+    lights.params[0] = gDeferredGlowGain;
+    lights.params[1] = gShadowSettings.waterSkyShadow;
+    if (memcmp(&mLights.mCurrent, &lights, sizeof(lights)) != 0) {
+        Edit(mLights, rhi::kSceneBlockLights) = lights;
+    }
+}
+
 // Вершины отрисовок списка заливаются в кольца кадра при проигрывании: записи
-// G-фазы в кольца на них не ссылаются. Блок источников вне фазы Late не
-// заливается, его прежний участок кольца мог уйти
+// G-фазы в кольца на них не ссылаются
 void Scene3D::ReplayLate() {
+    FlushBatch();
+    ResetObjectLights();
     if (mLate->IsEmpty()) {
         return;
     }
-    FlushBatch();
-    mLights.mValid = false;
-    rhi::SceneLightsConstants lights {};
-    lights.params[0]                = gDeferredGlowGain;
-    lights.params[1]                = gShadowSettings.waterSkyShadow;
-    rhi::DeferredCounters& counters = rhi::gFrameCounters.mDeferred;
+    rhi::SceneLightsConstants lights = mLights.mCurrent;
+    rhi::DeferredCounters& counters  = rhi::gFrameCounters.mDeferred;
     scene3d::LateState saved;
     saved.mWorld = mWorld;
     saved.mTime  = mFrame.mCurrent.time[0];
@@ -1461,6 +1472,7 @@ void Scene3D::ReplayLate() {
     }
     FlushBatch();
     RestoreState(saved, savedView, savedEnvironment);
+    ResetObjectLights();
     mLate->Clear();
 }
 

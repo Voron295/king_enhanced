@@ -69,10 +69,8 @@ void MirrorObj::DrawTopMirror() {
     if (!mTopMirrorDrawn) {
         return;
     }
-    mTopMirrorDrawn  = false;
-    const Rect& area = mTopArea;
-    const RectF dst  = {static_cast<float>(area.left), static_cast<float>(area.top), static_cast<float>(area.right), static_cast<float>(area.bottom)};
-    gCanvas.DrawTexture(gFrameRenderer.GetOwnTargetTexture(), gFrameRenderer.GetOwnTargetWidth(), gFrameRenderer.GetOwnTargetHeight(), dst, area);
+    mTopMirrorDrawn = false;
+    gFrameRenderer.DrawOwnTarget(mTopArea);
     DrawMask2(gGameApp.mRootScreen->pGraphicsData, mTopX, mTopY, mTopMask, 0);
 }
 

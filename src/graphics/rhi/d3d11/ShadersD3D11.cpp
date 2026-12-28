@@ -83,6 +83,14 @@ ShaderSourceD3D11 GetShaderSourceD3D11(rhi::ProgramId id) {
             return {Stage("quad2d_vs.dxbc"), Stage("color2d_ps.dxbc")};
         case rhi::ProgramId::Line2D:
             return {Stage("quad2d_vs.dxbc"), Stage("line2d_ps.dxbc")};
+        case rhi::ProgramId::Sprite2DLinear:
+            return {Stage("quad2d_vs.dxbc"), Stage("sprite2d_linear_ps.dxbc")};
+        case rhi::ProgramId::Sprite2DPremultipliedLinear:
+            return {Stage("quad2d_vs.dxbc"), Stage("sprite2d_premul_linear_ps.dxbc")};
+        case rhi::ProgramId::Color2DLinear:
+            return {Stage("quad2d_vs.dxbc"), Stage("color2d_linear_ps.dxbc")};
+        case rhi::ProgramId::Line2DLinear:
+            return {Stage("quad2d_vs.dxbc"), Stage("line2d_linear_ps.dxbc")};
         case rhi::ProgramId::RhiTestWrite:
             return {Stage("rhitest_vs.dxbc"), Stage("rhitest_write_ps.dxbc")};
         case rhi::ProgramId::RhiTestFar:

@@ -107,9 +107,8 @@ public:
     FramePhase GetPhase() const { return mPhase; }
     // Прямоугольник кадра, который покрывает цель текущего рисования
     Rect GetViewArea() const;
-    rhi::Texture GetOwnTargetTexture() const { return mOwnColor; }
-    uint32 GetOwnTargetWidth() const { return mOwnWidth; }
-    uint32 GetOwnTargetHeight() const { return mOwnHeight; }
+    // Нарисованное видом со своей целью - в тот же участок кадра, через очередь 2D
+    void DrawOwnTarget(const Rect& area);
 
     void BeginGameFrame() { mPhase = FramePhase::Scene; }
     // Отложенное освещение главного вида (DeferredRenderer); задаётся до Init
@@ -124,9 +123,11 @@ public:
     bool WillLightScene() const { return mDeferredLighting && mPhase == FramePhase::Scene && mSceneTexture.IsValid(); }
     // Начало G-фазы главного вида: нарисованное до неё (фон) переносится в цель
     // света, дальше непрозрачное идёт в G-буфер. Конец - EndView главного вида:
-    // свет, отложенное прозрачное в цель света, приведение в цель сцены,
-    // очередь 2D G-фазы
+    // свет, отложенное прозрачное и очередь 2D G-фазы в цель света
     void BeginLitScene();
+    // Сцена освещена и до EndScene остаётся в цели света: виды и 2D поверх главного
+    // вида рисуются туда же, к экранным цветам её приводит EndScene
+    bool InLitScene() const { return mLitScene; }
     // Вид сцены. Виды не вкладываются; вне вида рисование идёт в цель сцены
     void BeginView(const FrameViewDesc& view);
     bool InPrimaryView() const override { return mViewOpen && mView.mPrimary && !InOffscreenView(); }
@@ -192,6 +193,7 @@ public:
     void BeforeImageChange(rhi::Texture texture) override;
     Rect GetCanvasArea() const override { return GetViewArea(); }
     bool IsCanvasScaled() const override { return InScaledScene(); }
+    bool IsCanvasLinear() const override { return mLitScene && !IsCanvasHeld() && !InOwnTarget(); }
 
 #ifdef KING_TEST_HARNESS
     // Изображение кадра в BGRA8, которое уйдёт в окно
@@ -213,6 +215,10 @@ private:
 
     void ReleaseSceneBackdrop();
     void FinishLitScene();
+    // Цель света в цель сцены: экспозиция, tone mapping
+    void ResolveLitScene();
+    // Очередь 2D ждёт конца освещения главного вида
+    bool IsCanvasHeld() const { return InGBufferPhase() || mReplayingLate; }
     // Просмотр G-буфера после всех видов сцены, до 2D поверх неё
     void DrawGBufferView();
     // Размер цели трёхмерной сцены
@@ -309,6 +315,8 @@ private:
     uint32 mOwnHeight {};
     bool mOwnTargetFresh {};
     rhi::Texture mSceneBackdrop;
+    // Только при отложенном освещении: копия - приведённая цель света
+    rhi::RenderTarget mSceneBackdropTarget;
     uint32 mSceneBackdropWidth {};
     uint32 mSceneBackdropHeight {};
     // Вид, для которого снята копия
@@ -323,6 +331,8 @@ private:
     bool mDeferredLighting {};
     // В кадре был проход света: G-буфер и цель света - этого кадра
     bool mLitSceneDrawn {};
+    bool mLitScene {};
+    bool mReplayingLate {};
     uint32 mGBufferViewDrawn {};
     rhi::RenderTarget mOffscreenTarget;
     // Участок цели вида вне кадра в её пикселях

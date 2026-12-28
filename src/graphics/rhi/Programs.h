@@ -44,6 +44,12 @@ enum class ProgramId : uint8 {
     Color2D,
     // 2D: отрезок с круглыми концами и сглаженным краем
     Line2D,
+    // 2D в цель света: цвет в гамме пишется линейным. У картинок с цветом,
+    // умноженным на альфу, программа своя
+    Sprite2DLinear,
+    Sprite2DPremultipliedLinear,
+    Color2DLinear,
+    Line2DLinear,
     // Самотест RHI: полноэкранный треугольник на глубине 0.25 с постоянными
     // значениями в четырёх целях
     RhiTestWrite,

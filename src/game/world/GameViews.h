@@ -20,7 +20,7 @@ inline FrameViewDesc DescribeGameView(GameView view, const Rect* area = nullptr)
         case GameView::MirrorSide:
             break;
         case GameView::Cab:
-            // Кабина рисуется поверх всех видов в цели сцены, после стекла - без глубины
+            // Кабина рисуется поверх всех видов сцены, после стекла - без глубины
             desc.mDepthExpendable = true;
             break;
         case GameView::MirrorTop:

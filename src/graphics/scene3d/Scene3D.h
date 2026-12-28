@@ -149,8 +149,8 @@ struct StaticDraw {
 };
 
 // Отложенное освещение в главном виде: G-фаза пишет непрозрачное в G-буфер, а
-// прозрачное копит в отложенный список; Late - проигрывание списка в цель света
-// после прохода освещения
+// прозрачное копит в отложенный список; Late - рисование прямо в цель света после
+// прохода освещения: проигрывание списка и виды поверх главного
 enum class DeferredPhase : uint8 {
     Off,
     GBuffer,
@@ -244,7 +244,7 @@ public:
     bool IsFrameCurrent(const scene3d::FrameVertices& vertices) const { return vertices.mScene == this && vertices.mFrame == gSceneResources.GetFrameSerial() && vertices.mLap == mVertexLap; }
 
     // --- отложенное освещение
-    void SetDeferredPhase(scene3d::DeferredPhase phase) { mDeferredPhase = phase; }
+    void SetDeferredPhase(scene3d::DeferredPhase phase);
     scene3d::DeferredPhase GetDeferredPhase() const { return mDeferredPhase; }
     // Отрисовка материала сейчас пишет в G-буфер: G-фаза, непрозрачное с записью глубины
     bool WritesGBuffer(const scene3d::MaterialDesc& material) const;
@@ -257,6 +257,8 @@ public:
     // Отложенный список G-фазы рисуется текущей целью (цель света) в фазе Late;
     // текущее состояние Scene3D после проигрывания прежнее
     void ReplayLate();
+    // Отрисовки фазы Late мимо отложенного списка: ни один источник их не освещает
+    void ResetObjectLights();
 
     // --- проходы вне кадра (тени, грани кубов, отладочный вид)
     // Только глубина: смешиваемое и без записи глубины не рисуется, цвет не пишется

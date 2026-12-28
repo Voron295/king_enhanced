@@ -253,7 +253,16 @@ bool Mirrors::PrepareView(MirrorFrame* frame, bool sidePass) {
 void Mirrors::RenderView(GameView view, const MirrorFrame& frame) {
     const Rect window = pGraphicsData->GetWindowRect();
     const Rect area   = {window.left, window.top, window.left + pGraphicsData->mWidth, window.top + pGraphicsData->mHeight};
-    gFrameRenderer.BeginView(DescribeGameView(view, &area));
+    // Боковое зеркало рисуется с экранными цветами: в освещённую сцену оно попадает готовой картинкой
+    const bool sideImage = view == GameView::MirrorSide && gFrameRenderer.InLitScene();
+    // Зеркало ездит по экрану вместе с головой: цель во весь кадр не пересоздаётся
+    const Rect whole   = {0, 0, static_cast<int32>(gFrameRenderer.GetWidth()), static_cast<int32>(gFrameRenderer.GetHeight())};
+    FrameViewDesc desc = DescribeGameView(view, &area);
+    if (sideImage) {
+        desc.mOwnTarget = true;
+        desc.mArea      = whole;
+    }
+    gFrameRenderer.BeginView(desc);
     if (gMirrorObj.GetMode() == 1 && (gRenderStateFlags & kRenderZBuffer)) {
         pGraphicsData->ClearGraphicsBuffers();
     }
@@ -267,4 +276,7 @@ void Mirrors::RenderView(GameView view, const MirrorFrame& frame) {
         ClearDevice(1);
     }
     gFrameRenderer.EndView();
+    if (sideImage) {
+        gFrameRenderer.DrawOwnTarget(area);
+    }
 }

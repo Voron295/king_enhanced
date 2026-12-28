@@ -36,6 +36,10 @@
 #endif
 #define SCENE_SURFACE_PUDDLES 1
 #define SCENE_SURFACE_WATER 2
+// Стадия 1 может быть копией сцены под стеклом кабины
+#ifndef SCENE_BACKDROP
+#define SCENE_BACKDROP 0
+#endif
 
 #if SCENE_SURFACE == SCENE_SURFACE_WATER
 #define ENV_DEPTH_CUBE 1
@@ -525,7 +529,17 @@ GStages ShadeStages(GVSOut i, float4 litDiffuse, bool lit) {
     bool views   = (gObjectFlags.x & kObjectLinearTextures) == 0;
     float4 white = float4(1.0, 1.0, 1.0, 1.0);
     float4 r0    = RHI_SAMPLE(tex0, GSelectUv(i, gStageArg[0].z));
+#if SCENE_BACKDROP
+    float2 dropUv = GSelectUv(i, gStageArg[0].z);
+    float2 dropDx = ddx(dropUv);
+    float2 dropDy = ddy(dropUv);
+#endif
     float4 r1    = RHI_SAMPLE(tex1, GSelectUv(i, gStageArg[1].z) + BumpOffsetFromConstants(0, r0));
+#if SCENE_BACKDROP
+    if ((gMatFlags.w & 256) != 0 && r0.a > 0.0) {
+        r1 = BackdropTexel(i.pos.xy, DropSlope(dropUv, dropDx, dropDy));
+    }
+#endif
     float4 r2    = RHI_SAMPLE(tex2, GSelectUv(i, gStageArg[2].z) + BumpOffsetFromConstants(1, r1));
     float4 r3    = RHI_SAMPLE(tex3, GSelectUv(i, gStageArg[3].z) + BumpOffsetFromConstants(2, r2));
     float4 t0    = gStageArg[0].w == 0 ? white : WithoutEnvironment(GammaTexel(r0, views && gStageOp[0].x != 22), 0);
@@ -653,7 +667,20 @@ GStages ShadeStagesVariant(GVSOut i, float4 litDiffuse, bool lit) {
                     uv += BumpOffset(BumpMatrix(0), r0);
                 }
             }
+#if SCENE_BACKDROP
+            if (BACKDROP != 0) {
+                float2 dropUv = GSelectUv(i, S0_UV);
+                float2 dropDx = ddx(dropUv);
+                float2 dropDy = ddy(dropUv);
+                if (r0.a > 0.0) {
+                    r1 = BackdropTexel(i.pos.xy, DropSlope(dropUv, dropDx, dropDy));
+                }
+            } else {
+                r1 = tex1.Sample(uv);
+            }
+#else
             r1 = tex1.Sample(uv);
+#endif
         }
     }
     if (STAGES > 2) {
