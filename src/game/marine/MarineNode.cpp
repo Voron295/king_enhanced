@@ -318,6 +318,16 @@ void MarineNode::ArmHorizonDraw(Material* material) {
     mHorizonMaterial = material;
 }
 
+// После выезда с моря горизонт ещё гаснет несколько секунд, а его материал лежит в модуле морского участка,
+// который за это время могут выгрузить: тогда полоса гаснет сразу
+void MarineNode::ForgetModule(const GameModule* module) {
+    if (mHorizonMaterial >= module->mMaterials && mHorizonMaterial < module->mMaterials + module->mMaterialCount) {
+        mHorizonArmed    = 0;
+        mHorizonMaterial = nullptr;
+        mHorizonFade     = 0.0f;
+    }
+}
+
 // 0x60E4F0
 void MarineNode::OnEnterSea(int32 flag) {
     // Счётчик тиков отделяет въезд по ходу игры от старта уровня в море

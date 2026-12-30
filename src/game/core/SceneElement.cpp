@@ -23,6 +23,8 @@
 #include "game/core/ModuleLoadContext.h"
 #include "game/core/TheGame.h"
 #include "game/items/MovingItem.h"
+#include "game/marine/MarineGlobals.h"
+#include "game/marine/MarineNode.h"
 #include "game/vrstate/ModuleRegistry.h"
 #include "game/world/GameModule.h"
 #include "game/world/NamedResourceStorage.h"
@@ -365,6 +367,9 @@ void SceneElement::UnloadModule(GameModule* module) {
     }
     if (baseModule == mCurrentRoom->GetRoom()->mModule) {
         LogError("Try to unload module with viewer", module->mModuleName);
+    }
+    if (gMarineNode) {
+        gMarineNode->ForgetModule(module);
     }
     PortalLinkContext ctx;
     ctx.mModuleList = baseModule;
