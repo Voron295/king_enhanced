@@ -5,6 +5,7 @@
 #include "math/BoundSphere.h"
 #include "math/Vector3.h"
 
+class GameModule;
 class Material;
 class MarineMesh;
 class Renderer;
@@ -63,6 +64,9 @@ public:
     MaterialSequence* ArmWaterDraw(uint32 count, Material* const* materials);
     // 0x60EA00 - материал горизонта пришёл: взвести mHorizonArmed
     void ArmHorizonDraw(Material* material);
+
+    // Модуль выгружается: горизонт больше не рисуется его материалом
+    void ForgetModule(const GameModule* module);
     // 0x60E4F0 - вход в морской сегмент
     void OnEnterSea(int32 flag);
     // 0x60E570 - выход из морского сегмента
