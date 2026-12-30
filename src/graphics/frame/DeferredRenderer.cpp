@@ -94,13 +94,27 @@ void TransformPoint(const RenderMatrix& m, const float* in, float* out) {
     out[2] = in[0] * m._13 + in[1] * m._23 + in[2] * m._33 + m._43;
 }
 
-// Вклад источника в точке на расстоянии dist: яркость цвета, затухание и окно спада
+// Доля силы источника на расстоянии dist: затухание и окно спада
+float LightFalloff(const rhi::DeferredLightConstants& light, float dist) {
+    const float ratio   = dist / light.position[3];
+    const float window  = std::clamp(1.0f - ratio * ratio * ratio * ratio, 0.0f, 1.0f);
+    const float falloff = light.attenuation[0] + light.attenuation[1] * dist + light.attenuation[2] * dist * dist;
+    return window * window / std::max(falloff, 0.000001f);
+}
+
+// Вклад источника в точке на расстоянии dist
 float LightWeight(const rhi::DeferredLightConstants& light, float dist) {
     const float luminance = 0.2126f * light.color[0] + 0.7152f * light.color[1] + 0.0722f * light.color[2];
-    const float ratio     = dist / light.position[3];
-    const float window    = std::clamp(1.0f - ratio * ratio * ratio * ratio, 0.0f, 1.0f);
-    const float falloff   = light.attenuation[0] + light.attenuation[1] * dist + light.attenuation[2] * dist * dist;
-    return luminance * window * window / std::max(falloff, 0.000001f);
+    return luminance * LightFalloff(light, dist);
+}
+
+// Конус D3D7 в точке, offset - от источника к ней, dist - его длина
+float SpotProfileAt(const rhi::DeferredLightConstants& light, const float* offset, float dist) {
+    const float rho = (offset[0] * light.direction[0] + offset[1] * light.direction[1] + offset[2] * light.direction[2]) / std::max(dist, 0.000001f);
+    if (rho <= light.spot[1]) {
+        return 0.0f;
+    }
+    return rho < light.spot[0] ? std::pow((rho - light.spot[1]) / std::max(light.spot[0] - light.spot[1], 0.000001f), light.direction[3]) : 1.0f;
 }
 
 void TransformDirection(const RenderMatrix& m, const float* in, float* out) {
@@ -270,10 +284,25 @@ bool DeferredRenderer::Init(rhi::Device* device) {
     data.mFormat        = rhi::Format::R32UI;
     mLightSetTexture    = device->CreateTexture(data);
     const bool clusters = mClusters.Init(device);
+
+    mInteriorShadowPipeline  = CreateBlendPipeline(rhi::ProgramId::DeferredInteriorShadow);
+    buffer.mSize             = sizeof(rhi::InteriorShadowConstants);
+    mInteriorShadowConstants = device->CreateBuffer(buffer, nullptr);
+    data.mWidth              = 1;
+    data.mHeight             = 1;
+    data.mFormat             = rhi::Format::RGBA16F;
+    data.mFlags              = rhi::kTextureSampled | rhi::kTextureRenderTarget;
+    mInteriorShadow          = device->CreateTexture(data);
+    if (mInteriorShadow.IsValid()) {
+        rhi::RenderTargetDesc target;
+        target.mColor[0]      = mInteriorShadow;
+        mInteriorShadowTarget = device->CreateRenderTarget(target);
+    }
+    const bool interior = mInteriorShadowPipeline.IsValid() && mInteriorShadowConstants.IsValid() && mInteriorShadowTarget.IsValid();
     if (!gShadowMaps.Init(device)) {
         DebugLog("Shadows: compare sampler or constants were not created, shadows are off");
     }
-    if (!mImportPipeline.IsValid() || !mLightPipeline.IsValid() || !mResolvePipeline.IsValid() || !mSampler.IsValid() || !mConstants.IsValid() || !mLightTexture.IsValid() || !mLightSetTexture.IsValid() || !clusters) {
+    if (!mImportPipeline.IsValid() || !mLightPipeline.IsValid() || !mResolvePipeline.IsValid() || !mSampler.IsValid() || !mConstants.IsValid() || !mLightTexture.IsValid() || !mLightSetTexture.IsValid() || !clusters || !interior) {
         Shutdown();
         DebugLog("Lighting: deferred programs are unavailable, the frame is drawn by the forward path");
         return false;
@@ -298,9 +327,19 @@ void DeferredRenderer::Shutdown() {
     if (mDevice && mPuddleConstants.IsValid()) {
         mDevice->DestroyBuffer(mPuddleConstants);
     }
+    if (mDevice && mInteriorShadowConstants.IsValid()) {
+        mDevice->DestroyBuffer(mInteriorShadowConstants);
+    }
+    if (mDevice && mInteriorShadowTarget.IsValid()) {
+        mDevice->DestroyRenderTarget(mInteriorShadowTarget);
+    }
+    mInteriorShadowConstants = {};
+    mInteriorShadowTarget    = {};
+    mInteriorShadowPipeline  = {};
+    mInteriorShadowReady     = false;
     gEnvProbe.Shutdown();
     if (mDevice) {
-        for (rhi::Texture* texture : {&mLightTexture, &mLightSetTexture}) {
+        for (rhi::Texture* texture : {&mLightTexture, &mLightSetTexture, &mInteriorShadow}) {
             if (texture->IsValid()) {
                 mDevice->DestroyTexture(*texture);
             }
@@ -347,6 +386,22 @@ rhi::Pipeline DeferredRenderer::CreatePipeline(rhi::ProgramId id, bool additive)
         desc.mBlend.mDstAlpha  = rhi::BlendFactor::One;
         desc.mBlend.mWriteMask = rhi::kWriteRgb;
     }
+    return mDevice->CreatePipeline(desc);
+}
+
+rhi::Pipeline DeferredRenderer::CreateBlendPipeline(rhi::ProgramId id) {
+    const rhi::Program program = mDevice->CreateProgram(id);
+    if (!program.IsValid()) {
+        return {};
+    }
+    rhi::PipelineDesc desc;
+    desc.mProgram          = program;
+    desc.mBlend.mEnable    = true;
+    desc.mBlend.mSrcColor  = rhi::BlendFactor::SrcAlpha;
+    desc.mBlend.mDstColor  = rhi::BlendFactor::InvSrcAlpha;
+    desc.mBlend.mSrcAlpha  = rhi::BlendFactor::Zero;
+    desc.mBlend.mDstAlpha  = rhi::BlendFactor::One;
+    desc.mBlend.mWriteMask = rhi::kWriteRgb;
     return mDevice->CreatePipeline(desc);
 }
 
@@ -647,6 +702,29 @@ bool DeferredRenderer::SelectObjectLights(const BoundSphere& sphere, uint32 set,
     }
     out.lightCount[0] = static_cast<int32>(count);
     return fits;
+}
+
+void DeferredRenderer::SumLightsAt(const Vector3& point, float* color) const {
+    for (const rhi::DeferredLightConstants& light : mLights) {
+        const uint32 type = static_cast<uint32>(light.color[3]);
+        if (type == rhi::kDeferredLightDirectional || light.spot[2] != 0.0f) {
+            continue;
+        }
+        const float offset[3] = {point.x - light.position[0], point.y - light.position[1], point.z - light.position[2]};
+        const float dist      = std::sqrt(offset[0] * offset[0] + offset[1] * offset[1] + offset[2] * offset[2]);
+        if (dist >= light.position[3]) {
+            continue;
+        }
+        float strength = LightFalloff(light, dist);
+        if (type == rhi::kDeferredLightSpot) {
+            strength *= SpotProfileAt(light, offset, dist);
+        } else if (type == rhi::kDeferredLightBeam) {
+            strength *= BeamProfileAt(light, offset);
+        }
+        for (uint32 channel = 0; channel < 3; ++channel) {
+            color[channel] += light.color[channel] * strength;
+        }
+    }
 }
 
 void DeferredRenderer::DrawFullscreen(rhi::Pipeline pipeline, const rhi::Texture* textures, uint32 count, const rhi::Sampler* samplers) {
@@ -1134,6 +1212,32 @@ void DeferredRenderer::BindLateShadows(bool bind) {
     if (bind) {
         mDevice->SetSamplers(rhi::kShadowAtlasSlot, 2, samplers);
         mDevice->SetConstantBuffer(rhi::kStagePixel, rhi::kShadowConstantSlot, gShadowMaps.GetConstants(), 0, 0);
+    }
+}
+
+void DeferredRenderer::DrawInteriorShadow(rhi::InteriorShadowConstants constants, float blend) {
+    constants.point[3] = mInteriorShadowReady ? blend : 1.0f;
+    void* const mapped = mDevice->MapBuffer(mInteriorShadowConstants, 0, sizeof(constants), rhi::MapMode::Discard);
+    if (!mapped) {
+        return;
+    }
+    memcpy(mapped, &constants, sizeof(constants));
+    mDevice->UnmapBuffer(mInteriorShadowConstants);
+    rhi::Viewport viewport;
+    viewport.mWidth  = 1.0f;
+    viewport.mHeight = 1.0f;
+    mDevice->SetViewport(viewport);
+    mDevice->SetConstantBuffer(rhi::kStagePixel, rhi::kInteriorShadowConstantSlot, mInteriorShadowConstants, 0, 0);
+    BindLateShadows(true);
+    DrawFullscreen(mInteriorShadowPipeline, nullptr, 0);
+    mInteriorShadowReady = true;
+}
+
+void DeferredRenderer::BindInteriorShadow(bool bind) {
+    const rhi::Texture texture = bind ? mInteriorShadow : rhi::Texture {};
+    mDevice->SetTextures(rhi::kInteriorShadowSlot, 1, &texture);
+    if (bind) {
+        mDevice->SetSamplers(rhi::kInteriorShadowSlot, 1, &mSampler);
     }
 }
 

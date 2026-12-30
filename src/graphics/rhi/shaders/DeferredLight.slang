@@ -176,3 +176,30 @@ float4 PSLight(VSOut i) : SV_Target {
 float4 PSResolve(VSOut i) : SV_Target {
     return float4(ResolveLinear(RHI_SAMPLE(tex0, i.uv).rgb, gTonemap.x), 1.0);
 }
+
+// --- доля солнца в салоне кабины: одно число на весь салон, цель 1x1
+
+cbuffer InteriorShadow : register(b1) {
+    // Точка над крышей в виде, w - доля нового значения в смешивании
+    float4 gInteriorPoint;
+    // Направление на источник в виде
+    float4 gInteriorToSun;
+    // DeferredLight::shadow источника
+    float4 gInteriorShadow;
+};
+
+// Разнос выборок в метрах: край тени накрывает салон постепенно
+static const float kInteriorShadowSpread = 1.5;
+
+[shader("fragment")]
+float4 PSInteriorShadow(VSOut i) : SV_Target {
+    DeferredLight light = (DeferredLight)0;
+    light.shadow        = gInteriorShadow;
+    float lit           = 0.0;
+    for (int s = 0; s < 4; s++) {
+        float side    = (s & 1) != 0 ? kInteriorShadowSpread : -kInteriorShadowSpread;
+        float3 offset = s < 2 ? float3(side, 0.0, 0.0) : float3(0.0, 0.0, side);
+        lit += 0.25 * ShadowVisibility(light, gInteriorPoint.xyz + offset, gInteriorToSun.xyz, i.pos.xy);
+    }
+    return float4(lit, lit, lit, gInteriorPoint.w);
+}

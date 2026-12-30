@@ -643,6 +643,29 @@ void FrameRenderer::FinishLitScene() {
     gCanvas.Flush();
 }
 
+void FrameRenderer::BeginCabLight(float radius, const scene3d::CabLight& light, float shadowBlend) {
+    if (!mLitScene) {
+        return;
+    }
+    gScene3D.FlushBatch();
+    gCanvas.Flush();
+    rhi::InteriorShadowConstants shadow {};
+    if (gScene3D.SelectCabLights(radius, light, shadow) && UsePass(gDeferredRenderer.GetInteriorShadowTarget())) {
+        gDeferredRenderer.DrawInteriorShadow(shadow, shadowBlend);
+        ClosePass();
+    }
+    gDeferredRenderer.BindInteriorShadow(true);
+}
+
+void FrameRenderer::EndCabLight() {
+    if (!mLitScene) {
+        return;
+    }
+    gScene3D.FlushBatch();
+    gScene3D.ResetObjectLights();
+    gDeferredRenderer.BindInteriorShadow(false);
+}
+
 void FrameRenderer::ResolveLitScene() {
     if (!mLitScene) {
         return;

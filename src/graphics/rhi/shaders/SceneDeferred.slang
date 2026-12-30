@@ -57,6 +57,7 @@ static const int kObjectWet            = 64;
 static const int kObjectLightSetShift  = 8;
 static const int kObjectEnvStageShift  = 16;
 static const int kObjectEnvStageMask   = 3;
+static const int kObjectInterior       = 0x40000;
 
 #if SCENE_SURFACE == SCENE_SURFACE_WATER
 // Наклон нормали воды к горизонтали сжимается во столько раз: волны геометрии

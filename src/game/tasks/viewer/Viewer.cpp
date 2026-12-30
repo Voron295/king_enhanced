@@ -468,7 +468,7 @@ void Viewer::RepairAttachedVehicle(float fraction) {
 // 0x535F30 - локальная матрица камеры вида из кабины. Матрица только с yaw и её обратная
 // считаются, но не читаются; наружу уходит mCabViewBasis.
 Matrix* Viewer::GetCabCameraLocal(Matrix* out) {
-    const Matrix chaseLocal = GetCabCameraBasis(0);
+    const Matrix chaseLocal = GetCabCameraBasis(false);
     double posX, posY, posZ, rotX, rotY, rotZ;
     chaseLocal.GetPosAndRot(&posX, &posY, &posZ, &rotX, &rotY, &rotZ);
     const Matrix yawOnly    = Matrix::FromPosAndRot(posX, posY, posZ, 0.0, rotY, 0.0);
@@ -860,7 +860,7 @@ void Viewer::UpdateCamera() {
         mAttachedVehicle->EnterCabView();
         UpdateCabShake();
 
-        mCabViewBasis = GetCabCameraBasis(0);
+        mCabViewBasis = GetCabCameraBasis(false);
 
         Matrix camLocal;
         GetCabCameraLocal(&camLocal);

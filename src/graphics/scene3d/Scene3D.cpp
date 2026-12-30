@@ -781,7 +781,11 @@ int32 Scene3D::LateHdrFlags(const MaterialDesc& material, bool lit) {
     if (material.mEmissive) {
         return scene3d::kGObjectEmissive;
     }
-    return material.mLit && lit ? scene3d::kGObjectLit | scene3d::kGObjectSpecular : 0;
+    const int32 interior = material.mInterior ? scene3d::kGObjectInterior : 0;
+    if (!material.mLit || !lit) {
+        return interior;
+    }
+    return scene3d::kGObjectLit | (interior ? interior : scene3d::kGObjectSpecular);
 }
 
 void Scene3D::CountClass(DrawClass drawClass) {
@@ -1407,9 +1411,54 @@ void Scene3D::ResetObjectLights() {
     rhi::SceneLightsConstants lights {};
     lights.params[0] = gDeferredGlowGain;
     lights.params[1] = gShadowSettings.waterSkyShadow;
+    lights.params[2] = 1.0f;
     if (memcmp(&mLights.mCurrent, &lights, sizeof(lights)) != 0) {
         Edit(mLights, rhi::kSceneBlockLights) = lights;
     }
+}
+
+bool Scene3D::SelectCabLights(float radius, const scene3d::CabLight& light, rhi::InteriorShadowConstants& shadow) {
+    ResetObjectLights();
+    if (!mViewBase.mValid) {
+        return false;
+    }
+    rhi::SceneLightsConstants lights = mLights.mCurrent;
+    const RenderMatrix& m            = mViewBase.mView;
+    const Vector3 eye                = {-(m._41 * m._11 + m._42 * m._12 + m._43 * m._13), -(m._41 * m._21 + m._42 * m._22 + m._43 * m._23), -(m._41 * m._31 + m._42 * m._32 + m._43 * m._33)};
+    gDeferredRenderer.SelectObjectLights({eye, radius}, 0, m, lights);
+    float lamps[3] {};
+    gDeferredRenderer.SumLightsAt(eye, lamps);
+    for (uint32 channel = 0; channel < 3; ++channel) {
+        lights.interior[channel] = lamps[channel] * light.mLamps;
+    }
+    lights.interior[3] = light.mAmbient;
+    lights.params[2]   = light.mHoodScale;
+    lights.params[3]   = light.mHoodLift;
+
+    bool shadowed = false;
+    for (int32 i = 0; i < lights.lightCount[0]; ++i) {
+        const rhi::DeferredLightConstants& source = lights.lights[i];
+        if (static_cast<uint32>(source.color[3]) != rhi::kDeferredLightDirectional) {
+            continue;
+        }
+        const bool own    = !shadowed && source.shadow[0] > 0.0f;
+        float* const into = own ? lights.interiorSun : lights.interior;
+        for (uint32 channel = 0; channel < 3; ++channel) {
+            into[channel] += source.color[channel] * light.mSun;
+        }
+        if (own) {
+            shadowed = true;
+            // Глаз - начало пространства вида, вверх в мире - ось Z
+            const float up[3] = {m._31, m._32, m._33};
+            for (uint32 axis = 0; axis < 3; ++axis) {
+                shadow.point[axis] = up[axis] * light.mShadowHeight;
+                shadow.toSun[axis] = -source.direction[axis];
+            }
+            memcpy(shadow.shadow, source.shadow, sizeof(shadow.shadow));
+        }
+    }
+    Edit(mLights, rhi::kSceneBlockLights) = lights;
+    return shadowed;
 }
 
 // Вершины отрисовок списка заливаются в кольца кадра при проигрывании: записи

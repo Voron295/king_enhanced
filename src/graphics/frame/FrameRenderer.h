@@ -4,6 +4,10 @@
 #include "graphics/scene3d/SceneHost.h"
 #include "math/Rect.h"
 
+namespace scene3d {
+struct CabLight;
+}
+
 // Настройка render.scale: доля размера кадра, в которой рисуется трёхмерная
 // сцена. 2D и чтение кадра остаются в полном размере
 inline float gRenderScale = 1.0f;
@@ -109,6 +113,10 @@ public:
     Rect GetViewArea() const;
     // Нарисованное видом со своей целью - в тот же участок кадра, через очередь 2D
     void DrawOwnTarget(const Rect& area);
+    // Свет мира для отрисовок кабины до EndCabLight. shadowBlend - доля нового значения тени
+    // салона поверх прошлого кадра
+    void BeginCabLight(float radius, const scene3d::CabLight& light, float shadowBlend);
+    void EndCabLight();
 
     void BeginGameFrame() { mPhase = FramePhase::Scene; }
     // Отложенное освещение главного вида (DeferredRenderer); задаётся до Init

@@ -32,7 +32,8 @@ static_assert(sizeof(rhi::EnvReflectLightConstants) == 1040);
 static_assert(sizeof(rhi::SceneWaterConstants) == 1264);
 static_assert(sizeof(rhi::ScenePuddleConstants) == 32);
 static_assert(offsetof(rhi::SceneLightsConstants, lights) == 32);
-static_assert(sizeof(rhi::SceneLightsConstants) == 1472);
+static_assert(sizeof(rhi::SceneLightsConstants) == 1504);
+static_assert(sizeof(rhi::InteriorShadowConstants) == 48);
 static_assert(sizeof(rhi::ShadowConstants) == 1696);
 static_assert(offsetof(rhi::ShadowConstants, cascadeMatrix) == 1296);
 static_assert(offsetof(rhi::ShadowConstants, rect) == 1024);
@@ -153,6 +154,8 @@ ShaderSourceGL GetShaderSourceGL(rhi::ProgramId id, bool es) {
             return {File("deferred_vs", es), File("env_far_split_ps", es)};
         case rhi::ProgramId::EnvProbeFarFill:
             return {File("deferred_vs", es), File("env_far_fill_ps", es)};
+        case rhi::ProgramId::DeferredInteriorShadow:
+            return {File("deferred_vs", es), File("deferred_interior_shadow_ps", es)};
     }
     return {};
 }

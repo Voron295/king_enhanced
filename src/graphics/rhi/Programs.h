@@ -108,6 +108,9 @@ enum class ProgramId : uint8 {
     // Заполнение дыр дальнего куба: мипы разделения (текстура 1) от уровня 0 к
     // грубым, остаток - куб граней (текстура 3); константы EnvFilterConstants
     EnvProbeFarFill,
+    // Доля солнца над крышей кабины по каскадам теней: альфа - доля нового значения в
+    // смешивании с прошлым кадром. Константы InteriorShadowConstants в kInteriorShadowConstantSlot
+    DeferredInteriorShadow,
 };
 
 // Программы с вариантами SceneShaderKey (прямые, G-прохода, отложенного прозрачного) идут в ProgramId первыми
@@ -378,8 +381,21 @@ constexpr uint32 kLateMaxDirectional = 2;
 
 struct SceneLightsConstants {
     int32 lightCount[4]; // [0]
-    float params[4];     // [0] - множитель эмиссии, [1] - доля тени солнца на отражении воды
+    float params[4];     // [0] - множитель эмиссии, [1] - доля тени солнца на отражении воды, [2] - масштаб позиции к глазу для света, [3] - её сдвиг по нормали, м
     DeferredLightConstants lights[kLateMaxLights + kLateMaxDirectional];
+    // Салон кабины (kGObjectInterior) освещён целиком одинаково
+    float interior[4];    // свет без тени в линейном, [3] - доля фонового света
+    float interiorSun[4]; // солнце или луна, умножается на тексель kInteriorShadowSlot
+};
+
+// Доля солнца в салоне: текстура 1x1, сглаженная по времени
+constexpr uint32 kInteriorShadowSlot         = 4;
+constexpr uint32 kInteriorShadowConstantSlot = 1;
+
+struct InteriorShadowConstants {
+    float point[4];  // точка над крышей в виде главной камеры, [3] - доля нового значения
+    float toSun[4];  // направление на источник в том же виде
+    float shadow[4]; // DeferredLightConstants::shadow источника
 };
 
 // Буфер плитки просмотра G-буфера: номер ветки PSDebugView

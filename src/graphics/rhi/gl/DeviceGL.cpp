@@ -70,6 +70,7 @@ const UniformBlock kUniformBlocks[] = {
     {"SceneWater", kSceneWaterSlot, static_cast<GLint>(sizeof(SceneWaterConstants))},
     {"ScenePuddles", kScenePuddleSlot, static_cast<GLint>(sizeof(ScenePuddleConstants))},
     {"SceneLights", kSceneBlockLights, static_cast<GLint>(sizeof(SceneLightsConstants))},
+    {"InteriorShadow", kInteriorShadowConstantSlot, static_cast<GLint>(sizeof(InteriorShadowConstants))},
     {"DeferredShadows", kShadowConstantSlot, static_cast<GLint>(sizeof(ShadowConstants))},
     {"RhiTestSlots", kRhiTestConstantSlot, static_cast<GLint>(sizeof(RhiTestSlotConstants))},
 };
@@ -683,7 +684,9 @@ Texture DeviceGL::CreateTexture(const TextureDesc& desc) {
     if (desc.mType == TextureType::Cube) {
         mGl.TexParameteri(target, GL_TEXTURE_WRAP_R, GL_CLAMP_TO_EDGE);
     }
-    if (mGl.GetError() != GL_NO_ERROR) {
+    const GLenum error = mGl.GetError();
+    if (error != GL_NO_ERROR) {
+        DebugLog("OpenGL: texture %ux%ux%u, format %u was not created, error 0x%X", desc.mWidth, desc.mHeight, entry.mLayers, static_cast<uint32>(desc.mFormat), error);
         BindTextureForEdit(0, target);
         mGl.DeleteTextures(1, &entry.mTexture);
         return {};

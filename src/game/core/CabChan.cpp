@@ -13,6 +13,7 @@
 #include "game/blocks/model/MeshVertex.h"
 #include "game/core/TheGame.h"
 #include "game/ovl/OvlBase.h"
+#include "game/tasks/viewer/CabViewSettings.h"
 #include "game/tasks/viewer/Viewer.h"
 #include "game/vehicle/Vehicle.h"
 #include "game/vehicle/VehicleGlobals.h"
@@ -27,14 +28,17 @@
 #include "game/world/Room.h"
 #include "game/world/RoomRenderParams.h"
 #include "graphics/GfxSurface.h"
+#include "graphics/Material.h"
 #include "graphics/Renderer.h"
 #include "graphics/frame/FrameRenderer.h"
+#include "graphics/scene3d/Scene3D.h"
 #include "graphics/scene3d/SceneResources.h"
 #include "input/InputManager.h"
 #include "math/EngineAxes.h"
 #include "ui/hud/HudLayout.h"
 
 #include <algorithm>
+#include <cfloat>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -96,15 +100,18 @@ void CabChan::PrepareRender() {
     mLayersCollected           = false;
     const Viewer* const viewer = gViewerInstance;
     if (!viewer || !viewer->mAttachedVehicle || viewer->mCameraMode != Viewer::kCameraCab) {
+        mLightTime = -1.0;
         return;
     }
     const double s       = std::sin(gTaskWeather->mDayTime * 0.1308996938995747);
     const double ambient = s * s * 0.5 + 0.5;
 
     RoomRenderParams params = *mIniParams;
-    params.mAmbientR        = ambient;
-    params.mAmbientG        = ambient;
-    params.mAmbientB        = ambient;
+    if (!gFrameRenderer.WillLightScene()) {
+        params.mAmbientR = ambient;
+        params.mAmbientG = ambient;
+        params.mAmbientB = ambient;
+    }
 
     // Время анимаций - игровое; шагает только главный вид кадра
     mView.mTimePassed = m_pTheGame->mTimePassed;
@@ -119,7 +126,13 @@ void CabChan::Render() {
         return;
     }
     gFrameRenderer.BeginView(DescribeGameView(GameView::Cab));
+    const CabViewSettings& s = gCabViewSettings;
+    const double step        = mView.mTimePassed - mLightTime;
+    const bool smooth        = mLightTime >= 0.0 && step >= 0.0 && s.shadowTime > 0.0f;
+    mLightTime               = mView.mTimePassed;
+    gFrameRenderer.BeginCabLight(mCabRadius, {s.ambientShare, s.sunShare, s.lampShare, s.shadowHeight, mHoodScale, s.hoodLift}, smooth ? static_cast<float>(1.0 - std::exp(-step / s.shadowTime)) : 1.0f);
     SceneElement::Render();
+    gFrameRenderer.EndCabLight();
     gFrameRenderer.EndView();
 }
 
@@ -265,6 +278,16 @@ void CabChan::InitCabSpaces(Vehicle* veh) {
             &mCabRadius);
     }
     InitCylinderGlass(prefix);
+    InitHoodScale();
+
+    // Материалы модуля кабин - только салоны: капот берёт материалы своей машины.
+    // Лампы антирадара (RD_Glow) светятся сами
+    for (int32 i = 0; i < Cab->mModule->mMaterialCount; ++i) {
+        Material& material = Cab->mModule->mMaterials[i];
+        if (std::strcmp(material.mName, "RD_Glow") != 0) {
+            material.mFlags |= MATERIAL_INTERIOR;
+        }
+    }
 
     if (!Cab || !CabSpace || !RuleSpace) {
         char msg[500];
@@ -337,37 +360,23 @@ void CabChan::ResetSessionState() {
     ReleaseGlass();
 }
 
-// 0x4DEA10 - базис камеры. Индекс бокового обзора = mSideView + 2, всё вне -2..+2 - без поворота.
-// Углы: -2 -> -90 град, -1 -> -42 град, 0 - без поворота, +1 -> +30 град, +2 -> +90 град; поворот
-// умножается слева. При noPitch != 0 матрица tilt остаётся identity, но участвует в умножении.
-// NaN угла уходит в ветку косинуса
-Matrix GetCabCameraBasis(int32 noPitch) {
-    Matrix local = gIdentityMatrix;
-
-    // Нет наблюдателя или машины - наружу уходит identity
-    Viewer* const viewer = gViewerInstance;
-    Vehicle* const veh   = viewer ? viewer->mAttachedVehicle : nullptr;
-    if (viewer && veh) {
-        const float ang = -gCabViewAngle;
-
-        Matrix tilt = gIdentityMatrix;
-        if (noPitch == 0) {
-            const double tang = gViewerInstance->GetTangViewer();
-            double cosAng;
-            if (!(std::fabs((double)ang) > 1.5707963267948966)) {
-                cosAng = std::cos((double)ang);
-            } else {
-                cosAng = 0.0;
-            }
-            tilt = Matrix::RotationX((float)(tang * cosAng));
-        }
-
-        local = tilt * Matrix::RotationZ(ang);
-
-        local = gViewerInstance->mCabShakeMatrix * local;
+// 0x4DEA10 - базис камеры при угле бокового обзора gCabViewAngle. Салон нарисован для взгляда
+// прямо: камера мира в нём наклонена вниз на tang. Камера комнаты салона (cabRoom) отстоит от
+// камеры мира на этот наклон при любом повороте головы, иначе салон ходит относительно мира
+Matrix GetCabCameraBasis(bool cabRoom) {
+    const Viewer* const viewer = gViewerInstance;
+    if (!viewer || !viewer->mAttachedVehicle) {
+        return gIdentityMatrix;
     }
+    const double angle = -static_cast<double>(gCabViewAngle);
+    const float tang   = static_cast<float>(viewer->GetTangViewer());
+    const double share = std::fabs(angle) > 1.5707963267948966 ? 0.0 : std::cos(angle);
 
-    return local;
+    Matrix local = Matrix::RotationX(static_cast<float>(tang * share)) * Matrix::RotationZ(static_cast<float>(angle));
+    if (cabRoom) {
+        local = local * Matrix::RotationX(-tang);
+    }
+    return viewer->mCabShakeMatrix * local;
 }
 
 // 0x4DE5D0 - шаг угла бокового обзора: довести gCabViewAngle к целевому углу режима Viewer::mSideView
@@ -528,7 +537,7 @@ void CabChan::UpdateCabView() {
 
     // НЕ const: ниже базис правится на месте (тряска/крен) и уходит
     // изменяемым указателем в ReplaceSpace.
-    Matrix cam = GetCabCameraBasis(1); // noPitch = 1
+    Matrix cam = GetCabCameraBasis(true);
 
     Viewer* const viewer2 = gViewerInstance;
     Vehicle* const veh2   = viewer2->mAttachedVehicle;
@@ -688,6 +697,46 @@ bool CabChan::GetCylinderGlassPoint(float a, float b, Vector3* plane, Vector3* c
     }
     *cylinder = mGlassFromCab.TransformPoint(cab * (mCabRadius * 1.02f / range));
     return std::isfinite(cylinder->x) && std::isfinite(cylinder->y) && std::isfinite(cylinder->z);
+}
+
+// Середина настоящего капота - на оси машины, глаз смещён от неё на mObserverOffset.x.
+// У нарисованного то же смещение больше во столько раз, во сколько он крупнее и дальше
+void CabChan::InitHoodScale() {
+    struct Extent {
+        float mMin {FLT_MAX};
+        float mMax {-FLT_MAX};
+    } extent;
+    Cab->TraverseTree(
+        [](BlockBase* block, void* data) {
+            if (block->mType != BlockType::AnmObj) {
+                return -1;
+            }
+            BlockBase* const model = static_cast<BlockAnmObj*>(block)->mModel;
+            if (!model || !std::strstr(model->mName, "Capot")) {
+                return -1;
+            }
+            model->TraverseTree(
+                [](BlockBase* part, void* bounds) {
+                    if (part->mType == BlockType::Model7) {
+                        const BlockModel7* const mesh = static_cast<const BlockModel7*>(part);
+                        Extent& e                     = *static_cast<Extent*>(bounds);
+                        for (int32 i = 0; mesh->mVertices && i < mesh->mVerticesCount; ++i) {
+                            e.mMin = std::min(e.mMin, mesh->mVertices[i].mPos.x);
+                            e.mMax = std::max(e.mMax, mesh->mVertices[i].mPos.x);
+                        }
+                    }
+                    return -1;
+                },
+                data);
+            return -1;
+        },
+        &extent);
+    mHoodScale         = 1.0f;
+    const float center = (extent.mMin + extent.mMax) * 0.5f;
+    const float eye    = -gTechData[m_dwTechId].mObserverOffset.x;
+    if (extent.mMin < extent.mMax && center * eye > 0.0f && eye < center) {
+        mHoodScale = eye / center;
+    }
 }
 
 void CabChan::InitCylinderGlass(const char* prefix) {

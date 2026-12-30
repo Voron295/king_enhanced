@@ -30,6 +30,8 @@
 #define MATERIAL_HAS_BUMP      0x80000
 // Слой читает копию сцены под стеклом кабины, капли базового слоя её преломляют
 #define MATERIAL_BACKDROP 0x200000
+// Салон кабины: картина на цилиндре, свет один на весь салон
+#define MATERIAL_INTERIOR 0x400000
 
 class Material {
 public:

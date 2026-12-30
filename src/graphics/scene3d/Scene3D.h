@@ -116,6 +116,20 @@ enum : int32 {
     kGObjectWaterEnv      = 0x80,
     kGObjectLightSetShift = 8,
     kGObjectEnvStageShift = 16,
+    // Салон кабины (MaterialDesc::mInterior) в отложенном прозрачном
+    kGObjectInterior = 0x40000,
+};
+
+// Доли света мира внутри кабины и высота точки над глазом, где берётся тень солнца
+struct CabLight {
+    float mAmbient {1.0f};
+    float mSun {};
+    float mLamps {};
+    float mShadowHeight {};
+    // Место капота для света: он нарисован крупнее настоящего и дальше от глаза, выглядит
+    // так же. Масштаб к глазу и сдвиг по нормали в метрах - от тени настоящего кузова
+    float mHoodScale {1.0f};
+    float mHoodLift {};
 };
 
 // Отрисовка статического меша из арены модуля
@@ -257,7 +271,10 @@ public:
     // Отложенный список G-фазы рисуется текущей целью (цель света) в фазе Late;
     // текущее состояние Scene3D после проигрывания прежнее
     void ReplayLate();
-    // Отрисовки фазы Late мимо отложенного списка: ни один источник их не освещает
+    // Свет кабины вокруг глаза главного вида: источники, достающие до сферы radius, и общий
+    // свет салона. До выбора и после сброса отрисовки фазы Late мимо отложенного списка не
+    // освещает ни один источник. true - у солнца или луны есть тень, shadow - где её искать
+    bool SelectCabLights(float radius, const scene3d::CabLight& light, rhi::InteriorShadowConstants& shadow);
     void ResetObjectLights();
 
     // --- проходы вне кадра (тени, грани кубов, отладочный вид)

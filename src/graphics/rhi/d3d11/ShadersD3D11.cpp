@@ -121,6 +121,8 @@ ShaderSourceD3D11 GetShaderSourceD3D11(rhi::ProgramId id) {
             return {Stage("deferred_vs.dxbc"), Stage("env_far_split_ps.dxbc")};
         case rhi::ProgramId::EnvProbeFarFill:
             return {Stage("deferred_vs.dxbc"), Stage("env_far_fill_ps.dxbc")};
+        case rhi::ProgramId::DeferredInteriorShadow:
+            return {Stage("deferred_vs.dxbc"), Stage("deferred_interior_shadow_ps.dxbc")};
     }
     return {};
 }

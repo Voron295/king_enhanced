@@ -51,7 +51,8 @@ void SetTextureStage(StageDesc& stage, const Material* mat) {
 // слой поверх текущего (смешивание по альфе отражения, фактору или текстуре).
 MaterialDesc Renderer::BuildMaterialDesc(const Material* mat, int32 lightmapFlag, int32 showFaceMode, const EffectMaterialOverride* effect) const {
     MaterialDesc desc;
-    desc.mLit = lightmapFlag != 0;
+    desc.mLit      = lightmapFlag != 0;
+    desc.mInterior = (mat->mFlags & MATERIAL_INTERIOR) != 0;
 
     const bool alphaMirror = (gRenderStateFlags & kRenderAlphaMirror) != 0;
     if (!(mat->mFlags & MATERIAL_HAS_TEXTURE)) {

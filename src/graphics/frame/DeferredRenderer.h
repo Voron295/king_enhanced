@@ -96,6 +96,9 @@ public:
     // Пишет число и источники out; false - кандидатов больше предела
     bool SelectObjectLights(const BoundSphere& sphere, uint32 set, const RenderMatrix& view, rhi::SceneLightsConstants& out);
 
+    // Свет ненаправленных глобальных источников в точке мира без нормали и теней, линейный
+    void SumLightsAt(const Vector3& point, float* color) const;
+
     // Проходы; цель открыта вызывающим, вьюпорт - вся цель
     void DrawImport(rhi::Texture sceneColor);
     // scaleX, scaleY - пиксели цели на пиксель кадра
@@ -134,6 +137,12 @@ public:
     // Атлас и константы теней для отложенного прозрачного: после прохода света (он
     // заливает константы кадра) и до проигрывания; bind false - снять атлас
     void BindLateShadows(bool bind);
+    // Тень солнца в салоне кабины: цель 1x1 живёт между кадрами, новое значение
+    // подмешивается к прошлому. Draw - после прохода света, в открытую цель; blend - доля
+    // нового значения. Bind - перед отрисовками салона, bind false - после них
+    rhi::RenderTarget GetInteriorShadowTarget() const { return mInteriorShadowTarget; }
+    void DrawInteriorShadow(rhi::InteriorShadowConstants constants, float blend);
+    void BindInteriorShadow(bool bind);
     // Просмотр G-буфера текущего кадра поверх цели сцены; false - программы нет
     bool DrawDebugView(const GBufferViewLayout& layout);
     // Наибольшие плитки для буферов mask
@@ -141,6 +150,8 @@ public:
 
 private:
     rhi::Pipeline CreatePipeline(rhi::ProgramId id, bool additive);
+    // Новое значение поверх прошлого по альфе программы
+    rhi::Pipeline CreateBlendPipeline(rhi::ProgramId id);
     // Прибавление цвета без записи альфы
     rhi::Pipeline CreateReflectPipeline(rhi::ProgramId id);
     // count не больше kFullscreenTextures; samplers == nullptr - точечный у всех
@@ -176,6 +187,12 @@ private:
     rhi::Pipeline mResolvePipeline;
     rhi::Pipeline mDebugPipeline;
     rhi::Pipeline mReflectPipeline;
+    rhi::Pipeline mInteriorShadowPipeline;
+    rhi::Buffer mInteriorShadowConstants;
+    rhi::Texture mInteriorShadow;
+    rhi::RenderTarget mInteriorShadowTarget;
+    // В цели есть значение прошлого кадра
+    bool mInteriorShadowReady {};
     rhi::Sampler mSampler;
     rhi::Buffer mConstants;
     rhi::Buffer mDebugConstants;
