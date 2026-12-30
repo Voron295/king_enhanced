@@ -272,6 +272,7 @@ if (MSVC)
     set_source_files_properties(${debug_ui_sources} PROPERTIES COMPILE_OPTIONS /utf-8)
     if (CMAKE_SIZEOF_VOID_P EQUAL 4)
         target_link_options(king PRIVATE $<$<CONFIG:Debug>:/SAFESEH:NO>)
+        target_link_options(king PRIVATE /LARGEADDRESSAWARE)
     endif()
 endif()
 
