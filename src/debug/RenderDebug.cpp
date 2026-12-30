@@ -7,6 +7,10 @@
 #include "graphics/frame/FrameRenderer.h"
 #include "third_party/imgui/imgui.h"
 
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+
 namespace {
 
 struct GBufferViewInfo {
@@ -60,6 +64,104 @@ void DrawGBufferViewSelection() {
     }
     ImGui::SameLine();
     ImGui::TextDisabled("Один буфер - на весь кадр, несколько - плитками");
+}
+
+// Кривая приведения для серого - то же, что CompressHighlights в DeferredLighting.slang
+float CompressPeak(float peak) {
+    if (peak <= gTonemapStart) {
+        return peak;
+    }
+    const float range = 1.0f - gTonemapStart;
+    return 1.0f - range * range / std::max(peak - gTonemapStart + range, 0.000001f);
+}
+
+ImVec4 ResolveColor(const ImVec4& color, float brightness) {
+    const float scale = brightness * gDeferredExposure;
+    const float peak  = std::max({color.x, color.y, color.z}) * scale;
+    const float out   = CompressPeak(peak);
+    const float ratio = peak > 0.0f ? out / peak * scale : 0.0f;
+    const float white = 1.0f - 1.0f / (gTonemapDesaturation * (peak - out) + 1.0f);
+    const auto encode = [&](float c) {
+        const float linear = c * ratio + (out - c * ratio) * white;
+        return linear <= 0.0031308f ? linear * 12.92f : 1.055f * std::pow(linear, 1.0f / 2.4f) - 0.055f;
+    };
+    return ImVec4(encode(color.x), encode(color.y), encode(color.z), 1.0f);
+}
+
+// График: яркость света в сцене (HDR) по горизонтали, на экране (LDR) по вертикали, обе
+// линейные. Под ним те же яркости цветом: белый, красный и цвет фары
+void DrawTonemapCurve() {
+    static float sMaxInput = 4.0f;
+    constexpr int32 kSteps = 128;
+    const float font       = ImGui::GetFontSize();
+    ImGui::SetNextItemWidth(font * 16.0f);
+    ImGui::SliderFloat("Шкала графика", &sMaxInput, 1.0f, 20.0f, "до %.0f", ImGuiSliderFlags_AlwaysClamp);
+
+    const ImVec4 strips[] = {{1.0f, 1.0f, 1.0f, 1.0f}, {1.0f, 0.03f, 0.02f, 1.0f}, {1.0f, 0.93f, 0.82f, 1.0f}};
+    const float strip     = font * 0.9f;
+    const ImVec2 plot(font * 26.0f, font * 12.0f);
+    const float labels  = font * 2.5f;
+    const ImVec2 cursor = ImGui::GetCursorScreenPos();
+    const ImVec2 origin(cursor.x + labels, cursor.y + font * 0.5f);
+    ImGui::InvisibleButton("##tonemapCurve", ImVec2(labels + plot.x + font, plot.y + font * 2.0f + strip * IM_ARRAYSIZE(strips)));
+    ImDrawList* const draw = ImGui::GetWindowDrawList();
+    const ImU32 grid       = ImGui::GetColorU32(ImGuiCol_Border);
+    const ImU32 text       = ImGui::GetColorU32(ImGuiCol_TextDisabled);
+    const ImU32 accent     = IM_COL32(255, 200, 64, 255);
+    const ImU32 straight   = IM_COL32(128, 128, 128, 160);
+    const auto toX         = [&](float value) { return origin.x + plot.x * value / sMaxInput; };
+    const auto toY         = [&](float value) { return origin.y + plot.y * (1.0f - value); };
+
+    draw->AddRectFilled(origin, ImVec2(origin.x + plot.x, origin.y + plot.y), ImGui::GetColorU32(ImGuiCol_FrameBg));
+    char label[32];
+    for (int32 i = 0; i <= 4; ++i) {
+        const float value = 0.25f * static_cast<float>(i);
+        draw->AddLine(ImVec2(origin.x, toY(value)), ImVec2(origin.x + plot.x, toY(value)), grid);
+        std::snprintf(label, sizeof(label), "%.2f", value);
+        draw->AddText(ImVec2(cursor.x, toY(value) - font * 0.5f), text, label);
+    }
+    const float step = sMaxInput > 10.0f ? 5.0f : sMaxInput > 5.0f ? 2.0f
+                                              : sMaxInput > 2.0f   ? 1.0f
+                                                                   : 0.5f;
+    for (float value = 0.0f; value <= sMaxInput + 0.001f; value += step) {
+        draw->AddLine(ImVec2(toX(value), origin.y), ImVec2(toX(value), origin.y + plot.y), grid);
+        std::snprintf(label, sizeof(label), "%.4g", value);
+        draw->AddText(ImVec2(toX(value) - ImGui::CalcTextSize(label).x * 0.5f, origin.y + plot.y + font * 0.1f), text, label);
+    }
+
+    // Без сжатия: прямая до 1, дальше срез
+    const float clip = std::min(1.0f / gDeferredExposure, sMaxInput);
+    draw->AddLine(ImVec2(toX(0.0f), toY(0.0f)), ImVec2(toX(clip), toY(clip * gDeferredExposure)), straight);
+    draw->AddLine(ImVec2(toX(clip), toY(clip * gDeferredExposure)), ImVec2(toX(sMaxInput), toY(std::min(sMaxInput * gDeferredExposure, 1.0f))), straight);
+    ImVec2 points[kSteps + 1];
+    for (int32 i = 0; i <= kSteps; ++i) {
+        const float value = sMaxInput * static_cast<float>(i) / kSteps;
+        points[i]         = ImVec2(toX(value), toY(CompressPeak(value * gDeferredExposure)));
+    }
+    draw->AddPolyline(points, kSteps + 1, accent, 0, 2.0f);
+    const float start = gTonemapStart / gDeferredExposure;
+    if (start <= sMaxInput) {
+        draw->AddCircleFilled(ImVec2(toX(start), toY(gTonemapStart)), font * 0.25f, accent);
+    }
+
+    const float stripsTop = origin.y + plot.y + font * 1.3f;
+    for (int32 row = 0; row < IM_ARRAYSIZE(strips); ++row) {
+        const float top = stripsTop + strip * static_cast<float>(row);
+        for (int32 i = 0; i < kSteps; ++i) {
+            const float value = sMaxInput * (static_cast<float>(i) + 0.5f) / kSteps;
+            const ImVec2 from(origin.x + plot.x * static_cast<float>(i) / kSteps, top);
+            const ImVec2 to(origin.x + plot.x * static_cast<float>(i + 1) / kSteps, top + strip);
+            draw->AddRectFilled(from, to, ImGui::ColorConvertFloat4ToU32(ResolveColor(strips[row], value)));
+        }
+    }
+
+    if (ImGui::IsItemHovered()) {
+        const float value = std::clamp((ImGui::GetMousePos().x - origin.x) / plot.x, 0.0f, 1.0f) * sMaxInput;
+        const float out   = CompressPeak(value * gDeferredExposure);
+        draw->AddLine(ImVec2(toX(value), origin.y), ImVec2(toX(value), stripsTop + strip * IM_ARRAYSIZE(strips)), text);
+        draw->AddCircleFilled(ImVec2(toX(value), toY(out)), font * 0.25f, IM_COL32_WHITE);
+        ImGui::SetTooltip("HDR %.2f -> LDR %.3f (%.0f из 255)", value, out, ResolveColor(strips[0], value).x * 255.0f);
+    }
 }
 
 } // namespace
@@ -120,14 +222,21 @@ void DrawRenderSection() {
         return;
     }
     ImGui::SetNextItemWidth(ImGui::GetFontSize() * 16.0f);
-    ImGui::SliderFloat("Экспозиция", &gDeferredExposure, 0.05f, 20.0f, "%.2f", ImGuiSliderFlags_Logarithmic | ImGuiSliderFlags_AlwaysClamp);
-    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 16.0f);
     ImGui::SliderFloat("Свечения", &gDeferredGlowGain, 0.0f, 20.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
     ImGui::Checkbox("Лампы поддерева светят всем", &gDeferredGlobalLamps);
     ImGui::Checkbox("Лампы вне обхода", &gDeferredOffscreenLamps);
     ImGui::SetItemTooltip("Неподвижные лампы комнат светят и при отсечённой модели, если свет попадает в кадр; только при глобальных лампах");
     ImGui::Checkbox("Фары лучами", &gDeferredHeadlightCones);
     ImGui::SetItemTooltip("Лучи от фар машин, стоп-сигналы и задний ход; выключено - прожекторы над пятном, как в forward. Параметры лучей - раздел \"Фары\"");
+
+    ImGui::SeparatorText("Tone mapping");
+    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 16.0f);
+    ImGui::SliderFloat("Экспозиция", &gDeferredExposure, 0.05f, 20.0f, "%.2f", ImGuiSliderFlags_Logarithmic | ImGuiSliderFlags_AlwaysClamp);
+    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 16.0f);
+    ImGui::SliderFloat("Начало сжатия", &gTonemapStart, 0.0f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 16.0f);
+    ImGui::SliderFloat("Обесцвечивание ярких", &gTonemapDesaturation, 0.0f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+    DrawTonemapCurve();
     ImGui::TextDisabled("Значения освещения действуют до выхода и в файл не пишутся");
     DrawGBufferViewSelection();
 }

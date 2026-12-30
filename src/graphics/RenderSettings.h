@@ -20,6 +20,8 @@ struct RenderSettings : config::Section<RenderSettings> {
     CONFIG_FIELD(bool, globalLamps, true, {.label = "Лампы светят всему виду", .tooltip = "Выключено - лампа поддерева светит только своему поддереву, как в forward"})
     CONFIG_FIELD(bool, offscreenLamps, true, {.label = "Лампы вне обхода", .tooltip = "Подавать лампы, до блоков которых обход вида не дошёл; только при globalLamps"})
     CONFIG_FIELD(float, exposure, 1.0f, {.min = 0.05, .max = 20.0, .label = "Экспозиция", .tooltip = "Множитель яркости перед tone mapping"})
+    CONFIG_FIELD(float, tonemapStart, 0.8f, {.min = 0.0, .max = 1.0, .label = "Начало сжатия", .tooltip = "Линейная яркость, до которой цвета не меняются; ярче - плавно сжимаются до белого. 1 - резкий срез", .format = "%.2f"})
+    CONFIG_FIELD(float, tonemapDesaturation, 0.15f, {.min = 0.0, .max = 1.0, .label = "Обесцвечивание ярких", .tooltip = "Как быстро пересвеченный цвет уходит в белый; 0 - оттенок сохраняется", .format = "%.2f"})
     CONFIG_FIELD(float, glowGain, 2.0f, {.min = 0.0, .max = 20.0, .label = "Усиление свечений", .tooltip = "Множитель яркости светящегося отложенного прозрачного"})
     CONFIG_FIELD(bool, headlightCones, true, {.label = "Лучи фар", .tooltip = "Выключено - прожекторы фар модели, как в forward, без света стоп-сигналов и заднего хода"})
 

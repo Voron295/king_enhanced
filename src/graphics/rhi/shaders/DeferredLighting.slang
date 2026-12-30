@@ -179,19 +179,21 @@ void AccumulateLight(DeferredLight light, float3 pos, float3 normal, float3 toEy
     specular += light.color.rgb * pow(max(dot(normal, halfway), 0.0), power) * strength;
 }
 
-// Приведение: экспозиция, сжатие ярче 1, перевод в sRGB. До 1 по наибольшему
-// каналу цвет не меняется: неосвещаемое и фон совпадают с forward. Выше -
-// оттенок сохраняется, наибольший канал становится 1, избыток уводит в белый
-float3 CompressHighlights(float3 color) {
-    const float desaturation = 0.5;
-    float peak               = max(color.r, max(color.g, color.b));
-    if (peak <= 1.0) {
+// Tone mapping Khronos PBR Neutral без сдвига чёрного. Цвет, у которого наибольший
+// канал не выше start, не меняется; выше канал плавно подходит к 1 с сохранением
+// оттенка, а избыток уводит цвет в белый со скоростью desaturation
+float3 CompressHighlights(float3 color, float start, float desaturation) {
+    float peak = max(color.r, max(color.g, color.b));
+    if (peak <= start) {
         return color;
     }
-    float white = 1.0 - 1.0 / (desaturation * (peak - 1.0) + 1.0);
-    return lerp(color / peak, float3(1.0, 1.0, 1.0), white);
+    float range      = 1.0 - start;
+    float compressed = 1.0 - range * range / max(peak - start + range, 0.000001);
+    float white      = 1.0 - 1.0 / (desaturation * (peak - compressed) + 1.0);
+    return lerp(color * (compressed / peak), float3(compressed, compressed, compressed), white);
 }
 
-float3 ResolveLinear(float3 color, float exposure) {
-    return LinearToSrgb(CompressHighlights(max(color, 0.0) * exposure));
+// tonemap: x - экспозиция, y - начало сжатия, z - обесцвечивание
+float3 ResolveLinear(float3 color, float4 tonemap) {
+    return LinearToSrgb(CompressHighlights(max(color, 0.0) * tonemap.x, tonemap.y, tonemap.z));
 }

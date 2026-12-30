@@ -37,7 +37,7 @@ static_assert(sizeof(rhi::InteriorShadowConstants) == 48);
 static_assert(sizeof(rhi::ShadowConstants) == 1696);
 static_assert(offsetof(rhi::ShadowConstants, cascadeMatrix) == 1296);
 static_assert(offsetof(rhi::ShadowConstants, rect) == 1024);
-static_assert(sizeof(rhi::DeferredDebugConstants) == 1248);
+static_assert(sizeof(rhi::DeferredDebugConstants) == 1264);
 
 // "quad2d_vs" -> текст quad2d_vs.es300.glsl или quad2d_vs.gl330.glsl
 const char* File(const char* name, bool es) {

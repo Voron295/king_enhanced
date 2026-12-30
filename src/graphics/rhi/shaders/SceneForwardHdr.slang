@@ -61,7 +61,7 @@ float4 HdrResult(GVSOut i, GStages s, float3 normal) {
     if ((flags & kObjectInterior) != 0) {
         // Салон - картина на цилиндре вокруг глаза: нормали и позиции пикселей ничего
         // не значат, свет один на весь салон
-        float3 direct = min(gInterior.rgb + gInteriorSun.rgb * RHI_FETCH(tex4, 0, 0).r, 1.0);
+        float3 direct = gInterior.rgb + gInteriorSun.rgb * RHI_FETCH(tex4, 0, 0).r;
         float3 light;
         if ((flags & kObjectLit) != 0) {
             light = SrgbToLinear(saturate(s.base.rgb)) * gInterior.w + max(color - SrgbToLinear(saturate(s.c0.rgb)), 0.0) * direct;
@@ -98,7 +98,7 @@ float4 HdrResult(GVSOut i, GStages s, float3 normal) {
             excess *= 1.0 - (1.0 - sky) * gLateParams.y;
 #endif
         }
-        color = base + albedo * min(diffuse, 1.0) + min(strength * specular, 1.0);
+        color = base + albedo * diffuse + strength * specular;
     }
 #if SCENE_SURFACE == SCENE_SURFACE_WATER
     color += excess;

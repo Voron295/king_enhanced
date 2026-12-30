@@ -1076,8 +1076,7 @@ float4 PSLight(VSOut_0 i_1) : SV_TARGET
             AccumulateLight_0(light_6, pos_7, _S77, _S80, power_1, visibility_1, _S76, diffuse_1, specular_1);
             n_2 = n_2 + int(1);
         }
-        float3 _S85 = (float3)1.0;
-        lit_5 = g0_0.xyz * min(diffuse_1, _S85) + min(g0_0.w * specular_1, _S85);
+        lit_5 = g0_0.xyz * diffuse_1 + g0_0.w * specular_1;
     }
     else
     {

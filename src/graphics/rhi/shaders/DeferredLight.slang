@@ -34,7 +34,7 @@ cbuffer DeferredLighting : register(b0) {
     float4 gViewport;
     // Размер цели в пикселях
     float4 gTargetSize;
-    // x - экспозиция
+    // x - экспозиция, y - начало сжатия, z - обесцвечивание
     float4 gTonemap;
     // x - число направленных
     int4 gLightCount;
@@ -164,8 +164,7 @@ float4 PSLight(VSOut i) : SV_Target {
             }
             AccumulateLight(light, pos, normal, toEye, power, visibility, wrap, diffuse, specular);
         }
-        // Свет вершин D3D7 насыщался на 1, здесь - прямой свет и блик по отдельности
-        lit = g0.rgb * min(diffuse, 1.0) + min(g0.a * specular, 1.0);
+        lit = g0.rgb * diffuse + g0.a * specular;
     }
     return float4(lit * fog + SrgbToLinear(g2.rgb) * (1.0 - fog), fog);
 }
@@ -174,7 +173,7 @@ float4 PSLight(VSOut i) : SV_Target {
 
 [shader("fragment")]
 float4 PSResolve(VSOut i) : SV_Target {
-    return float4(ResolveLinear(RHI_SAMPLE(tex0, i.uv).rgb, gTonemap.x), 1.0);
+    return float4(ResolveLinear(RHI_SAMPLE(tex0, i.uv).rgb, gTonemap), 1.0);
 }
 
 // --- доля солнца в салоне кабины: одно число на весь салон, цель 1x1

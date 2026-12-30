@@ -12,6 +12,9 @@ struct VehicleLight;
 
 // Настройка render.exposure: множитель света перед тонмаппингом отложенного освещения
 inline float gDeferredExposure = 1.0f;
+// Настройки render.tonemapStart и render.tonemapDesaturation
+inline float gTonemapStart        = 0.8f;
+inline float gTonemapDesaturation = 0.15f;
 // Настройка render.globalLamps: лампа поддерева светит всем пикселям в своей
 // дальности; выключена - только своему поддереву, как в forward
 inline bool gDeferredGlobalLamps = true;

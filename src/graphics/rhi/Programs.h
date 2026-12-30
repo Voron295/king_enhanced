@@ -276,7 +276,7 @@ struct DeferredConstants {
     float depthParams[4]; // _33, _43
     float viewport[4];    // вьюпорт вида в пикселях цели: x, y, 1 / ширина, 1 / высота
     float targetSize[4];  // ширина и высота цели
-    float tonemap[4];     // экспозиция
+    float tonemap[4];     // экспозиция, начало сжатия, обесцвечивание
     int32 lightCount[4];  // x - направленных
     float clusters[4];    // срезов на единицу log(z / near), near первого среза
     int32 directional[kDeferredMaxDirectional];
@@ -428,7 +428,7 @@ constexpr uint32 kGBufferViewCount = static_cast<uint32>(GBufferView::Count);
 constexpr uint32 kGBufferMaxTiles  = 21;
 
 struct DeferredDebugConstants {
-    float grid[4];                         // угол сетки x, y и сторона плитки в долях цели, экспозиция
+    float grid[4];                         // угол сетки x, y и сторона плитки в долях цели
     int32 gridSize[4];                     // столбцов, плиток
     float depth[4];                        // _33, _43 проекции, дальняя граница
     float viewport[4];                     // как DeferredConstants::viewport последнего прохода света
@@ -446,6 +446,7 @@ struct DeferredDebugConstants {
     float stretch[4];
     SsrConstants ssr;
     float ssrBlur[4];
+    float tonemap[4]; // как DeferredConstants::tonemap
 };
 
 static_assert(kGBufferViewCount <= kGBufferMaxTiles);

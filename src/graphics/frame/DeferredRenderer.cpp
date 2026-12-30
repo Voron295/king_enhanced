@@ -160,6 +160,12 @@ bool SameView(const RenderMatrix& a, const RenderMatrix& b) {
     return true;
 }
 
+void SetTonemap(float* out) {
+    out[0] = gDeferredExposure;
+    out[1] = gTonemapStart;
+    out[2] = gTonemapDesaturation;
+}
+
 void SetVector(float* out, const Vector3& v) {
     out[0] = v.x;
     out[1] = v.y;
@@ -778,11 +784,11 @@ void DeferredRenderer::DrawLighting(float scaleX, float scaleY) {
     const scene3d::ViewBase& base = gScene3D.GetViewBase();
     c.targetSize[0]               = static_cast<float>(mWidth);
     c.targetSize[1]               = static_cast<float>(mHeight);
-    c.tonemap[0]                  = gDeferredExposure;
-    float x                       = 0.0f;
-    float y                       = 0.0f;
-    float width                   = static_cast<float>(mWidth);
-    float height                  = static_cast<float>(mHeight);
+    SetTonemap(c.tonemap);
+    float x      = 0.0f;
+    float y      = 0.0f;
+    float width  = static_cast<float>(mWidth);
+    float height = static_cast<float>(mHeight);
     if (base.mValid && base.mViewport.right > base.mViewport.left && base.mViewport.bottom > base.mViewport.top) {
         x      = static_cast<float>(base.mViewport.left) * scaleX;
         y      = static_cast<float>(base.mViewport.top) * scaleY;
@@ -1281,10 +1287,10 @@ bool DeferredRenderer::DrawDebugView(const GBufferViewLayout& layout) {
         return false;
     }
     memset(c, 0, sizeof(*c));
-    c->grid[0]     = layout.mX;
-    c->grid[1]     = layout.mY;
-    c->grid[2]     = layout.mTile;
-    c->grid[3]     = gDeferredExposure;
+    c->grid[0] = layout.mX;
+    c->grid[1] = layout.mY;
+    c->grid[2] = layout.mTile;
+    SetTonemap(c->tonemap);
     c->gridSize[0] = static_cast<int32>(layout.mColumns);
     c->gridSize[1] = static_cast<int32>(layout.mCount);
     c->depth[0]    = mDepthParams[0];

@@ -2574,7 +2574,7 @@ float4 HdrResult_0(GVSOut_0 i_8, GStages_0 s_15, float3 normal_11)
     float3 light_5;
     if((flags_0 & int(262144)) != int(0))
     {
-        float3 direct_0 = min(SceneLights_0.gInterior_0.xyz + SceneLights_0.gInteriorSun_0.xyz * tex4_0.Load(int3(int(0), int(0), int(0))).x, (float3)1.0);
+        float3 direct_0 = SceneLights_0.gInterior_0.xyz + SceneLights_0.gInteriorSun_0.xyz * tex4_0.Load(int3(int(0), int(0), int(0))).x;
         if((flags_0 & int(2)) != int(0))
         {
             light_5 = SrgbToLinear_0(saturate(s_15.base_2.xyz)) * SceneLights_0.gInterior_0.w + max(color_6 - SrgbToLinear_0(saturate(s_15.c0_0.xyz)), (float3)0.0) * direct_0;
@@ -2604,8 +2604,7 @@ float4 HdrResult_0(GVSOut_0 i_8, GStages_0 s_15, float3 normal_11)
         bool _S157 = (flags_0 & int(4)) != int(0);
         float3 base_4 = SrgbToLinear_0(saturate(s_15.base_2.xyz));
         bool _S158 = (flags_0 & int(32)) != int(0);
-        float3 _S159 = (float3)1.0;
-        float2 _S160 = i_8.pos_0.xy;
+        float2 _S159 = i_8.pos_0.xy;
         for(;;)
         {
             if(k_4 < int(10))
@@ -2620,16 +2619,16 @@ float4 HdrResult_0(GVSOut_0 i_8, GStages_0 s_15, float3 normal_11)
                 break;
             }
             DeferredLight_0 light_6 = SceneLights_0.gObjectLights_0[k_4];
-            float _S161 = SceneLights_0.gObjectLights_0[k_4].shadow_0.x;
-            if(_S161 > 0.5)
+            float _S160 = SceneLights_0.gObjectLights_0[k_4].shadow_0.x;
+            if(_S160 > 0.5)
             {
-                strength_4 = ShadowVisibility_0(light_6, _S156, normal_11, _S160);
+                strength_4 = ShadowVisibility_0(light_6, _S156, normal_11, _S159);
             }
             else
             {
                 strength_4 = 1.0;
             }
-            if(int(_S161 + 0.5) - int(1) == int(16))
+            if(int(_S160 + 0.5) - int(1) == int(16))
             {
                 sky_0 = strength_4;
             }
@@ -2655,7 +2654,7 @@ float4 HdrResult_0(GVSOut_0 i_8, GStages_0 s_15, float3 normal_11)
             light_5 = base_4;
             excess_4 = s_15.excess_2;
         }
-        light_5 = light_5 + albedo_0 * min(diffuse_7, _S159) + min(strength_4 * specular_2, _S159);
+        light_5 = light_5 + albedo_0 * diffuse_7 + strength_4 * specular_2;
     }
     else
     {
@@ -2668,7 +2667,7 @@ float4 HdrResult_0(GVSOut_0 i_8, GStages_0 s_15, float3 normal_11)
 float4 PSForwardHdr(GVSOut_0 i_9) : SV_TARGET
 {
     float3 normal_12 = FacingNormal_0(i_9.normal_1.xyz, i_9.view_0.xyz);
-    GStages_0 _S162 = ShadeStages_0(i_9, float4(SceneMaterial_0.gMatDiffuse_0.xyz, LitAlpha_0()), (SceneObject_0.gObjectFlags_0.x & int(2)) != int(0));
-    return HdrResult_0(i_9, _S162, normal_12);
+    GStages_0 _S161 = ShadeStages_0(i_9, float4(SceneMaterial_0.gMatDiffuse_0.xyz, LitAlpha_0()), (SceneObject_0.gObjectFlags_0.x & int(2)) != int(0));
+    return HdrResult_0(i_9, _S161, normal_12);
 }
 
