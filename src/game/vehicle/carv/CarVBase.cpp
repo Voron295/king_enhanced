@@ -1645,6 +1645,9 @@ int CarVBase::ProcessWheelSuspension(int reset, const Vector3* planePoint, const
     mMovingZVector = *axis;
 
     for (int i = 0; i < mWheelsCount; ++i) {
+        // Поверхность под колесом на прежнем месте принадлежит участку карты, который могут выгрузить раньше
+        // первой пробы на новом, а брызги и сцепление берут поверхность из этого кэша
+        mWheelProbeCache[i].mHitShapeParams = nullptr;
         if (reset) {
             mWheelForceAccum[i]      = gZeroVector;
             mWheelTractionForce[i]   = 0;
