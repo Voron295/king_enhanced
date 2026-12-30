@@ -11,6 +11,7 @@ class BlockBase;
 class BlockContainer;
 class BlockSpace;
 class BlockCollisionShape;
+class ModuleRegistry;
 class TheGame;
 struct ContactCollector;
 
@@ -416,6 +417,9 @@ public:
     // Перед удалением модуля: предметы реестра, чей блок уже висит в другом модуле, а комнаты
     // физики (mBlockA, mPrevBlock, mBoxBlock) ещё в удаляемом, переносятся в комнату своего блока.
     static void MoveRoomsOutOfModule(const GameModule* module);
+    // Перед удалением модуля: предметы, чей блок висит в нём, а запись реестра числится за другим модулем,
+    // записываются за удаляемым и выгружаются вместе с ним.
+    static void MoveRecordsToModule(const GameModule* module, ModuleRegistry* registry);
 
     // Виртуалы. Порядок объявления = порядок слотов: MSVC дописывает новые виртуалы в
     // таблицу первой базы, поэтому Task-сторона получается [0..7 Task] [8 TaskTouch]

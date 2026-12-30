@@ -12,7 +12,10 @@
 #include "game/items/TreeBox.h"
 #include "game/tasks/viewer/Viewer.h"
 #include "game/vehicle/VehicleGlobals.h"
-#include "game/vehicle/carv/Car_V.h"   // Check_V_len (валидатор длины скорости)
+#include "game/vehicle/carv/Car_V.h" // Check_V_len (валидатор длины скорости)
+#include "game/vrstate/ModuleRegistry.h"
+#include "game/vrstate/VrStateMod.h"
+#include "game/vrstate/VrStateObj.h"
 #include "game/world/CollisionQuery.h" // ProbeSegmentForRoom
 // Полный тип VehicleWearRecord нужен для delete[] в ~MovingBox.
 #include "game/vehicle/Vehicle.h"
@@ -26,6 +29,7 @@
 
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <new>
 
 ListItem* gMovingBoxRegistry = nullptr; // 0x6F655C
@@ -502,6 +506,24 @@ void MovingItem::MoveRoomsOutOfModule(const GameModule* module) {
             if (*room != nullptr && (*room)->mModule == module) {
                 *room = home;
             }
+        }
+    }
+}
+
+// Реестр выгружает предметы по записям модуля. Машину ИИ физика переносит через границу участка сразу, а её
+// запись переходит в новый модуль позже, событием kVrMsgRelocate, и на границе они указывают на разные модули.
+// Машина, чья запись за другим модулем, пережила бы удаляемый и на следующем шаге читала бы его комнаты.
+// Выгрузить её, оставив запись на месте, тоже нельзя: в записи комната удаляемого модуля, и загрузка вместе с
+// другим модулем её не найдёт
+void MovingItem::MoveRecordsToModule(const GameModule* module, ModuleRegistry* registry) {
+    for (ListItem* link = gMovingBoxRegistry; link; link = link->mNext) {
+        const MovingItem* const item = static_cast<MovingItem*>(static_cast<SelfListItem*>(link));
+        if (!item->mRootBlock || item->mRootBlock->mModule != module) {
+            continue;
+        }
+        VrStateObj* const record = registry->GetById(item->mVrIndex);
+        if (record && record->mModule && strcmp(record->mModule->mName, module->mModuleName)) {
+            registry->BindObjByName(module->mModuleName, record);
         }
     }
 }

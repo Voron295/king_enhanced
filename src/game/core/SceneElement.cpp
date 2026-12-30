@@ -395,6 +395,7 @@ static int UnloadLinkedModuleCallback(BlockBase* block, void* context) {
     MovingItem::MoveRoomsOutOfModule(module);
     ModuleRegistry* registry = owner->GetModuleRegistry();
     if (registry) {
+        MovingItem::MoveRecordsToModule(module, registry);
         registry->NotifyUnloaded(module->mModuleName);
     }
     owner->UnloadModule(module);
@@ -960,6 +961,7 @@ GameModule* SceneElement::LoadModuleAndSetRoom(const char* moduleName, const cha
             ctx.unloadRead                 = (ctx.unloadRead + 1) % 100;
         }
         if (registry) {
+            MovingItem::MoveRecordsToModule(roomModule, registry);
             registry->NotifyUnloaded(roomModule->mModuleName);
         }
         UnloadModule(roomModule);
