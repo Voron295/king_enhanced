@@ -277,6 +277,9 @@ if (MSVC)
         target_link_options(king PRIVATE $<$<CONFIG:Debug>:/SAFESEH:NO>)
         target_link_options(king PRIVATE /LARGEADDRESSAWARE)
     endif()
+    # Символы king.pdb нужны, чтобы читать дампы игроков; /DEBUG сам отключил бы /OPT
+    target_compile_options(king PRIVATE $<$<CONFIG:Release>:/Z7>)
+    target_link_options(king PRIVATE "$<$<CONFIG:Release>:/DEBUG;/OPT:REF;/OPT:ICF;/INCREMENTAL:NO;/PDBALTPATH:$<TARGET_PDB_FILE_NAME:king>>")
 endif()
 
 set_target_properties(king PROPERTIES MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")

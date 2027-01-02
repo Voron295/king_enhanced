@@ -9,9 +9,17 @@
 
 namespace platform {
 
+#ifndef _WIN32
 void ShowErrorBox(const char* title, const char* text) {
-    SDL_ShowSimpleMessageBox(0, title, text, nullptr);
+    if (SDL_IsMainThread()) {
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, title, text, nullptr);
+    }
 }
+
+bool WriteCrashDump(const char*) {
+    return false;
+}
+#endif
 
 uint64 PerfCounter() {
 #ifdef KING_TEST_HARNESS

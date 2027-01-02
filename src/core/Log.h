@@ -50,6 +50,8 @@ void WriteLogLine(const char* str);
 void DebugLog(const char* fmt, ...);
 // То же, но одинаковая строка пишется один раз за запуск
 void DebugLogOnce(const char* fmt, ...);
+// Записать падение или фатальную ошибку в king_debug.log и сбросить его на диск
+void LogCrash(const char* what);
 // Сбросить накопленное в king_debug.log на диск
 void FlushDebugLog();
 

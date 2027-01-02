@@ -28,6 +28,8 @@ cmake --build build64 --config Release
 
 Библиотека времени выполнения C++ (CRT) собирается в exe статически (`CMAKE_MSVC_RUNTIME_LIBRARY`), Visual C++ Redistributable игрокам не нужен.
 
+Рядом с exe появляется файл символов `.pdb`. Игрокам он не нужен, но без него не прочитать их дампы `king_crash.dmp`, а подходит он только к своей сборке: файл каждой выпущенной версии стоит сохранять.
+
 Бэкенд рендера выбирается ключом `renderApi` в `config/dev/render.json`: `"d3d11"` (по умолчанию на Windows) или `"gl"`, например `{"renderApi": "gl"}`.
 
 ## Linux и macOS

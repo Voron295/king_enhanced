@@ -7,6 +7,7 @@
 #include "Version.h"
 #include "audio/Sound.h" // DeinitSoundFiles
 #include "audio/SoundDevice.h"
+#include "core/CrashReport.h"
 #include "core/DisplaySettings.h"
 #include "core/GameClock.h"
 #include "core/JobPool.h"
@@ -499,6 +500,7 @@ void ShutdownSubsystems() {
 }
 
 int GameMain(const char* commandLine) {
+    crash_report::Install();
     GameApp* const app = &gGameApp;
     app->mCmdLine      = commandLine;
     app->mExePath      = platform::ExecutablePath();
