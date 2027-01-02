@@ -57,9 +57,11 @@ void StreamManager::Reset() {
 // 0x5E6B60. Подготовить окно чтения: seek на границу блока вниз, вычитать
 // покрывающее число блоков, курсор поставить на запрошенное смещение.
 void StreamManager::Skip(int32 startOffset, int32 size) {
+    // Окно могли не дочитать: пиксели bump-текстуры генерируются, а не читаются
+    Reset();
     int32 blockOff = startOffset % kBlockSize;
     int32 blocks   = BlocksNeeded(blockOff, size);
-    if (blocks > 0x101) { // не влезает в mBuf - тело молча уходит
+    if (blocks > 0x101) { // не влезает в mBuf - Read читает напрямую
         return;
     }
     mBytesLeft = size;
