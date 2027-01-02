@@ -57,6 +57,10 @@ const DisplayLabels kDisplayLabelsRussian = {
     "Толщина дорог и рамки на карте. 100% - автоматически: на экранах выше 1200 точек линии растут вместе с экраном",
     "Иконки и подписи",
     "Размер иконок и подписей на карте. 100% - автоматически: на экранах выше 1200 точек они растут вместе с экраном",
+    "Управление",
+    "Кривая руля",
+    "Насколько резко машина поворачивает при небольшом отклонении стика или руля. Обычная - как в оригинале. На полном ходе разницы нет",
+    {"Линейная", "Обычная", "Мягкая"},
     "Отдача",
     "Общая сила",
     "Сила всех эффектов отдачи руля и вибрации геймпада. 0% - выключены. То же, что ползунок обратной связи в настройках управления в паузе",
@@ -76,6 +80,15 @@ const DisplayLabels kDisplayLabelsRussian = {
     "Насколько туго идёт курок газа за упором. 0% - упора нет",
     "Сопротивление тормоза",
     "Насколько туго идёт курок тормоза. 0% - свободно",
+    "Мёртвые зоны",
+    "Стики геймпада",
+    "Отклонение от центра, на которое стик не отвечает. Увеличьте, если машину уводит при отпущенном стике",
+    "Курки геймпада",
+    "Начало хода, на которое курок не отвечает",
+    "Руль",
+    "Поворот от центра, на который руль или джойстик не отвечает",
+    "Педали",
+    "Начало хода, на которое педаль не отвечает. Увеличьте, если отпущенная педаль даёт газ или тормозит",
 };
 
 const DisplayLabels kDisplayLabelsEnglish = {
@@ -127,6 +140,10 @@ const DisplayLabels kDisplayLabelsEnglish = {
     "Width of the roads and the frame on the map. 100% - automatic: on screens taller than 1200 pixels the lines grow with the screen",
     "Icons and labels",
     "Size of the icons and labels on the map. 100% - automatic: on screens taller than 1200 pixels they grow with the screen",
+    "Controls",
+    "Steering curve",
+    "How sharply the truck turns at a small deflection of the stick or wheel. Normal - as in the original. At full travel there is no difference",
+    {"Linear", "Normal", "Soft"},
     "Feedback",
     "Overall strength",
     "Strength of all wheel force feedback and gamepad vibration effects. 0% - off. Same as the feedback slider in the control settings of the pause menu",
@@ -146,6 +163,15 @@ const DisplayLabels kDisplayLabelsEnglish = {
     "How stiff the throttle trigger is past the stop. 0% - no stop",
     "Brake resistance",
     "How stiff the brake trigger is. 0% - loose",
+    "Dead zones",
+    "Gamepad sticks",
+    "How far from the centre the stick does not respond. Increase it if the truck drifts with the stick released",
+    "Gamepad triggers",
+    "Start of the travel where the trigger does not respond",
+    "Wheel",
+    "How far from the centre the wheel or joystick does not respond",
+    "Pedals",
+    "Start of the travel where the pedal does not respond. Increase it if a released pedal gives throttle or brakes",
 };
 
 std::vector<std::string> MakeMonitorItems(const std::vector<platform::MonitorInfo>& monitors, const DisplayLabels& labels) {
@@ -223,16 +249,24 @@ bool DisplayCombo(const char* id, const std::vector<std::string>& items, int32& 
     return changed;
 }
 
-void ItemTooltip(const char* text) {
-    if (!ImGui::BeginItemTooltip()) {
-        return;
-    }
-    // Тултип не выходит за экран imgui: в окне при запуске экран - само небольшое окно
+namespace {
+
+void TooltipText(const char* text) {
+    // Тултип не выходит за экран imgui
     const float padding = ImGui::GetStyle().WindowPadding.x * 2.0f;
     const float wrap    = std::min(ImGui::GetFontSize() * 24.0f, ImGui::GetIO().DisplaySize.x - padding * 2.0f);
     ImGui::PushTextWrapPos(std::max(wrap, ImGui::GetFontSize() * 8.0f));
     ImGui::TextUnformatted(text);
     ImGui::PopTextWrapPos();
+}
+
+} // namespace
+
+void ItemTooltip(const char* text) {
+    if (!ImGui::BeginItemTooltip()) {
+        return;
+    }
+    TooltipText(text);
     ImGui::EndTooltip();
 }
 
@@ -254,10 +288,6 @@ float GameplayLabelsWidth(const DisplayLabels& labels) {
         }
     }
     return width + ImGui::GetStyle().ItemSpacing.x * 2.0f;
-}
-
-float CheckboxWidth(const char* label) {
-    return ImGui::GetFrameHeight() + ImGui::GetStyle().ItemInnerSpacing.x + ImGui::CalcTextSize(label).x;
 }
 
 // Подпись флажка рисует text: у текста флажка imgui тени нет
@@ -297,16 +327,6 @@ bool DrawGameplayRow(const GameplayRow& row, const DisplayLabels& labels, Gamepl
 
 } // namespace
 
-float GameplayOptionsWidth(const DisplayLabels& labels, float sliderWidth) {
-    float width = GameplayLabelsWidth(labels) + sliderWidth;
-    for (const GameplayRow& row : GameplayRows()) {
-        if (row.flag) {
-            width = std::max(width, CheckboxWidth(RowLabel(row, labels)));
-        }
-    }
-    return width;
-}
-
 bool DrawGameplayOptions(const DisplayLabels& labels, GameplayValues& values, float width, void (*text)(const char*)) {
     const float startX     = ImGui::GetCursorPosX();
     const float fieldX     = startX + GameplayLabelsWidth(labels);
@@ -342,7 +362,8 @@ namespace {
 // Шаг ползунков масштаба в процентах: каждое изменение в заезде пересобирает раскладку HUD
 constexpr int32 kScaleStep = 5;
 // Курок DualSense делит ход на десять зон
-constexpr int32 kGasWallStep = 10;
+constexpr int32 kGasWallStep  = 10;
+constexpr int32 kDeadZoneStep = 1;
 
 int32 ScaleToPercent(double scale) {
     return static_cast<int32>(std::lround(scale * 100.0));
@@ -353,8 +374,11 @@ float InterfaceLabelsWidth(const DisplayLabels& labels) {
     return widest + ImGui::GetStyle().ItemSpacing.x * 2.0f;
 }
 
-float FeedbackLabelsWidth(const DisplayLabels& labels) {
-    const float widest = std::max({ImGui::CalcTextSize(labels.mFeedbackStrength).x, ImGui::CalcTextSize(labels.mFeedbackWheel).x, ImGui::CalcTextSize(labels.mFeedbackSlip).x, ImGui::CalcTextSize(labels.mFeedbackRoad).x, ImGui::CalcTextSize(labels.mFeedbackImpacts).x, ImGui::CalcTextSize(labels.mGasWall).x, ImGui::CalcTextSize(labels.mGasWallForce).x, ImGui::CalcTextSize(labels.mBrakeResistance).x});
+float ControlsLabelsWidth(const DisplayLabels& labels) {
+    float widest = 0.0f;
+    for (const char* label : {labels.mSteerResponse, labels.mFeedbackStrength, labels.mFeedbackWheel, labels.mFeedbackSlip, labels.mFeedbackRoad, labels.mFeedbackImpacts, labels.mGasWall, labels.mGasWallForce, labels.mBrakeResistance, labels.mStickDeadZone, labels.mTriggerDeadZone, labels.mWheelDeadZone, labels.mPedalDeadZone}) {
+        widest = std::max(widest, ImGui::CalcTextSize(label).x);
+    }
     return widest + ImGui::GetStyle().ItemSpacing.x * 2.0f;
 }
 
@@ -417,10 +441,6 @@ void WriteInterfaceValues(const InterfaceValues& values, HudSettings& settings) 
     settings.minimapSize  = values.minimapSize;
 }
 
-float InterfaceOptionsWidth(const DisplayLabels& labels, float sliderWidth) {
-    return InterfaceLabelsWidth(labels) + sliderWidth;
-}
-
 bool DrawInterfaceOptions(const DisplayLabels& labels, InterfaceValues& values, double sideScaleMax, double bottomScaleMax, float width, void (*text)(const char*)) {
     const float startX     = ImGui::GetCursorPosX();
     const float fieldX     = startX + InterfaceLabelsWidth(labels);
@@ -445,32 +465,110 @@ bool DrawInterfaceOptions(const DisplayLabels& labels, InterfaceValues& values, 
     return changed;
 }
 
-float FeedbackOptionsWidth(const DisplayLabels& labels, float sliderWidth) {
-    return std::max(FeedbackLabelsWidth(labels) + sliderWidth, CheckboxWidth(labels.mAdaptiveTriggers));
+namespace {
+
+using SteerResponse = AxisSettings::SteerResponse;
+
+void DrawSteerCurve(const ImVec2& origin, float size, SteerResponse response, ImU32 color, float thickness) {
+    constexpr int32 kPoints = 33;
+    ImVec2 points[kPoints];
+    for (int32 i = 0; i < kPoints; ++i) {
+        const double x = static_cast<double>(i) / (kPoints - 1);
+        const double y = AxisSettings::SteerCurve(response, x);
+        points[i]      = ImVec2(origin.x + static_cast<float>(x) * size, origin.y + static_cast<float>(1.0 - y) * size);
+    }
+    ImGui::GetWindowDrawList()->AddPolyline(points, kPoints, color, ImDrawFlags_None, thickness);
 }
 
-bool DrawFeedbackOptions(const DisplayLabels& labels, FeedbackSettings& values, float width, void (*text)(const char*)) {
+// График: вправо - отклонение оси, вверх - поворот руля. Кривая selected выделена
+void SteerCurveTooltip(const char* text, SteerResponse selected) {
+    if (!ImGui::BeginItemTooltip()) {
+        return;
+    }
+    TooltipText(text);
+    ImGui::Spacing();
+    const float size = ImGui::GetFontSize() * 9.0f;
+    ImGui::Dummy(ImVec2(size, size));
+    const ImVec2 min       = ImGui::GetItemRectMin();
+    const ImVec2 max       = ImGui::GetItemRectMax();
+    const float half       = size * 0.5f;
+    const ImU32 grid       = ImGui::GetColorU32(ImGuiCol_Border);
+    ImDrawList* const draw = ImGui::GetWindowDrawList();
+    draw->AddRectFilled(min, max, ImGui::GetColorU32(ImGuiCol_FrameBg));
+    draw->AddLine(ImVec2(min.x + half, min.y), ImVec2(min.x + half, max.y), grid);
+    draw->AddLine(ImVec2(min.x, min.y + half), ImVec2(max.x, min.y + half), grid);
+    draw->AddRect(min, max, grid);
+    for (int32 i = 0; i < static_cast<int32>(SteerResponse::Count); ++i) {
+        DrawSteerCurve(min, size, static_cast<SteerResponse>(i), ImGui::GetColorU32(ImGuiCol_TextDisabled), 1.0f);
+    }
+    DrawSteerCurve(min, size, selected, ImGui::GetColorU32(ImGuiCol_CheckMark), ImGui::GetFontSize() * 0.15f);
+    ImGui::EndTooltip();
+}
+
+bool SteerResponseCombo(const DisplayLabels& labels, SteerResponse& value) {
+    bool changed = false;
+    if (!ImGui::BeginCombo("##steerResponse", labels.mSteerResponses[static_cast<size_t>(value)])) {
+        SteerCurveTooltip(labels.mSteerResponseTip, value);
+        return false;
+    }
+    for (int32 i = 0; i < static_cast<int32>(SteerResponse::Count); ++i) {
+        const SteerResponse response = static_cast<SteerResponse>(i);
+        const bool current           = response == value;
+        if (ImGui::Selectable(labels.mSteerResponses[i], current)) {
+            changed = !current;
+            value   = response;
+        }
+        SteerCurveTooltip(labels.mSteerResponses[i], response);
+        if (current) {
+            ImGui::SetItemDefaultFocus();
+        }
+    }
+    ImGui::EndCombo();
+    return changed;
+}
+
+} // namespace
+
+bool DrawControlsOptions(const DisplayLabels& labels, FeedbackSettings& feedback, AxisSettings& axes, float width, void (*text)(const char*)) {
     const float startX     = ImGui::GetCursorPosX();
-    const float fieldX     = startX + FeedbackLabelsWidth(labels);
+    const float fieldX     = startX + ControlsLabelsWidth(labels);
     const float fieldWidth = std::max(startX + width - fieldX, ImGui::GetFontSize() * 4.0f);
-    bool changed           = DrawScaleSlider("##strength", labels.mFeedbackStrength, labels.mFeedbackStrengthTip, values.strength, 0.0, 1.0, fieldX, fieldWidth, text);
+    bool changed           = false;
+    const auto slider      = [&](const char* id, const char* label, const char* tip, double& value, double min, double max, int32 step) {
+        changed = DrawScaleSlider(id, label, tip, value, min, max, fieldX, fieldWidth, text, step) || changed;
+    };
+    ImGui::AlignTextToFramePadding();
+    text(labels.mSteerResponse);
+    SteerCurveTooltip(labels.mSteerResponseTip, axes.steerResponse);
+    ImGui::SameLine(fieldX);
+    ImGui::SetNextItemWidth(fieldWidth);
+    changed = SteerResponseCombo(labels, axes.steerResponse) || changed;
     ImGui::Spacing();
-    changed = DrawScaleSlider("##wheel", labels.mFeedbackWheel, labels.mFeedbackWheelTip, values.wheel, 0.0, 1.0, fieldX, fieldWidth, text) || changed;
-    changed = DrawScaleSlider("##slip", labels.mFeedbackSlip, labels.mFeedbackSlipTip, values.slip, 0.0, 1.0, fieldX, fieldWidth, text) || changed;
-    changed = DrawScaleSlider("##road", labels.mFeedbackRoad, labels.mFeedbackRoadTip, values.road, 0.0, 1.0, fieldX, fieldWidth, text) || changed;
-    changed = DrawScaleSlider("##impacts", labels.mFeedbackImpacts, labels.mFeedbackImpactsTip, values.impacts, 0.0, 1.0, fieldX, fieldWidth, text) || changed;
+    DrawGroupTitle(labels.mFeedbackGroup, startX, width, text);
+    slider("##strength", labels.mFeedbackStrength, labels.mFeedbackStrengthTip, feedback.strength, 0.0, 1.0, kScaleStep);
+    slider("##wheel", labels.mFeedbackWheel, labels.mFeedbackWheelTip, feedback.wheel, 0.0, 1.0, kScaleStep);
+    slider("##slip", labels.mFeedbackSlip, labels.mFeedbackSlipTip, feedback.slip, 0.0, 1.0, kScaleStep);
+    slider("##road", labels.mFeedbackRoad, labels.mFeedbackRoadTip, feedback.road, 0.0, 1.0, kScaleStep);
+    slider("##impacts", labels.mFeedbackImpacts, labels.mFeedbackImpactsTip, feedback.impacts, 0.0, 1.0, kScaleStep);
     ImGui::Spacing();
-    changed = DrawCheckbox("##adaptiveTriggers", labels.mAdaptiveTriggers, labels.mAdaptiveTriggersTip, values.adaptiveTriggers, text) || changed;
-    ImGui::BeginDisabled(!values.adaptiveTriggers);
-    changed = DrawScaleSlider("##gasWall", labels.mGasWall, labels.mGasWallTip, values.gasWall, 0.3, 0.9, fieldX, fieldWidth, text, kGasWallStep) || changed;
-    changed = DrawScaleSlider("##gasWallForce", labels.mGasWallForce, labels.mGasWallForceTip, values.gasWallForce, 0.0, 1.0, fieldX, fieldWidth, text) || changed;
-    changed = DrawScaleSlider("##brakeResistance", labels.mBrakeResistance, labels.mBrakeResistanceTip, values.brakeResistance, 0.0, 1.0, fieldX, fieldWidth, text) || changed;
+    changed = DrawCheckbox("##adaptiveTriggers", labels.mAdaptiveTriggers, labels.mAdaptiveTriggersTip, feedback.adaptiveTriggers, text) || changed;
+    ImGui::BeginDisabled(!feedback.adaptiveTriggers);
+    slider("##gasWall", labels.mGasWall, labels.mGasWallTip, feedback.gasWall, 0.3, 0.9, kGasWallStep);
+    slider("##gasWallForce", labels.mGasWallForce, labels.mGasWallForceTip, feedback.gasWallForce, 0.0, 1.0, kScaleStep);
+    slider("##brakeResistance", labels.mBrakeResistance, labels.mBrakeResistanceTip, feedback.brakeResistance, 0.0, 1.0, kScaleStep);
     ImGui::EndDisabled();
+    ImGui::Spacing();
+    DrawGroupTitle(labels.mDeadZoneGroup, startX, width, text);
+    slider("##stickDeadZone", labels.mStickDeadZone, labels.mStickDeadZoneTip, axes.stickDeadZone, 0.0, AxisSettings::kDeadZoneMax, kDeadZoneStep);
+    slider("##triggerDeadZone", labels.mTriggerDeadZone, labels.mTriggerDeadZoneTip, axes.triggerDeadZone, 0.0, AxisSettings::kDeadZoneMax, kDeadZoneStep);
+    slider("##wheelDeadZone", labels.mWheelDeadZone, labels.mWheelDeadZoneTip, axes.wheelDeadZone, 0.0, AxisSettings::kDeadZoneMax, kDeadZoneStep);
+    slider("##pedalDeadZone", labels.mPedalDeadZone, labels.mPedalDeadZoneTip, axes.pedalDeadZone, 0.0, AxisSettings::kDeadZoneMax, kDeadZoneStep);
     ImGui::Spacing();
     ImGui::SetCursorPosX(fieldX);
     if (ImGui::Button(labels.mDefaultValues)) {
-        values  = {};
-        changed = true;
+        feedback = {};
+        axes     = {};
+        changed  = true;
     }
     return changed;
 }

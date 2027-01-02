@@ -121,7 +121,7 @@ int32 SelectInputDevice(int32 id) {
 
     joySetAutoCenter(0);
     AcquireJoystick(0);
-    ReselectJoystick(gCurrentInputDevice.mJoyIndex);
+    SetCurrentJoystick(gCurrentInputDevice.mJoyIndex);
     if (gPrintJoy) {
         gInputDevicesReady = 1;
         gJoystickFFBReady  = 1;

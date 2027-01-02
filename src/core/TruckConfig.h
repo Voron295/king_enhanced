@@ -9,8 +9,6 @@ extern int32 gPrintJoy;          // "prn_joy"
 extern int gPrintSlave;          // "prn_slave"
 extern int gPrintDynamics;       // "prn_dynamics"
 extern int gPrintTimeStatistics; // "prn_time_statistics"
-// [ENV] joydeadzone - мёртвая зона джойстика в процентах
-extern int gJoyDeadZone;
 
 // truck.ini: "kmph" (0 - мили) и "turnHead" (поворот головы в кабине)
 extern int32 gUseKmph;

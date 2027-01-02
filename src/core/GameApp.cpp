@@ -1061,7 +1061,7 @@ void GameApp::StartGame(int argn, const char** argv) {
     if (gPrintJoy)
         gLogFunc = WriteLogString;
 
-    gInputDevicesReady = (::InitJoysticks(100 * gJoyDeadZone) == 0);
+    gInputDevicesReady = (::InitJoysticks() == 0);
     InitInputData();
     SelectInputDevice(0);
     InputManager::SetupCallbacks(&InputManager::DropJoystickEffects, &InputManager::CreateJoystickEffects);

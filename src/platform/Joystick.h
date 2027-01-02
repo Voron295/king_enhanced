@@ -57,8 +57,7 @@ enum class JoyDeviceKind {
     Gamepad,
 };
 
-// Оси геймпада: стики в +-mAxisRange (вправо и вниз - плюс), курки в
-// 0..mAxisRange, без мёртвой зоны
+// Оси геймпада: стики в +-axisRange (вправо и вниз - плюс), курки в 0..axisRange
 enum GamepadAxis : int32 {
     kPadAxisLeftX,
     kPadAxisLeftY,
@@ -116,9 +115,9 @@ struct JoystickInfo {
     uint16 mNumSliders; // не больше двух
 };
 
-// Снимок устройства. Оси - в диапазоне выбора (+-mAxisRange) с уже применённой
-// мёртвой зоной; POV - сотые доли градуса по часовой от "вверх", в центре младшее
-// слово kPovCentered. mPadAxis и mPadButtons заполняет только геймпад.
+// Снимок устройства. Оси - в диапазоне выбора (+-axisRange), без мёртвой зоны;
+// POV - сотые доли градуса по часовой от "вверх", в центре младшее слово
+// kPovCentered. mPadAxis и mPadButtons заполняет только геймпад.
 struct JoystickState {
     static constexpr uint8 kButtonDown   = 0x80;
     static constexpr uint16 kPovCentered = 0xFFFF;
@@ -130,15 +129,8 @@ struct JoystickState {
     uint8 mPadButtons[kPadButtonCount];
 };
 
-struct JoystickSelectParams {
-    int32 mAxisRange;
-    // Мёртвая зона по слотам в долях 1/10000 хода: внутри неё ось в центре,
-    // остаток хода растягивается до полного диапазона
-    int32 mDeadZone[kJoyAxisCount];
-};
-
 struct JoystickSelectResult {
-    // Диапазон и мёртвая зона оси приняты; непринятая ось игрой не читается
+    // Непринятая ось игрой не читается
     bool mAxisUsable[kJoyAxisCount];
     // Автоцентровка устройства до выбора - её возвращают при выходе
     bool mAutoCenter;
@@ -155,9 +147,9 @@ const JoystickInfo& JoystickGetInfo(int32 index);
 // Есть выбранное устройство
 bool JoystickIsSelected();
 // Сделать устройство index текущим: открыть его (повторный выбор того же
-// устройства его не переоткрывает), задать диапазон и мёртвую зону осей. Если
-// устройство не открылось, текущего нет и result не заполняется.
-int32 JoystickSelect(int32 index, const JoystickSelectParams& params, JoystickSelectResult* result);
+// устройства его не переоткрывает), задать диапазон осей. Если устройство
+// не открылось, текущего нет и result не заполняется.
+int32 JoystickSelect(int32 index, int32 axisRange, JoystickSelectResult* result);
 // Захватить или отпустить текущее устройство
 int32 JoystickAcquire(bool acquire);
 // Опросить текущее устройство; потерянный захват восстанавливается

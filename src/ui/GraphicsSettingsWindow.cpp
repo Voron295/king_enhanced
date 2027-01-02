@@ -21,7 +21,6 @@
 #include "ui/menu/ingame/RaceFrameResize.h"
 
 #include <algorithm>
-#include <cfloat>
 #include <cmath>
 #include <cstdio>
 #include <string>
@@ -77,10 +76,11 @@ struct WindowState {
     GameplayValues mGameplay;
     InterfaceValues mInterface;
     FeedbackSettings mFeedback;
+    AxisSettings mAxes;
     // Ползунок двигают: значение уже действует, файл пишется по отпусканию
     bool mGameplayUnsaved  = false;
     bool mInterfaceUnsaved = false;
-    bool mFeedbackUnsaved  = false;
+    bool mControlsUnsaved  = false;
 };
 
 // Выбор игрока ждёт ApplyGraphicsSettingsChanges: окно рисуется посреди вывода кадра
@@ -93,11 +93,11 @@ struct PendingChanges {
     bool mSaveGameplay  = false;
     bool mInterface     = false;
     bool mSaveInterface = false;
-    bool mFeedback      = false;
-    bool mSaveFeedback  = false;
+    bool mControls      = false;
+    bool mSaveControls  = false;
     bool mBack          = false;
 
-    bool Any() const { return mDisplay || mSaveDisplay || mShadows || mReflections || mGameplay || mSaveGameplay || mInterface || mSaveInterface || mFeedback || mSaveFeedback || mBack; }
+    bool Any() const { return mDisplay || mSaveDisplay || mShadows || mReflections || mGameplay || mSaveGameplay || mInterface || mSaveInterface || mControls || mSaveControls || mBack; }
 };
 
 WindowState sState;
@@ -176,6 +176,7 @@ void InitState(WindowState& state, Place place, const DisplayLabels& labels) {
     state.mGameplay        = GameplayValues::Current();
     state.mInterface       = ReadInterfaceValues(gHudSettings);
     state.mFeedback        = gFeedbackSettings;
+    state.mAxes            = gAxisSettings;
     if (gMenuGraphics) {
         state.mDetail  = OriginalToPercent(gMenuGraphics->GetDetailLevel());
         state.mQuality = OriginalToPercent(gMenuGraphics->GetGraphicsQuality());
@@ -334,6 +335,16 @@ void DrawContents(float width) {
     WindowState& state          = sState;
     const DisplayLabels& labels = *state.mLabels;
     const float startX          = ImGui::GetCursorPosX();
+    if (state.mPlace == Place::MainMenu) {
+        DrawGraphicsTab(width);
+        ImGui::Spacing();
+        const float buttonWidth = ImGui::CalcTextSize(labels.mBack).x + ImGui::GetFontSize() * 2.0f;
+        ImGui::SetCursorPosX(startX + (width - buttonWidth) * 0.5f);
+        if (ImGui::Button(labels.mBack, ImVec2(buttonWidth, 0.0f))) {
+            sPending.mBack = true;
+        }
+        return;
+    }
     if (ImGui::BeginTabBar("##tabs")) {
         if (ImGui::BeginTabItem(labels.mGraphicsTab)) {
             DrawGraphicsTab(width);
@@ -351,10 +362,8 @@ void DrawContents(float width) {
             ImGui::EndTabItem();
         }
         if (ImGui::BeginTabItem(labels.mInterfaceTab)) {
-            // Предел по кадру известен только в заезде
-            const bool inPause          = state.mPlace == Place::Pause;
-            const double sideScaleMax   = inPause ? GetSideScaleLimit() : HudSettings::kSideScaleMax;
-            const double bottomScaleMax = inPause ? GetBottomScaleLimit() : HudSettings::kBottomScaleMax;
+            const double sideScaleMax   = GetSideScaleLimit();
+            const double bottomScaleMax = GetBottomScaleLimit();
             // Ползунок показывает действующее значение, а сохранённое больше предела кадра
             // остаётся, пока игрок не тронет именно его
             InterfaceValues shown      = state.mInterface;
@@ -379,26 +388,18 @@ void DrawContents(float width) {
             }
             ImGui::EndTabItem();
         }
-        if (ImGui::BeginTabItem(labels.mFeedbackTab)) {
-            if (DrawFeedbackOptions(labels, state.mFeedback, width, DrawShadowText)) {
-                sPending.mFeedback     = true;
-                state.mFeedbackUnsaved = true;
+        if (ImGui::BeginTabItem(labels.mControlsTab)) {
+            if (DrawControlsOptions(labels, state.mFeedback, state.mAxes, width, DrawShadowText)) {
+                sPending.mControls     = true;
+                state.mControlsUnsaved = true;
             }
-            if (state.mFeedbackUnsaved && !ImGui::IsAnyItemActive()) {
-                sPending.mSaveFeedback = true;
-                state.mFeedbackUnsaved = false;
+            if (state.mControlsUnsaved && !ImGui::IsAnyItemActive()) {
+                sPending.mSaveControls = true;
+                state.mControlsUnsaved = false;
             }
             ImGui::EndTabItem();
         }
         ImGui::EndTabBar();
-    }
-    if (state.mPlace == Place::MainMenu) {
-        ImGui::Spacing();
-        const float buttonWidth = ImGui::CalcTextSize(labels.mBack).x + ImGui::GetFontSize() * 2.0f;
-        ImGui::SetCursorPosX(startX + (width - buttonWidth) * 0.5f);
-        if (ImGui::Button(labels.mBack, ImVec2(buttonWidth, 0.0f))) {
-            sPending.mBack = true;
-        }
     }
 }
 
@@ -472,7 +473,7 @@ void DrawGraphicsSettingsWindow(ImFont* font) {
     }
     const float fontSize   = ImGui::GetFontSize();
     const float width      = fontSize * kContentWidth;
-    ImGuiWindowFlags flags = ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoSavedSettings |
+    ImGuiWindowFlags flags = ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings |
                              ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_AlwaysAutoResize;
     if (place == Place::Pause) {
         // Справа: меню паузы прижато к левому краю. Подложка - фон окна
@@ -484,7 +485,8 @@ void DrawGraphicsSettingsWindow(ImFont* font) {
     }
     const ImGuiStyle& style = ImGui::GetStyle();
     const float outer       = width + style.WindowPadding.x * 2.0f;
-    ImGui::SetNextWindowSizeConstraints(ImVec2(outer, 0.0f), ImVec2(outer, FLT_MAX));
+    // На низком экране (телефон) длинная вкладка прокручивается
+    ImGui::SetNextWindowSizeConstraints(ImVec2(outer, 0.0f), ImVec2(outer + style.ScrollbarSize, io.DisplaySize.y));
     ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, fontSize * 0.5f);
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(style.ItemSpacing.x, style.ItemSpacing.y * 0.75f));
@@ -533,10 +535,11 @@ void ApplyGraphicsSettingsChanges() {
     if (pending.mInterface) {
         ApplyInterface();
     }
-    if (pending.mFeedback) {
+    if (pending.mControls) {
         gFeedbackSettings = state.mFeedback;
+        gAxisSettings     = state.mAxes;
     }
-    if (pending.mDisplay || pending.mSaveDisplay || pending.mShadows || pending.mReflections || pending.mSaveGameplay || pending.mSaveInterface || pending.mSaveFeedback) {
+    if (pending.mDisplay || pending.mSaveDisplay || pending.mShadows || pending.mReflections || pending.mSaveGameplay || pending.mSaveInterface || pending.mSaveControls) {
         SaveSettings();
     }
     // Выход тем же путём, что и переход к другому пункту главного меню: он же пишет grf и dtl в ini

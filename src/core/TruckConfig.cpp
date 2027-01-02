@@ -30,7 +30,6 @@ static int gConfAsss            = 0;    // "ASSS"
 static int gConfAsbs            = 0;    // "ASBS"
 int32 gUseKmph                  = 0;    // "kmph"
 int32 gUseTurnHead              = 0;    // "turnHead"
-int gJoyDeadZone                = 0;    // 0x696C78, "joydeadzone"
 
 // Приёмники сообщений об ошибках
 ErrorLogSink gErrorSinkTech          = nullptr; // 0x6CE38C
@@ -105,10 +104,6 @@ void ReadConfigFiles() {
     gPrintDynamics = strcmp(message, "on") == 0;
     IniReadString("ENV", "prn_time_statistics", "off", message, 0x10u, kTruckIni);
     gPrintTimeStatistics = strcmp(message, "on") == 0;
-
-    int deadZone = 0;
-    GetPrivateProfileInt2("ENV", "joydeadzone", -1, &deadZone, kTruckIni);
-    gJoyDeadZone = deadZone;
 
     ReadSomeOptions();
 

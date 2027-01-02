@@ -2,6 +2,7 @@
 
 #include "core/GameplayValues.h"
 #include "core/IntTypes.h"
+#include "input/AxisSettings.h"
 #include "input/FeedbackSettings.h"
 #include "platform/Window.h"
 
@@ -63,7 +64,11 @@ struct DisplayLabels {
     const char* mMapLineScaleTip;
     const char* mMapIconScale;
     const char* mMapIconScaleTip;
-    const char* mFeedbackTab;
+    const char* mControlsTab;
+    const char* mSteerResponse;
+    const char* mSteerResponseTip;
+    const char* mSteerResponses[static_cast<size_t>(AxisSettings::SteerResponse::Count)];
+    const char* mFeedbackGroup;
     const char* mFeedbackStrength;
     const char* mFeedbackStrengthTip;
     const char* mFeedbackWheel;
@@ -82,6 +87,15 @@ struct DisplayLabels {
     const char* mGasWallForceTip;
     const char* mBrakeResistance;
     const char* mBrakeResistanceTip;
+    const char* mDeadZoneGroup;
+    const char* mStickDeadZone;
+    const char* mStickDeadZoneTip;
+    const char* mTriggerDeadZone;
+    const char* mTriggerDeadZoneTip;
+    const char* mWheelDeadZone;
+    const char* mWheelDeadZoneTip;
+    const char* mPedalDeadZone;
+    const char* mPedalDeadZoneTip;
 };
 
 extern const DisplayLabels kDisplayLabelsRussian;
@@ -111,13 +125,11 @@ void ItemTooltip(const char* text);
 // true - выбрана другая строка
 bool DisplayCombo(const char* id, const std::vector<std::string>& items, int32& selected);
 
-// Колонка шириной width от текущей позиции курсора; text рисует подпись (в главном меню - с
-// тенью); true - значение изменено
+// Вкладка "Геймплей" окна настроек: колонка шириной width от текущей позиции курсора; text рисует
+// подпись; true - значение изменено
 bool DrawGameplayOptions(const DisplayLabels& labels, GameplayValues& values, float width, void (*text)(const char*));
-// Ширина, которой хватает вкладке "Геймплей" при ширине ползунков sliderWidth
-float GameplayOptionsWidth(const DisplayLabels& labels, float sliderWidth);
 
-// Вкладка "Интерфейс" окна при запуске и окна настроек (HudSettings)
+// Вкладка "Интерфейс" окна настроек (HudSettings)
 struct InterfaceValues {
     double topBarScale  = 1.0;
     double sideScale    = 1.0;
@@ -134,8 +146,6 @@ void WriteInterfaceValues(const InterfaceValues& values, HudSettings& settings);
 // Колонка шириной width, как у DrawGameplayOptions; sideScaleMax и bottomScaleMax - пределы
 // поправок боковых панелей и строки сообщений на кадре заезда. true - значение изменено
 bool DrawInterfaceOptions(const DisplayLabels& labels, InterfaceValues& values, double sideScaleMax, double bottomScaleMax, float width, void (*text)(const char*));
-float InterfaceOptionsWidth(const DisplayLabels& labels, float sliderWidth);
 
-// Вкладка "Отдача" окна при запуске и окна настроек, колонка - как у DrawGameplayOptions
-bool DrawFeedbackOptions(const DisplayLabels& labels, FeedbackSettings& values, float width, void (*text)(const char*));
-float FeedbackOptionsWidth(const DisplayLabels& labels, float sliderWidth);
+// Вкладка "Управление" окна настроек, колонка - как у DrawGameplayOptions
+bool DrawControlsOptions(const DisplayLabels& labels, FeedbackSettings& feedback, AxisSettings& axes, float width, void (*text)(const char*));

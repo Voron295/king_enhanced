@@ -10,26 +10,7 @@
 // Диапазон осей (+-1000), масштаб в игре - gAxisScale
 static const int32 kJoyAxisRange = 1000;
 
-// Параметры последнего SetCurrentJoystick - для ReselectJoystick
-static float gJoySavedDeadZone = 0.0f; // 0x6F4BD8
-
-// Мёртвая зона оси в долях 1/10000 хода
-static int32 AxisDeadZone(int32 axis, float deadZone) {
-    // NaN уходит в ветку "по умолчанию"
-    if (!(deadZone >= 0.0f)) {
-        if (axis == platform::kJoyAxisX) {
-            return 0;
-        }
-        return gJoystickFFBReady == 1 ? 100 : 200;
-    }
-    // Руль получает половину заданной зоны
-    if (axis == platform::kJoyAxisX) {
-        return static_cast<int32>(static_cast<double>(deadZone) * 0.5);
-    }
-    return static_cast<int32>(deadZone);
-}
-
-int32 SetCurrentJoystick(int32 index, float deadZone) {
+int32 SetCurrentJoystick(int32 index) {
     char date[100];
     char text[200];
 
@@ -37,7 +18,6 @@ int32 SetCurrentJoystick(int32 index, float deadZone) {
     std::sprintf(text, "\n\nJOYSTICK:set_cur_joystick  #%d  %s", index, date);
     WriteLogLine(text);
 
-    gJoySavedDeadZone = deadZone;
     platform::JoystickAcquire(false);
     if (index < 0 || index >= gJoyDeviceCount) {
         return platform::kJoyResultInvalidParam;
@@ -54,13 +34,8 @@ int32 SetCurrentJoystick(int32 index, float deadZone) {
         gJoyDeviceCaps->mInstanceName);
     WriteLogLine(text);
 
-    platform::JoystickSelectParams params;
-    params.mAxisRange = kJoyAxisRange;
-    for (int32 axis = 0; axis < platform::kJoyAxisCount; ++axis) {
-        params.mDeadZone[axis] = AxisDeadZone(axis, deadZone);
-    }
     platform::JoystickSelectResult result {};
-    const int32 hr = platform::JoystickSelect(index, params, &result);
+    const int32 hr = platform::JoystickSelect(index, kJoyAxisRange, &result);
     if (hr < 0) {
         return hr;
     }
@@ -71,11 +46,7 @@ int32 SetCurrentJoystick(int32 index, float deadZone) {
     return 0;
 }
 
-int32 ReselectJoystick(int32 index) {
-    return SetCurrentJoystick(index, gJoySavedDeadZone);
-}
-
-int32 InitJoysticks(int32 deadZone) {
+int32 InitJoysticks() {
     for (int32 i = 0; i < platform::kJoyMaxDevices; ++i) {
         gJoyDeviceTable[i] = JoyDeviceCaps {};
     }
@@ -139,7 +110,7 @@ int32 InitJoysticks(int32 deadZone) {
                 index = 0;
             }
         }
-        SetCurrentJoystick(index, static_cast<float>(deadZone));
+        SetCurrentJoystick(index);
     }
     return platform::JoystickIsSelected() ? platform::kJoyResultOk : platform::kJoyResultFail;
 }

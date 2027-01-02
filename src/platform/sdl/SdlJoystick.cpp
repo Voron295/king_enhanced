@@ -32,8 +32,8 @@ SDL_Joystick* sJoystick  = nullptr;
 SDL_Gamepad* sGamepad    = nullptr;
 SDL_Haptic* sHaptic      = nullptr;
 uint32 sHapticGeneration = 0;
-JoystickSelectParams sParams {};
-bool sAdaptiveTriggers = false;
+int32 sAxisRange         = 0;
+bool sAdaptiveTriggers   = false;
 TriggerEffect sLeftTrigger;
 TriggerEffect sRightTrigger;
 
@@ -255,21 +255,7 @@ bool OpenSelected(int32 index) {
     return true;
 }
 
-// Ход оси DirectInput: внутри мёртвой зоны центр, остаток растягивается до
-// полного диапазона
-int32 ScaleAxis(int16 raw, int32 deadZone, int32 range) {
-    const float value     = (static_cast<float>(raw) + 0.5f) / 32767.5f;
-    const float magnitude = std::fabs(value);
-    const float zone      = static_cast<float>(std::clamp(deadZone, 0, 10000)) / 10000.0f;
-    if (magnitude <= zone || zone >= 1.0f) {
-        return 0;
-    }
-    const float stretched = std::min((magnitude - zone) / (1.0f - zone), 1.0f);
-    const int32 result    = static_cast<int32>(std::lround(stretched * static_cast<float>(range)));
-    return value < 0.0f ? -result : result;
-}
-
-int32 ScaleGamepadAxis(int16 raw, int32 range) {
+int32 ScaleAxis(int16 raw, int32 range) {
     const float value = std::clamp(static_cast<float>(raw) / 32767.0f, -1.0f, 1.0f);
     return static_cast<int32>(std::lround(value * static_cast<float>(range)));
 }
@@ -303,7 +289,7 @@ void PollGamepad(JoystickState* state) {
         state->mPov[i] = 0xFFFFFFFF;
     }
     for (int32 axis = 0; axis < kPadAxisCount; ++axis) {
-        state->mPadAxis[axis] = ScaleGamepadAxis(SDL_GetGamepadAxis(sGamepad, static_cast<SDL_GamepadAxis>(axis)), sParams.mAxisRange);
+        state->mPadAxis[axis] = ScaleAxis(SDL_GetGamepadAxis(sGamepad, static_cast<SDL_GamepadAxis>(axis)), sAxisRange);
     }
     for (int32 button = 0; button < kPadButtonCount; ++button) {
         state->mPadButtons[button] = SDL_GetGamepadButton(sGamepad, static_cast<SDL_GamepadButton>(button)) ? JoystickState::kButtonDown : 0;
@@ -314,7 +300,7 @@ void PollJoystick(JoystickState* state) {
     const SdlDevice& device = sDevices[sSelected];
     int32 axes[kJoyAxisCount];
     for (int32 slot = 0; slot < kJoyAxisCount; ++slot) {
-        axes[slot] = slot < device.mAxisCount ? ScaleAxis(SDL_GetJoystickAxis(sJoystick, slot), sParams.mDeadZone[slot], sParams.mAxisRange) : 0;
+        axes[slot] = slot < device.mAxisCount ? ScaleAxis(SDL_GetJoystickAxis(sJoystick, slot), sAxisRange) : 0;
     }
     for (int32 i = 0; i < 6; ++i) {
         state->mAxis[i] = axes[i];
@@ -433,7 +419,7 @@ bool JoystickIsSelected() {
     return sSelected >= 0;
 }
 
-int32 JoystickSelect(int32 index, const JoystickSelectParams& params, JoystickSelectResult* result) {
+int32 JoystickSelect(int32 index, int32 axisRange, JoystickSelectResult* result) {
     if (index < 0 || index >= sDeviceCount) {
         return kJoyResultInvalidParam;
     }
@@ -447,7 +433,7 @@ int32 JoystickSelect(int32 index, const JoystickSelectParams& params, JoystickSe
         sSelected = index;
     }
 
-    sParams = params;
+    sAxisRange = axisRange;
     for (int32 slot = 0; slot < kJoyAxisCount; ++slot) {
         result->mAxisUsable[slot] = slot < sDevices[index].mAxisCount;
     }

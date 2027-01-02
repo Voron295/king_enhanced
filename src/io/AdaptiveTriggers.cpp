@@ -2,6 +2,7 @@
 
 #include "core/GameClock.h"
 #include "input/FeedbackSettings.h"
+#include "input/GamepadLayout.h"
 #include "input/InputCodes.h"
 #include "input/InputManager.h"
 #include "input/TriggerSettings.h"
@@ -89,5 +90,5 @@ bool AdaptiveTriggers::HasGasWall() const {
 }
 
 float AdaptiveTriggers::GasFreeTravel() const {
-    return static_cast<float>(GasWallZone()) / TriggerEffect::kZones + gTriggerSettings.gasPush;
+    return ApplyTriggerResponse(static_cast<float>(GasWallZone()) / TriggerEffect::kZones + gTriggerSettings.gasPush);
 }
