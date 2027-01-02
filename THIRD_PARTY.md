@@ -9,6 +9,7 @@
 | [ENet](http://enet.bespin.org) | 1.3.18 | MIT | `src/third_party/enet/LICENSE` |
 | [Dear ImGui](https://github.com/ocornut/imgui) | 1.91.8 | MIT | `src/third_party/imgui/LICENSE.txt` |
 | [miniaudio](https://miniaud.io) | 0.11.25 | Public Domain или MIT-0 | `src/third_party/miniaudio/LICENSE` |
+| [stb_image](https://github.com/nothings/stb) | 2.34 | MIT или Public Domain | `src/third_party/stb/LICENSE` |
 | [nlohmann/json](https://github.com/nlohmann/json) | 3.11.3 | MIT | `src/third_party/nlohmann/LICENSE.MIT` |
 | [SimpleIni](https://github.com/brofield/simpleini) | - | MIT | `src/third_party/simpleini/LICENCE.txt` |
 | [FFmpeg](https://ffmpeg.org) (libavcodec, libavutil) | 7.1.1 | LGPL 2.1 или новее | `src/third_party/ffmpeg/COPYING.LGPLv2.1` |

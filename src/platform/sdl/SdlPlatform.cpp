@@ -129,24 +129,4 @@ bool EncodePngBgrx(const void* pixels, uint32 width, uint32 height, uint32 pitch
     return ok;
 }
 
-bool DecodePng(const void* data, size_t size, std::vector<uint8>& pixels, uint32& width, uint32& height) {
-    SDL_IOStream* const io    = SDL_IOFromConstMem(data, size);
-    SDL_Surface* const source = io ? SDL_LoadPNG_IO(io, true) : nullptr;
-    SDL_Surface* const rgba   = source ? SDL_ConvertSurface(source, SDL_PIXELFORMAT_RGBA32) : nullptr;
-    SDL_DestroySurface(source);
-    if (!rgba) {
-        return false;
-    }
-    width            = static_cast<uint32>(rgba->w);
-    height           = static_cast<uint32>(rgba->h);
-    const size_t row = static_cast<size_t>(width) * 4;
-    pixels.resize(row * height);
-    for (uint32 y = 0; y < height; ++y) {
-        const uint8* const from = static_cast<const uint8*>(rgba->pixels) + static_cast<size_t>(y) * rgba->pitch;
-        std::copy(from, from + row, pixels.data() + y * row);
-    }
-    SDL_DestroySurface(rgba);
-    return true;
-}
-
 } // namespace platform

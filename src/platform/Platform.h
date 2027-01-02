@@ -95,8 +95,6 @@ void SetCurrentThreadName(const char* name);
 
 // Картинка BGRX (байт X не пишется) в файл PNG в памяти; false - не закодировалась
 bool EncodePngBgrx(const void* pixels, uint32 width, uint32 height, uint32 pitch, std::vector<uint8>& out);
-// PNG в памяти в RGBA8, строки сверху вниз без пропусков; false - не разобран
-bool DecodePng(const void* data, size_t size, std::vector<uint8>& pixels, uint32& width, uint32& height);
 
 // --- динамические библиотеки ---
 
