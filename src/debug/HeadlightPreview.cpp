@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <numbers>
 
 HeadlightPreview gHeadlightPreview;
 
@@ -45,10 +46,13 @@ constexpr float kLevelHalf       = 0.5f;
 constexpr float kLevelTenth      = 0.1f;
 constexpr float kWidthDistance   = 20.0f;
 constexpr float kRingDistances[] = {10.0f, 20.0f, 30.0f};
-// Точек на сторону контура сечения луча
-constexpr int32 kEdgeSteps    = 8;
-constexpr int32 kOutlineCount = 4 * kEdgeSteps + 1;
-constexpr float kLabelHeight  = 1.5f;
+// Отрезков окружности сечения конуса и шаг его образующих в этих отрезках
+constexpr int32 kConeSegments  = 32;
+constexpr int32 kConeEdgeStep  = 4;
+constexpr int32 kCutIterations = 8;
+// Подпись луча без пятна на земле - на этой доле дальности
+constexpr float kLabelRangeShare = 0.375f;
+constexpr float kLabelHeight     = 1.5f;
 // Метка точки выхода света: полуразмер крестика и радиус сферы, м
 constexpr float kPointCross  = 0.15f;
 constexpr float kPointSphere = 0.05f;
@@ -56,7 +60,6 @@ constexpr float kPointSphere = 0.05f;
 constexpr uint32 kColorEdge    = 0xFF40E0FF;
 constexpr uint32 kColorRing    = 0xFFC0A060;
 constexpr uint32 kColorAxis    = 0xFF808080;
-constexpr uint32 kColorCut     = 0xFF2080FF;
 constexpr uint32 kColorHalf    = 0xFF80FF80;
 constexpr uint32 kColorTenth   = 0xFF4060FF;
 constexpr uint32 kColorStop    = 0xFF3030FF;
@@ -84,55 +87,35 @@ Vector3 BeamPoint(const BeamAxes& axes, const Vector3& apex, float h, float v, f
     return apex + (axes.mAxis + axes.mRight * h + axes.mUp * v).Normalized() * dist;
 }
 
-// Верхний край луча, где сила спадает до нуля
-float OuterTop(const BeamShape& s, float h) {
-    return s.Top(h) + s.mCutoffSoftness;
+// Точка сечения конуса на расстоянии dist; часть выше плоскости среза опущена на неё
+struct ConePoint {
+    Vector3 mPoint;
+    bool mCut {};
+};
+
+ConePoint ConeSection(const BeamAxes& axes, const BeamShape& s, const Vector3& apex, float turn, float dist) {
+    const float h    = std::cos(turn) * s.mTangent;
+    const float edge = std::sin(turn) * s.mTangent;
+    float v          = edge;
+    // Расстояние вдоль оси, где точка касается среза, зависит от самой точки
+    for (int32 i = 0; i < kCutIterations; ++i) {
+        const float along = dist / std::sqrt(1.0f + h * h + v * v);
+        const float top   = (s.mCutHeight / along + std::sin(s.mTilt)) / std::cos(s.mTilt);
+        // Столбец конуса целиком выше среза сходится на нижней дуге
+        v = std::min(edge, std::max(top, -std::fabs(edge)));
+    }
+    return {BeamPoint(axes, apex, h, v, dist), v < edge};
 }
 
-// Сечение луча по краям, где сила спадает до нуля: низ, правый край, верх, левый
-void BuildOutline(const BeamShape& s, float (*out)[2]) {
-    const float w = s.mOuterWidth;
-    const float b = -s.mBottomOuter;
-    int32 n       = 0;
-    for (int32 i = 0; i < kEdgeSteps; ++i) {
-        const float t = static_cast<float>(i) / kEdgeSteps;
-        out[n][0]     = -w + 2.0f * w * t;
-        out[n++][1]   = b;
-    }
-    for (int32 i = 0; i < kEdgeSteps; ++i) {
-        const float t = static_cast<float>(i) / kEdgeSteps;
-        out[n][0]     = w;
-        out[n++][1]   = b + (OuterTop(s, w) - b) * t;
-    }
-    for (int32 i = 0; i < kEdgeSteps; ++i) {
-        const float h = w - 2.0f * w * static_cast<float>(i) / kEdgeSteps;
-        out[n][0]     = h;
-        out[n++][1]   = OuterTop(s, h);
-    }
-    for (int32 i = 0; i <= kEdgeSteps; ++i) {
-        const float t = static_cast<float>(i) / kEdgeSteps;
-        out[n][0]     = -w;
-        out[n++][1]   = OuterTop(s, -w) + (b - OuterTop(s, -w)) * t;
-    }
+float SegmentTurn(int32 segment) {
+    return static_cast<float>(segment) / static_cast<float>(kConeSegments) * 2.0f * std::numbers::pi_v<float>;
 }
 
-void DrawOutline(const BeamAxes& axes, const Vector3& apex, const float (*outline)[2], float dist, uint32 color) {
-    Vector3 previous = BeamPoint(axes, apex, outline[0][0], outline[0][1], dist);
-    for (int32 i = 1; i < kOutlineCount; ++i) {
-        const Vector3 point = BeamPoint(axes, apex, outline[i][0], outline[i][1], dist);
+void DrawSection(const BeamAxes& axes, const BeamShape& s, const Vector3& apex, float dist, uint32 color) {
+    Vector3 previous = ConeSection(axes, s, apex, 0.0f, dist).mPoint;
+    for (int32 i = 1; i <= kConeSegments; ++i) {
+        const Vector3 point = ConeSection(axes, s, apex, SegmentTurn(i), dist).mPoint;
         DebugDrawLine(previous, point, color);
-        previous = point;
-    }
-}
-
-// Линия среза на расстоянии dist поперёк всей ширины
-void DrawCutLine(const BeamAxes& axes, const Vector3& apex, const BeamShape& s, float dist) {
-    constexpr int32 kSteps = 2 * kEdgeSteps;
-    Vector3 previous       = BeamPoint(axes, apex, -s.mOuterWidth, s.Top(-s.mOuterWidth), dist);
-    for (int32 i = 1; i <= kSteps; ++i) {
-        const float h       = -s.mOuterWidth + 2.0f * s.mOuterWidth * static_cast<float>(i) / kSteps;
-        const Vector3 point = BeamPoint(axes, apex, h, s.Top(h), dist);
-        DebugDrawLine(previous, point, kColorCut);
         previous = point;
     }
 }
@@ -145,49 +128,37 @@ void DrawPoint(const Vector3& point, const Vector3& forward, const Vector3& righ
 }
 
 void DrawBeam(const VehicleLight& light, const BeamShape& s, bool ringLabels) {
-    const BeamAxes axes = BeamAxes::From(light, s.mTilt);
-    const Vector3& apex = light.mPosition;
-    const float w       = s.mOuterWidth;
-    const float b       = -s.mBottomOuter;
-    float outline[kOutlineCount][2];
-    BuildOutline(s, outline);
+    const BeamAxes axes     = BeamAxes::From(light, s.mTilt);
+    const Vector3& apex     = light.mPosition;
+    constexpr float kTop    = 0.5f * std::numbers::pi_v<float>;
+    constexpr float kBottom = -kTop;
     char text[32];
     DrawPoint(apex, axes.mAxis, axes.mRight, axes.mUp);
     if (s.mStart > 0.0f && s.mStart < s.mRange) {
-        DrawOutline(axes, apex, outline, s.mStart, kColorStart);
+        DrawSection(axes, s, apex, s.mStart, kColorStart);
         if (ringLabels) {
             std::snprintf(text, sizeof(text), "начало %.1f м", s.mStart);
-            DebugDrawText(BeamPoint(axes, apex, 0.0f, OuterTop(s, 0.0f), s.mStart), kColorStart, text);
+            DebugDrawText(ConeSection(axes, s, apex, kTop, s.mStart).mPoint, kColorStart, text);
         }
     }
     for (const float dist : kRingDistances) {
         if (dist >= s.mRange) {
             continue;
         }
-        DrawOutline(axes, apex, outline, dist, kColorRing);
-        if (s.mCutTop) {
-            DrawCutLine(axes, apex, s, dist);
-        }
+        DrawSection(axes, s, apex, dist, kColorRing);
         if (ringLabels) {
             std::snprintf(text, sizeof(text), "%.0f м", dist);
-            DebugDrawText(BeamPoint(axes, apex, 0.0f, b, dist), kColorRing, text);
+            DebugDrawText(ConeSection(axes, s, apex, kBottom, dist).mPoint, kColorRing, text);
         }
     }
-    DrawOutline(axes, apex, outline, s.mRange, kColorEdge);
-    const float rays[][2] = {{-w, b}, {w, b}, {0.0f, b}, {w, OuterTop(s, w)}, {-w, OuterTop(s, -w)}, {0.0f, OuterTop(s, 0.0f)}};
-    for (const auto& ray : rays) {
-        DebugDrawLine(apex, BeamPoint(axes, apex, ray[0], ray[1], s.mRange), kColorEdge);
+    DrawSection(axes, s, apex, s.mRange, kColorEdge);
+    for (int32 i = 0; i < kConeSegments; i += kConeEdgeStep) {
+        const ConePoint edge = ConeSection(axes, s, apex, SegmentTurn(i), s.mRange);
+        if (!edge.mCut) {
+            DebugDrawLine(apex, edge.mPoint, kColorEdge);
+        }
     }
     DebugDrawLine(apex, apex + axes.mAxis * s.mRange, kColorAxis);
-    if (!s.mCutTop) {
-        return;
-    }
-    DrawCutLine(axes, apex, s, s.mRange);
-    const float cutRays[]   = {-w, -0.5f * w, 0.0f, 0.5f * w, w, s.mRightRaiseWidth};
-    const int32 cutRayCount = s.mRightRaise > 0.0f && s.mRightRaiseWidth < w ? 6 : 5;
-    for (int32 i = 0; i < cutRayCount; ++i) {
-        DebugDrawLine(apex, BeamPoint(axes, apex, cutRays[i], s.Top(cutRays[i]), s.mRange), kColorCut);
-    }
 }
 
 // Протяжённость пятна выше уровня: ближний и дальний край вперёд от фар и
@@ -433,7 +404,7 @@ void HeadlightPreview::DrawSpot(Vehicle* vehicle, SpotGrid& grid, const VehicleL
     frame.mRight   = frame.mForward.Cross(frame.mUp);
 
     const float range = std::min(std::ceil(shape.mRange / kSpotRangeStep) * kSpotRangeStep, kSpotMaxRange);
-    const float angle = std::min(std::ceil((std::atan(shape.mOuterWidth) * kRadToDeg + kSpotAngleMargin) / kSpotAngleStep) * kSpotAngleStep, kSpotMaxAngle);
+    const float angle = std::min(std::ceil((std::atan(shape.mTangent) * kRadToDeg + kSpotAngleMargin) / kSpotAngleStep) * kSpotAngleStep, kSpotMaxAngle);
     if (grid.mVehicle != vehicle || grid.mRange != range || grid.mAngle != angle) {
         grid.mVehicle = vehicle;
         grid.mRange   = range;
@@ -475,7 +446,7 @@ void HeadlightPreview::DrawSpot(Vehicle* vehicle, SpotGrid& grid, const VehicleL
             if (lambert <= 0.0f) {
                 continue;
             }
-            sum += shape.Falloff(dist) * shape.Profile(h, v) * shape.Onset(along) * lambert;
+            sum += shape.Falloff(dist) * BeamShape::Profile(shape.mPattern, std::sqrt(h * h + v * v) / shape.mTangent) * shape.Onset(along) * shape.Cut(along, v) * lambert;
         }
         mLevels[index] = sum;
         mPoints[index] = ground + frame.mUp * kContourLift;
@@ -491,7 +462,7 @@ void HeadlightPreview::DrawSpot(Vehicle* vehicle, SpotGrid& grid, const VehicleL
     };
     const float luminance = 0.2126f * shape.mColor[0] + 0.7152f * shape.mColor[1] + 0.0722f * shape.mColor[2];
     const float scale     = shape.mIntensity * luminance * gHeadlightSettings.gain;
-    float labelDistance   = shape.mRange * kBeamAimShare;
+    float labelDistance   = shape.mRange * kLabelRangeShare;
     if (peak > 0.0f) {
         DrawContour(mLevels.data(), mPoints.data(), peak * kLevelTenth, kColorTenth);
         DrawContour(mLevels.data(), mPoints.data(), peak * kLevelHalf, kColorHalf);

@@ -172,6 +172,9 @@ if (WIN32)
     king_embed_directory(king ${CMAKE_CURRENT_SOURCE_DIR}/src/graphics/rhi/shaders/generated *.dxbc kDxbcShaderFiles)
 endif()
 
+# Картинки из res/assets вшиваются в exe
+king_embed_directory(king ${CMAKE_CURRENT_SOURCE_DIR}/res/assets *.* kAssetFiles)
+
 # Сторонний код собирается без предупреждений
 file(GLOB_RECURSE third_party_sources ${CMAKE_CURRENT_SOURCE_DIR}/src/third_party/*.c ${CMAKE_CURRENT_SOURCE_DIR}/src/third_party/*.cpp)
 if (MSVC)

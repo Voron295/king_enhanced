@@ -17,18 +17,19 @@ function(king_embed_file target input symbol)
 endfunction()
 
 # Вшивает все файлы каталога по маске таблицей EmbeddedFile (core/EmbeddedFile.h)
-# с именем symbol и числом записей symbolCount. Новый файл подхватывается при
-# конфигурации, правка существующего перезапускает её сама
+# с именем symbol и числом записей symbolCount; подкаталоги входят, имя - путь от
+# каталога. Новый файл подхватывается при конфигурации, правка существующего
+# перезапускает её сама
 function(king_embed_directory target directory pattern symbol)
     set(output "${CMAKE_BINARY_DIR}/generated/${symbol}.cpp")
-    file(GLOB files "${directory}/${pattern}")
+    file(GLOB_RECURSE files "${directory}/${pattern}")
     list(SORT files)
     set(arrays "")
     set(entries "")
     set(index 0)
     foreach(input ${files})
         set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${input}")
-        get_filename_component(name "${input}" NAME)
+        file(RELATIVE_PATH name "${directory}" "${input}")
         file(READ "${input}" hex HEX)
         string(LENGTH "${hex}" hexLength)
         math(EXPR size "${hexLength} / 2")

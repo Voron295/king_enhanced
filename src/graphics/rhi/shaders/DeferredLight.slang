@@ -91,8 +91,7 @@ DeferredLight FetchLight(int k) {
     light.spot        = RHI_FETCH(tex4, 4, k);
     light.up          = RHI_FETCH(tex4, 5, k);
     light.beam        = RHI_FETCH(tex4, 6, k);
-    light.shape       = RHI_FETCH(tex4, 7, k);
-    light.shadow      = RHI_FETCH(tex4, 8, k);
+    light.shadow      = RHI_FETCH(tex4, 7, k);
     return light;
 }
 

@@ -12,16 +12,13 @@ struct DeferredLight {
     // затухание a0, a1, a2; w - у луча фары начало света вдоль оси
     float4 attenuation;
     // косинусы половин внутреннего и внешнего углов конуса, z - 1 у лампы поддерева;
-    // у луча фары тангенсы: x - горячая полоса, y - её полуширина, w - мягкость края отсечки
+    // луч фары: высота среза над фарой и мягкость среза, м
     float4 spot;
     // луч фары: xyz - "вверх" поперёк оси, w - знак правой стороны
     float4 up;
-    // луч фары, тангенсы: внешняя полуширина, отсечка над осью, внешний нижний
-    // край, подъём отсечки справа
+    // луч фары: 1 / тангенс половины угла конуса, номер рисунка пятна, синус и косинус
+    // наклона оси вниз от пола машины
     float4 beam;
-    // луч фары: тангенсы внутренней полуширины, внутреннего нижнего края и ширины
-    // подъёма справа; w - доля силы вне горячей полосы
-    float4 shape;
     // номер вида тени + 1 (0 - без тени), сила тени, сдвиг точки по нормали на
     // метр расстояния до источника, начало света луча без тени
     float4 shadow;
@@ -32,6 +29,15 @@ static const int kLightDirectional = 3;
 static const int kLightBeam        = 4;
 // Луч фары набирает силу за началом света s на участке sqrt(s * kBeamStartFadeScale)
 static const float kBeamStartFadeScale = 0.5;
+// rhi::kLightPatternCount
+static const float kLightPatternCount = 2.0;
+// Доля радиуса конуса, за которой свет гаснет к краю: с рисунком и без
+static const float kPatternRim = 0.9;
+static const float kPlainRim   = 0.5;
+
+// Рисунки пятна фар подряд по u: сила света по направлениям, край вписанного круга -
+// край конуса
+RHI_TEXTURE2D(tex15, 15);
 
 // Вид точки G-буфера - младшие два бита флагов в альфе цели нормали, выше - набор
 // ламп (8 бит), бит 10 - мокрое (у мокрого сила блика в альфе альбедо - вес слоя
@@ -105,24 +111,7 @@ float GBufferPowerCode(float stored) {
     return stored < 0.0 ? -1.0 - stored : stored;
 }
 
-// Луч фары по тангенсам отклонения от оси вправо (h) и вверх (v): спад по ширине
-// между внутренней и внешней полушириной, отсечка сверху с мягким краем (справа
-// поднята), снизу спад между внутренним и внешним краем. Сила сверх доли shape.w
-// падает квадратом отклонения от горячей полосы: дорога у отсечки далеко, на неё
-// приходится больше силы, и освещённость дороги с расстоянием падает медленно
-float BeamProfile(DeferredLight light, float h, float v) {
-    float4 beam  = light.beam;
-    float4 shape = light.shape;
-    float side   = 1.0 - smoothstep(shape.x, beam.x, abs(h));
-    float cutoff = beam.y + beam.w * saturate(h / shape.z);
-    float edge   = light.spot.w;
-    float top    = 1.0 - smoothstep(cutoff - edge, cutoff + edge, v);
-    float bottom = 1.0 - smoothstep(shape.y, beam.z, -v);
-    float hot    = light.spot.y / max(abs(v - light.spot.x), light.spot.y);
-    return side * top * bottom * lerp(shape.w, 1.0, hot * hot);
-}
-
-// Затухание D3D7, окно спада у дальности, конус D3D7 или профиль луча фары,
+// Затухание D3D7, окно спада у дальности, конус D3D7 или рисунок луча фары,
 // Ламберт, блик Блинна. Луч фары падает на землю почти по касательной: без
 // обёртки Ламберта уклон земли от фары в несколько градусов гасит её целиком.
 // visibility - доля прямого света, не закрытая тенью; surfaceWrap - обёртка
@@ -130,6 +119,7 @@ float BeamProfile(DeferredLight light, float h, float v) {
 void AccumulateLight(DeferredLight light, float3 pos, float3 normal, float3 toEye, float power, float visibility, float surfaceWrap, inout float3 diffuse, inout float3 specular) {
     int type = int(light.color.w);
     float3 toLight;
+    float3 color   = light.color.rgb;
     float strength = 1.0;
     float wrap     = surfaceWrap;
     if (type == kLightDirectional) {
@@ -162,7 +152,25 @@ void AccumulateLight(DeferredLight light, float3 pos, float3 normal, float3 toEy
             float3 right = cross(light.direction.xyz, light.up.xyz) * light.up.w;
             float fade   = sqrt(start * kBeamStartFadeScale);
             float onset  = fade > 0.0 ? smoothstep(start, start + fade, along) : 1.0;
-            strength *= BeamProfile(light, dot(-delta, right) / along, dot(-delta, light.up.xyz) / along) * onset;
+            // Высота над фарой по осям машины
+            float height = dot(-delta, light.up.xyz) * light.beam.w - along * light.beam.z;
+            if (height >= light.spot.x) {
+                return;
+            }
+            float cut = smoothstep(0.0, light.spot.y, light.spot.x - height);
+            // Точка рисунка: x вправо, y вниз, край конуса - 1
+            float2 spot = float2(dot(-delta, right), dot(delta, light.up.xyz)) / along * light.beam.x;
+            if (dot(spot, spot) >= 1.0) {
+                return;
+            }
+            float rim = kPlainRim;
+            if (light.beam.y >= 0.0) {
+                float2 uv = float2((spot.x * 0.5 + 0.5 + light.beam.y) / kLightPatternCount, spot.y * 0.5 + 0.5);
+                color *= RHI_SAMPLE_LEVEL(tex15, uv, 0.0).rgb;
+                rim = kPatternRim;
+            }
+            color *= 1.0 - smoothstep(rim, 1.0, length(spot));
+            strength *= onset * cut;
         }
     }
     strength *= visibility;
@@ -171,12 +179,12 @@ void AccumulateLight(DeferredLight light, float3 pos, float3 normal, float3 toEy
     if (lambert <= 0.0) {
         return;
     }
-    diffuse += light.color.rgb * lambert * strength;
+    diffuse += color * lambert * strength;
     if (facing <= 0.0) {
         return;
     }
     float3 halfway = normalize(toLight + toEye);
-    specular += light.color.rgb * pow(max(dot(normal, halfway), 0.0), power) * strength;
+    specular += color * pow(max(dot(normal, halfway), 0.0), power) * strength;
 }
 
 // Tone mapping Khronos PBR Neutral без сдвига чёрного. Цвет, у которого наибольший

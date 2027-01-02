@@ -44,6 +44,8 @@ constexpr float kVehicleRadius = 12.0f;
 constexpr float kMaxSpotHalfAngle = 1.3089969f;
 // Дальняя плоскость карты прожектора, м: у ламп без квадратичного затухания дальность 10 км
 constexpr float kMaxSpotRange = 300.0f;
+// Свет слабее этого в кадре уже не виден, 1 - белое становится белым
+constexpr float kVisibleLight = 0.05f;
 // Ось прожектора ближе к вертикали - "вверх" камеры берётся вдоль мира вперёд
 constexpr float kSpotUpLimit = 0.9f;
 // Та же лампа в другом месте мира (блок, подключённый ссылками несколько раз), м;
@@ -66,32 +68,19 @@ Vector3 LightDirection(const rhi::DeferredLightConstants& light) {
     return Vector3 {light.direction[0], light.direction[1], light.direction[2]}.Normalized();
 }
 
-// Камера карты луча из профиля: ось наклонена в середину вертикального диапазона
-// луча, рамка охватывает профиль с запасом на выборки PCF
+// Камера карты луча: рамка охватывает конус с запасом на выборки PCF
 ShadowFrustum BeamFrustum(const VehicleLight& light, const BeamShape& s, const Rect& region) {
     const BeamAxes axes = BeamAxes::From(light, s.mTilt);
-    const float top     = atanf(s.mCutoff + s.mRightRaise + s.mCutoffSoftness);
-    const float bottom  = -atanf(s.mBottomOuter);
-    const float mid     = 0.5f * (top + bottom);
-    const float half    = 0.5f * (top - bottom);
-    const float cosMid  = cosf(mid);
-    const float sinMid  = sinf(mid);
-    const Vector3 axis  = axes.mAxis * cosMid + axes.mUp * sinMid;
-    const Vector3 up    = axes.mUp * cosMid - axes.mAxis * sinMid;
-    // Ширина в тангенсах повёрнутой оси растёт у краёв по высоте, где точка ближе к камере вдоль оси
-    const float nearTop    = cosMid + tanf(top) * sinMid;
-    const float nearBottom = cosMid + tanf(bottom) * sinMid;
-    const float stretch    = 1.0f / std::max(std::min(nearTop, nearBottom), 0.1f);
-    const float width      = static_cast<float>(std::max(region.Width(), 1));
-    const float height     = static_cast<float>(std::max(region.bottom - region.top, 1));
-    const float margin     = ShadowSettings::FilterReach(gShadowSettings.Active().filter, gShadowSettings.Active().pcfRadius) + kFrustumMarginTexels;
+    const float width   = static_cast<float>(std::max(region.Width(), 1));
+    const float height  = static_cast<float>(std::max(region.bottom - region.top, 1));
+    const float margin  = ShadowSettings::FilterReach(gShadowSettings.Active().filter, gShadowSettings.Active().pcfRadius) + kFrustumMarginTexels;
     ShadowFrustum frustum;
     frustum.mCamera.right = axes.mRight;
-    frustum.mCamera.front = axis;
-    frustum.mCamera.up    = up;
+    frustum.mCamera.front = axes.mAxis;
+    frustum.mCamera.up    = axes.mUp;
     frustum.mCamera.pos   = light.mPosition;
-    frustum.mTanX         = s.mOuterWidth * stretch * (1.0f + 2.0f * margin / width);
-    frustum.mTanY         = tanf(half) * (1.0f + 2.0f * margin / height);
+    frustum.mTanX         = s.mTangent * (1.0f + 2.0f * margin / width);
+    frustum.mTanY         = s.mTangent * (1.0f + 2.0f * margin / height);
     frustum.mNear         = gShadowSettings.nearPlane;
     frustum.mFar          = std::max(s.mRange, frustum.mNear + 1.0f);
     return frustum;
@@ -129,7 +118,22 @@ void TransformRow(const RenderMatrix& m, const float* in, float w, float* out) {
     out[2] = in[0] * m._13 + in[1] * m._23 + in[2] * m._33 + w * m._43;
 }
 
-// Вклад источника в кадр: яркость * (дальность / расстояние до камеры)^2 * доля
+// Расстояние, на котором свет источника ещё заметен, с учётом затухания
+float VisibleReach(const rhi::DeferredLightConstants& light, float luminance) {
+    const float range    = std::min(light.position[3], kMaxSpotRange);
+    const float constant = light.attenuation[0] - luminance / kVisibleLight;
+    const float linear   = light.attenuation[1];
+    const float square   = light.attenuation[2];
+    if (constant >= 0.0f) {
+        return std::min(range, 1.0f);
+    }
+    if (square > 0.0f) {
+        return std::min(range, (sqrtf(linear * linear - 4.0f * square * constant) - linear) / (2.0f * square));
+    }
+    return linear > 0.0f ? std::min(range, -constant / linear) : range;
+}
+
+// Вклад источника в кадр: яркость * (заметная дальность / расстояние до камеры)^2 * доля
 // экрана под сферой-оболочкой его конуса (оболочка - как у кластеров); 0 -
 // оболочка вне пирамиды главной камеры
 float Contribution(const rhi::DeferredLightConstants& world, const scene3d::ViewBase& base) {
@@ -163,7 +167,7 @@ float Contribution(const rhi::DeferredLightConstants& world, const scene3d::View
     }
     const float luminance = 0.2126f * world.color[0] + 0.7152f * world.color[1] + 0.0722f * world.color[2];
     const float distance  = std::max(sqrtf(view.position[0] * view.position[0] + view.position[1] * view.position[1] + view.position[2] * view.position[2]), 1.0f);
-    const float range     = std::min(world.position[3], kMaxSpotRange) / distance;
+    const float range     = VisibleReach(world, luminance) / distance;
     return luminance * range * range * screen;
 }
 

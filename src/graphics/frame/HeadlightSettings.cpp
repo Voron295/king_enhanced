@@ -1,5 +1,7 @@
 #include "graphics/frame/HeadlightSettings.h"
 
+#include "graphics/frame/LightPatterns.h"
+
 #include <algorithm>
 
 HeadlightSettings gHeadlightSettings;
@@ -15,11 +17,13 @@ void SanitizeColor(LightColor& color) {
 void SanitizeBeam(BeamSettings& beam) {
     beam.brightness = std::clamp(beam.brightness, 0.0f, 1000000.0f);
     SanitizeColor(beam.color);
-    beam.range  = std::clamp(beam.range, 5.0f, 1000.0f);
-    beam.width  = std::clamp(beam.width, 1.0f, 80.0f);
-    beam.height = std::clamp(beam.height, 1.0f, 60.0f);
-    beam.tilt   = std::clamp(beam.tilt, -10.0f, 20.0f);
-    beam.start  = std::clamp(beam.start, 0.0f, beam.range * 0.5f);
+    beam.falloff   = std::clamp(beam.falloff, 0.1f, 1000.0f);
+    beam.range     = std::clamp(beam.range, 5.0f, 1000.0f);
+    beam.angle     = std::clamp(beam.angle, 5.0f, 75.0f);
+    beam.tilt      = std::clamp(beam.tilt, -45.0f, 45.0f);
+    beam.start     = std::clamp(beam.start, 0.0f, beam.range * 0.5f);
+    beam.cutHeight = std::clamp(beam.cutHeight, -5.0f, 100.0f);
+    beam.cutFade   = std::clamp(beam.cutFade, 0.01f, 100.0f);
 }
 
 void SanitizeTail(TailLightSettings& tail) {
@@ -36,28 +40,29 @@ void SanitizePoint(LightPointOffset& point) {
 
 } // namespace
 
-LowBeamSettings HeadlightSettings::DefaultLowBeam() {
-    LowBeamSettings low;
-    low.brightness = 482.0f;
+BeamSettings HeadlightSettings::DefaultLowBeam() {
+    BeamSettings low;
+    low.brightness = 4.0f;
     low.color      = {1.0f, 0.93f, 0.82f};
-    low.range      = 12.0f;
-    low.width      = 61.2f;
-    low.height     = 60.0f;
-    low.tilt       = 5.69f;
+    low.range      = 28.0f;
+    low.falloff    = 7.0f;
+    low.angle      = 60.0f;
+    low.tilt       = 3.0f;
     low.start      = kBeamDefaultStart;
-    low.cutTop     = true;
-    low.cutHeight  = -0.6f;
-    low.rightStep  = true;
+    low.cutHeight  = 0.5f;
+    low.cutFade    = 0.5f;
     return low;
 }
 
 BeamSettings HeadlightSettings::DefaultHighBeam() {
     BeamSettings high = DefaultLowBeam();
-    high.brightness   = 2073.0f;
-    high.range        = 60.0f;
-    high.width        = 59.9f;
-    high.height       = 40.3f;
-    high.tilt         = 10.0f;
+    high.brightness   = 4.5f;
+    high.range        = 100.0f;
+    high.falloff      = 12.0f;
+    high.cut          = false;
+    high.tilt         = 5.0f;
+    high.cutHeight    = 3.0f;
+    high.cutFade      = 2.0f;
     return high;
 }
 
@@ -80,7 +85,6 @@ TailLightSettings HeadlightSettings::DefaultReverse() {
 void HeadlightSettings::Sanitize() {
     SanitizeBeam(lowBeam);
     SanitizeBeam(highBeam);
-    lowBeam.cutHeight = std::clamp(lowBeam.cutHeight, -10.0f, 10.0f);
     SanitizeTail(stop);
     SanitizeTail(reverse);
     SanitizePoint(headlightPoint);
@@ -90,5 +94,7 @@ void HeadlightSettings::Sanitize() {
 }
 
 BeamShape HeadlightSettings::Shape(bool high) const {
-    return high ? BeamShape::From(highBeam) : BeamShape::From(lowBeam);
+    const BeamSettings& beam = high ? highBeam : lowBeam;
+    const int32 picture      = high ? LightPatterns::kHighBeam : LightPatterns::kLowBeam;
+    return BeamShape::From(beam, beam.pattern ? picture : LightPatterns::kPlain);
 }

@@ -5,6 +5,7 @@
 #include "graphics/frame/BeamAxes.h"
 #include "graphics/frame/EnvProbe.h"
 #include "graphics/frame/HeadlightSettings.h"
+#include "graphics/frame/LightPatterns.h"
 #include "graphics/frame/Puddles.h"
 #include "graphics/frame/ReflectionSettings.h"
 #include "graphics/frame/ShadowMaps.h"
@@ -63,12 +64,7 @@ constexpr float kSsrBlurRoughness = 0.06f;
 // Шаг резкого прохода SSR в половинном разрешении: пикселей сцены на тексель
 constexpr uint32 kSsrHalfStep = 2;
 
-float SmoothStep(float edge0, float edge1, float x) {
-    const float t = std::clamp((x - edge0) / (edge1 - edge0), 0.0f, 1.0f);
-    return t * t * (3.0f - 2.0f * t);
-}
-
-// Профиль луча фары (BeamProfile шейдера) по смещению точки от вершины луча
+// Конус и срез луча фары по смещению точки от вершины луча
 float BeamProfileAt(const rhi::DeferredLightConstants& light, const float* offset) {
     const float* const dir = light.direction;
     const float* const up  = light.up;
@@ -79,12 +75,9 @@ float BeamProfileAt(const rhi::DeferredLightConstants& light, const float* offse
     const float right[3] = {(dir[1] * up[2] - dir[2] * up[1]) * up[3], (dir[2] * up[0] - dir[0] * up[2]) * up[3], (dir[0] * up[1] - dir[1] * up[0]) * up[3]};
     const float h        = (offset[0] * right[0] + offset[1] * right[1] + offset[2] * right[2]) / along;
     const float v        = (offset[0] * up[0] + offset[1] * up[1] + offset[2] * up[2]) / along;
-    const float side     = 1.0f - SmoothStep(light.shape[0], light.beam[0], std::fabs(h));
-    const float cutoff   = light.beam[1] + light.beam[3] * std::clamp(h / light.shape[2], 0.0f, 1.0f);
-    const float top      = 1.0f - SmoothStep(cutoff - light.spot[3], cutoff + light.spot[3], v);
-    const float bottom   = 1.0f - SmoothStep(light.shape[1], light.beam[2], -v);
-    const float hot      = light.spot[1] / std::max(std::fabs(v - light.spot[0]), light.spot[1]);
-    return side * top * bottom * (light.shape[3] + (1.0f - light.shape[3]) * hot * hot);
+    const float height   = along * (v * light.beam[3] - light.beam[2]);
+    const float cut      = std::clamp((light.spot[0] - height) / light.spot[1], 0.0f, 1.0f);
+    return BeamShape::Profile(static_cast<int32>(light.beam[1]), sqrtf(h * h + v * v) * light.beam[0]) * cut * cut * (3.0f - 2.0f * cut);
 }
 
 // Строки матрицы вида: точка умножается слева
@@ -290,6 +283,7 @@ bool DeferredRenderer::Init(rhi::Device* device) {
     data.mFormat        = rhi::Format::R32UI;
     mLightSetTexture    = device->CreateTexture(data);
     const bool clusters = mClusters.Init(device);
+    const bool patterns = gLightPatterns.Init(device);
 
     mInteriorShadowPipeline  = CreateBlendPipeline(rhi::ProgramId::DeferredInteriorShadow);
     buffer.mSize             = sizeof(rhi::InteriorShadowConstants);
@@ -308,7 +302,7 @@ bool DeferredRenderer::Init(rhi::Device* device) {
     if (!gShadowMaps.Init(device)) {
         DebugLog("Shadows: compare sampler or constants were not created, shadows are off");
     }
-    if (!mImportPipeline.IsValid() || !mLightPipeline.IsValid() || !mResolvePipeline.IsValid() || !mSampler.IsValid() || !mConstants.IsValid() || !mLightTexture.IsValid() || !mLightSetTexture.IsValid() || !clusters || !interior) {
+    if (!mImportPipeline.IsValid() || !mLightPipeline.IsValid() || !mResolvePipeline.IsValid() || !mSampler.IsValid() || !mConstants.IsValid() || !mLightTexture.IsValid() || !mLightSetTexture.IsValid() || !clusters || !patterns || !interior) {
         Shutdown();
         DebugLog("Lighting: deferred programs are unavailable, the frame is drawn by the forward path");
         return false;
@@ -353,6 +347,7 @@ void DeferredRenderer::Shutdown() {
         }
     }
     mClusters.Shutdown();
+    gLightPatterns.Shutdown();
     gShadowMaps.Shutdown();
     mDevice           = nullptr;
     mImportPipeline   = {};
@@ -567,21 +562,16 @@ int32 DeferredRenderer::AddVehicleLight(const VehicleLight& light) {
         out.color[3]       = static_cast<float>(rhi::kDeferredLightBeam);
         out.position[3]    = s.mRange;
         out.direction[3]   = s.mWrap;
-        out.attenuation[0] = kBeamAttenuation0;
-        out.attenuation[2] = kBeamAttenuation2;
+        out.attenuation[0] = 1.0f;
+        out.attenuation[2] = s.mAttenuation;
         out.attenuation[3] = s.mStart;
-        out.spot[0]        = s.mHotPosition;
-        out.spot[1]        = s.mHotWidth;
-        out.spot[3]        = s.mCutoffSoftness;
         out.up[3]          = axes.mSide;
-        out.beam[0]        = s.mOuterWidth;
-        out.beam[1]        = s.mCutoff;
-        out.beam[2]        = s.mBottomOuter;
-        out.beam[3]        = s.mRightRaise;
-        out.shape[0]       = s.mInnerWidth;
-        out.shape[1]       = s.mBottomInner;
-        out.shape[2]       = s.mRightRaiseWidth;
-        out.shape[3]       = s.mOutsideHot;
+        out.beam[0]        = 1.0f / s.mTangent;
+        out.beam[1]        = static_cast<float>(s.mPattern);
+        out.beam[2]        = sinf(s.mTilt);
+        out.beam[3]        = cosf(s.mTilt);
+        out.spot[0]        = s.mCutHeight;
+        out.spot[1]        = s.mCutFade;
     } else {
         // Широкий конус назад от фонаря
         const TailLightSettings& s = light.mKind == VehicleLight::Kind::Stop ? setup.stop : setup.reverse;
@@ -853,6 +843,7 @@ void DeferredRenderer::DrawLighting(float scaleX, float scaleY) {
     }
     samplers[rhi::kShadowAtlasSlot]   = gShadowMaps.GetCompareSampler();
     samplers[rhi::kShadowCascadeSlot] = gShadowMaps.GetCompareSampler();
+    gLightPatterns.Bind();
     DrawFullscreen(mLightPipeline, textures, kFullscreenTextures, samplers);
     ++rhi::gFrameCounters.mDeferred.mFrames;
 }
@@ -1217,6 +1208,7 @@ void DeferredRenderer::BindLateShadows(bool bind) {
     mDevice->SetTextures(rhi::kShadowAtlasSlot, 2, maps);
     if (bind) {
         mDevice->SetSamplers(rhi::kShadowAtlasSlot, 2, samplers);
+        gLightPatterns.Bind();
         mDevice->SetConstantBuffer(rhi::kStagePixel, rhi::kShadowConstantSlot, gShadowMaps.GetConstants(), 0, 0);
     }
 }

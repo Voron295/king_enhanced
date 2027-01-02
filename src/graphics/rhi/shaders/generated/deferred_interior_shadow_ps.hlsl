@@ -241,7 +241,6 @@ struct DeferredLight_0
     float4 spot_0;
     float4 up_0;
     float4 beam_0;
-    float4 shape_0;
     float4 shadow_0;
 };
 
@@ -643,7 +642,6 @@ float4 PSInteriorShadow(VSOut_0 i_1) : SV_TARGET
     light_2.spot_0 = _S41;
     light_2.up_0 = _S41;
     light_2.beam_0 = _S41;
-    light_2.shape_0 = _S41;
     light_2.shadow_0 = _S41;
     light_2.shadow_0 = InteriorShadow_0.gInteriorShadow_0;
     int s_4 = int(0);
