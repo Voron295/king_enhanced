@@ -24,6 +24,7 @@
 #include "graphics/Texture.h"
 #include "input/InputManager.h" // KeyEntry + gKeyEntries
 #include "input/InputPoll.h"    // ReleaseUnboundKeys
+#include "input/TouchControls.h"
 #include "net/NetSession.h"
 #include "ui/Locale.h"
 #include "ui/menu/MainMenu.h" // gMenuMain, RestoreGraphicsForMainMenu
@@ -35,15 +36,13 @@
 #include "ui/sprite/SpriteScroll.h"
 #include "ui/sprite/SpriteText.h"
 
-#include <algorithm>
-#include <cmath>
 #include <cstdio>
 #include <cstring>
 
-// 0x6CE514 - замороженный скриншот паузы
-Texture* gPauseScreenshot = nullptr;
-int32 gBackF2PosX         = 0; // 0x6CED2C
-int32 gBackF2PosY         = 0; // 0x6CED30
+// 0x6CE514
+Texture* gSaveThumbnailShot = nullptr;
+int32 gBackF2PosX           = 0; // 0x6CED2C
+int32 gBackF2PosY           = 0; // 0x6CED30
 // 0x675460/0x675464 - позиция курсора при возврате (центр 640x480)
 int32 gMouseX_320              = 320;
 int32 gMouseY_240              = 240;
@@ -62,17 +61,11 @@ void SaveMousePosForPause() {
     }
 }
 
-// 0x50C090. На экран снимок идёт копией кадра сцены в видеопамяти, без потери
-// цвета; 16-битные пиксели текстуры нужны только миниатюре сохранения и
+// 0x50C090. Снимок - копия кадра сцены в видеопамяти; 16-битные пиксели текстуры
 // читаются из копии по запросу. Без копии строки кадра переносятся как есть,
 // поэтому годится только 16-битный кадр не меньше размера окна; иначе текстура
 // остаётся с нулевыми пикселями.
 int DoScreenshot(Texture** slot) {
-    // В сетевой игре мир под меню идёт дальше: остановка одной станции
-    // заморозила бы её машины у всех игроков
-    if (!gNetSession.mIsOn) {
-        gTheGame->SetActive();
-    }
     delete *slot;
     const int32 width   = gGameApp.mWidth;
     const int32 height  = gGameApp.mHeight;
@@ -116,6 +109,7 @@ void ResetInGameKeyStates() {
     }
 
     ReleaseUnboundKeys(gKeyEntries);
+    gTouchControls.ClearActions();
 }
 
 // 0x56ADF0 - строка в пейджер игрока (без пейджера - ничего).
@@ -125,11 +119,11 @@ void ShowSomeMessageToPlayer(const char* text) {
     }
 }
 
-// 0x5696A0 - сброс счётчика кадров пейджера (TaskPager::mDrawCounter), по которому
-// Draw троттлит пересъём значений HUD и мигание: возврат из меню перезапускает
+// 0x5696A0 - сброс счётчика пересчёта приборов (TaskPager::mRefreshCounter), по которому
+// троттлится пересъём значений HUD и мигание: возврат из меню перезапускает
 // отсчёт с нуля. gTaskPager на null не проверяется.
 void ResetPagerFlag() {
-    gTaskPager->mDrawCounter = 0;
+    gTaskPager->mRefreshCounter = 0;
 }
 
 // 0x511780 - teardown игры при выходе в главное меню.
@@ -232,14 +226,14 @@ void PayRoadAssist(double cost, int localeId) {
     }
 }
 
-// Общий пролог "меню отпускает управление": снять замороженный скриншот паузы,
-// вернуть игре флаги отрисовки и сбросить пейджер.
+void StopWorldForMenu() {
+    gTheGame->StopWorld();
+}
+
 void CloseFrozenPause() {
-    if (gPauseScreenshot) {
-        delete gPauseScreenshot;
-    }
-    gPauseScreenshot = nullptr;
-    gTheGame->bFlags |= ScreenElement::kScreenShown;
+    delete gSaveThumbnailShot;
+    gSaveThumbnailShot = nullptr;
+    gTheGame->ResumeWorld();
     ResetPagerFlag();
 }
 
@@ -303,36 +297,6 @@ Sprite* CreateInGameMenuBtn(const char* texture, int id) {
 
     btn->UpdateRect();
     return btn;
-}
-
-void DrawFrameSnapshot(Texture* snapshot) {
-    const float frameWidth  = static_cast<float>(gGameApp.mWidth);
-    const float frameHeight = static_cast<float>(gGameApp.mHeight);
-    const float width       = static_cast<float>(snapshot->mWidth);
-    const float height      = static_cast<float>(snapshot->mHeight);
-    float scale             = 1.0f;
-    if (width > 0.0f && height > 0.0f && (width != frameWidth || height != frameHeight)) {
-        scale = std::max(frameWidth / width, frameHeight / height);
-    }
-    const int32 originX = static_cast<int32>(std::lround((frameWidth - width * scale) * 0.5f));
-    const int32 originY = static_cast<int32>(std::lround((frameHeight - height * scale) * 0.5f));
-    const DrawTransformScope frame(scale, originX, originY);
-    DrawTexture2(gGameApp.mRootScreen->pGraphicsData, 0, 0, snapshot);
-}
-
-// 0x50C1B0. Снимок кадра занимает весь кадр, поэтому рисуется вне масштаба панелей
-void DrawPauseScreenshot() {
-    // В сетевой игре фон меню - живой кадр
-    if (gPauseScreenshot && !gNetSession.mIsOn) {
-        DrawFrameSnapshot(gPauseScreenshot);
-    }
-}
-
-// 0x51EC80 - общий RenderMenu семейства с фоном-скриншотом паузы.
-int InGameMenuRenderBackdrop(SpriteContainerMenu* self, GfxSurface* data) {
-    DrawPauseScreenshot();
-    self->DrawContainer(data);
-    return 1;
 }
 
 // 0x50BDE0

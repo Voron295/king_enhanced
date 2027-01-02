@@ -43,6 +43,16 @@ public:
     // Загрузка CPU-данных: ставит OVL_DATA_LOADED, рекурсивно вниз, затем
     // уведомляет родителя (OnChildReinit).
     virtual bool Reinit();
+    // Дети узла лежат в одном блоке памяти: загруженный затирает прежнего
+    virtual bool SharesChildMemory() const { return false; }
+
+protected:
+    // Две половины Reinit: пометить загруженным себя и детей (false - уже загружен) и
+    // сообщить родителю
+    bool MarkLoaded();
+    void NotifyLoaded();
+
+public:
     // Освобождение GPU-поверхностей: снимает OVL_SURFACES_ALLOCATED и вниз.
     virtual bool ReleaseSurfaces();
     // Выделение GPU-поверхностей: рекурсивно вниз, затем сигнал родителю

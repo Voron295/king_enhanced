@@ -12,6 +12,10 @@ protected:
     BlockBase* GetChildListHead(int id) const { return mChildren[id]; }
 
 public:
+    // Дети списка id в порядке обхода (при kDrawReverse - от хвоста к голове)
+    template <class Visit>
+    void VisitChildren(int id, int renderFlags, Visit visit);
+
     BlockContainer(const char* name, BlockType type, int childCount);
     ~BlockContainer() override;
 
@@ -28,6 +32,8 @@ public:
 
     // Рисует список детей id (при kDrawReverse - от хвоста к голове)
     void RenderChildList(int id, int renderFlags, Renderer* data); // 0x5F2040
+    // Собирает список детей id в том же порядке
+    void CollectChildList(int id, int renderFlags, RenderCollector& collector);
     // Коллизия по списку детей id; при colFlags & 8 из всех попаданий выбирается
     // ближайшее (плюс статистика времени в ColPoint/глобалах)
     int ProcessColPointChildList(int id, int colFlags, ColPoint& point); // 0x5F21A0
@@ -42,6 +48,31 @@ public:
         return static_cast<T*>(FindBlockByName(container, name));
     }
 };
+
+template <class Visit>
+void BlockContainer::VisitChildren(int id, int renderFlags, Visit visit) {
+    if (id >= mChildrenCount || id < 0) {
+        return;
+    }
+
+    BlockBase* child = mChildren[id];
+    if (!child) {
+        return;
+    }
+    if (renderFlags & kDrawReverse) {
+        // Обратный порядок: от хвоста к голове
+        while (child->mNext) {
+            child = static_cast<BlockBase*>(child->mNext);
+        }
+        for (; child; child = static_cast<BlockBase*>(child->mPrev)) {
+            visit(child);
+        }
+    } else {
+        for (; child; child = static_cast<BlockBase*>(child->mNext)) {
+            visit(child);
+        }
+    }
+}
 
 // Контекст визитора поиска блока по имени: живёт между FindBlockByName и её колбэком
 struct BlockSearchData {

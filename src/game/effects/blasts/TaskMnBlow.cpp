@@ -31,7 +31,7 @@ float RandAngle() {
 } // namespace
 
 TaskMnBlow::TaskMnBlow(TheGame* game, const Vector3* pos)
-    : Task(0, "mnBlow2") {
+    : Task("mnBlow2", TaskPhase::kLate) {
     mGame       = game;
     mAge        = 0.0f;
     mLifetime   = kLifetime;
@@ -54,7 +54,7 @@ TaskMnBlow::TaskMnBlow(TheGame* game, const Vector3* pos)
     mGame->mTaskManager.Add(this);
 }
 
-void TaskMnBlow::Process() {
+void TaskMnBlow::OnLate() {
     const double rate = mGame->mGlobalRate;
     mAge              = static_cast<float>(rate + mAge);
     mPos              = ScaleD(mVelocity, rate) + mPos;
@@ -93,8 +93,6 @@ void TaskMnBlow::Process() {
     }
 
     if (mAge > mLifetime) {
-        CreateNode(1);
-    } else {
-        AddNodeToManager(1);
+        Destroy();
     }
 }

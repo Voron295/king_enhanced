@@ -8,11 +8,11 @@ static const uint32 kDelayEffQueueCapacity = 255;
 
 // TaskManager берётся из аргумента game: gTheGamePtr здесь ещё хранит указатель прошлой сессии
 TaskDelayEff::TaskDelayEff(TheGame* game)
-    : Task(20, "DelayEff") {
+    : Task("DelayEff", TaskPhase::kEffects) {
     mQueue = new DelayedEffect*[kDelayEffQueueCapacity]();
     mCount = 0;
     game->mTaskManager.Add(this);
-    Task::Activate(1);
+    Task::Start();
 }
 
 TaskDelayEff::~TaskDelayEff() {
@@ -24,7 +24,7 @@ TaskDelayEff::~TaskDelayEff() {
 }
 
 // Счётчик перечитывается на каждом шаге
-void TaskDelayEff::Process() {
+void TaskDelayEff::OnEffects() {
     for (uint32 i = 0; i < static_cast<uint32>(mCount); ++i) {
         if (mQueue[i]) {
             mQueue[i]->Execute();
@@ -32,5 +32,4 @@ void TaskDelayEff::Process() {
         }
     }
     mCount = 0;
-    AddNodeToManager(1);
 }

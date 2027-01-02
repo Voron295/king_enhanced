@@ -14,7 +14,7 @@
 #include <cstring>
 
 ItemTrap::ItemTrap(TheGame* game, BlockBase* container, BlockBase* anmObj)
-    : ItemNode(game, container, anmObj, 100, 2.0f, 0, gIdentityMatrix, 1) {
+    : ItemNode(game, container, anmObj, TaskPhase::kWorld, 2.0f, 0, gIdentityMatrix, 1) {
 }
 
 // 0x573BA0 (мина), 0x5739E0 (шипы)
@@ -34,8 +34,13 @@ int ItemTrap::Render(int renderFlags, Renderer* renderer) {
     if (gMinesOff) {
         return 0;
     }
-    BlockRef::SetActiveList(mKeyBlock, mState);
     return BlockAnmObj::Render(renderFlags, renderer);
+}
+
+void ItemTrap::Collect(int renderFlags, RenderCollector& collector) {
+    if (!gMinesOff) {
+        BlockAnmObj::Collect(renderFlags, collector);
+    }
 }
 
 // 0x573940
@@ -43,7 +48,6 @@ int ItemTrap::ProcessColPoint(int flags, ColPoint& point) {
     if (gMinesOff) {
         return 0;
     }
-    BlockRef::SetActiveList(mKeyBlock, mState);
     const int hit = BlockAnmObj::ProcessColPoint(flags, point);
     if (hit) {
         ShapeParams* const params = point.mHitShapeParams;

@@ -259,9 +259,10 @@ MenuInGameSave::MenuInGameSave(ScreenElement* screen, int /*flag*/)
     mParent->AddChild(backdrop);
 }
 
-// 0x51EC80 - фон-скриншот паузы + отрисовка контейнера.
+// 0x51EC80
 int MenuInGameSave::RenderMenu(GfxSurface* data) {
-    return InGameMenuRenderBackdrop(this, data);
+    DrawContainer(data);
+    return 1;
 }
 
 // 0x51E000. Заполнить список сохранёнок, запомнить режим, показать меню.
@@ -296,12 +297,7 @@ void MenuInGameSave::SpriteClicked(int spriteId) {
             SetActive();
             PutMouseAt320x240();
             joySendFFBCommand(8);
-            if (gPauseScreenshot) {
-                delete gPauseScreenshot;
-            }
-            gPauseScreenshot = nullptr;
-            gTheGame->bFlags |= ScreenElement::kScreenShown;
-            ResetPagerFlag();
+            CloseFrozenPause();
             if (mMode == kAfterSaveMainMenu) {
                 ResetGameInterfacesAndVars();
             } else if (mMode == kAfterSaveQuit) {

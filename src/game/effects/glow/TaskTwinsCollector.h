@@ -8,7 +8,7 @@ class ThatSortNode;
 class TwinNode;
 
 // Покадровый сборщик двойников: StaticGlowResourceCallback занимает свободные узлы
-// и отдаёт их "__ThatSortNode" блоками текущего вида; Process в конце тика освобождает узлы.
+// и отдаёт их "__ThatSortNode" блоками текущего вида; узлы освобождает начало отрисовки главного вида.
 // Объекты между кадрами не пересоздаются, только перезаполняются
 class TaskTwinsCollector : public Task {
 public:
@@ -19,9 +19,7 @@ public:
     TaskTwinsCollector(TheGame* game, ThatSortNode* sortNode);
     ~TaskTwinsCollector() override; // 0x4C4DB0
 
-    // 0x4C4D40
-    void Process() override;
-    // Освободить узлы двойников вида
+    // 0x4C4D40 - освободить узлы двойников вида. Зовёт начало отрисовки главного вида
     void Clear();
 
     // 0x4C4AB0 - создать задачу, игра приходит аргументом (старт сессии)
@@ -38,5 +36,7 @@ extern TheGame* gAEffectsGame;
 // 0x4C4F50 - зануляет только gAEffectsGame: задача не удаляется, gTaskTwinsCollector остаётся висячим
 void AEffectsGame_Clear();
 
-// 0x4C49D0 - callback ресурса "$$StaticGlow": свечение не рисует, питает коллектор двойников
+// Отрисовка "$$StaticGlow": свечения нет, двойников заводит подготовка
 int StaticGlowResourceCallback(int renderFlags, Renderer* renderer, BlockGenerator* block);
+// 0x4C49D0 - подготовка "$$StaticGlow": питает коллектор двойников
+int StaticGlowPrepareCallback(int renderFlags, Renderer* renderer, BlockGenerator* block);

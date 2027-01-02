@@ -43,19 +43,24 @@ public:
     // записи, F5..F7 при gConfF5F6F7 - в L1 и затем вьюеру; остальное - обработчику вьюера
     int ProcessKeyEvent(ControllerData* event) override;
 
-    // Логика стадии переднего плана (часть слота 27 после отрисовки базы): прокачка сети (слот 54), "after events"
-    // сетевых предметов реестра, отсев дальних TreeBox и снос спрайтов "winkerGlow" прошлого кадра из сортировщика
+    // Логика стадии переднего плана (часть слота 27): прокачка сети (слот 54), "after events"
+    // сетевых предметов реестра и отсев дальних TreeBox
     bool UpdateForegroundStage() override;
     // 2D-слой HUD Viewer'а (хвост слота 27)
     void DrawForegroundOverlay() override;
-    // Ветер деревьев и список фонарей подсветки деревьев
-    void PrepareFrame() override;
+    // Данные кадра: прямоугольник вида, окружение погоды, лампы светофоров, колёса
+    // машин-гостей, видимость машин
+    void PrepareScene() override;
+    // Вид заезда и вид кабины занимают кадр под верхней полосой приборов
+    void SyncViewRects();
+    // Террейн, море, ветер деревьев и список фонарей их подсветки, тени и блики машин
+    void StepScene() override;
 
-    // 0x4E0C00 (слот 45) - стадия кадра 400: база GameBase::BeginFrame, gGameTimeBias (не читается) и сброс
+    // 0x4E0C00 (слот 45) - начало кадра: база GameBase::BeginFrame, gGameTimeBias (не читается) и сброс
     // четырёх групп счётчиков статистики. Возврат 0
     int BeginFrame() override;
 
-    // 0x4E0BF0 (слот 46) - стадия кадра 0: GameBase::EndFrame, своей работы у уровня нет
+    // 0x4E0BF0 (слот 46) - конец кадра: GameBase::EndFrame, своей работы у уровня нет
     void EndFrame() override;
 
     // 0x4E0830 (слот 30) - база L1 (внутренние render-задачи), затем Viewer текущей сессии (флаги 0x80/0x40/0x1,

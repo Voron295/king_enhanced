@@ -132,7 +132,7 @@ int SetMenuActiveCallback(SpriteContainer*, Sprite* sprite) {
 }
 
 // 0x675D44 - "меню ещё не инициализировано": одноразовый инициализатор первого
-// кадра главного меню, сбрасывает его ProcessRender.
+// кадра главного меню, сбрасывает его Render.
 static int gMenuNeedsInit = 1;
 // 0x675D40 - показывать интро-ролик. Писателей нет, ветка else не исполняется.
 static int gShowIntroMovie = 1;
@@ -386,7 +386,7 @@ void ValidateLastDriverProfile() {
     strcpy(name, gMenuDriver->GetLastDriverName());
 
     if (!OpenFileForPlayer(RemoveDoubleSpacesFromString(name), kProfileRead)) {
-        gMenuControls->SetInputId(ResolveInputDeviceId(0));
+        gMenuControls->SelectDeviceWithDefaults(0);
         WritePrivateProfileInt("EFFECTS", "control", 0, gGameApp.mConfigFileName);
         gMenuDriver->SpriteClicked(Menu::kBtnOk);
     }
@@ -396,16 +396,23 @@ void ValidateLastDriverProfile() {
     ApplyMenuPalette();
 }
 
-// 0x5287B0. На первом кадре меню это одноразовый инициализатор: создаёт шесть
+// Часть 0x5287B0. Фон главного меню + база ScreenSprite
+void MainMenu::Render() {
+    if (gMenuNeedsInit) {
+        return;
+    }
+    if (!m_pCurrentActiveMenu) {
+        DrawTexture2(pGraphicsData, 0, 0, back_main_txr);
+    }
+    ScreenSprite::Render();
+}
+
+// Часть 0x5287B0. На первом кадре меню - одноразовый инициализатор: создаёт шесть
 // узлов сетевого меню и экран-проигрыватель, проигрывает интро-ролик Kotr.avi и
-// возвращает режим 800x600x8. Дальше - обычная отрисовка: фон главного меню +
-// база ScreenSprite.
-void MainMenu::ProcessRender() {
+// возвращает режим 800x600x8
+void MainMenu::Update() {
     if (!gMenuNeedsInit) {
-        if (!m_pCurrentActiveMenu) {
-            DrawTexture2(pGraphicsData, 0, 0, back_main_txr);
-        }
-        ScreenSprite::ProcessRender();
+        ScreenSprite::Update();
         return;
     }
 

@@ -21,7 +21,3 @@ RaceLayout CaptureRaceLayout();
 // экраны и меню заезда, боковые панели, зеркала, обзор кабины - под новый кадр
 // и настройки вывода
 void ResizeRaceFrame(const RaceLayout& before, int32 width, int32 height);
-
-// Кадр после смены размера готов: снимок паузы, снятый в старом кадре, снимается
-// заново, без шага мира. Зовётся после MarkFrameComplete, там же, где меню паузы снимает фон
-void CompleteRaceFrameResize();

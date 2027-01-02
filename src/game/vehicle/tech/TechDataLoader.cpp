@@ -168,6 +168,15 @@ int IniGetFloatArray(const char* section, const char* key, uint32 defaultBits, f
     return IniReadFloatArray(section, key, defaults, dest, fileName, count);
 }
 
+// Плоскость {nx, ny, nz, d}; без ключа все компоненты 1
+static int IniGetPlane(const char* section, const char* key, Plane& plane, const char* fileName) {
+    float values[4];
+    const int found = IniGetFloatArray(section, key, 0x3F800000u, values, fileName, 4);
+    plane.normal    = {values[0], values[1], values[2]};
+    plane.dist      = values[3];
+    return found;
+}
+
 int IniGetIntArray(const char* section, const char* key, int defaultValue, int* dest, const char* fileName, int count) {
     int defaults[1000];
     for (int i = 0; i < count; ++i) {
@@ -312,12 +321,9 @@ void ConstructTechDataTable() {
         for (int j = 0; j < 4; ++j) {
             tech.mCornerMarkW[j] = Vector3();
         }
-        // Шаг записи плоскости 0x10, а конструируется Vector3 (12 байт): четвёртая
-        // компонента остаётся нетронутой.
+        // dist остаётся нетронутым
         for (int j = 0; j < 20; ++j) {
-            tech.mCollisionPlane[j][0] = 0.0f;
-            tech.mCollisionPlane[j][1] = 0.0f;
-            tech.mCollisionPlane[j][2] = 0.0f;
+            tech.mCollisionPlane[j].normal = Vector3();
         }
         for (int j = 0; j < 5; ++j) {
             tech.mTvCameraPos[j] = Vector3();
@@ -359,9 +365,7 @@ void ConstructTechDataAddTable() {
             box.mShadowQuad[j] = Vector3();
         }
         for (int j = 0; j < 20; ++j) {
-            box.mCollisionPlane[j][0] = 0.0f;
-            box.mCollisionPlane[j][1] = 0.0f;
-            box.mCollisionPlane[j][2] = 0.0f;
+            box.mCollisionPlane[j].normal = Vector3();
         }
     }
 }
@@ -1048,15 +1052,16 @@ int ReadTch(char* tchFile, int flag) {
             td.mMinPlaneDist        = td.mMaxCornerDist;
             for (int32 i = 0; i < 20; ++i) {
                 sprintf(buffer, "CollisionPlane%d", i);
-                if (!IniGetFloatArray(section, buffer, 0x3F800000u, td.mCollisionPlane[i], fileName, 4)) {
+                Plane& plane = td.mCollisionPlane[i];
+                if (!IniGetPlane(section, buffer, plane, fileName)) {
                     break;
                 }
                 // Опорная точка плоскости = -d * n; x и y округляются во float,
                 // z остаётся в double до вычитания центра.
-                const double negD = -static_cast<double>(td.mCollisionPlane[i][3]);
-                const float px    = static_cast<float>(negD * td.mCollisionPlane[i][0]);
-                const float py    = static_cast<float>(negD * td.mCollisionPlane[i][1]);
-                const double pz   = negD * td.mCollisionPlane[i][2];
+                const double negD = -static_cast<double>(plane.dist);
+                const float px    = static_cast<float>(negD * plane.normal.x);
+                const float py    = static_cast<float>(negD * plane.normal.y);
+                const double pz   = negD * plane.normal.z;
                 Vector3 delta;
                 delta.x           = static_cast<float>(static_cast<double>(px) - td.mCollisionCenter.x);
                 delta.y           = static_cast<float>(static_cast<double>(py) - td.mCollisionCenter.y);
@@ -1306,9 +1311,7 @@ void ResetTrashBoxRecord(TechDataAdd& rec) {
         rec.mShadowQuad[j] = Vector3();
     }
     for (int32 j = 0; j < 20; ++j) {
-        rec.mCollisionPlane[j][0] = 0.0f;
-        rec.mCollisionPlane[j][1] = 0.0f;
-        rec.mCollisionPlane[j][2] = 0.0f;
+        rec.mCollisionPlane[j].normal = Vector3();
     }
 }
 
@@ -1468,16 +1471,16 @@ int32 LoadTchFileTechData(char* tchFile, int32 useQhull) {
         rec.mMinPlaneDist        = rec.mMaxCornerDist;
         for (int32 i = 0; i < 20; ++i) {
             sprintf(keyName, "CollisionPlane%d", i);
-            float* const plane = rec.mCollisionPlane[i];
-            if (!IniGetFloatArray(appName, keyName, 0x3F800000, plane, tchFile, 4)) {
+            Plane& plane = rec.mCollisionPlane[i];
+            if (!IniGetPlane(appName, keyName, plane, tchFile)) {
                 break;
             }
             // Основание перпендикуляра на плоскость: x/y округляются во float до вычитания центра
-            const float negD = -plane[3];
+            const float negD = -plane.dist;
             Vector3 toPlane;
-            toPlane.x         = static_cast<float>(negD * plane[0]) - rec.mCollisionCenter.x;
-            toPlane.y         = static_cast<float>(negD * plane[1]) - rec.mCollisionCenter.y;
-            toPlane.z         = static_cast<float>(static_cast<double>(negD) * plane[2] - rec.mCollisionCenter.z);
+            toPlane.x         = static_cast<float>(negD * plane.normal.x) - rec.mCollisionCenter.x;
+            toPlane.y         = static_cast<float>(negD * plane.normal.y) - rec.mCollisionCenter.y;
+            toPlane.z         = static_cast<float>(static_cast<double>(negD) * plane.normal.z - rec.mCollisionCenter.z);
             const double dist = toPlane.Length();
             if (!(dist >= rec.mMinPlaneDist)) {
                 rec.mMinPlaneDist = static_cast<float>(dist);

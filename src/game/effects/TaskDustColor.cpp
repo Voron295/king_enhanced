@@ -20,13 +20,13 @@ inline uint8 ScaleChannel(float brightness, double factor) {
 
 // 0x59DA80
 TaskDustColor::TaskDustColor(TheGame* game)
-    : Task(kTaskIdEffects, "DustColor") {
+    : Task("DustColor", TaskPhase::kEffects) {
     mTheGame = game;
 }
 
 // 0x59D990 - перекраска трёх слотов палитры под освещение суток
 // Зелёный слота 253 не пересчитывается: туда идёт байт слота 252 (численно то же самое)
-void TaskDustColor::Process() {
+void TaskDustColor::OnEffects() {
     const float b = GetDaylightBrightness();
 
     RGB* c        = &mTheGame->pGraphicsData->GetPalette()->mColors[kDustColorSlot0];
@@ -44,8 +44,6 @@ void TaskDustColor::Process() {
     c->r = ScaleChannel(b, 178.0);
     c->g = ScaleChannel(b, 152.0);
     c->b = ScaleChannel(b, 106.0);
-
-    AddNodeToManager(1); // перепланирование на следующий кадр
 }
 
 // 0x59DA80 - идемпотентно: повторный вызов при живом gTaskDustColor ничего не делает
@@ -57,11 +55,11 @@ void InitTaskDustColor(TheGame* game) {
     TaskDustColor* const task = new TaskDustColor(game);
     gTaskDustColor            = task;
     gTheGamePtr->mTaskManager.Add(task);
-    gTaskDustColor->Activate(1);
+    gTaskDustColor->Start();
 }
 
 // 0x4B88A0 - базовые цвета трёх слотов без освещения: 252 = (189,164,109),
-// 253 = (179,164,134), 254 = (178,152,106) - совпадают с множителями Process
+// 253 = (179,164,134), 254 = (178,152,106) - совпадают с множителями OnEffects
 void SetDustPaletteBaseColors() {
     RGB* c = &gTheGamePtr->pGraphicsData->GetPalette()->mColors[kDustColorSlot0];
     c->r   = 189;

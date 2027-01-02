@@ -34,19 +34,20 @@ int BlockRoom::ReadFromFile(FILE* f, void* data1, void* data2) {
     return LoadChildren(f, count, 1, data1, data2);
 }
 
-// 0x5FCB10 - рендер комнаты: ovl-кластер, затем дети
+// 0x5FCB10
 int BlockRoom::Render(int renderFlags, Renderer* renderer) {
     if (!BlockBase::Render(renderFlags, renderer)) {
         return 0;
     }
 
-    // Узел оверлея переключает активный кластер модуля (выгружает прежний)
-    if (mOvlRoom && !renderer->IsSideEffectFree()) {
-        renderer->RenderOvlNode(mOvlRoom);
-    }
-
     RenderChildList(0, renderFlags, renderer);
     return 1;
+}
+
+void BlockRoom::Collect(int renderFlags, RenderCollector& collector) {
+    if (BeginCollect(collector)) {
+        CollectChildList(0, renderFlags, collector);
+    }
 }
 
 // 0x5FCC90 - тонкая обертка над списком 0
@@ -99,7 +100,7 @@ void AddStaticBounds(BlockBase* block, BoundsBox& box) {
             return;
         case BlockType::Model6: {
             BlockModel6* model = static_cast<BlockModel6*>(block);
-            if (model->mSpace) {
+            if (model->mSpace || model->mOnSpace) {
                 box.mMoving = true;
                 return;
             }
@@ -111,7 +112,7 @@ void AddStaticBounds(BlockBase* block, BoundsBox& box) {
         }
         case BlockType::ContainerStatic: {
             BlockStaticContainer* container = static_cast<BlockStaticContainer*>(block);
-            if (container->mAttachSpace) {
+            if (container->mAttachSpace || container->mOnSpace) {
                 box.mMoving = true;
                 return;
             }
@@ -141,11 +142,8 @@ void AddStaticBounds(BlockBase* block, BoundsBox& box) {
 
 } // namespace
 
-const BoundSphere& BlockRoom::GetContentBounds() {
-    if (mContentBoundsReady) {
-        return mContentBounds;
-    }
-    mContentBoundsReady = true;
+void BlockRoom::ComputeContentBounds() {
+    mContentBounds = {};
     BoundsBox box;
     for (BlockBase* child = GetChildListHead(0); child; child = static_cast<BlockBase*>(child->mNext)) {
         AddStaticBounds(child, box);
@@ -154,7 +152,6 @@ const BoundSphere& BlockRoom::GetContentBounds() {
         mContentBounds.center = (box.mMin + box.mMax) * 0.5f;
         mContentBounds.radius = static_cast<float>((box.mMax - box.mMin).Length() * 0.5);
     }
-    return mContentBounds;
 }
 
 // 0x5FC9C0

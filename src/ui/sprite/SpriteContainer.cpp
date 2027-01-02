@@ -296,6 +296,16 @@ int SpriteContainer::AreCoordsOn(int x, int y) {
     return Sprite::AreCoordsOn(x, y);
 }
 
+// Погашенный контейнер детей не обновляет
+void SpriteContainer::UpdateState() {
+    if (mIsDisabled && !mDrawWhenDisabled) {
+        return;
+    }
+    for (Sprite* i = mChildren; i; i = static_cast<Sprite*>(i->mNext)) {
+        i->UpdateState();
+    }
+}
+
 // 0x5BE160
 int SpriteContainer::Draw(GfxSurface* a2, int x, int y, bool ignoreDisabled) {
     if (mIsDisabled && !mDrawWhenDisabled) {

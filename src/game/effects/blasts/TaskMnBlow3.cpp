@@ -53,7 +53,7 @@ void ClampToCanopy(const Vector3& pos, const Vector3& velocity, Vector3& outPos,
 } // namespace
 
 TaskMnBlow3::TaskMnBlow3(TheGame* game, const Matrix* pose, const Vector3* offset)
-    : Task(0, "mnBlow3") {
+    : Task("mnBlow3", TaskPhase::kLate) {
     mGame     = game;
     mLifetime = kLifetime;
     mPos      = *offset;
@@ -85,18 +85,18 @@ TaskMnBlow3::~TaskMnBlow3() {
     TaskFire* const heavyFire = new TaskFire(mGame, &firePos, &fireVelocity, heavyLifetime);
     heavyFire->mHeavy         = 1;
     heavyFire->mSmokeShare    = 0.7f;
-    heavyFire->Activate(1);
+    heavyFire->Start();
     // 30..45 c
     const float lightLifetime = static_cast<float>(KingRand() * static_cast<double>(4.5777764e-04f) + 30.0f);
     TaskFire* const lightFire = new TaskFire(mGame, &firePos, &fireVelocity, lightLifetime);
-    lightFire->Activate(1);
+    lightFire->Start();
     lightFire->mSmokeShare = 0.7f;
     // NaN - второй срок
     const float delay = !(heavyLifetime >= lightLifetime) ? lightLifetime : heavyLifetime;
     new TaskBenzoNotify(mGame, mPumpId, mCallback, mBenzoVrIndex, delay);
 }
 
-void TaskMnBlow3::Process() {
+void TaskMnBlow3::OnLate() {
     const double rate = mGame->mGlobalRate;
     mAge              = static_cast<float>(rate + mAge);
     mPos              = ScaleD(mVelocity, rate) + mPos;
@@ -142,8 +142,6 @@ void TaskMnBlow3::Process() {
     }
 
     if (mAge > mLifetime) {
-        CreateNode(1);
-    } else {
-        AddNodeToManager(1);
+        Destroy();
     }
 }

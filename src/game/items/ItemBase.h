@@ -43,12 +43,14 @@ public:
     // 0x5A40A0
     // attachBlock у единственного вызывателя - nullptr, поэтому AttachBlock и Init
     // внутри ctor'а ничего не делают. Пятый аргумент не используется.
-    ItemBase(TheGame* game, int32 taskId, BlockBase* attachBlock, float field28, int32 unused);
+    ItemBase(TheGame* game, uint32 phases, BlockBase* attachBlock, float field28, int32 unused);
 
     // 0x5A41D0 - привязать блок и снять с него мировую матрицу: пространство
     // геометрии по типу блока, корень цепочки родителей, матрица (BlockSpace::GetMatrix
     // либо трансляция от *mPosPtr), разложение в шесть double и снимок.
     void Init(BlockBase* block);
+    // mRootBlock по нынешнему месту привязанного блока в дереве
+    void UpdateRootBlock();
 
     // Слот 9, 0x5A42F0 - сдвигает pose вдоль нормали контакта и отдаёт её в ApplyPoseMatrix.
     virtual void PushOutAlongNormal(const Matrix* from, Matrix* pose, const ColPoint* contact);
@@ -59,5 +61,5 @@ public:
 
     // 0x5A3F50 - мировая матрица: из mGeometrySpace (BlockSpace::GetMatrix), иначе
     // трансляция от *mPosPtr.
-    Matrix* GetMatrix(Matrix* out);
+    Matrix GetMatrix() const;
 };

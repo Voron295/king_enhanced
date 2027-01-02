@@ -33,8 +33,10 @@
 #include <vector>
 
 // Имена грузовиков для масок выбора (m1x\<name><1..4>.msk); читаются только в mode 1/3.
-static const char* const kTruckNames[27]       = {"Daf", "Freightliner", "International", "Kamaz", "Kenworth", "Mack", "Mercedes", "Peterbilt", "Renault", "Scania", "Storm", "Volvo", "Zil", "DafR", "Sobol", "KamazR", "MercedesR", "RenaultR", "ScaniaR", "StormR", "VolvoR", "ZilR", "BmwM5", "Patrol", "Gazelle", "Toyota", "Cayman"}; // 0x675B38
-static const char* const* const kTruckNamesEnd = kTruckNames + 27;
+static constexpr int kTruckModelCount = 27;
+
+static const char* const kTruckNames[kTruckModelCount] = {"Daf", "Freightliner", "International", "Kamaz", "Kenworth", "Mack", "Mercedes", "Peterbilt", "Renault", "Scania", "Storm", "Volvo", "Zil", "DafR", "Sobol", "KamazR", "MercedesR", "RenaultR", "ScaniaR", "StormR", "VolvoR", "ZilR", "BmwM5", "Patrol", "Gazelle", "Toyota", "Cayman"}; // 0x675B38
+static const char* const* const kTruckNamesEnd         = kTruckNames + kTruckModelCount;
 
 // Код действия по кнопке-вопросу (индекс id-190): битовая маска для
 // queryBribeSum/offerBribe. -1 = "вопрос без действия" (сразу выход в игру).
@@ -44,8 +46,8 @@ static const int kRadioActionCodes[16] = {1, 2, 4, -1, 8, 4, 4, -1, 32, 16, -1, 
 // Имена моделей (не масок) для запроса дилеру: 27 базовых имён, из которых
 // MakeTruckModelName использует 0..22 и дописывает номер расцветки 1..4, и
 // плоская таблица 4x4 готовых имён для машин 23..26.
-static const char* const kTruckModelNames[27]        = {"DAF_TRACTOR", "FREIGHTLINER_TRACTOR", "INTERNATIONAL_TRACTOR", "KAMAZ_TRACTOR", "KENWORTH_TRACTOR", "MACK_TRACTOR", "MERCEDES_TRACTOR", "PETERBILT_TRACTOR", "RENAULT_TRACTOR", "SCANIA_TRACTOR", "URAGAN_TRACTOR", "VOLVO_TRACTOR", "ZIL_TRACTOR", "DAF_LORRY", "GAZEL_LORRY", "KAMAZ_LORRY", "MERCEDES_LORRY", "RENAULT_LORRY", "SCANIA_LORRY", "STORM_LORRY", "VOLVO_LORRY", "ZIL_LORRY", "BMW_M5_", "BMW_M5_", "BMW_M5_", "BMW_M5_", "BMW_M5_"}; // 0x675BA4
-static const char* const kTruckModelNamesByColor[16] = {"JEEP_NISSAN_GREEN", "JEEP_NISSAN_BLACK", "JEEP_NISSAN_WHITE", "JEEP_NISSAN_VIOLET", "GAZEL_BLUE_VAN", "GAZEL_GREEN_VAN", "GAZEL_GRAY_VAN", "GAZEL_RED_VAN", "JEEP_TOYOTA_GREEN", "JEEP_TOYOTA_BLACK", "JEEP_TOYOTA_PINK", "JEEP_TOYOTA_BROWN", "CAYMAN1", "CAYMAN2", "CAYMAN3", "CAYMAN4"};                                                                                                                                                          // 0x675C10
+static const char* const kTruckModelNames[kTruckModelCount] = {"DAF_TRACTOR", "FREIGHTLINER_TRACTOR", "INTERNATIONAL_TRACTOR", "KAMAZ_TRACTOR", "KENWORTH_TRACTOR", "MACK_TRACTOR", "MERCEDES_TRACTOR", "PETERBILT_TRACTOR", "RENAULT_TRACTOR", "SCANIA_TRACTOR", "URAGAN_TRACTOR", "VOLVO_TRACTOR", "ZIL_TRACTOR", "DAF_LORRY", "GAZEL_LORRY", "KAMAZ_LORRY", "MERCEDES_LORRY", "RENAULT_LORRY", "SCANIA_LORRY", "STORM_LORRY", "VOLVO_LORRY", "ZIL_LORRY", "BMW_M5_", "BMW_M5_", "BMW_M5_", "BMW_M5_", "BMW_M5_"}; // 0x675BA4
+static const char* const kTruckModelNamesByColor[16]        = {"JEEP_NISSAN_GREEN", "JEEP_NISSAN_BLACK", "JEEP_NISSAN_WHITE", "JEEP_NISSAN_VIOLET", "GAZEL_BLUE_VAN", "GAZEL_GREEN_VAN", "GAZEL_GRAY_VAN", "GAZEL_RED_VAN", "JEEP_TOYOTA_GREEN", "JEEP_TOYOTA_BLACK", "JEEP_TOYOTA_PINK", "JEEP_TOYOTA_BROWN", "CAYMAN1", "CAYMAN2", "CAYMAN3", "CAYMAN4"};                                                                                                                                                          // 0x675C10
 // 0x6CE8D4 - общий буфер имени модели
 static char kTruckModelNameBuf[132] = {};
 
@@ -260,12 +262,73 @@ int MenuInGameRadio::ProcessEvents(void* controllerData) {
     return ScreenSprite::ProcessEvents(data);
 }
 
-// 0x5251E0. Экран-автомат поверх скриншота паузы и собственного контейнера:
-// реплика-ответ / сумма / экран выбора грузовика, плюс левый бейдж собеседника или
-// фото игрока и уборка звуковых голосов кадра. Всё позиционируется от
+// Часть 0x5251E0. Автомат диалога: таймауты реплик, запуск голоса собеседника и ожидание его
+// конца, подбор предлагаемой модели грузовика, уборка звуковых голосов кадра
+void MenuInGameRadio::UpdateMenu() {
+    SpriteContainerMenu::UpdateMenu();
+
+    if (mState == kStateGreeting || mState == kStateRefusal) {
+        // Через 3 с обратно к вопросам
+        if (GameTimeMs() > mTimestamp + 3000.0) {
+            mState                     = kStateQuestions;
+            mAskContainer->mIsDisabled = 0;
+        }
+    } else if (mState > kStatePending) {
+        // "Запустить реплику собеседника": ждём тишины, выбираем голос по состоянию и режиму,
+        // играем и уходим в 12/13/14. mCurrentVoice и mVoice[] на null не проверяются
+        if (!mCurrentVoice->mIsPlaying) {
+            if (mState == kStateDealPending) {
+                mCurrentVoice = (mMode < kModeOpponent) ? mVoice[1] : mVoice[2];
+            } else if (mState == kStateRefusalPending) {
+                mCurrentVoice = mVoice[1];
+            } else if (mMode == kModeMafia) {
+                mCurrentVoice = mVoice[2];
+            } else {
+                mCurrentVoice = mVoice[4];
+            }
+            mCurrentVoice->Play(1.0f, 1.0f);
+            mState -= kStateStep;
+        }
+    } else if (mState > kStatePlaying && !mCurrentVoice->mIsPlaying) {
+        // Реплика отзвучала - показать нужный контейнер и уйти в 2/3/4
+        if (mState == kStateDealPlaying) {
+            mOkCancelContainer->mIsDisabled = 0;
+        } else if (mState == kStateTruckChoicePlaying) {
+            mTruckContainer->mIsDisabled = 0;
+        }
+        mState -= kStateStep;
+    }
+
+    if (mState == kStateTruckChoice) {
+        // Крутим модели, пока дилер не предложит очередную (1 = "такой у него нет");
+        // направление - последняя нажатая стрелка
+        bool offered = false;
+        for (int tries = 0; tries < kTruckModelCount; ++tries) {
+            const char* model = MakeTruckModelName(mTruckIndex, mColorIndex);
+            mTruckOffer       = {};
+            if (queryVehicleOffer(gViewerInstance->mAttachedVehicle->mPlayerId, mPartner, model, &mTruckOffer) != 1) {
+                offered = true;
+                break;
+            }
+            if (mTruckScrollDir) {
+                mTruckIndex = (mTruckIndex + 1) % kTruckModelCount;
+            } else if (--mTruckIndex < 0) {
+                mTruckIndex += kTruckModelCount;
+            }
+        }
+        // Дилер не продаёт ни одной модели: витрина остаётся с пустыми значениями
+        if (!offered) {
+            mTruckOffer = {};
+        }
+    }
+
+    gGameApp.ReapStaleVoices();
+}
+
+// Часть 0x5251E0. Поверх собственного контейнера: реплика-ответ / сумма / экран выбора
+// грузовика, плюс левый бейдж собеседника или фото игрока. Всё позиционируется от
 // левого-верхнего угла корневого контейнера меню.
 int MenuInGameRadio::RenderMenu(GfxSurface* data) {
-    DrawPauseScreenshot();
     DrawContainer(data);
 
     Sprite* root      = GetChildren();
@@ -274,52 +337,24 @@ int MenuInGameRadio::RenderMenu(GfxSurface* data) {
 
     char text[24];
     switch (mState) {
-        case kStateGreeting: { // приветствие: реплика-текстура, через 3 с обратно к вопросам
+        case kStateGreeting:
             DrawTexture2(pGraphicsData, baseX + 132, baseY + 20, mTexAnswer1);
-            const double limit = mTimestamp + 3000.0;
-            if (GameTimeMs() > limit) {
-                mState                     = kStateQuestions;
-                mAskContainer->mIsDisabled = 0;
-            }
             break;
-        }
 
         case kStateDeal: // сумма сделки / счёт техпомощи
+        case kStateDealPlaying:
             DrawTexture2(pGraphicsData, baseX + 132, baseY + 20, mTexAnswerCost);
             sprintf(text, "%d", static_cast<int>(mBribeSum));
             DrawMenuText(pGraphicsData, baseX + 170, baseY + 75, gMatrix1Font, text, 4, 0);
             break;
 
-        case kStateRefusal: { // отказ, через 3 с обратно к вопросам
+        case kStateRefusal:
+        case kStateRefusalPlaying:
             DrawTexture2(pGraphicsData, baseX + 132, baseY + 20, mTexAnswer3);
-            const double limit = mTimestamp + 3000.0;
-            if (GameTimeMs() > limit) {
-                mState                     = kStateQuestions;
-                mAskContainer->mIsDisabled = 0;
-            }
             break;
-        }
 
         case kStateTruckChoice: { // экран выбора грузовика (мафия/сосед)
-            VehicleOfferInfo info;
-
-            // Крутим модели, пока дилер не предложит очередную (1 = "такой у него
-            // нет"); направление - последняя нажатая стрелка.
-            for (;;) {
-                const char* model = MakeTruckModelName(mTruckIndex, mColorIndex);
-                if (queryVehicleOffer(gViewerInstance->mAttachedVehicle->mPlayerId,
-                        mPartner,
-                        model,
-                        &info) != 1) {
-                    break;
-                }
-                if (mTruckScrollDir) {
-                    mTruckIndex = (mTruckIndex + 1) % 27;
-                } else if (--mTruckIndex < 0) {
-                    mTruckIndex += 27;
-                }
-            }
-
+            const VehicleOfferInfo& info = mTruckOffer;
             DrawMask2(pGraphicsData, baseX + 60, baseY + 18, mTruckMasks[4 * mTruckIndex + mColorIndex], -1);
 
             snprintf(text, sizeof(text), "%s", info.mDisplayName);
@@ -337,49 +372,10 @@ int MenuInGameRadio::RenderMenu(GfxSurface* data) {
             }
             sprintf(text, "%d", static_cast<int>(info.mPrice));
             DrawMenuText(pGraphicsData, col, baseY + 335, gMatrix1Font, text, 4, 0);
-            return 0; // этот путь не доходит до уборки голосов
+            return 0;
         }
 
         default:
-            if (mState > kStatePending) {
-                // "Запустить реплику собеседника": ждём тишины, выбираем голос по
-                // состоянию/режиму, играем и уходим в 12/13/14. mCurrentVoice и
-                // mVoice[] на null не проверяются.
-                if (mCurrentVoice->mIsPlaying) {
-                    break;
-                }
-                if (mState == kStateDealPending) {
-                    mCurrentVoice = (mMode < kModeOpponent) ? mVoice[1] : mVoice[2];
-                } else if (mState == kStateRefusalPending) {
-                    mCurrentVoice = mVoice[1];
-                } else if (mMode == kModeMafia) {
-                    mCurrentVoice = mVoice[2];
-                } else {
-                    mCurrentVoice = mVoice[4];
-                }
-                mCurrentVoice->Play(1.0f, 1.0f);
-                mState -= kStateStep;
-            } else if (mState > kStatePlaying) {
-                if (mCurrentVoice->mIsPlaying) {
-                    // Реплика ещё звучит - рисуем сам ответ
-                    if (mState == kStateDealPlaying) {
-                        DrawTexture2(pGraphicsData, baseX + 132, baseY + 20, mTexAnswerCost);
-                        char dest[24];
-                        sprintf(dest, "%d", static_cast<int>(mBribeSum));
-                        DrawMenuText(pGraphicsData, baseX + 170, baseY + 75, gMatrix1Font, dest, 4, 0);
-                    } else if (mState == kStateRefusalPlaying) {
-                        DrawTexture2(pGraphicsData, baseX + 132, baseY + 20, mTexAnswer3);
-                    }
-                } else {
-                    // Отзвучала - показать нужный контейнер и уйти в 2/3/4
-                    if (mState == kStateDealPlaying) {
-                        mOkCancelContainer->mIsDisabled = 0;
-                    } else if (mState == kStateTruckChoicePlaying) {
-                        mTruckContainer->mIsDisabled = 0;
-                    }
-                    mState -= kStateStep;
-                }
-            }
             break;
     }
 
@@ -416,8 +412,6 @@ int MenuInGameRadio::RenderMenu(GfxSurface* data) {
             DrawTexture2(pGraphicsData, baseX + 155, baseY + 96, gMenuInGameMy->GetEscPhotoByPhotoId(GetPlayerPhotoId(me)));
         }
     }
-
-    gGameApp.ReapStaleVoices();
     return 0;
 }
 
@@ -488,13 +482,13 @@ void MenuInGameRadio::SpriteClicked(int spriteId) {
     switch (spriteId) {
         case kBtnTruckNext: // следующий грузовик
             mTruckScrollDir = 1;
-            mTruckIndex     = (mTruckIndex + 1) % 27;
+            mTruckIndex     = (mTruckIndex + 1) % kTruckModelCount;
             break;
 
         case kBtnTruckPrev: // предыдущий грузовик
             mTruckScrollDir = 0;
             if (--mTruckIndex < 0) {
-                mTruckIndex += 27;
+                mTruckIndex += kTruckModelCount;
             }
             break;
 
@@ -516,6 +510,9 @@ void MenuInGameRadio::SpriteClicked(int spriteId) {
             } else if (mActionCode == static_cast<int>(kBribePaidAssistance)) {
                 // Платная техпомощь (сосед): счёт посчитан в mState 1
                 PayRoadAssist(mBribeSum, kStrRepairFee);
+                // Машину перенесло: под стоящим миром кадр остался бы со старой камерой
+                LeaveToGame();
+                return;
             } else {
                 offerBribe(gViewerInstance->mAttachedVehicle->mPlayerId, mPartner, mActionCode);
                 if (mActionCode == static_cast<int>(kBribeRivalDropOrders)) { // разговор окончен

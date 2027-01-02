@@ -20,6 +20,7 @@ public:
     bool AddChild(OvlBase* child) override;
     void InitAtMemory(void* ptr) override;
     void OnChildReinit(OvlBase* child) override;
+    bool SharesChildMemory() const override { return mDataPtr != nullptr; }
     void OnChildAllocSurfaces(OvlBase* child) override;
 
     void* GetDataPtr() const { return mDataPtr; }

@@ -136,8 +136,9 @@ void MenuNode::DrawCenteredString(int stringId, int left, int y) {
     DrawMenuText(pGraphicsData, (mFrameWidth - length) / 2 + left, y, gLargeFont, text, 4, 0);
 }
 
-int MenuNode::RenderMenu(GfxSurface* data) {
-    DrawContainer(data);
+// Часть 0x5196D0. Подключение клиента, приём настроек хоста и сбор игроков у хоста
+void MenuNode::UpdateMenu() {
+    SpriteContainerMenu::UpdateMenu();
     switch (mNodeId) {
         case kNodeClient:
             if (gNetSession.mRole != NetSession::kRoleClient) {
@@ -145,23 +146,22 @@ int MenuNode::RenderMenu(GfxSurface* data) {
                 if (GameTimeMs() > mConnectStartTime + 10000.0) {
                     SetActive();
                     gMenuNode1->InitMultiplayer(0);
-                    return 0;
+                    return;
                 }
                 char address[64] = " ";
                 gNetSession.InitAsClient(gMenuDriver->GetLastDriverName(), address);
                 if (!gNetSession.mIsOn) {
                     SetActive();
                     gStartMenuNode->InitMultiplayer(kStatusChangePlayerName);
-                    return 0;
                 }
-                DrawCenteredString(kStrPleaseWait, 160, 292);
             } else {
                 char settings[200];
                 int size;
                 const int received = gNetSession.ReceiveHostSettings(settings, sizeof(settings), &size);
                 if (received == 0) {
-                    DrawCenteredString(kStrConnectedPleaseWait, 160, 292);
-                } else if (received == 2) {
+                    return;
+                }
+                if (received == 2) {
                     SetActive();
                     gStartMenuNode->InitMultiplayer(kStatusConnectionLost);
                 } else {
@@ -186,7 +186,7 @@ int MenuNode::RenderMenu(GfxSurface* data) {
                 if (!gNetSession.InitAsHost()) {
                     gStartMenuNode->InitMultiplayer(kStatusConnectionError);
                     SetActive();
-                    return 0;
+                    return;
                 }
                 if (gNetSession.mRole == NetSession::kRoleHost) {
                     gPlayersMpData.mCount                                                                      = 0;
@@ -194,8 +194,24 @@ int MenuNode::RenderMenu(GfxSurface* data) {
                 }
             } else {
                 gNetSession.AwaitForPlayers(gMenuDriver->GetLastDriverName());
+            }
+            break;
+        default:
+            break;
+    }
+}
+
+// Часть 0x5196D0. Тексты узла
+int MenuNode::RenderMenu(GfxSurface* data) {
+    DrawContainer(data);
+    switch (mNodeId) {
+        case kNodeClient:
+            DrawCenteredString(gNetSession.mRole == NetSession::kRoleClient ? kStrConnectedPleaseWait : kStrPleaseWait, 160, 292);
+            break;
+        case kNodeHost:
+            if (gNetSession.mRole == NetSession::kRoleHost && gPlayersMpData.mCount > 0) {
                 DrawMenuText(pGraphicsData, 260, 292, gLargeFont, GetLocaleString(kStrWaitAllPlayers), 4, 0);
-                // Ники в две строки; при mCount == 0 деление на ноль
+                // Ники в две строки
                 const int columnWidth = 300 / ((gPlayersMpData.mCount + 1) / 2);
                 for (int i = 0; i < gPlayersMpData.mCount; ++i) {
                     DrawMenuTextClipped(data, i / 2 * columnWidth + 260, i % 2 * 15 + 307, columnWidth - 10, gLargeFont, gPlayersMpData.mNicknames[i], 4, 0);

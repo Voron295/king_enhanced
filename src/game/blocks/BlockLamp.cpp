@@ -1,5 +1,6 @@
 #include "BlockLamp.h"
 
+#include "game/blocks/ModelInstanceState.h"
 #include "graphics/LightManager.h"
 #include "graphics/Renderer.h"
 #include "io/GameFile.h"
@@ -108,10 +109,16 @@ int BlockLamp::ReadFromFile(FILE* f, void* data1, void* data2) {
     return LoadChildren(f, count, 1, data1, data2);
 }
 
+const ModelInstanceState::LampState* BlockLamp::FindInstanceLamp(const RenderCollector& collector) const {
+    const ModelInstanceState* const state = collector.GetInstanceState();
+    return state ? state->FindLamp(this) : nullptr;
+}
+
 // 0x5F3890 - если mHidden, поддерево не рисуется вовсе; если mEmitsLight,
 // вокруг отрисовки детей ставится ApplyLight / PopLight
 int BlockLamp::Render(int renderFlags, Renderer* renderer) {
-    if (mHidden) {
+    // Лампа экземпляра светит из обхода света, своего поддерева не рисует
+    if (mHidden || FindInstanceLamp(renderer->GetCollector())) {
         return 0;
     }
     if (!BlockBase::Render(renderFlags, renderer)) {
@@ -119,7 +126,7 @@ int BlockLamp::Render(int renderFlags, Renderer* renderer) {
     }
 
     // Проход теней света не ставит
-    const bool emits = mEmitsLight && renderer->GetPassKind() != Renderer::PassKind::Shadow;
+    const bool emits = mEmitsLight && renderer->GetView().mPass != RenderPass::Shadow;
     if (emits) {
         renderer->ApplyLight(&mLight, &mPos, this);
     }
@@ -128,6 +135,20 @@ int BlockLamp::Render(int renderFlags, Renderer* renderer) {
         renderer->PopLight();
     }
     return 1;
+}
+
+void BlockLamp::Collect(int renderFlags, RenderCollector& collector) {
+    if (mHidden || FindInstanceLamp(collector) || !BeginCollect(collector)) {
+        return;
+    }
+    const bool emits = mEmitsLight && collector.GetView().mPass != RenderPass::Shadow;
+    if (emits) {
+        collector.AddLightPush(&mLight, &mPos, this);
+    }
+    CollectChildList(0, renderFlags, collector);
+    if (emits) {
+        collector.AddLightPop();
+    }
 }
 
 // 0x5F3D10
@@ -139,14 +160,34 @@ int BlockLamp::ProcessColPoint(int colFlags, ColPoint& point) {
 }
 
 // 0x5F3910 - обход детей; при mHidden == 1 и mEmitsLight свет применяется после обхода: поддерево
-// скрытой лампы не рисуется в Render, но свет в кадр попадает
+// скрытой лампы не рисуется в Render, но свет в кадр попадает. В проходе света кадра лампа
+// отдаётся в лампы кадра, видимая - со сферой своего поддерева
 int BlockLamp::PreRender(int renderFlags, Matrix* nodeMatrix, Matrix* viewMatrix, Renderer* renderer) {
+    if (const ModelInstanceState::LampState* const own = FindInstanceLamp(renderer->GetCollector())) {
+        if (!own->mLit) {
+            return 0;
+        }
+        if (renderer->GetView().mPass == RenderPass::Shadow) {
+            return 1;
+        }
+        if (renderer->InLightPass()) {
+            renderer->CollectLight(&own->mLight, nullptr, this);
+        } else {
+            renderer->ApplyLight(&own->mLight, nullptr, this);
+        }
+        return 1;
+    }
     if (!BlockBase::PreRender(renderFlags, nodeMatrix, viewMatrix, renderer)) {
         return 0;
     }
     PreRenderChildList(0, renderFlags, nodeMatrix, viewMatrix, renderer);
 
-    if (mHidden == 1 && mEmitsLight && renderer->GetPassKind() != Renderer::PassKind::Shadow) {
+    if (!mEmitsLight || renderer->GetView().mPass == RenderPass::Shadow) {
+        return 1;
+    }
+    if (renderer->InLightPass()) {
+        renderer->CollectLight(&mLight, mHidden == 1 ? nullptr : &mPos, this);
+    } else if (mHidden == 1) {
         renderer->ApplyLight(&mLight, nullptr, this);
     }
     return 1;

@@ -10,7 +10,7 @@ class BlockGenerator;
 // TreeBox - придорожный объект, который гнётся от удара: деревья, гибкие столбы и
 // знаки. Наследник TrashBox с одним своим полем - позой спавна; размер 0x2580.
 // Три vtable: Task-сторона 0x64EF2C, блочная 0x64EEE0, ListItem-сторона 0x64EEDC;
-// от таблиц TrashBox отличаются слотами 0, 5 (Process), 42 (ReceiveHit),
+// от таблиц TrashBox отличаются слотами 0, 5 (OnPhysics), 42 (ReceiveHit),
 // 43 (ReceiveHitLocal) и блочным 12 (Render).
 class TreeBox : public TrashBox {
 public:
@@ -23,16 +23,15 @@ public:
     TreeBox(TheGame* game, BlockBase* poseRoot, BlockContainer* carNode, const Matrix* pose, int32 techId, int32 subNum, int32 a7, int32 a8, float a9, int32 mode);
 
     // Слот 5, 0x52D6C0
-    void Process() override;
+    void OnPhysics() override;
 
     // Слот 42, 0x52D8A0 - вызов MovingItem::ReceiveHit.
     void ReceiveHit(ColPoint* col, MovingItem* other, float force, Matrix* poseMatrix, Vector3* a5, Vector3* a6) override;
     // Слот 43, 0x52D880 - вызов MovingItem::ReceiveHitLocal.
     void ReceiveHitLocal(ColPoint* col, MovingItem* other, float force) override;
 
-    // Блочный слот 12, 0x52D6A0 - вызов MovingBox::Render: тень придорожного объекта у
-    // гнущегося не рисуется.
-    int Render(int renderFlags, Renderer* renderer) override;
+    // 0x52D6A0 - у гнущегося тени придорожного предмета нет
+    void BuildContactShadow(const Vector3&) override {}
 };
 
 // 0x52EF20 - создать гнущийся придорожный объект и, если рядом есть движущийся

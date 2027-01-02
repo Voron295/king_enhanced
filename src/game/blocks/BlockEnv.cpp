@@ -1,6 +1,5 @@
 #include "BlockEnv.h"
 
-#include "graphics/DisplayState.h"
 #include "graphics/Renderer.h"
 #include "io/GameFile.h"
 
@@ -44,37 +43,14 @@ int BlockEnv::ReadFromFile(FILE* f, void* data1, void* data2) {
     return LoadChildren(f, count, 1, data1, data2);
 }
 
-// 0x5F3D30 - применяет туман и ambient на время отрисовки детей, затем восстанавливает прежнее состояние.
-// Флаг тумана kRenderFog выставляется до SetFog: та его читает. Границы тумана хранятся в Renderer
-// нормированными на mNearPlane - для восстановления домножаются обратно
+// 0x5F3D30 - туман и фоновый свет зоны в обходе не применяются: их берёт вид фона
 int BlockEnv::Render(int renderFlags, Renderer* renderer) {
-    int oldFogBit      = gRenderStateFlags & kRenderFog;
-    int oldColorIndex  = renderer->mFogColorIndex;
-    double oldFogStart = renderer->mFogStartNorm * renderer->mNearPlane;
-    double oldFogEnd   = renderer->mFogEndNorm * renderer->mNearPlane;
-    double oldAmbientR = renderer->mAmbientR;
-
-    if (mFogColorIndex >= 0) {
-        gRenderStateFlags |= kRenderFog;
-    } else {
-        gRenderStateFlags &= ~kRenderFog;
-    }
-    renderer->SetFog(mFogStart, mFogEnd, mFogColorIndex);
-    renderer->SetAmbient(mAmbientR, mAmbientG, mAmbientB);
-
     RenderChildList(0, renderFlags, renderer);
-
-    int restoreIndex;
-    if (oldFogBit) {
-        gRenderStateFlags |= kRenderFog;
-        restoreIndex = oldColorIndex;
-    } else {
-        gRenderStateFlags &= ~kRenderFog;
-        restoreIndex = -1;
-    }
-    renderer->SetFog(oldFogStart, oldFogEnd, restoreIndex);
-    renderer->SetAmbient(oldAmbientR, -1.0, -1.0);
     return 1;
+}
+
+void BlockEnv::Collect(int renderFlags, RenderCollector& collector) {
+    CollectChildList(0, renderFlags, collector);
 }
 
 // 0x5F3D10

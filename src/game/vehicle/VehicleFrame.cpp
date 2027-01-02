@@ -159,7 +159,7 @@ int Vehicle_Run(Vehicle* veh, uint32* flags) {
         VehicleEnterNearMode(veh, playerId, flags, 1);
     }
 
-    // Вызывающие - Process у Truck/PassCar/Tractor: прицепа здесь быть не может
+    // Вызывающие - OnPhysics у Truck/PassCar/Tractor: прицепа здесь быть не может
     Car_V* carData           = static_cast<Car_V*>(veh->mCarData);
     carData->mAiObeysTraffic = ((*flags & AI_Player::kFlagCompetitor) == 0);
 
@@ -254,9 +254,9 @@ void Vehicle::SpinSlaveWheels() {
 
 void Vehicle::RunFromNetState() {
     MovingBox* const box = GetTask();
-    box->mStepPhase      = MovingItem::kStepRunning;
     NetVehIn& net        = mNetVehIn;
     net.Get();
+    SyncCollisionKey();
     if (gNetSession.mIsOn) {
         SpinSlaveWheels();
     }
@@ -287,7 +287,6 @@ void Vehicle::RunFromNetState() {
     mHasTrailerCoupled      = (flags & NetVehIn::kFlagHasTrailerCoupled) != 0 ? 1 : 0;
     EmitParticles();
     box->SlaveRun();
-    box->mStepPhase = MovingItem::kStepIdle;
 }
 
 namespace {
@@ -315,14 +314,14 @@ int32 IsSaddleSegmentClear(Vehicle* veh, const Vector3& from, const Vector3& to,
 int32 Vehicle::UpdateEnvStatusFlags(int32* outFlags) {
     MovingBox* const box = GetTask();
     if ((gVehicleEnvFlags & kVehicleEnvProcessing) == 0) {
-        box->AddNodeToManager(1);
+        // Для полуприцепа, которого ведёт тягач, это пробуждение чужой задачи
+        box->Resume();
         return 0;
     }
     if (box->mIsGuest != 0) {
         RunFromNetState();
         return 0;
     }
-    box->mStepPhase = MovingItem::kStepRunning;
     box->SavePrevState();
     box->CheckBoxModes();
     *outFlags               = 0;
@@ -887,6 +886,7 @@ void Vehicle::UpdateLightsAndState() {
     UpdateCabRock(this);
 
     mNetVehIn.mCollisionDetail = static_cast<uint8>(box->mBoxCollisionDetail);
+    SyncCollisionKey();
     UpdateNetLightFlags(this);
     if (mFeatureFlags & kFeatureHitFlags) {
         UpdateHitFlags();
@@ -894,7 +894,7 @@ void Vehicle::UpdateLightsAndState() {
     CollectImpactEvents();
     const int32 hour  = static_cast<int32>(gTaskWeather->mDayTime);
     mIsMarkerLightsOn = (hour > 22 || hour < 5) ? 1 : 0;
-    box->MovingItem::Process();
+    box->MovingItem::OnPhysics();
     if (gVehicleEnvFlags & kVehicleEnvReturnToLastPose) {
         ReturnToLastPose();
     }
@@ -904,8 +904,7 @@ void Vehicle::UpdateLightsAndState() {
     UpdateWheelShake(this);
     EmitParticles();
 
-    // NaN-состояние мигалку гасит
-    if (mIsSirenOn && gVehicleNodes[mTechId].mCopSirenKey && gCopGlowRed && gCopGlowBlue && GetConditionFactor() > 0.4) {
+    if (IsSirenOn() && gVehicleNodes[mTechId].mCopSirenKey && gCopGlowRed && gCopGlowBlue) {
         EmitSirenGlows(this);
     } else {
         mIsSirenGlowOn = 0;
@@ -916,7 +915,6 @@ void Vehicle::UpdateLightsAndState() {
         mHasNoRecentHardHit = 1;
     }
     mNetVehIn.Put();
-    box->mStepPhase = MovingItem::kStepIdle;
 }
 
 // 0x54EEB0. Возврат слота 20 вызывающий не читает

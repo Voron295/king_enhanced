@@ -104,17 +104,16 @@ class GfxSurface {
 public:
     // Биты mFlags; те же значения несут флаги видеорежима GameApp::mDrawFlags
     enum : int32 {
-        kTripleBuffer  = 0x1,
-        kSubRect       = 0x20,   // окно внутри родителя, своих буферов нет
-        kStereoBuffers = 0x100,  // при kTripleBuffer - шесть буферов
-        kFrameBits     = 0x200,  // буферы кадра устройства (иначе системная память)
-        kFullScreen    = 0x400,
-        kTextureBlit   = 0x800,  // текстуры с поверхностью блитятся устройством
-        kD3D           = 0x1000,
-        kForeignFlip   = 0x2000, // задний буфер flip-цепочки чужой
-        kZBuffer       = 0x4000, // Z-буфер устройства
+        kTripleBuffer = 0x1,
+        kSubRect      = 0x20,   // окно внутри родителя, своих буферов нет
+        kFrameBits    = 0x200,  // буферы кадра устройства (иначе системная память)
+        kFullScreen   = 0x400,
+        kTextureBlit  = 0x800,  // текстуры с поверхностью блитятся устройством
+        kD3D          = 0x1000,
+        kForeignFlip  = 0x2000, // задний буфер flip-цепочки чужой
+        kZBuffer      = 0x4000, // Z-буфер устройства
         // Не наследуются окном внутри родителя
-        kNotInherited = kZBuffer | kTextureBlit | kFrameBits | kStereoBuffers | kTripleBuffer,
+        kNotInherited = kZBuffer | kTextureBlit | kFrameBits | kTripleBuffer,
     };
 
     // mBlendMode
@@ -133,17 +132,15 @@ public:
     };
 
     int mActiveBuffer {};          // 0x10  индекс активного буфера в массиве поверхностей
-    int mBufferCount {1};          // 0x14  число буферов (1 / 3 / 6)
+    int mBufferCount {1};          // 0x14  число буферов (1 / 3)
     void* mSurfaceData {};         // 0x18  биты активного/нулевого буфера
-    void* mExtraSurfaces[5] {};    // 0x1C  доп. back-буферы (буферы 2..6)
+    void* mExtraSurfaces[5] {};    // 0x1C  доп. back-буферы (при тройной буферизации - 2 и 3)
     int mBlendMode {kBlendOpaque}; // 0x50  kBlend*
     GraphicsPalette* mPalette {};  // 0x54
     float mOpacity {0.5f};         // 0x58  прозрачность 0..1
     GfxSurface* mParent {};        // 0x60  родительская поверхность (subrect); корень держит палитру
     Rect mClipRect;                // 0x64  clip-прямоугольник относительно родителя
     int mIsD3D {};                 // 0x74  1 = аппаратный D3D-путь
-    // Режим 6 буферов: кадр выводится через раз, переключается каждым Flip
-    int mPresentOnNextFlip {}; // 0x78
 
     GfxSurface(uint16 width, uint16 height, uint16 depth, int flags);
     GfxSurface(GfxSurface* src, Rect* clipRect, int flags);
@@ -162,7 +159,7 @@ public:
     // 8-битные картинки рисуются через неё
     bool IsPaletteFrame() const { return mIsD3D == 1 && mBytesPerPixel == 1; }
 
-    // Шесть слотов буферов: нулевой - mSurfaceData, остальные - mExtraSurfaces
+    // Слоты буферов: нулевой - mSurfaceData, остальные - mExtraSurfaces
     void*& BufferSlot(int32 index) { return index == 0 ? mSurfaceData : mExtraSurfaces[index - 1]; }
 
     // 0x5B6700 - kD3D без буфера, иначе буфер в памяти

@@ -50,7 +50,7 @@
 #include "ui/menu/ingame/InGameMenu.h"        // PutMouseAt320x240
 #include "ui/menu/ingame/MenuInGameLoad.h"    // QuickLoadGame
 #include "ui/menu/ingame/MenuInGameMy.h"
-#include "ui/menu/ingame/MenuInGamePause.h"   // CloseInGamePause, TakePauseScreenshot
+#include "ui/menu/ingame/MenuInGamePause.h"   // CloseInGamePause
 #include "ui/menu/ingame/MenuInGameRadioSearch.h"
 #include "ui/menu/ingame/MenuInGameSave.h"    // QuickSaveGame
 #include "ui/menu/ingame/MenuInGameService.h"
@@ -228,7 +228,7 @@ static void ProcessMenuKeys() {
                 }
                 OpenHudPanelMenus();
                 if (gMenuControls->GetMultiplayerMode() == 0) {
-                    TakePauseScreenshot();
+                    StopWorldForMenu();
                 }
                 gMenuControls->SetHudRatingPanelOpen(true);
                 gMenuControls->SetHudStatusPanelOpen(false);
@@ -244,7 +244,7 @@ static void ProcessMenuKeys() {
             CloseInGamePause();
         } else {
             OpenHudPanelMenus();
-            TakePauseScreenshot();
+            StopWorldForMenu();
             OpenHudF3Panel();
             joySendFFBCommand(4);
         }
@@ -256,7 +256,7 @@ static void ProcessMenuKeys() {
             CloseInGamePause();
         } else {
             OpenHudPanelMenus();
-            TakePauseScreenshot();
+            StopWorldForMenu();
             gMenuControls->SetHudRatingPanelOpen(false);
             gMenuControls->SetHudStatusPanelOpen(false);
             gMenuControls->SetHudControlsPanelOpen(true);
@@ -580,9 +580,9 @@ static void RefreshEnvironmentAfterMove() {
 }
 
 TaskTvCameraMonitor::TaskTvCameraMonitor()
-    : Task(0x62, "tvcameramonitor") {}
+    : Task("tvcameramonitor", TaskPhase::kService | TaskPhase::kView) {}
 
-void TaskTvCameraMonitor::Process() {
+void TaskTvCameraMonitor::OnService() {
     ClampReplaySpeed();
     if (mRunCount <= 3) {
         gSeaSound = NamedResourceStorage::GetByName<Sound>("seaSound");
@@ -597,16 +597,14 @@ void TaskTvCameraMonitor::Process() {
     ProcessMessageKeys();
     ServiceAiVehicles();
     ProcessWearAndHudTimeout();
-    ProcessSeaSegment();
 
     SendWeatherSync();
-    UpdateRoomViewScale(gMenuControls->GetTheGame());
     gParticleBrightness = gTaskWeather->mDayBrightness;
-    if (gTheGame->mIniParams->mBackFile == -1) {
-        gTheGame->ClearDevice(8);
-    }
     UpdateSeaSoundAndRain();
-    RefreshEnvironmentAfterMove();
+}
 
-    AddNodeToManager(1);
+void TaskTvCameraMonitor::OnView() {
+    ProcessSeaSegment();
+    UpdateRoomViewScale(gMenuControls->GetTheGame());
+    RefreshEnvironmentAfterMove();
 }

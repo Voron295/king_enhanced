@@ -20,12 +20,20 @@ public:
     BlockBase* mLightBlock0; // 0x28 - ключ key0 ("TrafficLightKey0")
     BlockBase* mLightBlock1; // 0x2C - ключ key1 ("TrafficLightKey1")
 
-    // 0x4CE210. Id задачи - 0.
+    // 0x4CE210
     TaskTrfLights(TheGame* game, const char* key0, const char* key1);
     ~TaskTrfLights() override;
 
     // 0x4CE2B0
-    void Process() override;
+    void OnLate() override;
+
+    // Данные кадра: фазы ламп обоих направлений в блоки-ссылки
+    void ApplyToScene();
+
+private:
+    // Номера подсписков блоков-ссылок по текущей фазе цикла
+    int32 mLightList0;
+    int32 mLightList1;
 };
 
 // 0x696358 - живой экземпляр; ставит его InitHudAndSpawnTasks.

@@ -22,8 +22,8 @@ static_assert(offsetof(rhi::SceneMaterialConstants, diffuse) == 224);
 static_assert(sizeof(rhi::SceneMaterialConstants) == 480);
 static_assert(offsetof(rhi::SceneObjectConstants, flags) == 64);
 static_assert(sizeof(rhi::SceneObjectConstants) == 160);
-static_assert(sizeof(rhi::SceneFrameConstants) == 16);
-static_assert(sizeof(rhi::DeferredLightConstants) == 144);
+static_assert(sizeof(rhi::SceneFrameConstants) == 48);
+static_assert(sizeof(rhi::DeferredLightConstants) == 128);
 static_assert(sizeof(rhi::DeferredConstants) == 160);
 static_assert(sizeof(rhi::SsrConstants) == 128);
 static_assert(sizeof(rhi::DeferredReflectConstants) == 400);
@@ -32,13 +32,12 @@ static_assert(sizeof(rhi::EnvReflectLightConstants) == 1040);
 static_assert(sizeof(rhi::SceneWaterConstants) == 1264);
 static_assert(sizeof(rhi::ScenePuddleConstants) == 32);
 static_assert(offsetof(rhi::SceneLightsConstants, lights) == 32);
-static_assert(sizeof(rhi::SceneLightsConstants) == 1472);
+static_assert(sizeof(rhi::SceneLightsConstants) == 1344);
+static_assert(sizeof(rhi::InteriorShadowConstants) == 48);
 static_assert(sizeof(rhi::ShadowConstants) == 1696);
 static_assert(offsetof(rhi::ShadowConstants, cascadeMatrix) == 1296);
 static_assert(offsetof(rhi::ShadowConstants, rect) == 1024);
-static_assert(offsetof(rhi::CaptureConstants, wobble) == 16);
-static_assert(sizeof(rhi::CaptureConstants) == 1040);
-static_assert(sizeof(rhi::DeferredDebugConstants) == 1248);
+static_assert(sizeof(rhi::DeferredDebugConstants) == 1264);
 
 // "quad2d_vs" -> текст quad2d_vs.es300.glsl или quad2d_vs.gl330.glsl
 const char* File(const char* name, bool es) {
@@ -105,6 +104,8 @@ ShaderSourceGL GetShaderSourceGL(rhi::ProgramId id, bool es) {
             return {File("gbuf_mesh_anim_vs", es), File("hdr_variant_ps", es), File("hdr_variant_ps", es)};
         case rhi::ProgramId::Scene3DHMeshColorAnimated:
             return {File("gbuf_mesh_color_anim_vs", es), File("hdr_variant_ps", es), File("hdr_variant_ps", es)};
+        case rhi::ProgramId::Scene3DDepth:
+            return {File("scene_depth_vs", es), File("scene_depth_ps", es)};
         case rhi::ProgramId::Frame:
             return {File("frame_vs", es), File("frame_ps", es)};
         case rhi::ProgramId::FrameSharp:
@@ -115,8 +116,14 @@ ShaderSourceGL GetShaderSourceGL(rhi::ProgramId id, bool es) {
             return {File("quad2d_vs", es), File("color2d_ps", es)};
         case rhi::ProgramId::Line2D:
             return {File("quad2d_vs", es), File("line2d_ps", es)};
-        case rhi::ProgramId::Capture2D:
-            return {File("quad2d_vs", es), File("capture2d_ps", es)};
+        case rhi::ProgramId::Sprite2DLinear:
+            return {File("quad2d_vs", es), File("sprite2d_linear_ps", es)};
+        case rhi::ProgramId::Sprite2DPremultipliedLinear:
+            return {File("quad2d_vs", es), File("sprite2d_premul_linear_ps", es)};
+        case rhi::ProgramId::Color2DLinear:
+            return {File("quad2d_vs", es), File("color2d_linear_ps", es)};
+        case rhi::ProgramId::Line2DLinear:
+            return {File("quad2d_vs", es), File("line2d_linear_ps", es)};
         case rhi::ProgramId::RhiTestWrite:
             return {File("rhitest_vs", es), File("rhitest_write_ps", es)};
         case rhi::ProgramId::RhiTestFar:
@@ -131,8 +138,6 @@ ShaderSourceGL GetShaderSourceGL(rhi::ProgramId id, bool es) {
             return {File("deferred_vs", es), File("deferred_light_ps", es)};
         case rhi::ProgramId::DeferredResolve:
             return {File("deferred_vs", es), File("deferred_resolve_ps", es)};
-        case rhi::ProgramId::DeferredCapture:
-            return {File("quad2d_vs", es), File("deferred_capture_ps", es)};
         case rhi::ProgramId::DeferredDebug:
             return {File("deferred_vs", es), File("deferred_debug_ps", es)};
         case rhi::ProgramId::EnvProbeTransfer:
@@ -149,6 +154,8 @@ ShaderSourceGL GetShaderSourceGL(rhi::ProgramId id, bool es) {
             return {File("deferred_vs", es), File("env_far_split_ps", es)};
         case rhi::ProgramId::EnvProbeFarFill:
             return {File("deferred_vs", es), File("env_far_fill_ps", es)};
+        case rhi::ProgramId::DeferredInteriorShadow:
+            return {File("deferred_vs", es), File("deferred_interior_shadow_ps", es)};
     }
     return {};
 }

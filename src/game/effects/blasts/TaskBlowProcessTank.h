@@ -34,7 +34,7 @@ public:
     TaskBlowProcessTank(TheGame* game, Vehicle* vehicle, TankBlowCallback callback);
 
     // 0x4DB920
-    void Process() override;
+    void OnLate() override;
 
 private:
     Vector3 ToWorld(const Vector3& local) const;

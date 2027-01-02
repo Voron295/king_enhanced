@@ -1,7 +1,10 @@
 #include "game/blocks/model/ModelElement.h"
 
 #include "core/Log.h"
+#include "game/blocks/BlockContainer.h"
+#include "game/blocks/ModelInstanceState.h"
 #include "game/blocks/model/StaticMeshBuilder.h"
+#include "game/world/GameModule.h"
 #include "graphics/DisplayState.h"
 #include "graphics/Material.h"
 #include "graphics/RenderStats.h"
@@ -96,66 +99,78 @@ int ModelElement::ReadFromFile(FILE* f, void* data1, void* data2) {
     return 1;
 }
 
-// 0x5F15E0 - отрисовка элемента: материал и вершины из арены модуля. Индексный элемент рисует вершины
-// меша-родителя (gPrimData, публикация BlockModel6/7) своими индексами, склеенный - свои вершины
-static void DrawMeshPrimitive(Renderer* data, MeshPrimitiveData* prim, Material* mat, bool indexed) {
-    if (indexed) {
-        if (!gPrimData) {
+static void CountDraws(ModelStats& stats, uint32 path, uint32 count, int32 chainFlags, bool faded, bool cullCcw) {
+    rhi::MeshDrawCounters& draws = stats.mDraws;
+    draws.mDraws[path] += count;
+    draws.mAnimated += (chainFlags & (MATERIAL_MOVE | MATERIAL_HAS_ROTATION | MATERIAL_ENV)) ? count : 0;
+    draws.mFaded += faded ? count : 0;
+    draws.mBump += (chainFlags & MATERIAL_HAS_BUMP) ? count : 0;
+    draws.mCullCcw += cullCcw ? count : 0;
+}
+
+// 0x5F15E0
+template <class Visit>
+void ModelElement::VisitPieces(int renderFlags, Material* materials, int32 paint, int32 detailPercent, uint8 fadeAlpha, ModelStats& stats, const ModelFaceRun* forcedRun, Visit visit) const {
+    const bool faded = fadeAlpha != 0xFF;
+    ModelPiece piece;
+    piece.mBounds = &mPos;
+    if (mRenderFlag != kElementFaces) {
+        const StaticMeshRange& range = mPrimData.mStatic;
+        if (!range.IsValid()) {
             return;
         }
-        data->CountMeshDraw(rhi::kMeshPathIndexed, mat, false);
-        const int32 lit = (gPrimData->mFormat >> 4) & 1;
-        // Индексы - в куске арены меша-родителя, относительно его начала
-        const StaticMeshRange& mesh  = gPrimData->mStatic;
-        const StaticMeshRange& range = prim->mStatic;
-        if (!range.IsValid() || !mesh.IsValid() || range.mArena != mesh.mArena || range.mChunk != mesh.mChunk || range.mBaseVertex != mesh.mBaseVertex || !data->CanDrawStatic(mesh, lit != 0)) {
-            return;
+        const bool indexed = mRenderFlag == kElementIndexed;
+        piece.mRange       = &range;
+        piece.mMaterial    = &materials[mMaterialId];
+        piece.mFirstIndex  = indexed ? range.mFirstIndex : 0;
+        piece.mIndexCount  = indexed ? range.mIndexCount : 0;
+        piece.mUvCount     = range.mUvCount;
+        piece.mPainted     = GetPaintedMaterial(materials, piece.mMaterial, paint);
+        piece.mAnimated    = true;
+        if (gShowFaceMode) {
+            piece.mShowFace = indexed ? Renderer::kShowFaceBlue : Renderer::kShowFaceGreen;
         }
-        if (data->PrepareStaticMaterial(mat, lit, gShowFaceMode ? Renderer::kShowFaceBlue : 0, 0)) {
-            data->DrawStatic(mesh, range.mFirstIndex, range.mIndexCount, range.mUvCount, false, mat, false);
-        }
+        const uint32 kind = (indexed ? 4u : 0u) + (scene3d::MeshLayoutLit(range.mLayout) ? 2u : 0u) + (piece.mMaterial->mFlags & MATERIAL_HAS_TEXTURE);
+        stats.mElementFaces[kind] += mFacesCount;
+        ++stats.mElements;
+        CountDraws(stats, indexed ? rhi::kMeshPathIndexed : rhi::kMeshPathElement, 1, GetMaterialChainFlags(materials, piece.mMaterial), faded, false);
+        visit(piece);
         return;
     }
 
-    data->CountMeshDraw(rhi::kMeshPathElement, mat, false);
-    const StaticMeshRange& range = prim->mStatic;
-    const bool lit               = scene3d::MeshLayoutLit(range.mLayout);
-    if (!range.IsValid() || !data->CanDrawStatic(range, lit)) {
-        return;
-    }
-    if (data->PrepareStaticMaterial(mat, lit ? 1 : 0, gShowFaceMode ? Renderer::kShowFaceGreen : 0, 0)) {
-        data->DrawStatic(range, 0, 0, range.mUvCount, false, mat, false);
+    // Прогоны граней: настройка материала и упрощённый путь - как у одной грани прогона
+    stats.mRunFaces += mFacesCount;
+    const bool reverse   = (renderFlags & kDrawReverse) != 0;
+    piece.mFaceAnimation = true;
+    for (size_t i = 0; i < mFaceRuns.size(); ++i) {
+        const ModelFaceRun& run = forcedRun ? *forcedRun : mFaceRuns[reverse ? mFaceRuns.size() - 1 - i : i];
+        Material* const mat     = &materials[run.mMaterialId];
+        const bool lit          = (run.mFormat & Face::kLit) && (gRenderStateFlags & kRenderIntensity);
+        const bool detailed     = (mat->mFlags & MATERIAL_HAS_TEXTURE) && (run.mDetailThreshold < 0 || detailPercent < run.mDetailThreshold);
+        const bool cullCcw      = (run.mFormat & Face::kCullCCW) != 0;
+        CountDraws(stats, detailed ? rhi::kMeshPathFace : rhi::kMeshPathFaceFlat, run.mFaceCount, GetMaterialChainFlags(materials, mat), faded, cullCcw);
+        stats.mStripTriangles[detailed ? 1 : 0] += run.mStripTriangles;
+        stats.mStrips += run.mStripFaces;
+        // Вершин для другого вида освещения у прогона нет
+        if (run.mRange.mIndexCount == 0 || scene3d::MeshLayoutLit(run.mRange.mLayout) != lit) {
+            continue;
+        }
+        piece.mRange          = &run.mRange;
+        piece.mMaterial       = mat;
+        piece.mPainted        = GetPaintedMaterial(materials, mat, paint);
+        piece.mFirstIndex     = reverse ? run.mReverseFirstIndex : run.mRange.mFirstIndex;
+        piece.mIndexCount     = run.mRange.mIndexCount;
+        piece.mUvCount        = detailed ? run.mRange.mUvCount : 1;
+        piece.mVertexSpecular = !detailed && !lit;
+        piece.mAnimated       = detailed;
+        piece.mReverseCull    = cullCcw;
+        // Полосы отдельно от вееров: showfacemode не смешивает их в прогоне
+        piece.mShowFace = (detailed && (run.mFormat & Face::kStrip) && gShowFaceMode) ? Renderer::kShowFaceRed : Renderer::kShowFaceOff;
+        visit(piece);
     }
 }
 
-// Прогон граней одной отрисовкой из арены: те же настройка материала,
-// отсечение и статистика, что у детального и упрощённого пути на каждой грани
-// прогона. При showfacemode прогоны не смешивают полосы с веерами (полосы красные)
-static void RenderFaceRun(Renderer* data, const ModelElement::FaceRun& run, bool reverse) {
-    Material* mat       = &data->mMaterials[run.mMaterialId];
-    const bool lit      = (run.mFormat & Face::kLit) && (gRenderStateFlags & kRenderIntensity);
-    const bool detailed = (mat->mFlags & MATERIAL_HAS_TEXTURE) && (run.mDetailThreshold < 0 || data->mDetailPercent < run.mDetailThreshold);
-    if (!data->mSurface->GetPalette() || !data->CanDrawStatic(run.mRange, scene3d::MeshLayoutLit(run.mRange.mLayout))) {
-        return;
-    }
-    const bool cullCcw = (run.mFormat & Face::kCullCCW) != 0;
-    for (uint32 i = 0; i < run.mFaceCount; ++i) {
-        data->CountMeshDraw(detailed ? rhi::kMeshPathFace : rhi::kMeshPathFaceFlat, mat, cullCcw);
-    }
-    const int32 showFace = (detailed && (run.mFormat & Face::kStrip) && gShowFaceMode) ? Renderer::kShowFaceRed : Renderer::kShowFaceOff;
-    const bool prepared  = data->PrepareStaticMaterial(mat, lit ? 1 : 0, showFace, 0);
-    // Упрощённый путь рисует вершины грани своего вида освещения, у другого вида их нет
-    const bool drawn = detailed || scene3d::MeshLayoutLit(run.mRange.mLayout) == lit;
-    if (prepared && drawn && run.mRange.mIndexCount != 0) {
-        const uint32 first = reverse ? run.mReverseFirstIndex : run.mRange.mFirstIndex;
-        data->DrawStatic(run.mRange, first, run.mRange.mIndexCount, detailed ? run.mRange.mUvCount : 1, !detailed && !lit, detailed ? mat : nullptr, true, cullCcw);
-    }
-    data->mStatStripFaces[detailed ? 1 : 0] += run.mStripTriangles;
-    data->mStatStripFaces[8] += run.mStripFaces;
-}
-
-// 0x5F16E0 - элемент или прогоны граней из арены модуля + статистика
-// mStatHwFaces[по типу]/mStatHwMeshes
+// 0x5F16E0
 int ModelElement::Render(int renderFlags, Renderer* renderer) {
     if (!gModelRenderEnabled) {
         return 0;
@@ -166,46 +181,41 @@ int ModelElement::Render(int renderFlags, Renderer* renderer) {
     if (!renderer->IsPointVisible(&mPos)) {
         return 0;
     }
-
-    Material* mat = &renderer->mMaterials[mMaterialId];
-    int statIdx   = mat->mFlags & MATERIAL_HAS_TEXTURE;
-    int batch     = 1;
-    switch (mRenderFlag) {
-        case kElementLit:
-            statIdx += 2;
-            break;
-        case kElementBaked:
-            break;
-        case kElementIndexed:
-            if (gPrimNormalMode != kMeshVertexColors && gPrimNormalMode != kMeshIntensity && gPrimNormalMode != kMeshNormals) {
-                LogError("object is not indexed");
-            }
-            if (!gPrimData) {
-                LogError("__hvobj==NULL");
-            }
-            statIdx += gPrimData->mProcessedB ? 4 : 6;
-            break;
-        default:
-            batch = 0;
-            break;
-    }
-    renderer->SetDrawBounds(&mPos);
-    if (batch) {
-        renderer->mStatHwFaces[statIdx] += mFacesCount;
-        ++renderer->mStatHwMeshes;
-        DrawMeshPrimitive(renderer, &mPrimData, mat, mRenderFlag == kElementIndexed);
-        renderer->SetDrawBounds(nullptr);
-        return 1;
-    }
-
-    // Грани прогонами
-    renderer->mStatSwFaces += mFacesCount;
-    const bool reverse = (renderFlags & kDrawReverse) != 0;
-    for (size_t i = 0; mVertices && renderer->mSurface && i < mFaceRuns.size(); ++i) {
-        RenderFaceRun(renderer, mFaceRuns[reverse ? mFaceRuns.size() - 1 - i : i], reverse);
-    }
-    renderer->SetDrawBounds(nullptr);
+    ModelStats stats;
+    VisitPieces(renderFlags, renderer->mMaterials, renderer->GetPaint(), renderer->GetView().mDetailPercent, renderer->GetFadeAlpha(), stats, nullptr, [renderer](const ModelPiece& piece) { renderer->DrawPiece(piece); });
+    renderer->CountModels(stats);
     return 1;
+}
+
+bool ModelElement::CanCollectModel(BlockContainer& model) {
+    if (!model.mModule) {
+        return false;
+    }
+    for (const BlockBase* child = model.GetSubBlockAt(0); child; child = static_cast<const BlockBase*>(child->mNext)) {
+        if (child->mType != BlockType::ModelElement) {
+            return false;
+        }
+    }
+    return true;
+}
+
+void ModelElement::CollectModel(BlockContainer& model, int renderFlags, bool inside, RenderCollector& collector) {
+    if (!gModelRenderEnabled) {
+        return;
+    }
+    Material* const materials             = model.mModule->mMaterials;
+    const ModelInstanceState* const state = collector.GetInstanceState();
+    const int32 paint                     = state ? state->GetPaint() : 0;
+    collector.BeginModel(&model, materials);
+    model.VisitChildren(0, renderFlags, [&](BlockBase* child) {
+        ModelElement* const element = static_cast<ModelElement*>(child);
+        collector.CountBlockVisit();
+        if (!element->IsRenderable() || (!inside && !collector.IsPointVisible(&element->mPos))) {
+            return;
+        }
+        element->VisitPieces(renderFlags, materials, paint, collector.GetView().mDetailPercent, collector.GetFadeAlpha(), collector.EditModelStats(), collector.GetForcedRun(element), [&collector](const ModelPiece& piece) { collector.AddPiece(piece); });
+    });
+    collector.EndModel();
 }
 
 // 0x5E64C0 - сфера одной грани: центроид вершин грани и максимальный радиус. При нуле вершин деление 0/0

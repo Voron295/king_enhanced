@@ -99,10 +99,11 @@ static_assert(std::is_same<decltype(Vehicle::mRadarSignal), float>::value,
     "Vehicle::mRadarSignal - float (`fstp dword [veh+51D8h]` @0x4D15CA)");
 
 // 0x4D1410
-void PassCar::Process() {
+void PassCar::OnPhysics() {
     Car_V* const cv = static_cast<Car_V*>(mCarData);
     uint32 flags    = 0;
     if (Vehicle_Run(this, &flags) == 0) {
+        Suspend();
         return;
     }
 
@@ -281,7 +282,7 @@ void PassCar::Process() {
     }
 
     RunTrace("_Vehicle::run car\n");
-    Vehicle::Process();
+    Vehicle::OnPhysics();
     RunTrace("_Vehicle::run end\n");
     VehicleUpdateGuiltAndPosition(this, &flags);
 }
@@ -308,15 +309,15 @@ void PassCar::AttachToContainer(void* a1, const char* moduleName) {
 }
 
 // 0x4D11C0 - слот 12, общее тело Truck/PassCar/Tractor
-int PassCar::Render(int renderFlags, Renderer* renderer) {
-    DrawCarShowOverlay(this, renderer);
-    return Vehicle::Render(renderFlags, renderer);
+bool PassCar::HasDebugOverlay() const {
+    return Vehicle::HasDebugOverlay() || IsCarShowEnabled();
 }
-// 0x4D25A0 - слот 14: у полиции mIsSirenOn = mPursuitActive, затем Vehicle::PreRender. Вызов базы квалифицирован,
-// иначе вернулся бы сюда
-int PassCar::PreRender(int renderFlags, Matrix* nodeMatrix, Matrix* viewMatrix, Renderer* renderer) {
-    if (mRole == kRolePolice) {
-        mIsSirenOn = mPursuitActive;
-    }
-    return Vehicle::PreRender(renderFlags, nodeMatrix, viewMatrix, renderer);
+
+void PassCar::DrawDebugMarkers(Renderer* renderer) {
+    DrawCarShowOverlay(this, renderer);
+    Vehicle::DrawDebugMarkers(renderer);
+}
+
+bool PassCar::WantsSiren() const {
+    return mRole == kRolePolice && mPursuitActive != 0;
 }

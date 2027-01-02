@@ -29,14 +29,14 @@ public:
 
     // 0x5C5F20 - база ItemNode, при mode == 1 подмена контейнера и матрицы (корень
     // дерева блока и матрица его BlockSpace), затем RegisterOnNet с кодом пакета 900
-    // либо 903.
-    NetItem(TheGame* game, BlockBase* container, BlockBase* anmObj, int32 taskId, float nodeRadius, int32 a7, Matrix pose, const char* name, int32 mode);
+    // либо 903. taskId - номер, который уходит в пакет рождения предмета.
+    NetItem(TheGame* game, BlockBase* container, BlockBase* anmObj, uint32 phases, int32 taskId, float nodeRadius, int32 a7, Matrix pose, const char* name, int32 mode);
 
     // 0x5C6130 - гостевой конструктор предмета, о котором объявили извне (сетевой пир
     // либо реплей): без подмены контейнера и позы и без пакетов "предмет родился",
     // вместо RegisterOnNet - RegisterAsGuest. На месте имени у хозяйского ctor'а здесь
     // netId.
-    NetItem(TheGame* game, BlockBase* container, BlockBase* anmObj, int32 taskId, float nodeRadius, int32 a7, Matrix pose, int32 netId, int32 mode);
+    NetItem(TheGame* game, BlockBase* container, BlockBase* anmObj, uint32 phases, int32 taskId, float nodeRadius, int32 a7, Matrix pose, int32 netId, int32 mode);
 
     // 0x5C5BF0 - сетевая регистрация предмета: выдача netId, два узла в списке
     // SyncGame+0x206C и пара пакетов "предмет родился" (немедленный + отложенный).

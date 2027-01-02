@@ -1,6 +1,7 @@
 #include "ui/menu/ingame/MenuInGameCtrl.h"
 
 #include "core/GameApp.h"
+#include "core/Settings.h"
 #include "game/core/ScreenElement.h"
 #include "game/core/TheGame.h"
 #include "game/tasks/viewer/Viewer.h"
@@ -8,6 +9,7 @@
 #include "game/vehicle/carv/Car_V.h"
 #include "game/world/NamedResourceStorage.h"
 #include "graphics/Texture.h"
+#include "input/FeedbackSettings.h"
 #include "io/ConfigHelpers.h"
 #include "io/Ini.h"
 #include "io/Joystick.h"
@@ -17,11 +19,16 @@
 #include "ui/sprite/SpriteContainer.h"
 #include "ui/sprite/SpriteScroll.h"
 
+#include <cmath>
 #include <cstring>
 #include <new>
 
+static int16 FeedbackPercent() {
+    return static_cast<int16>(std::lround(gFeedbackSettings.strength * 100.0));
+}
+
 // 0x5173F0. Подложка BackEscCtrl + 3 слайдера + кнопки canc/ok + чекбокс agear;
-// active-значения читаются из config при создании.
+// active-значения читаются из truck.ini при создании, обратная связь - из FeedbackSettings.
 MenuInGameCtrl::MenuInGameCtrl(ScreenElement* screen)
     : Menu(screen, MakeInGameMenuRect(screen), 0, gMatrix1Font, nullptr) {
     SetCursors(GetCursorMask());
@@ -102,14 +109,12 @@ MenuInGameCtrl::MenuInGameCtrl(ScreenElement* screen)
 
     mParent->AddChild(backdrop);
 
-    // Active-значения слайдеров из EFFECTS-секции
     int value;
     GetPrivateProfileInt2("EFFECTS", "sens", 50, &value, cfg);
     mSens = static_cast<int16>(value);
     GetPrivateProfileInt2("EFFECTS", "power", 50, &value, cfg);
     mPower = static_cast<int16>(value);
-    GetPrivateProfileInt2("EFFECTS", "force", 50, &value, cfg);
-    mForce = static_cast<int16>(value);
+    mForce = FeedbackPercent();
 }
 
 // 0x517C00. Сохраняет power/sens/autgb в config.
@@ -120,9 +125,10 @@ MenuInGameCtrl::~MenuInGameCtrl() {
     IniWriteString("EFFECTS", "autgb", mAutGb ? "on" : "off", cfg);
 }
 
-// 0x51EC80 - фон-скриншот паузы + отрисовка контейнера.
+// 0x51EC80
 int MenuInGameCtrl::RenderMenu(GfxSurface* data) {
-    return InGameMenuRenderBackdrop(this, data);
+    DrawContainer(data);
+    return 1;
 }
 
 // 0x517990
@@ -153,14 +159,13 @@ void MenuInGameCtrl::SpriteClicked(int spriteId) {
             mAutGb = 0;
             break;
 
-        case kBtnApply: // применить и вернуться в игру (config пишет деструктор)
-            SetActive();
-            if (gPauseScreenshot) {
-                delete gPauseScreenshot;
+        case kBtnApply: // применить и вернуться в игру (truck.ini пишет деструктор)
+            if (mForce != mBakForce) {
+                gFeedbackSettings.strength = mForce / 100.0;
+                SaveSettings();
             }
-            gPauseScreenshot = nullptr;
-            gTheGame->bFlags |= ScreenElement::kScreenShown;
-            ResetPagerFlag();
+            SetActive();
+            CloseFrozenPause();
             gTheGame->Preload();
             gGameApp.SetInputScreen(mSavedScreen);
             PutMouseAt320x240();
@@ -192,6 +197,7 @@ void MenuInGameCtrl::Open(ScreenElement* returnTo) {
     mBakAutGb = mAutGb;
     mBakSens  = mSens;
     mBakPower = mPower;
+    mForce    = FeedbackPercent();
     mBakForce = mForce;
     mBakMhor  = mMhor;
 }

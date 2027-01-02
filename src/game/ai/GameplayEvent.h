@@ -46,7 +46,7 @@ void SendItemStateMessage(int32 vrId, int32 value);
 // 0x568F20 - открыть панель F3 и запомнить момент открытия.
 void OpenHudF3Panel();
 
-// 0x6F3414 - нажата клавиша kActionBuy в этом кадре (ставит TaskTvCameraMonitor::Process, гасят потребители)
+// 0x6F3414 - нажата клавиша kActionBuy в этом кадре (ставит TaskTvCameraMonitor::OnService, гасят потребители)
 extern int32 gActionKeyPressed;
 // 0x6F3420 - запрос сцепки с полуприцепом (клавиша kActionAttachTrailer)
 extern int32 gHitchRequest;

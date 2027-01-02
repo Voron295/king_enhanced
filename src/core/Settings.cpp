@@ -1,10 +1,12 @@
 #include "core/Settings.h"
 
+#include "core/JobSettings.h"
 #include "core/UserSettings.h"
 #include "core/config/Registry.h"
 #include "game/effects/DustSettings.h"
 #include "game/effects/TyreSmokeSettings.h"
 #include "game/tasks/viewer/CabViewSettings.h"
+#include "game/tasks/wipers/GlassDropSettings.h"
 #include "game/vehicle/ClodSettings.h"
 #include "game/vehicle/carv/AbsSettings.h"
 #include "game/weather/WeatherSettings.h"
@@ -12,6 +14,7 @@
 #include "graphics/frame/HeadlightSettings.h"
 #include "graphics/frame/ReflectionSettings.h"
 #include "graphics/frame/ShadowSettings.h"
+#include "input/TriggerSettings.h"
 #include "net/NetDevSettings.h"
 
 #ifdef KING_TEST_HARNESS
@@ -29,13 +32,16 @@ void RegisterSections() {
     Registry::AddDev("shadows", gShadowSettings);
     Registry::AddDev("reflections", gReflectionSettings);
     Registry::AddDev("net", gNetDevSettings);
+    Registry::AddDev("jobs", gJobSettings);
     Registry::AddDev("headlights", gHeadlightSettings);
     Registry::AddDev("weather", gWeatherDeferred);
     Registry::AddDev("dust", gDustSettings);
     Registry::AddDev("cabview", gCabViewSettings);
     Registry::AddDev("clods", gClodSettings);
     Registry::AddDev("abs", gAbsSettings);
+    Registry::AddDev("triggers", gTriggerSettings);
     Registry::AddDev("tyreSmoke", gTyreSmokeSettings);
+    Registry::AddDev("glassdrops", gGlassDropSettings);
 }
 
 } // namespace

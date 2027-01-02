@@ -44,12 +44,12 @@ static const double kVisRadiusSq = 13000000.0;
 
 // 0x60E080
 MarineNode::MarineNode(TheGame* game)
-    : BlockGenerator("MarineNode"), Task(0, "MarineNode") {
+    : BlockGenerator("MarineNode"), Task("MarineNode", TaskPhase::kEffects) {
     gMarineTheGame = game;
     mTheGame       = game;
 
     game->mTaskManager.Add(this);
-    Task::Activate(1);
+    Task::Start();
 
     mMasterMode = 0;
     mSimGate    = 0;
@@ -131,13 +131,13 @@ void MarineNode::GetSeaView(Vector3* camPos, Vector3* flatDir) const {
 // 0x60E6D0
 int MarineNode::Render(int renderFlags, Renderer* renderer) {
     // Море теней не отбрасывает
-    const Renderer::PassKind pass = renderer->GetPassKind();
-    if (pass == Renderer::PassKind::Shadow || (pass == Renderer::PassKind::EnvFace && !gReflectionSettings.probeSea) || !renderer->IsPointVisible(&mVisSphere)) {
+    const RenderPass pass = renderer->GetView().mPass;
+    if (pass == RenderPass::Shadow || (pass == RenderPass::EnvFace && !gReflectionSettings.probeSea) || !renderer->IsPointVisible(&mVisSphere)) {
         return 0;
     }
 
     // Горизонт - только основному рендереру, не в зеркала и отражения
-    if (renderer == mTheGame->mRenderer && mHorizonArmed) {
+    if (renderer->GetView().Has(kViewPrimary) && mHorizonArmed) {
         Vector3 camPos;
         Vector3 dirN;
         GetSeaView(&camPos, &dirN);
@@ -197,12 +197,10 @@ void MarineNode::StepFrame(double dt) {
 }
 
 // 0x60E5A0
-void MarineNode::Process() {
+void MarineNode::OnEffects() {
     if (static_cast<uint32>(mWarmup) >= 20u) {
-        // После прогрева задача не останавливается: каждый тик заново пишет флаг и
-        // перепланирует себя. От этого зависят нагрузка на планировщик и порядок TaskNode
+        // После прогрева задача не останавливается: каждый тик заново пишет флаг
         mSimGate = 1;
-        AddNodeToManager(1);
         return;
     }
 
@@ -214,7 +212,6 @@ void MarineNode::Process() {
     mMesh->SetMeshDirs(&pos, &dir);
 
     ++mWarmup;
-    AddNodeToManager(1);
 }
 
 // 0x60EA20 - полоса горизонта: вертикальный билборд поперёк взгляда на 98.5%
@@ -236,7 +233,7 @@ void MarineNode::DrawHorizonQuad(const Vector3* camPos, const Vector3* flatDir, 
         fade = 0.0f;
     }
 
-    const double farPlane = renderer->mFarPlane; // double
+    const double farPlane = renderer->GetView().mFarPlane; // double
 
     const Vector3 alongView = (dVector3(*flatDir) * farPlane).ToVector3();
     const Vector3 anchor    = alongView * kFarPlaneMargin;
@@ -295,14 +292,14 @@ void MarineNode::DrawHorizonQuad(const Vector3* camPos, const Vector3* flatDir, 
     draw.mFormat       = scene3d::VertexFormat::Lit1;
     draw.mVertices     = verts;
     draw.mVertexCount  = 4;
-    draw.mIndexBuffer  = gScene3D.GetIndexPattern(scene3d::IndexPattern::Quads);
+    draw.mIndexBuffer  = gSceneResources.GetIndexPattern(scene3d::IndexPattern::Quads);
     draw.mIndexCount   = 6;
     draw.mDepthInOrder = true;
     rhi::CountEffectDraw(rhi::kEffectHorizon, draw.mVertexCount);
-    gScene3D.DrawDynamic(material, draw);
+    renderer->GetScene().DrawDynamic(material, draw);
 }
 
-// 0x60E9E0 - материалы воды пришли из TaskTvCameraMonitor::Process (массив из
+// 0x60E9E0 - материалы воды пришли из TaskTvCameraMonitor::OnView (массив из
 // одного "mat_sea0"). mMesh не проверяется: вызов после teardown упадёт
 MaterialSequence* MarineNode::ArmWaterDraw(uint32 count, Material* const* materials) {
     mWaterArmed = 1;

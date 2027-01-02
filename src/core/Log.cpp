@@ -1,6 +1,8 @@
 #include "Log.h"
 
 #include "GameApp.h"
+#include "core/CrashReport.h"
+#include "core/JobPool.h"
 #include "game/tasks/viewer/Viewer.h" // DumpVehicleStatesLog
 #include "io/FilePath.h"
 #include "io/GameFile.h"
@@ -37,12 +39,21 @@ static char gExitMessage[0x400] = {};
 // 0x5D2E60 - сообщение "версия (время) info" в warn-файл, звено цепочки аварийной очистки,
 // затем _exit(0)
 void ExitGameWithDebug(const char* info) {
+    const std::string text       = FilePath::GameToUtf8(info);
+    const bool first             = crash_report::Capture(text.c_str());
     const platform::LocalTime st = platform::GetLocalTime();
     sprintf(gExitTimeText, "%02d-%02d-%02d %02d:%02d", st.day, st.month, st.year % 100, st.hour, st.minute);
     snprintf(gExitMessage, sizeof(gExitMessage), "\n\n\t %s (%s) %s", gGameVersion, gExitTimeText, info);
     WriteDebugWarning(gExitMessage, 0);
-    gExitCleanupCallback();
+    LogCrash(text.c_str());
+    // Очистка сносит то, что читают задания. Изнутри задания дождаться остальных нельзя:
+    // процесс завершается без очистки. Повторная ошибка случилась во время очистки
+    if (first && !JobPool::IsInJob()) {
+        gJobs.Stop();
+        gExitCleanupCallback();
+    }
     FlushDebugLog();
+    crash_report::Show();
     std::_Exit(0);
 }
 
@@ -108,7 +119,7 @@ void WriteLogError(const char* str) {
         gLogErrorStatic[0xFF] = '\0';
         delete[] gLogErrorText; // указатель остаётся висячим
     }
-    LogError("\nFATAL dynamic error.\n");
+    LogError("\nFATAL dynamic error.\n", str);
 }
 
 // 0x68A848 - severity последнего ассерта aims.
@@ -307,20 +318,6 @@ std::mutex sDebugLogMutex;
 FILE* sDebugLogFile = nullptr;
 std::chrono::steady_clock::time_point sDebugLogFlushTime;
 
-// Падение могло случиться в потоке, который держит замок журнала: ждать его нельзя
-void FlushDebugLogOnCrash() {
-    for (int32 attempt = 0; attempt < 100; ++attempt) {
-        if (sDebugLogMutex.try_lock()) {
-            if (sDebugLogFile) {
-                fflush(sDebugLogFile);
-            }
-            sDebugLogMutex.unlock();
-            return;
-        }
-        std::this_thread::yield();
-    }
-}
-
 // Строка с переводом строки в buf; возврат - длина с переводом строки, -1 при ошибке формата
 int FormatDebugLine(char (&buf)[512], const char* fmt, va_list args) {
     int len = vsnprintf(buf, sizeof(buf) - 2, fmt, args);
@@ -346,7 +343,6 @@ void WriteDebugLine(const char* buf, int len) {
             return;
         }
         setvbuf(sDebugLogFile, nullptr, _IOFBF, kDebugLogBufferSize);
-        platform::SetCrashHandler(FlushDebugLogOnCrash);
         sDebugLogFlushTime = std::chrono::steady_clock::now();
     }
     fwrite(buf, 1, static_cast<size_t>(len), sDebugLogFile);
@@ -359,6 +355,21 @@ void WriteDebugLine(const char* buf, int len) {
 }
 
 } // namespace
+
+// Падение могло случиться в потоке, который держит замок журнала: ждать его нельзя
+void LogCrash(const char* what) {
+    for (int32 attempt = 0; attempt < 100; ++attempt) {
+        if (sDebugLogMutex.try_lock()) {
+            if (sDebugLogFile) {
+                fprintf(sDebugLogFile, "fatal: %s\n", what);
+                fflush(sDebugLogFile);
+            }
+            sDebugLogMutex.unlock();
+            return;
+        }
+        std::this_thread::yield();
+    }
+}
 
 void DebugLog(const char* fmt, ...) {
     char buf[512];

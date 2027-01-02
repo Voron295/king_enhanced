@@ -5,7 +5,6 @@
 #include "game/core/TheGame.h"
 #include "graphics/Material.h"
 #include "graphics/Renderer.h"
-#include "graphics/frame/FrameRenderer.h"
 
 // --- BlockShadowObj ---
 
@@ -24,15 +23,14 @@ BlockShadowObj::~BlockShadowObj() {
 
 // 0x57C360 - тени рисуются от последней поставленной к первой; возврат всегда 1
 int BlockShadowObj::Render(int renderFlags, Renderer* renderer) {
-    if (renderFlags & (kDrawDepthOnly | kDrawNoEffects)) {
+    if ((renderFlags & (kDrawDepthOnly | kDrawNoEffects)) || !renderer->GetView().Has(kViewContactShadows)) {
         return 1;
     }
-    const bool mainView = gFrameRenderer.GetView() == FrameView::Main;
-    ShadowStack& stack  = mainView ? mFrameShadows : mViewShadows;
+    ContactShadowList& stack = mShadows;
     // Материал тени разрешается в своём модуле, после - модуль вида обратно
     GameModule* const viewModule = renderer->mCurrentGameModule;
     for (int32 i = stack.GetCount() - 1; i >= 0; --i) {
-        ShadowStackItem& shadow = stack.GetShadow(i);
+        ContactShadowMesh& shadow = stack.Get(i);
         if (viewModule && shadow.mModule && renderer->mCurrentGameModule != shadow.mModule) {
             renderer->SetupFromGameModule(shadow.mModule);
         }
@@ -41,30 +39,14 @@ int BlockShadowObj::Render(int renderFlags, Renderer* renderer) {
     if (viewModule && renderer->mCurrentGameModule != viewModule) {
         renderer->SetupFromGameModule(viewModule);
     }
-    if (!mainView) {
-        mViewShadows.Clear();
-    }
     return 1;
-}
-
-void BlockShadowObj::BeginFrame() {
-    mFrameShadows.Clear();
-    mViewShadows.Clear();
-}
-
-ShadowStack& BlockShadowObj::CurrentStack() {
-    return gFrameRenderer.GetView() == FrameView::Main ? mFrameShadows : mViewShadows;
 }
 
 // 0x57C420 - NaN-дальность и дальность меньше порога дают более подробную сетку.
 // Дальше 150 сетка снова kShadowCoarse
-void BlockShadowObj::RenderShadow(ColPoint* contacts, uint32 count, const Vector3* corners, uint32 minQuality, float extentZ, Material* material, GameModule* module, const Vector3& cameraPos) {
-    ShadowStack& stack          = CurrentStack();
-    ShadowStackItem* const item = stack.AddShadow();
-    if (!item) {
-        return;
-    }
-    item->mModule = module;
+void BlockShadowObj::AddShadow(ColPoint* contacts, uint32 count, const Vector3* corners, uint32 minQuality, float extentZ, Material* material, GameModule* module, const Vector3& cameraPos) {
+    ContactShadowMesh& item = mShadows.Add();
+    item.mModule            = module;
 
     const Vector3 toCorner = corners[0] - cameraPos;
     const float distance   = (float)toCorner.Length();
@@ -101,20 +83,16 @@ void BlockShadowObj::RenderShadow(ColPoint* contacts, uint32 count, const Vector
             break;
     }
 
-    if (!item->BuildHeightGrid(contacts, count, corners, rows, extentZ, material)) {
-        stack.RemoveShadow();
+    if (!item.BuildHeightGrid(contacts, count, corners, rows, extentZ, material)) {
+        mShadows.RemoveLast();
     }
 }
 
 // 0x57C3E0
-void BlockShadowObj::RenderMeshShadow(ColPoint* contacts, uint32 count, const Vector3* corners, float extentZ, Material* material, GameModule* module) {
-    ShadowStack& stack          = CurrentStack();
-    ShadowStackItem* const item = stack.AddShadow();
-    if (!item) {
-        return;
-    }
-    item->mModule = module;
-    if (!item->BuildShadowMesh(contacts, count, corners, 16, extentZ, material)) {
-        stack.RemoveShadow();
+void BlockShadowObj::AddMeshShadow(ColPoint* contacts, uint32 count, const Vector3* corners, float extentZ, Material* material, GameModule* module) {
+    ContactShadowMesh& item = mShadows.Add();
+    item.mModule            = module;
+    if (!item.BuildShadowMesh(contacts, count, corners, 16, extentZ, material)) {
+        mShadows.RemoveLast();
     }
 }

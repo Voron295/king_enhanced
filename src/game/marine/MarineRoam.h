@@ -62,7 +62,7 @@ public:
     uint16 mEdgeCount {};               // число рёбер
     Vector3 mPos;                       // центр патча (-400, 3500, 0); при работе - позиция камеры
     Vector3 mDir;                       // направление сетки (1, 1, 0); при работе - направление взгляда камеры
-    uint32 mTime;                       // timeGetTime последнего кадра
+    double mClockMs {};                 // время моря: сумма шагов StepWater, мс
     MarineWavePhysics* mWavePhysics {}; // параметры волны
 
     // 0x60D290 - массивы сетки: nodeCap * 12 / cellCount * 4

@@ -121,7 +121,7 @@ double querySpeedLimit(PlayerId player);
 // 0x42C7D0 - отпустить пойманного засадой преследователя player:
 // его засады гасят захват и включают свои объекты уровня, а он сам и ещё двое
 // ближайших копов/мафиози (по роду засады) идут за главным игроком. Вызыватель -
-// PassCar::Process.
+// PassCar::OnPhysics.
 void releaseAmbushPlayer(PlayerId player);
 
 // 0x42BD70 / 0x42BDB0 - погасить объекты уровня всех мафиозных /

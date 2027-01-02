@@ -22,5 +22,5 @@ public:
     ~TaskTankNotify() override;
 
     // 0x4DBF60
-    void Process() override;
+    void OnLate() override;
 };

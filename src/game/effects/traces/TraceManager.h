@@ -63,6 +63,8 @@ public:
     // Материалы двух слоёв следа ("<prefix>0" и "<prefix>1"); ctor ставит обоим флаг 0x40000
     // (z-тест без записи)
     Material* mMaterials[kLayerCount] {};
+    // Модуль материалов следов: их номера текстур - в его массивах
+    GameModule* mMaterialModule {};
     // Контейнер, к которому привязан блок ("afterthis")
     BlockContainer* mParent {};
     // Блок-агрегатор

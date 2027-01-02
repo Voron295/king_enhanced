@@ -18,7 +18,7 @@
 // 0x5B2FA0 - billboard-рендер элемента: контур разворачивается по осям right (mPointsX) /
 // up (mPointsY) билборда, ориентированного на камеру. Веер вершин списком треугольников
 // (0, i, i + 1) через Scene3D; глубина - pos через полную матрицу, near-порог - жёсткая 1.0
-// (не mNearPlane).
+// (не mView.mNearPlane).
 void Renderer::RenderGlowElement(BlockGlowElement* elem, Vector3 pos, rhi::EffectPath path, const EffectMaterialOverride* effect) {
     GlowOutline outline;
     outline.mPointsX      = elem->mPointsX;
@@ -33,7 +33,7 @@ void Renderer::RenderGlowElement(BlockGlowElement* elem, Vector3 pos, rhi::Effec
 }
 
 void Renderer::RenderGlowOutline(const GlowOutline& outline, Vector3 pos, rhi::EffectPath path, const EffectMaterialOverride* effect) {
-    if (!mSurface || !mSurface->GetPalette()) {
+    if (!GetPalette()) {
         return;
     }
 
@@ -45,14 +45,14 @@ void Renderer::RenderGlowOutline(const GlowOutline& outline, Vector3 pos, rhi::E
     }
 
     // Глубина точки (ось Y после полной матрицы), pos не трансформируется
-    const double depth = mFullMatrixStack[mFullMatrixTop].TransformPoint(pos).y;
-    if (depth <= 1.0 || depth >= mFarPlane) {
+    const double depth = mCollector.GetFullMatrix().TransformPoint(pos).y;
+    if (depth <= 1.0 || depth >= mView.mFarPlane) {
         return;
     }
 
     Vector3 up = gWorldUp;
     // Нормаль билборда: взгляд экрана в локальном пространстве объекта
-    const Matrix inv    = (mWorldMatrixStack[mWorldMatrixTop] * mViewMatrix).GetInverse();
+    const Matrix inv    = (mCollector.GetWorldMatrix() * mView.mViewMatrix).GetInverse();
     const Vector3 axisN = inv.TransformDir(gWorldFront).Normalized();
 
     Vector3 axisR;
@@ -68,7 +68,7 @@ void Renderer::RenderGlowOutline(const GlowOutline& outline, Vector3 pos, rhi::E
         up = axisR.Cross(axisN).Normalized();
     }
 
-    RGB col = mSurface->GetPalette()->mColors[effect && effect->mColorId >= 0 ? effect->mColorId : mat->mColorId];
+    RGB col = GetPalette()->mColors[effect && effect->mColorId >= 0 ? effect->mColorId : mat->mColorId];
     if (effect && effect->mHasColor) {
         col = effect->mColor;
     }
@@ -126,5 +126,5 @@ void Renderer::RenderGlowOutline(const GlowOutline& outline, Vector3 pos, rhi::E
     draw.mVertexCount = static_cast<uint32>(count);
     draw.mIndices     = mGlowIndices.data();
     draw.mIndexCount  = indexCount;
-    gScene3D.DrawBatched(material, draw);
+    mScene.DrawBatched(material, draw);
 }

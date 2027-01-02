@@ -7,6 +7,7 @@
 #include <stddef.h>
 
 class BlockBase;
+class ModelInstanceState;
 class MovingBox;
 class Vehicle;
 
@@ -22,8 +23,6 @@ public:
     float mPitchCmd {};            // команда тангажа (UpdatePose: pi/16 * mSpeed)
     CopterWay mWay;                // маршрут (0xBBC)
     int32 mOnRoute {};             // кадр ведения по маршруту (FollowRoute: 1)
-    float mBlinkTime {};           // начало вспышки мигалки
-    int32 mBlinkOn {};
     BlockBase* mSearchLightKey {}; // узлы модели (BindKeys)
     BlockBase* mBlinkLightKey {};
     BlockBase* mStaticLightKey {};
@@ -179,14 +178,14 @@ public:
     // на 10 м над дорогой, дальше ~548 м от дома - телепорт домой.
     void KeepNearRoad();
 
-    // 0x568610 - огонь и вспышки стволов.
+    // 0x568610 - огонь и фаза вспышки стволов.
     void UpdateGuns();
 
     // 0x567B40 - выстрел по цели с кулдауном 0.14 с, стволы по очереди.
     void Fire();
 
-    // 0x561BC0 - ночной свет и мигалка; зовёт Vehicle::Render.
-    void UpdateLights();
+    // 0x561BC0 - ключи модели вертолёта: ночной свет, мигалка, вспышки стволов
+    void FillModelState(ModelInstanceState& state) const;
 
     // 0x562BB0 - тормозной путь: шаги тангажа против
     // хода по 3*dt, пока продольная скорость выше 0.1 (не больше 1000 шагов).

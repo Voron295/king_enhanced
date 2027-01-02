@@ -7,7 +7,7 @@ class BlockGenerator;
 
 // 0x64C828 - элемент пула динамического свечения. Живёт один кадр: PoolAdd/PoolAddEx
 // снимают Hidden и заполняют поля, Render рисует каждым видом кадра, не меняя узел,
-// Hidden ставит AEffectsBeginFrame. Пул на 100 узлов, курсор обнуляет TaskTwinsCollector::Process
+// Hidden ставит и курсор обнуляет AEffectsBeginRender. Пул на 100 узлов
 class GlowNode : public BlockGlow {
 public:
     // Вид свечения: 0 - корона с вращающимися UV, 1 - блик со сдвигом по углу обзора.
@@ -54,7 +54,7 @@ public:
     static int32 PoolAddEx(int32 kind, const Vector3* pos, float phaseBase, float nearDist, float farDist, float sizeNear, float sizeFar, Material* material, float pullNear, float pullFar, float phaseMul);
 };
 
-// 0x69626C - курсор пула свечения; обнуляет его каждый кадр TaskTwinsCollector::Process
+// 0x69626C - курсор пула свечения; обнуляет его AEffectsBeginRender
 extern int32 gGlowPoolCursor;
 
 // "$$DynamicGlow" - параметры свечения в b3d внутри ShapeParams. Запись пакованная
@@ -110,6 +110,9 @@ enum : int32 {
     kGlowBaseCoreEx      = 9,
 };
 
-// 0x4C5C90 - callback ресурса "$$DynamicGlow": разворачивает точку блока в мир и по типу
-// свечения (mParams.mFlags) накидывает в пул от одного до восьми билбордов. Всегда возвращает 0
+// Отрисовка "$$DynamicGlow": свечение рисует пул, грань куба окружения берёт его в огни куба.
+// Всегда возвращает 0
 int DynamicGlowResourceCallback(int renderFlags, Renderer* renderer, BlockGenerator* block);
+// 0x4C5C90 - подготовка "$$DynamicGlow": разворачивает точку блока в мир и по типу
+// свечения (mParams.mFlags) накидывает в пул от одного до восьми билбордов
+int DynamicGlowPrepareCallback(int renderFlags, Renderer* renderer, BlockGenerator* block);

@@ -27,7 +27,7 @@ public:
     void SetFoamMaterial(Material* material);
 
     // 0x60DFE0 - привязать материалы воды к surface при активации морского сегмента;
-    // массив из одного материала "mat_sea0" приносит TaskTvCameraMonitor::Process
+    // массив из одного материала "mat_sea0" приносит TaskTvCameraMonitor::OnView
     // при входе в сегменты bd/be/bf/bg
     MaterialSequence* ArmWaterGeom(uint32 count, Material* const* materials);
 
@@ -43,8 +43,8 @@ public:
     // MarineRoam::WaveInit порядком сложения квадратов
     void WindToWave(const Vector3* wind);
 
-    // Шаг кадра 0x60DF20: время кадра (при воспроизведении реплея - из игры, иначе
-    // timeGetTime) -> тяга текущей амплитуды к целевой за dt секунд игры -> гейт
+    // Шаг кадра 0x60DF20: время волн (при воспроизведении реплея - из игры, иначе
+    // время моря) -> тяга текущей амплитуды к целевой за dt секунд игры -> гейт
     // пены -> surface->Update(time) -> RebuildBuffers -> шаг частиц пены
     void StepWater(double dt);
     // Отрисовка в любом виде: surface->Draw (вода и пена)

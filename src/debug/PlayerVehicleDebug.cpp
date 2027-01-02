@@ -31,9 +31,11 @@
 #include "game/vrstate/VrStateObj.h"
 #include "game/world/CollisionQuery.h"
 #include "graphics/MirrorObj.h"
+#include "input/TriggerSettings.h"
 #include "io/FilePath.h"
 #include "math/EngineAxes.h"
 #include "net/NetSession.h"
+#include "platform/Joystick.h"
 #include "third_party/imgui/imgui.h"
 #include "ui/menu/MenuControls.h"
 #include "ui/menu/PlayerProfile.h"
@@ -624,6 +626,9 @@ void DrawTechList(Vehicle* current) {
 void DrawPlayerVehicleSection() {
     ImGui::SeparatorText("ABS");
     gAbsSettings.DrawUi();
+    ImGui::SeparatorText("Курки DualSense");
+    ImGui::TextDisabled("%s", platform::JoystickHasAdaptiveTriggers() ? "Геймпад выбран, команды принимает" : "DualSense не выбран или команды не проходят");
+    gTriggerSettings.DrawUi();
     Vehicle* const veh = PlayerVehicle();
     if (!veh) {
         ImGui::TextDisabled("Нет заезда");

@@ -23,8 +23,8 @@
 // 0x696268 - пул из 100 узлов
 GlowNode* gBlockGlowPool = nullptr;
 
-// 0x69626C - курсор пула; обнуляет каждый кадр TaskTwinsCollector::Process,
-// поэтому за 100 он не уходит
+// 0x69626C - курсор пула; обнуляет его начало отрисовки главного вида, поэтому за 100 он
+// не уходит
 int32 gGlowPoolCursor = 0;
 
 namespace {
@@ -176,7 +176,7 @@ int GlowNode::Render(int renderFlags, Renderer* renderer) {
     }
 
     // Затухание в тумане: 1 у ближней границы, 0 за дальней
-    const double fog = ClampUnit((std::sqrt(static_cast<double>(dist2)) - renderer->mFogStartNorm * 0.5f) / (renderer->mFogEndNorm - renderer->mFogStartNorm * 0.5f));
+    const double fog = ClampUnit((std::sqrt(static_cast<double>(dist2)) - renderer->GetView().mFogStartNorm * 0.5f) / (renderer->GetView().mFogEndNorm - renderer->GetView().mFogStartNorm * 0.5f));
 
     const BlockGlowElement& elem = mElements[0];
     GlowOutline outline;
@@ -500,7 +500,7 @@ int32 EmitGlowTrail(const GlowConfig& c, const Vector3& pos, const Vector3& dir)
 
 // Локальная точка блока -> мир вершиной стека мировых матриц рендерера
 Vector3 GlowWorldPos(const BlockGenerator* block, const Renderer* renderer) {
-    return renderer->mWorldMatrixStack[renderer->mWorldMatrixTop].TransformPoint(block->mPos.center);
+    return renderer->GetWorldMatrix().TransformPoint(block->mPos.center);
 }
 
 // Единичное направление "глаз -> источник"
@@ -535,21 +535,24 @@ int ReportUnknownGlowType(int32 type) {
 
 } // namespace
 
-// 0x4C5C90 - callback ресурса "$$DynamicGlow". Десять типов - пять форм в двух вариантах:
+int DynamicGlowResourceCallback(int renderFlags, Renderer* renderer, BlockGenerator* block) {
+    // Грань куба окружения берёт свечение в куб; пул не трогается, материал - только уже найденный
+    if (renderer->GetView().mPass == RenderPass::EnvFace) {
+        if (gEnvProbeLights.IsCollecting() && block->mCachedMaterial) {
+            gEnvProbeLights.AddGlow(GlowWorldPos(block, renderer), block->mCachedMaterial);
+        }
+    }
+    return 0;
+}
+
+// 0x4C5C90 - подготовка "$$DynamicGlow". Десять типов - пять форм в двух вариантах:
 // без подтяга (0-4, PoolAdd) и с подтягом (5-9, PoolAddEx, mValueCount на 2 больше).
 // 0/5: база + шлейф(6) + ядро с удвоенными размерами; 1/6: только база; 2/7: база + шлейф(6);
 // 3/8: только ядро, форма B; 4/9: база + ядро с удвоенными размерами.
 // В данных встречаются только типы 9 (светофоры TLGlowR/Y/G) и 6 (фонари DPGlow00 и родня)
-int DynamicGlowResourceCallback(int renderFlags, Renderer* renderer, BlockGenerator* block) {
-    // Грань куба окружения берёт свечение в куб; пул не трогается, материал - только уже найденный
-    if (renderer->GetPassKind() == Renderer::PassKind::EnvFace) {
-        if (gEnvProbeLights.IsCollecting() && block->mCachedMaterial) {
-            gEnvProbeLights.AddGlow(GlowWorldPos(block, renderer), block->mCachedMaterial);
-        }
-        return 0;
-    }
-    // Свечение копится только для главного рендерера игры
-    if (renderer != gMenuControls->GetTheGame()->mRenderer) {
+int DynamicGlowPrepareCallback(int renderFlags, Renderer* renderer, BlockGenerator* block) {
+    // Свечение копится только для главного вида игры
+    if (!renderer->GetView().Has(kViewPrimary)) {
         return 0;
     }
 

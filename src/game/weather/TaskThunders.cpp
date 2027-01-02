@@ -13,7 +13,7 @@
 
 // 0x5A51F0
 TaskThunders::TaskThunders(TheGame* game, const char* flashMaterial, const char* thunderSound, double interval, double soundVolume)
-    : Task(100, "thunders") {
+    : Task("thunders", TaskPhase::kWorld) {
     mTheGame = game;
     mFlags   = 0;
 
@@ -38,7 +38,7 @@ TaskThunders::~TaskThunders() {
 }
 
 // 0x5A5380
-void TaskThunders::Process() {
+void TaskThunders::OnWorld() {
     TheGame* game = mTheGame;
 
     // NaN тоже заходит в ветку
@@ -64,7 +64,7 @@ void TaskThunders::Process() {
 
         ThunderFlash* flash = new ThunderFlash(mTheGame, parent, flashPos, 20.0, mFlashMaterial, mThunderSound);
         flash->SetSoundVolume(mSoundVolume);
-        flash->Activate(1);
+        flash->Start();
         mFlags |= kFlagFlashActive;
     }
 
@@ -72,5 +72,4 @@ void TaskThunders::Process() {
     if (!(mLastFlashTime + 1.0 >= mTheGame->mTimePassed)) {
         mFlags &= ~kFlagFlashActive;
     }
-    AddNodeToManager(1);
 }

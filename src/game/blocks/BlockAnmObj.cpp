@@ -14,7 +14,6 @@ BlockAnmObj::BlockAnmObj(const char* name)
     mModel          = nullptr;
     mSpace          = nullptr;
     mCollisionOwner = nullptr;
-    mRenderPass     = -1;
 }
 
 // 0x5518B0 - рантайм-конструктор: модель задаётся сразу, пространства нет
@@ -54,45 +53,78 @@ int BlockAnmObj::ReadFromFile(FILE* f, void* data1, void* data2) {
 }
 
 // 0x5F9850 - рендер модели через матрицу пространства (SetupWorldTransform),
-// переключение GameModule и mRenderPass
+// переключение GameModule
 int BlockAnmObj::Render(int renderFlags, Renderer* renderer) {
     if (!BlockBase::Render(renderFlags, renderer)) {
         return 0;
     }
 
-    Matrix spaceMatrix;
-    if (mSpace) {
-        Matrix* res = mSpace->GetMatrix(spaceMatrix);
-        renderer->SetupWorldTransform(&spaceMatrix, res);
-    }
-
     // Ссылка на модель без пары в ресурсах остаётся пустой; обход комнат без порталов доходит и до таких блоков
-    if (mModel && renderer->IsPointVisible(&mPos)) {
-        if (mModel->mModule != mModule) {
-            renderer->SetupFromGameModule(mModel->mModule);
-        }
-
+    if (!mModel) {
+        return 1;
+    }
+    Matrix spaceMatrix;
+    const bool relative = mSpace && mSpace->GetMatrix(spaceMatrix, renderer->GetInstanceState());
+    // Сфера проверяется до входа в пространство объекта: невидимому стек матриц не нужен
+    const int visibility = mSpace ? renderer->IsSphereVisible(mPos, spaceMatrix, relative) : renderer->IsPointVisible(&mPos);
+    if (!visibility) {
+        return 1;
+    }
+    const Renderer::SubtreeAcceptScope accept(renderer, visibility);
+    if (mSpace) {
+        renderer->SetupWorldTransform(&spaceMatrix, relative);
+    }
+    if (mModel->mModule != mModule) {
+        renderer->SetupFromGameModule(mModel->mModule);
+    }
+    {
         std::optional<Renderer::PortalWindowsIgnoredScope> fullView;
         if (PartsIgnorePortalWindows()) {
             fullView.emplace(renderer);
         }
 
-        int savedPassSkip = renderer->mMaterialPassSkip;
-        if (mRenderPass >= 0) {
-            renderer->mMaterialPassSkip = mRenderPass;
-        }
+        const Renderer::InstanceStateScope instance(renderer, GetModelState());
         mModel->Render(renderFlags, renderer);
-        renderer->mMaterialPassSkip = savedPassSkip;
-
-        if (mModel->mModule != mModule) {
-            renderer->SetupFromGameModule(mModule);
-        }
     }
-
+    if (mModel->mModule != mModule) {
+        renderer->SetupFromGameModule(mModule);
+    }
     if (mSpace) {
         renderer->ResetWorldTransform();
     }
     return 1;
+}
+
+void BlockAnmObj::Collect(int renderFlags, RenderCollector& collector) {
+    if (!BeginCollect(collector) || !mModel) {
+        return;
+    }
+    Matrix spaceMatrix;
+    const bool relative  = mSpace && mSpace->GetMatrix(spaceMatrix, collector.GetInstanceState());
+    const int visibility = mSpace ? collector.IsSphereVisible(mPos, spaceMatrix, relative) : collector.IsPointVisible(&mPos);
+    if (!visibility) {
+        return;
+    }
+    const RenderCollector::SubtreeAcceptScope accept(collector, visibility);
+    if (mSpace) {
+        collector.PushWorld(spaceMatrix, relative);
+    }
+    const bool fullView = PartsIgnorePortalWindows();
+    if (fullView) {
+        collector.BeginPortalWindowsIgnored();
+    }
+    const ModelInstanceState* const outer = collector.GetInstanceState();
+    if (const ModelInstanceState* const state = GetModelState()) {
+        collector.SetInstanceState(state);
+    }
+    mModel->Collect(renderFlags, collector);
+    collector.SetInstanceState(outer);
+    if (fullView) {
+        collector.EndPortalWindowsIgnored();
+    }
+    if (mSpace) {
+        collector.PopWorld();
+    }
 }
 
 // 0x5F9A90 - коллизия модели через обратную матрицу пространства.
@@ -116,17 +148,10 @@ int BlockAnmObj::ProcessColPoint(int colFlags, ColPoint& point) {
     Vector3 savedEnd   = point.mSegEnd;
 
     if (mSpace) {
-        Matrix spaceM(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
-        int mode = (int)(intptr_t)mSpace->GetMatrix(spaceM);
-        Matrix inv;
-        inv = spaceM.GetInverse();
-        if (mode == 1) {
-            point.mMatrix = point.mMatrix * inv;
-        } else if (mode == 0) {
-            point.mMatrix = inv;
-        }
+        mSpace->EnterSpace(point.mMatrix, point.mInstanceState);
     }
 
+    const ColPoint::InstanceStateScope instance(point, GetModelState());
     int r = mModel->ProcessColPoint(colFlags, point);
     if (!r) {
         point.mMatrix = backup;
@@ -159,11 +184,11 @@ int BlockAnmObj::PreRender(int renderFlags, Matrix* nodeMatrix, Matrix* viewMatr
 
     Matrix local;
     if (mSpace) {
-        Matrix* result = mSpace->GetMatrix(local);
-        renderer->SetupWorldTransform(&local, result);
+        renderer->SetupWorldTransform(&local, mSpace->GetMatrix(local, renderer->GetInstanceState()));
         *nodeMatrix = local * (*viewMatrix);
     }
 
+    const Renderer::InstanceStateScope instance(renderer, GetModelState());
     int r = mModel->PreRender(renderFlags, nodeMatrix, viewMatrix, renderer);
 
     if (mSpace) {

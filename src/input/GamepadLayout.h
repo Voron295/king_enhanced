@@ -1,10 +1,9 @@
 #pragma once
 #include "core/IntTypes.h"
 
-// Геймпад: отклик стиков и курков и раскладка по умолчанию. Все настройки -
-// в GamepadLayout.cpp.
+// Геймпад: отклик стиков и курков и раскладка по умолчанию
 
-// Стик после мёртвой зоны и кривой отклика, -1..1
+// Стик после мёртвых зон, -1..1
 float ApplyStickResponse(float value);
 // Курок после мёртвых зон, 0..1
 float ApplyTriggerResponse(float value);

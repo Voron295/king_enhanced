@@ -94,15 +94,20 @@ bool ColorAndTemperature(Settings& settings, float* kelvin) {
     return changed;
 }
 
-template <class Beam>
-bool DrawBeam(Beam& b, float* kelvin) {
+bool DrawBeam(const char* id, BeamSettings& b, float* kelvin) {
+    ImGui::PushID(id);
     bool c = b.DrawField(b.brightness);
     c |= ColorAndTemperature(b, kelvin);
     c |= b.DrawField(b.range);
-    c |= b.DrawField(b.width);
-    c |= b.DrawField(b.height);
+    c |= b.DrawField(b.falloff);
+    c |= b.DrawField(b.pattern);
+    c |= b.DrawField(b.angle);
     c |= b.DrawField(b.tilt);
     c |= b.DrawField(b.start);
+    c |= b.DrawField(b.cut);
+    c |= b.DrawField(b.cutHeight);
+    c |= b.DrawField(b.cutFade);
+    ImGui::PopID();
     return c;
 }
 
@@ -111,18 +116,6 @@ bool DrawPoint(const char* id, LightPointOffset& p) {
     bool c = p.DrawField(p.along);
     c |= p.DrawField(p.up);
     c |= p.DrawField(p.outward);
-    ImGui::PopID();
-    return c;
-}
-
-bool DrawLowBeam(LowBeamSettings& b, float* kelvin) {
-    ImGui::PushID("low");
-    bool c = DrawBeam(b, kelvin);
-    c |= b.DrawField(b.cutTop);
-    if (b.cutTop) {
-        c |= b.DrawField(b.cutHeight);
-        c |= b.DrawField(b.rightStep);
-    }
     ImGui::PopID();
     return c;
 }
@@ -266,7 +259,7 @@ Vehicle* SecondVehicle() {
 void DrawPreviewOptions() {
     ImGui::SeparatorText("Лучи в мире");
     ImGui::Checkbox("Показывать", &sShowPreview);
-    ImGui::SetItemTooltip("Каркас луча каждой фары (края, где свет гаснет, сечения на 10/20/30 м, срез ближнего, бирюзовое сечение - начало света), стоп-сигналы и задний ход - сферы дальности. "
+    ImGui::SetItemTooltip("Каркас луча каждой фары (край конуса, сечения на 10/20/30 м, бирюзовое сечение - начало света), стоп-сигналы и задний ход - сферы дальности. "
                           "Лиловый крестик - точка, из которой выходит свет");
     if (!sShowPreview) {
         return;
@@ -348,12 +341,10 @@ void DrawHeadlightSection() {
     DrawPreviewOptions();
 
     if (ImGui::CollapsingHeader("Ближний свет", ImGuiTreeNodeFlags_DefaultOpen)) {
-        changed |= DrawLowBeam(s.lowBeam, &sKelvin[0]);
+        changed |= DrawBeam("low", s.lowBeam, &sKelvin[0]);
     }
     if (ImGui::CollapsingHeader("Дальний свет")) {
-        ImGui::PushID("high");
-        changed |= DrawBeam(s.highBeam, &sKelvin[1]);
-        ImGui::PopID();
+        changed |= DrawBeam("high", s.highBeam, &sKelvin[1]);
     }
     if (ImGui::CollapsingHeader("Точка фары")) {
         ImGui::TextDisabled("Откуда выходит луч ближнего и дальнего: сдвиг от точки фары в техданных в осях машины");

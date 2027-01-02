@@ -5,6 +5,7 @@
 #include "game/blocks/BlockRef.h"
 #include "game/blocks/BlockSpace.h"
 #include "game/blocks/BlockStaticContainer.h"
+#include "game/blocks/ModelInstanceState.h"
 #include "game/blocks/collision/BlockCollisionShape.h"
 #include "math/Matrix.h"
 #include "math/Vector3.h"
@@ -20,6 +21,8 @@ static int32 gSharpCount                     = 0;                  // 0x6F34E0
 // Контекст пространства-аниматора на время спуска в поддерево BlockAnmObj (тип 17):
 // sharp-узлы внутри него позиционируются его матрицей
 static BlockSpace* gSpaceCtx = nullptr; // 0x6F34E4
+// Состояние экземпляра, чья модель обходится
+static const ModelInstanceState* gStateCtx = nullptr;
 
 // 0x56F3E0 - визитор TraverseTree: собирает sharp-узлы, проходящие фильтр расстояния,
 // в gSharpBlocks/gSharpSpaces (лимит 30). -1 - спуск во все списки детей; для BlockRef - номер
@@ -74,16 +77,17 @@ static int SharpNodeCollectCallback(BlockBase* block, void*) {
         }
         BlockAnmObj* anm = static_cast<BlockAnmObj*>(block);
         gSpaceCtx        = anm->mSpace;
+        gStateCtx        = anm->GetModelState();
         anm->mModel->TraverseTree(SharpNodeCollectCallback, nullptr);
         gSpaceCtx = nullptr;
+        gStateCtx = nullptr;
         return -1;
     }
     if (block->mType == BlockType::Ref) {
-        BlockRef* ref = static_cast<BlockRef*>(block);
-        int32 sel     = ref->mActiveList;
-        if (ref->mRefTarget != nullptr) {
-            sel = ref->mRefTarget->mActiveList;
-        }
+        BlockRef* ref          = static_cast<BlockRef*>(block);
+        BlockRef* const source = ref->mRefTarget ? ref->mRefTarget : ref;
+        const int32 own        = gStateCtx ? gStateCtx->FindList(source) : -1;
+        const int32 sel        = own >= 0 ? own : source->mActiveList;
         if (sel < block->GetSubBlocksCount()) {
             return sel;
         }

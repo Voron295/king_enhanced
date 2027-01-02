@@ -21,6 +21,11 @@ public:
         mBackend    = backend;
         mPersistent = persistent;
     }
+    // Номера в командах - хэндлы самого device, перевод не нужен
+    void SetDirect(Device* device) {
+        mBackend = device;
+        mDirect  = true;
+    }
     // Участок буфера команд из CommandBuffer::TakeUnsent
     void Play(const uint8* begin, const uint8* end);
     void Reset();
@@ -42,7 +47,7 @@ public:
     void LogSync(const char* format, va_list args);
 
 private:
-    static uint32 Find(const std::vector<uint32>& table, uint32 id) { return id < table.size() ? table.data()[id] : 0; }
+    uint32 Find(const std::vector<uint32>& table, uint32 id) const { return mDirect ? id : (id < table.size() ? table.data()[id] : 0); }
     static void Store(std::vector<uint32>& table, uint32 id, uint32 value);
     // Пустой результат создания при непустом номере уходит в журнал отладки
     static void StoreCreated(std::vector<uint32>& table, uint32 id, uint32 value, const char* kind);
@@ -53,6 +58,7 @@ private:
 
     Device* mBackend {};
     PersistentAccess* mPersistent {};
+    bool mDirect {};
     std::vector<uint32> mBuffers;
     std::vector<uint32> mTextures;
     std::vector<uint32> mSamplers;

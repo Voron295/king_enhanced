@@ -10,6 +10,7 @@
 // LightData (mFlickerMode/mFadeLevel/mLastFrameStamp).
 
 class Renderer;
+class Scene3D;
 struct LightManager;
 
 // Тип источника света
@@ -48,8 +49,7 @@ struct LightNode {
     float mSortKey {};        // 0x6C - ключ приоритетной сортировки (убыв.)
     int32 mEnabled {};        // 0x70 - включён ли слот
     int32 mLightIndex {-1};   // 0x74 - номер слота
-    // Приоритет источника на момент добавления: блок лампы фар один на модель
-    // машины, и следующая машина той же модели перезаписывает его приоритет
+    // Приоритет источника на момент добавления
     int32 mPriority {};
     // Порядок добавления: снимается последний добавленный источник
     uint32 mSequence {};
@@ -93,7 +93,7 @@ struct LightManager {
     void SetSlotLight(int32 slot, const RenderLight& light);
     void EnableSlot(int32 slot, bool enable);
     // Первые rhi::kSceneMaxLights включённых слотов по номеру - в Scene3D
-    void PublishLights() const;
+    void PublishLights(Scene3D& scene) const;
     // Включить или снять mHideHeadlights и перепубликовать слоты
     void SetHideHeadlights(bool hide);
 

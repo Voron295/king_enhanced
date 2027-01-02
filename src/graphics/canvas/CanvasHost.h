@@ -13,6 +13,8 @@ public:
     virtual Rect GetCanvasArea() const = 0;
     // Цель меньше покрываемого прямоугольника кадра: картинки сглаживаются
     virtual bool IsCanvasScaled() const = 0;
+    // Текущая цель 2D хранит линейный цвет
+    virtual bool IsCanvasLinear() const = 0;
     // Перед выводом очереди: рисование, отложенное раньше неё
     virtual void BeforeCanvasFlush() {}
     // Перед изменением или уничтожением текстуры: отложенное рисование с ней

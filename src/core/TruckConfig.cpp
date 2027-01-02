@@ -24,16 +24,12 @@ int gPrintSlave          = 0;           // "prn_slave"
 int gPrintDynamics       = 0;           // "prn_dynamics"
 int gPrintTimeStatistics = 1;           // "prn_time_statistics"
 
-int32 gMaskXView0[5]            = {};   // 0x696C10
-int32 gMaskYView0[5]            = {};   // 0x696C24
-int32 gMaskYView1[5]            = {};   // 0x696C38
 int32 gMaskYTile[5]             = {};   // 0x696C4C
 static float gUnusedConst696C64 = 0.0f; // =1.5f; читателей нет
 static int gConfAsss            = 0;    // "ASSS"
 static int gConfAsbs            = 0;    // "ASBS"
 int32 gUseKmph                  = 0;    // "kmph"
 int32 gUseTurnHead              = 0;    // "turnHead"
-int gJoyDeadZone                = 0;    // 0x696C78, "joydeadzone"
 
 // Приёмники сообщений об ошибках
 ErrorLogSink gErrorSinkTech          = nullptr; // 0x6CE38C
@@ -65,9 +61,6 @@ static int ReadSomeOptions() {
     gConfTraceVeh = strcmp(value, "on") == 0;
 
     // Маски вьюпортов
-    IniGetIntArray(kTechSection, "maskXview0", 0, gMaskXView0, kTruckIni, 5);
-    IniGetIntArray(kTechSection, "maskYview0", 10, gMaskYView0, kTruckIni, 5);
-    IniGetIntArray(kTechSection, "maskYview1", 380, gMaskYView1, kTruckIni, 5);
     IniGetIntArray(kTechSection, "maskYtile", 430, gMaskYTile, kTruckIni, 5);
     gUnusedConst696C64 = 1.5f; // записывается и никем не читается
 
@@ -111,10 +104,6 @@ void ReadConfigFiles() {
     gPrintDynamics = strcmp(message, "on") == 0;
     IniReadString("ENV", "prn_time_statistics", "off", message, 0x10u, kTruckIni);
     gPrintTimeStatistics = strcmp(message, "on") == 0;
-
-    int deadZone = 0;
-    GetPrivateProfileInt2("ENV", "joydeadzone", -1, &deadZone, kTruckIni);
-    gJoyDeadZone = deadZone;
 
     ReadSomeOptions();
 

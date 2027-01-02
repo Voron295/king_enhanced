@@ -120,7 +120,7 @@ LightRecord* LightCapture::Record(const LightData& light, const BlockLamp* lamp,
     record.mKey            = &light;
     record.mOccurrence     = occurrence;
     record.mOutcome        = outcome;
-    record.mView           = static_cast<uint8>(gFrameRenderer.GetView());
+    record.mView           = gFrameRenderer.GetViewLabel();
     record.mPass           = pass;
     record.mType           = light.mType;
     record.mColor[0]       = light.mColorR;
@@ -154,8 +154,8 @@ void LightCapture::RecordVehicleLight(const Vehicle* vehicle, LightOrigin origin
     record.mKey               = vehicle;
     record.mOccurrence        = occurrence;
     record.mOrigin            = origin;
-    record.mView              = static_cast<uint8>(gFrameRenderer.GetView());
-    record.mPass              = static_cast<uint8>(Renderer::PassKind::Main);
+    record.mView              = gFrameRenderer.GetViewLabel();
+    record.mPass              = static_cast<uint8>(RenderPass::Main);
     record.mType              = LightData::kTypeSpot;
     record.mIntensity         = 1.0f;
     record.mFadeLevel         = 1.0f;
@@ -179,8 +179,8 @@ void LightCapture::RecordVehicleLight(const Vehicle* vehicle, LightOrigin origin
     record.mOutcome.mRange        = light.position[3];
     record.mOutcome.mLimitedRange = light.position[3];
     if (static_cast<uint32>(light.color[3]) == rhi::kDeferredLightBeam) {
-        record.mInnerCone = 2.0f * std::atan(light.shape[0]);
-        record.mOuterCone = 2.0f * std::atan(light.beam[0]);
+        record.mOuterCone = 2.0f * std::atan(1.0f / light.beam[0]);
+        record.mInnerCone = record.mOuterCone;
     } else {
         record.mInnerCone = 2.0f * std::acos(std::clamp(light.spot[0], -1.0f, 1.0f));
         record.mOuterCone = 2.0f * std::acos(std::clamp(light.spot[1], -1.0f, 1.0f));

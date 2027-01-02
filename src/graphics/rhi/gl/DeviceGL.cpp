@@ -62,7 +62,6 @@ const UniformBlock kUniformBlocks[] = {
     {"SceneMaterial", kSceneBlockMaterial, static_cast<GLint>(sizeof(SceneMaterialConstants))},
     {"SceneObject", kSceneBlockObject, static_cast<GLint>(sizeof(SceneObjectConstants))},
     {"SceneFrame", kSceneBlockFrame, static_cast<GLint>(sizeof(SceneFrameConstants))},
-    {"Capture", 0, static_cast<GLint>(sizeof(CaptureConstants))},
     {"DeferredLighting", 0, static_cast<GLint>(sizeof(DeferredConstants))},
     {"DeferredDebug", 0, static_cast<GLint>(sizeof(DeferredDebugConstants))},
     {"DeferredReflect", 0, static_cast<GLint>(sizeof(DeferredReflectConstants))},
@@ -71,6 +70,7 @@ const UniformBlock kUniformBlocks[] = {
     {"SceneWater", kSceneWaterSlot, static_cast<GLint>(sizeof(SceneWaterConstants))},
     {"ScenePuddles", kScenePuddleSlot, static_cast<GLint>(sizeof(ScenePuddleConstants))},
     {"SceneLights", kSceneBlockLights, static_cast<GLint>(sizeof(SceneLightsConstants))},
+    {"InteriorShadow", kInteriorShadowConstantSlot, static_cast<GLint>(sizeof(InteriorShadowConstants))},
     {"DeferredShadows", kShadowConstantSlot, static_cast<GLint>(sizeof(ShadowConstants))},
     {"RhiTestSlots", kRhiTestConstantSlot, static_cast<GLint>(sizeof(RhiTestSlotConstants))},
 };
@@ -684,7 +684,9 @@ Texture DeviceGL::CreateTexture(const TextureDesc& desc) {
     if (desc.mType == TextureType::Cube) {
         mGl.TexParameteri(target, GL_TEXTURE_WRAP_R, GL_CLAMP_TO_EDGE);
     }
-    if (mGl.GetError() != GL_NO_ERROR) {
+    const GLenum error = mGl.GetError();
+    if (error != GL_NO_ERROR) {
+        DebugLog("OpenGL: texture %ux%ux%u, format %u was not created, error 0x%X", desc.mWidth, desc.mHeight, entry.mLayers, static_cast<uint32>(desc.mFormat), error);
         BindTextureForEdit(0, target);
         mGl.DeleteTextures(1, &entry.mTexture);
         return {};
@@ -1582,9 +1584,10 @@ void DeviceGL::SetVertexBuffer(Buffer buffer, uint32 stride) {
     mVertexStride            = stride;
 }
 
-void DeviceGL::SetIndexBuffer(Buffer buffer) {
+void DeviceGL::SetIndexBuffer(Buffer buffer, IndexFormat format) {
     BufferEntry* const entry = mBuffers.Get(buffer.mId);
     mIndexBuffer             = entry ? entry->mBuffer : 0;
+    mIndexFormat             = format;
 }
 
 void DeviceGL::SetConstantBuffer(uint32, uint32 slot, Buffer buffer, uint32 offset, uint32 size) {
@@ -1815,22 +1818,24 @@ void DeviceGL::DrawIndexed(uint32 indexCount, uint32 firstIndex, int32 baseVerte
     if (mIndexBuffer == 0 || baseVertex < 0 || vertexCount == 0) {
         return;
     }
-    const void* const indices = reinterpret_cast<const void*>(static_cast<uintptr_t>(firstIndex) * sizeof(uint16));
+    const bool wide           = mIndexFormat == IndexFormat::Uint32;
+    const GLenum type         = wide ? GL_UNSIGNED_INT : GL_UNSIGNED_SHORT;
+    const void* const indices = reinterpret_cast<const void*>(static_cast<uintptr_t>(firstIndex) * (wide ? sizeof(uint32) : sizeof(uint16)));
     const GLuint last         = vertexCount - 1;
     if (mGl.DrawRangeElementsBaseVertex) {
         if (PrepareDraw(0)) {
-            mGl.DrawRangeElementsBaseVertex(mPipelines[mPipeline - 1].mMode, 0, last, static_cast<GLsizei>(indexCount), GL_UNSIGNED_SHORT, indices, baseVertex);
+            mGl.DrawRangeElementsBaseVertex(mPipelines[mPipeline - 1].mMode, 0, last, static_cast<GLsizei>(indexCount), type, indices, baseVertex);
         }
         return;
     }
     if (mGl.DrawElementsBaseVertex) {
         if (PrepareDraw(0)) {
-            mGl.DrawElementsBaseVertex(mPipelines[mPipeline - 1].mMode, static_cast<GLsizei>(indexCount), GL_UNSIGNED_SHORT, indices, baseVertex);
+            mGl.DrawElementsBaseVertex(mPipelines[mPipeline - 1].mMode, static_cast<GLsizei>(indexCount), type, indices, baseVertex);
         }
         return;
     }
     if (PrepareDraw(static_cast<uintptr_t>(baseVertex) * mVertexStride)) {
-        mGl.DrawRangeElements(mPipelines[mPipeline - 1].mMode, 0, last, static_cast<GLsizei>(indexCount), GL_UNSIGNED_SHORT, indices);
+        mGl.DrawRangeElements(mPipelines[mPipeline - 1].mMode, 0, last, static_cast<GLsizei>(indexCount), type, indices);
     }
 }
 

@@ -408,7 +408,6 @@ bool SurfaceStore::CopyFrameToTexture(Texture* tex) {
     }
     if (!surface->mReadback) {
         surface->mReadback = true;
-        gFrameRenderer.DestroyTarget(&surface->mTarget);
         surface->mImage.Destroy(*mDevice);
     }
     if (!PrepareSurfaceTexture(surface)) {
@@ -446,30 +445,45 @@ void SurfaceStore::ReadFrameCopy(Texture* tex) {
     surface->mFrameCopyUnread = false;
 }
 
-bool SurfaceStore::PrepareGlassTarget(Texture* tex, GlassCapture* capture) {
-    rhi::DeviceTimeScope timeScope;
-    gFrameRenderer.FlushQueues();
-    if (!gFrameRenderer.HasScene() || !tex->mDDSurface) {
-        return false;
+void SurfaceStore::SetAlphaSlope(Texture* tex, bool enabled) {
+    if (!tex->mDDSurface) {
+        return;
     }
     CpuSurface* const surface = FromHandle(tex->mDDSurface);
-    if (!surface->mRenderTarget) {
-        surface->mRenderTarget = true;
-        gFrameRenderer.DestroyTarget(&surface->mTarget);
-        surface->mImage.Destroy(*mDevice);
+    if (surface->mAlphaSlope != enabled) {
+        surface->mAlphaSlope = enabled;
+        surface->mImage.Invalidate({0, 0, static_cast<int32>(surface->mWidth), static_cast<int32>(surface->mHeight)});
     }
-    // Первое обращение заливает в текстуру исходные пиксели вместе с альфой
-    if (!PrepareSurfaceTexture(surface) || !surface->mTarget.IsValid()) {
-        return false;
-    }
-    capture->mTarget    = surface->mTarget;
-    capture->mTexture   = surface->mImage.GetTexture();
-    capture->mSize      = surface->mWidth < surface->mHeight ? surface->mWidth : surface->mHeight;
-    capture->mMipmapped = surface->mMipmapped;
-    return true;
 }
 
 // --- внутреннее ---
+
+namespace {
+
+// Цвет пикселей BGRA целой текстуры заменяется наклоном её альфы
+void EncodeAlphaSlope(uint32* pixels, uint32 width, uint32 height) {
+    std::vector<uint8> alpha(static_cast<size_t>(width) * height);
+    for (size_t i = 0; i < alpha.size(); ++i) {
+        alpha[i] = static_cast<uint8>(pixels[i] >> 24);
+    }
+    const auto slope = [](uint8 next, uint8 prev) {
+        // Альфа 4444 в байте - шестнадцатые, умноженные на 17
+        const int32 value = 128 + 8 * (static_cast<int32>(next) - static_cast<int32>(prev)) / 17;
+        return static_cast<uint32>(value < 0 ? 0 : (value > 255 ? 255 : value));
+    };
+    for (uint32 y = 0; y < height; ++y) {
+        const uint8* const row   = &alpha[static_cast<size_t>(y) * width];
+        const uint8* const above = &alpha[static_cast<size_t>((y + height - 1) % height) * width];
+        const uint8* const below = &alpha[static_cast<size_t>((y + 1) % height) * width];
+        for (uint32 x = 0; x < width; ++x) {
+            const uint32 dx                            = slope(row[(x + 1) % width], row[(x + width - 1) % width]);
+            const uint32 dy                            = slope(below[x], above[x]);
+            pixels[static_cast<size_t>(y) * width + x] = (static_cast<uint32>(row[x]) << 24) | (dx << 16) | (dy << 8);
+        }
+    }
+}
+
+} // namespace
 
 CpuSurface* SurfaceStore::NewSurface(uint32 width, uint32 height, uint32 bytesPerPixel) {
     CpuSurface* const surface = new CpuSurface;
@@ -501,32 +515,28 @@ bool SurfaceStore::PrepareSurfaceTexture(CpuSurface* surface) {
         if (surface->mMipmapped) {
             desc.mFlags |= rhi::kTextureGenerateMips;
         }
-        if (surface->mRenderTarget) {
-            desc.mFlags |= rhi::kTextureRenderTarget;
-        }
         if (surface->mReadback) {
             desc.mFlags |= rhi::kTextureReadback;
         }
-        if (mSrgbViews && !surface->mRenderTarget && !surface->mReadback) {
+        if (mSrgbViews && !surface->mReadback) {
             desc.mFlags |= rhi::kTextureSrgbView;
         }
         if (!image.Create(*mDevice, desc)) {
             return false;
         }
-        if (surface->mRenderTarget) {
-            rhi::RenderTargetDesc target;
-            target.mColor[0] = image.GetTexture();
-            surface->mTarget = mDevice->CreateRenderTarget(target);
-        }
     }
     if (image.IsDirty()) {
-        const Rect dirty = image.GetDirtyRect(surface->mWidth, surface->mHeight);
+        // Наклон зависит от соседних текселей: заливается вся текстура
+        const Rect dirty = surface->mAlphaSlope ? Rect {0, 0, static_cast<int32>(surface->mWidth), static_cast<int32>(surface->mHeight)} : image.GetDirtyRect(surface->mWidth, surface->mHeight);
         if (dirty.right > dirty.left && dirty.bottom > dirty.top) {
             const uint32 width  = static_cast<uint32>(dirty.Width());
             const uint32 height = static_cast<uint32>(dirty.Height());
             const uint32 pitch  = width * 4;
             mConvertBuffer.resize(static_cast<size_t>(pitch) * height);
             ConvertPixels(*surface, dirty, mConvertBuffer.data(), pitch, mPalette);
+            if (surface->mAlphaSlope) {
+                EncodeAlphaSlope(reinterpret_cast<uint32*>(mConvertBuffer.data()), width, height);
+            }
             if (surface->mMipmapped && (surface->mHasColorKey || surface->mFormat == SURFACE_BGRA) && width == surface->mWidth && height == surface->mHeight) {
                 FillTransparentTexels(reinterpret_cast<uint32*>(mConvertBuffer.data()), width, height);
             }
@@ -546,7 +556,6 @@ bool SurfaceStore::PrepareSurfaceTexture(CpuSurface* surface) {
 
 void SurfaceStore::DestroySurface(CpuSurface* surface) {
     if (mDevice) {
-        gFrameRenderer.DestroyTarget(&surface->mTarget);
         surface->mImage.Destroy(*mDevice);
     }
     delete surface;

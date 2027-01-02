@@ -15,11 +15,14 @@ void RenderSettings::Apply() const {
     rhi::gDumpShaderVariants       = dumpShaders;
     rhi::gRunSelfTest              = rhiTest;
     gRenderScale                   = scale;
+    gPassDebugFill                 = debugDiscard;
     gFrameProfiler.SetEnabled(stats);
     gDebugSceneViewEnabled  = debugView;
     gDeferredGlobalLamps    = globalLamps;
     gDeferredOffscreenLamps = offscreenLamps;
     gDeferredExposure       = exposure;
+    gTonemapStart           = tonemapStart;
+    gTonemapDesaturation    = tonemapDesaturation;
     gDeferredGlowGain       = glowGain;
     gDeferredHeadlightCones = headlightCones;
 }

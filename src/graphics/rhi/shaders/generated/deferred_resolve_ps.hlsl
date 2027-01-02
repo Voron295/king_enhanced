@@ -30,14 +30,16 @@ cbuffer DeferredLighting_0 : register(b0)
 {
     SLANG_ParameterGroup_DeferredLighting_0 DeferredLighting_0;
 }
-float3 CompressHighlights_0(float3 color_0)
+float3 CompressHighlights_0(float3 color_0, float start_0, float desaturation_0)
 {
     float peak_0 = max(color_0.x, max(color_0.y, color_0.z));
-    if(peak_0 <= 1.0)
+    if(peak_0 <= start_0)
     {
         return color_0;
     }
-    return lerp(color_0 / peak_0, float3(1.0, 1.0, 1.0), (float3)(1.0 - 1.0 / (0.5 * (peak_0 - 1.0) + 1.0)));
+    float range_0 = 1.0 - start_0;
+    float compressed_0 = 1.0 - range_0 * range_0 / max(peak_0 - start_0 + range_0, 9.99999997475242708e-07);
+    return lerp(color_0 * (compressed_0 / peak_0), float3(compressed_0, compressed_0, compressed_0), (float3)(1.0 - 1.0 / (desaturation_0 * (peak_0 - compressed_0) + 1.0)));
 }
 
 float3 LinearToSrgb_0(float3 c_0)
@@ -75,9 +77,9 @@ float3 LinearToSrgb_0(float3 c_0)
     return float3(_S2, _S3, _S4);
 }
 
-float3 ResolveLinear_0(float3 color_1, float exposure_0)
+float3 ResolveLinear_0(float3 color_1, float4 tonemap_0)
 {
-    return LinearToSrgb_0(CompressHighlights_0(max(color_1, (float3)0.0) * exposure_0));
+    return LinearToSrgb_0(CompressHighlights_0(max(color_1, (float3)0.0) * tonemap_0.x, tonemap_0.y, tonemap_0.z));
 }
 
 struct VSOut_0
@@ -88,6 +90,6 @@ struct VSOut_0
 
 float4 PSResolve(VSOut_0 i_0) : SV_TARGET
 {
-    return float4(ResolveLinear_0(tex0_0.Sample(tex0Sampler_0, i_0.uv_0).xyz, DeferredLighting_0.gTonemap_0.x), 1.0);
+    return float4(ResolveLinear_0(tex0_0.Sample(tex0Sampler_0, i_0.uv_0).xyz, DeferredLighting_0.gTonemap_0), 1.0);
 }
 

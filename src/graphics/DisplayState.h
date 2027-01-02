@@ -11,7 +11,6 @@ enum : uint32 {
     kRenderPalette8        = 0x20,       // 8-битный режим (глубина 1)
     kRenderIntensity       = 0x40,       // "intensity" - освещение граней
     kRenderAntialias       = 0x80,       // "antialiasing" - второй clear за кадр
-    kRenderStereo          = 0x100,      // стерео-режим окна
     kRenderZBuffer         = 0x4000,     // "zbuf"
     kRenderAlphaMirror     = 0x1000000,  // "alphamir"
     kRenderNewKeying       = 0x4000000,  // "newkeying"

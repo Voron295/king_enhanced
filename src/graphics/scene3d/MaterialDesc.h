@@ -82,6 +82,8 @@ struct StageDesc {
     bool mMipLinear {};
     // Матрица смещения координат следующей стадии (BUMPENVMAP): 00, 01, 10, 11
     float mBump[4] {};
+    // Вместо текстуры материала - копия сцены под стеклом кабины по точке экрана
+    bool mBackdrop {};
 };
 
 enum class DepthMode : uint8 {
@@ -144,6 +146,8 @@ struct MaterialDesc {
     // окружения тексель стадии mEnvStage - куб по нормали воды
     bool mWaterReflect {};
     uint8 mEnvStage {};
+    // Салон кабины: в отложенном освещении источники светят на него без нормалей и блика
+    bool mInterior {};
 };
 
 // Прозрачность отрисовки умножается на alpha: альфа текстуры стадии 0 берётся

@@ -92,6 +92,8 @@ def make_dev(source, config, args):
     if args.persistent is not None:
         render['persistentBuffers'] = args.persistent
     write_json(path, render)
+    if args.workers is not None:
+        write_json(os.path.join(target, 'jobs.json'), {'workers': args.workers})
 
 
 def clean_run_dir(out):
@@ -190,6 +192,7 @@ def make_parser():
     p.add_argument('--api', default='d3d11', choices=('d3d11', 'gl'))
     p.add_argument('--scale', default='1', help='scale в dev/render.json')
     p.add_argument('--thread', default=0, type=int, help='thread в dev/render.json: 0, 1, 2')
+    p.add_argument('--workers', type=int, help='workers в dev/jobs.json: рабочих потоков для заданий, 0 - всё в главном; без ключа - умолчание игры')
     p.add_argument('--replay', help='имя записи (без .tr) для воспроизведения')
     p.add_argument('--ui', action='store_true', help='слой imgui (окно настроек графики, отладка) - в кадре игры и в снимках')
     p.add_argument('--magenta', action='store_true', help='пурпурная заливка начала кадра и журнал очисток')

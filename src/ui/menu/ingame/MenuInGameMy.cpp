@@ -159,12 +159,12 @@ MenuInGameMy::MenuInGameMy(ScreenElement* screen)
     }
 }
 
-// 0x526B50. Скриншот паузы, сброс ввода, пауза руля, базовый Preload, затем
+// 0x526B50. Остановка мира, сброс ввода, пауза руля, базовый Preload, затем
 // список наёмников фирмы игрока (имена VR-личностей) и восстановление активной
 // строки. Курсор обхода наёмников - у босса, поэтому каждый шаг заново берёт
 // текущего игрока.
 void MenuInGameMy::Preload() {
-    DoScreenshot(&gPauseScreenshot);
+    StopWorldForMenu();
     ResetInGameKeyStates();
     SaveMousePosForPause();
     joySendFFBCommand(4);
@@ -186,24 +186,58 @@ int MenuInGameMy::ProcessEvents(void* controllerData) {
         gTheGame->Preload();
         PutMouseAt320x240();
         joySendFFBCommand(8);
-        if (gPauseScreenshot) {
-            delete gPauseScreenshot;
-        }
-        gPauseScreenshot = nullptr;
-        gTheGame->bFlags |= ScreenElement::kScreenShown;
-        ResetPagerFlag();
+        CloseFrozenPause();
         return 1;
     }
     return ScreenSprite::ProcessEvents(data) != 0;
 }
 
-// 0x526C20. Панель "Мои машины": капитал/наличные/число сроков, полоса капитала,
-// строки бригады (полоса загрузки, доход, тягач), иконка игрока, доступность
-// кнопки chan и зеркальное фото выбранного водителя.
-int MenuInGameMy::RenderMenu(GfxSurface* data) {
-    DrawPauseScreenshot();
-    DrawContainer(data);
+// Член бригады с данным именем
+static PlayerId FindCrewMemberByName(const char* name) {
+    if (!name) {
+        return gPlayersPool.end();
+    }
+    PlayerData pd;
+    for (PlayerId member = FirstCrewMember(GetCurrentPlayerId()); member != gPlayersPool.end();
+         member          = NextCrewMember(GetCurrentPlayerId())) {
+        GetPlayerData(member, &pd);
+        if (strcmp(pd.mVrName, name) == 0) {
+            return member;
+        }
+    }
+    return gPlayersPool.end();
+}
+
+// Часть 0x526C20. Активная строка списка и доступность кнопки chan: она доступна, только если
+// ни своя машина, ни машина выбранного не тягач и ни один из двоих не в гонке
+void MenuInGameMy::UpdateMenu() {
+    SpriteContainerMenu::UpdateMenu();
     mSavedActiveRow = mPlayerList->GetActiveRowIndex();
+
+    const auto isTractor = [](int32 techIndex) {
+        return techIndex >= gTechClassFirstTractors && techIndex < gTechClassFirstSemiTrailers;
+    };
+    mBtnChan->mIsDisabled = 1;
+    PlayerData pd;
+    GetPlayerData(GetCurrentPlayerId(), &pd);
+    if (isTractor(pd.mTractorTechIndex)) {
+        return;
+    }
+    const PlayerId selected = FindCrewMemberByName(mPlayerList->GetActiveRowText());
+    if (selected == gPlayersPool.end()) {
+        return;
+    }
+    GetPlayerData(selected, &pd);
+    if (!isTractor(pd.mTractorTechIndex) && !(GetPlayerFlags(GetCurrentPlayerId()) & AI_Player::kFlagRacing) && !(GetPlayerFlags(selected) & AI_Player::kFlagRacing)) {
+        mBtnChan->mIsDisabled = 0;
+    }
+}
+
+// Часть 0x526C20. Панель "Мои машины": капитал/наличные/число сроков, полоса капитала,
+// строки бригады (полоса загрузки, доход, тягач), иконка игрока и зеркальное фото
+// выбранного водителя.
+int MenuInGameMy::RenderMenu(GfxSurface* data) {
+    DrawContainer(data);
 
     char text[32];
     PlayerData pd;
@@ -234,21 +268,15 @@ int MenuInGameMy::RenderMenu(GfxSurface* data) {
     const int32 textWidth = gMatrix1Font->GetProportionalTextLen(text);
     DrawMenuText(pGraphicsData, assetLast - textWidth - 5, gBackF2PosY + 0x1F0, gTaskPager->mMatrixFont, text, 5, 0);
 
-    // Бригада с первой видимой строки списка; выбранный - по тексту активной строки
+    // Бригада с первой видимой строки списка
     int32 skip      = mPlayerList->GetFirstVisibleRowIndex();
     PlayerId member = FirstCrewMember(GetCurrentPlayerId());
     while (member != gPlayersPool.end() && skip > 0) {
         --skip;
         member = NextCrewMember(GetCurrentPlayerId());
     }
-    // Пустая активная строка при непустой бригаде даёт strcmp с nullptr
-    const char* const activeText = mPlayerList->GetActiveRowText();
-    PlayerId selected            = gPlayersPool.end();
     for (int32 rowY = 0; member != gPlayersPool.end(); rowY += 0x14) {
         GetPlayerData(member, &pd);
-        if (strcmp(pd.mVrName, activeText) == 0) {
-            selected = member;
-        }
         if (rowY < 200) {
             Rect gauge;
             gauge.left   = 0x59;
@@ -262,26 +290,11 @@ int MenuInGameMy::RenderMenu(GfxSurface* data) {
         }
         member = NextCrewMember(GetCurrentPlayerId());
     }
+    const PlayerId selected = FindCrewMemberByName(mPlayerList->GetActiveRowText());
 
-    mBtnChan->mIsDisabled = 1;
     GetPlayerData(GetCurrentPlayerId(), &pd);
     if (GetPlayerFlags(GetCurrentPlayerId()) & AI_Player::kFlagHasCrew) {
         DrawMask2(data, 0x1F, gBackF2PosY + 0x1A4, I_icon[pd.mSlotIndex], 0);
-    }
-
-    // chan доступна, только если ни своя машина, ни машина выбранного не тягач и ни
-    // у одного из двоих нет флага 0x4000
-    const auto isTractor = [](int32 techIndex) {
-        return techIndex >= gTechClassFirstTractors && techIndex < gTechClassFirstSemiTrailers;
-    };
-    if (!isTractor(pd.mTractorTechIndex)) {
-        if (selected == gPlayersPool.end()) {
-            return 0;
-        }
-        GetPlayerData(selected, &pd);
-        if (!isTractor(pd.mTractorTechIndex) && !(GetPlayerFlags(GetCurrentPlayerId()) & AI_Player::kFlagRacing) && !(GetPlayerFlags(selected) & AI_Player::kFlagRacing)) {
-            mBtnChan->mIsDisabled = 0;
-        }
     }
     if (selected == gPlayersPool.end()) {
         return 0;
@@ -297,16 +310,7 @@ int MenuInGameMy::RenderMenu(GfxSurface* data) {
 // переход в модуль её позиции и подгрузка), выход из меню в игру
 void MenuInGameMy::SpriteClicked(int spriteId) {
     const char* const activeText = mPlayerList->GetActiveRowText();
-    PlayerId selected            = gPlayersPool.end();
-    PlayerData pd;
-    for (PlayerId member = FirstCrewMember(GetCurrentPlayerId()); member != gPlayersPool.end();
-         member          = NextCrewMember(GetCurrentPlayerId())) {
-        GetPlayerData(member, &pd);
-        if (strcmp(pd.mVrName, activeText) == 0) {
-            selected = member;
-            break;
-        }
-    }
+    const PlayerId selected      = FindCrewMemberByName(activeText);
     if (selected == gPlayersPool.end()) {
         return;
     }
@@ -404,12 +408,7 @@ void MenuInGameMy::SpriteClicked(int spriteId) {
 
     SetActive();
     gTheGame->Preload();
-    if (gPauseScreenshot) {
-        delete gPauseScreenshot;
-    }
-    gPauseScreenshot = nullptr;
-    gTheGame->bFlags |= ScreenElement::kScreenShown;
-    ResetPagerFlag();
+    CloseFrozenPause();
     PutMouseAt320x240();
     joySendFFBCommand(8);
 }

@@ -12,9 +12,11 @@
 TaskVehGlowManager* gTaskVehGlowManager = nullptr; // 0x6F6A98
 
 TaskVehGlowManager::TaskVehGlowManager(TheGame* game)
-    : Task(390, "VehGlowManager") {
+    : Task("VehGlowManager", TaskPhase::kEffects) {
+    // Объёмы прошлого кадра сжимаются до того, как отложенные эффекты заведут новые
+    SetOrder(EffectsOrder::kFirst);
     game->mTaskManager.Add(this);
-    Task::Activate(1);
+    Task::Start();
 }
 
 TaskVehGlowManager::~TaskVehGlowManager() {
@@ -23,7 +25,7 @@ TaskVehGlowManager::~TaskVehGlowManager() {
     }
 }
 
-void TaskVehGlowManager::Process() {
+void TaskVehGlowManager::OnEffects() {
     uint32 live = 0;
     for (uint32 i = 0; i < mCount; ++i) {
         if (mVolumes[i].mTouched) {
@@ -36,7 +38,6 @@ void TaskVehGlowManager::Process() {
         mVolumes[i].mTouched = 0;
     }
     mCount = live;
-    AddNodeToManager(1);
 }
 
 // Та же матрица, что рендерер строит переднему плану: вид комнаты при единичной мировой матрице

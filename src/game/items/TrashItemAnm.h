@@ -20,14 +20,14 @@ using TrashSpawnCallback = void (*)(Vehicle*, double);
 // Придорожный предмет без бокса, живой класс ветки (0xE48). Четыре конструктора -
 // обёртки над ctor'ами TrashItem плюс общий хвост InitSpawn.
 // Три vtable: Task-сторона 0x64F198, блочная 0x64F14C, ListItem-сторона 0x64F148;
-// от таблиц TrashItem отличаются слотами 0, 5 (Process), 40 (OnContact), 44 (OnNetHit),
+// от таблиц TrashItem отличаются слотами 0, 5 (OnPhysics), 40 (OnContact), 44 (OnNetHit),
 // 49 (ReceiveNetMessage) и блочным 12 (Render).
 class TrashItemAnm : public TrashItem {
 public:
     // 0xDF8 - машина, последней задевшая предмет (слот 40 запоминает её по кукам
     // контакта); при сносе она уходит в рассылку и колбэк, затем обнуляется.
     Vehicle* mKnocker {};
-    // 0xDFC - комната спавна: InitSpawn кладёт mBlockA, Process отдаёт её в
+    // 0xDFC - комната спавна: InitSpawn кладёт mBlockA, OnPhysics отдаёт её в
     // SetPoseSafe вместе с mSpawnPose.
     BlockBase* mSpawnRoom {};
     // 0xE00 - поза спавна, поднятая на 10 единиц вдоль gWorldUp
@@ -45,7 +45,7 @@ public:
     // 0xE34 - звук "ovation1Sound" из реестра именованных ресурсов; ресурсом владеет
     // реестр, деструктор его не освобождает.
     Sound* mSound {};
-    // 0xE38 - временный блок-эффект сноса; Process гасит его через 2 секунды и зануляет поле.
+    // 0xE38 - временный блок-эффект сноса; OnPhysics гасит его через 2 секунды и зануляет поле.
     BlockContainer* mEffect {};
     // 0xE3C - время постановки mEffect (gViewProvider->mTimePassed)
     float mEffectTime {};
@@ -66,7 +66,7 @@ public:
 
     // Слот 5, 0x52E5D0 - возврат на место спавна по запросу, гашение эффекта сноса
     // через 2 секунды, шаг базы.
-    void Process() override;
+    void OnPhysics() override;
 
     // Блочный слот 12, 0x52E6B0 - форвардер в TrashItem::Render.
     int Render(int renderFlags, Renderer* renderer) override;

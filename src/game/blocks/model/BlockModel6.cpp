@@ -49,7 +49,7 @@ int BlockModel6::ReadFromFile(FILE* f, void* data1, void* data2) {
 
     char name[64];
     ReadNameFromFile(name, f);
-    gNamedResourceStorage.SetLink(name, &mSpace);
+    mOnSpace = gNamedResourceStorage.SetLink(name, &mSpace);
     ReadNameFromFile(name, f);
     gNamedResourceStorage.SetLink(name, &mLinkedBlock);
 
@@ -63,36 +63,50 @@ int BlockModel6::ReadFromFile(FILE* f, void* data1, void* data2) {
     return LoadChildren(f, count, 1, mVertices, mVertexNormals);
 }
 
-// 0x5F2F00 - мировая матрица из mSpace в стек трансформов, публикация контекста меша в глобалы, отрисовка
-// детей, очистка контекста. При раннем выходе gCurrentRenderingBlockContainer остаётся выставленным
+// 0x5F2F00 - мировая матрица из mSpace в стек трансформов, отрисовка детей
 int BlockModel6::Render(int renderFlags, Renderer* renderer) {
     Matrix local;
-    gCurrentRenderingBlockContainer = this;
     if (!BlockBase::Render(renderFlags, renderer)) {
         return 0;
     }
 
-    Matrix* world = mSpace->GetMatrix(local);
-    renderer->SetupWorldTransform(&local, world);
-
-    gPrimNormalMode = mFormatFlag;
-    gPrimVertsCount = mVerticesCount;
-    if (mFormatFlag == kMeshNormals || mFormatFlag == kMeshVertexColors || mFormatFlag == kMeshIntensity) {
-        gPrimData = &mPrimData;
-    } else {
-        gPrimData = nullptr;
-    }
-
-    if (renderer->IsPointVisible(&mPos)) {
+    const bool relative = mSpace->GetMatrix(local, renderer->GetInstanceState());
+    if (const int visibility = renderer->IsSphereVisible(mPos, local, relative)) {
+        const Renderer::SubtreeAcceptScope accept(renderer, visibility);
+        renderer->SetupWorldTransform(&local, relative);
         RenderChildList(0, renderFlags, renderer);
+        renderer->ResetWorldTransform();
     }
-
-    gPrimVertsCount                 = 0;
-    gPrimNormalMode                 = 0;
-    gPrimData                       = nullptr;
-    gCurrentRenderingBlockContainer = nullptr;
-    renderer->ResetWorldTransform();
     return 1;
+}
+
+void BlockModel6::Collect(int renderFlags, RenderCollector& collector) {
+    if (!ModelElement::CanCollectModel(*this)) {
+        CollectAsRoot(collector);
+        return;
+    }
+    if (IsExcludedByView(collector)) {
+        return;
+    }
+    const int visibility = GetViewVisibility(collector);
+    if (!visibility) {
+        collector.CountCulled();
+        return;
+    }
+    Matrix local;
+    const bool relative = mSpace->GetMatrix(local, collector.GetInstanceState());
+    collector.PushWorld(local, relative);
+    ModelElement::CollectModel(*this, renderFlags, visibility == kClipInside, collector);
+    collector.PopWorld();
+}
+
+int BlockModel6::GetViewVisibility(RenderCollector& collector) {
+    if (!IsRenderable()) {
+        return 0;
+    }
+    Matrix local;
+    const bool relative = mSpace->GetMatrix(local, collector.GetInstanceState());
+    return collector.IsSphereVisible(mPos, local, relative);
 }
 
 // 0x5F33D0 - обратная матрица mSpace, прокси mLinkedBlock при kColQueryGeometry (ColPoint получает
@@ -104,15 +118,7 @@ int BlockModel6::ProcessColPoint(int colFlags, ColPoint& point) {
 
     Matrix backup = point.mMatrix;
 
-    Matrix spaceM(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
-    int mode = (int)(intptr_t)mSpace->GetMatrix(spaceM);
-    Matrix inv;
-    inv = spaceM.GetInverse();
-    if (mode == 1) {
-        point.mMatrix = point.mMatrix * inv;
-    } else if (mode == 0) {
-        point.mMatrix = inv;
-    }
+    mSpace->EnterSpace(point.mMatrix, point.mInstanceState);
 
     int r;
     if (colFlags & kColQueryInProxy) {
@@ -139,12 +145,12 @@ int BlockModel6::PreRender(int renderFlags, Matrix* nodeMatrix, Matrix* viewMatr
     }
 
     Matrix local;
-    Matrix* result = mSpace->GetMatrix(local);
+    const bool relative = mSpace->GetMatrix(local, renderer->GetInstanceState());
 
     Matrix saved = *nodeMatrix;
     *nodeMatrix  = local * (*viewMatrix);
 
-    renderer->SetupWorldTransform(&local, result);
+    renderer->SetupWorldTransform(&local, relative);
     PreRenderChildList(0, renderFlags, nodeMatrix, viewMatrix, renderer);
     renderer->ResetWorldTransform();
 

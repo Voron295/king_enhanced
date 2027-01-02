@@ -33,9 +33,6 @@ struct RadarSpawnRecord {
     char mKeyName[0x20];      // 0x28
 };
 
-// 0x56F1A0 - маска взорванных колонок заправки по id модуля, -1 без объекта.
-int32 GetBenzoBlownMask(int32 vrId);
-
 // 0x6F3410 - чит MINESOFF: мины не срабатывают и не рисуются.
 extern int32 gMinesOff;
 

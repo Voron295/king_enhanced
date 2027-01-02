@@ -172,6 +172,9 @@ if (WIN32)
     king_embed_directory(king ${CMAKE_CURRENT_SOURCE_DIR}/src/graphics/rhi/shaders/generated *.dxbc kDxbcShaderFiles)
 endif()
 
+# Картинки из res/assets вшиваются в exe
+king_embed_directory(king ${CMAKE_CURRENT_SOURCE_DIR}/res/assets *.* kAssetFiles)
+
 # Сторонний код собирается без предупреждений
 file(GLOB_RECURSE third_party_sources ${CMAKE_CURRENT_SOURCE_DIR}/src/third_party/*.c ${CMAKE_CURRENT_SOURCE_DIR}/src/third_party/*.cpp)
 if (MSVC)
@@ -272,7 +275,11 @@ if (MSVC)
     set_source_files_properties(${debug_ui_sources} PROPERTIES COMPILE_OPTIONS /utf-8)
     if (CMAKE_SIZEOF_VOID_P EQUAL 4)
         target_link_options(king PRIVATE $<$<CONFIG:Debug>:/SAFESEH:NO>)
+        target_link_options(king PRIVATE /LARGEADDRESSAWARE)
     endif()
+    # Символы king.pdb нужны, чтобы читать дампы игроков; /DEBUG сам отключил бы /OPT
+    target_compile_options(king PRIVATE $<$<CONFIG:Release>:/Z7>)
+    target_link_options(king PRIVATE "$<$<CONFIG:Release>:/DEBUG;/OPT:REF;/OPT:ICF;/INCREMENTAL:NO;/PDBALTPATH:$<TARGET_PDB_FILE_NAME:king>>")
 endif()
 
 set_target_properties(king PROPERTIES MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")

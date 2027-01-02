@@ -100,13 +100,14 @@ public:
     float mDriftNoiseAmplitude[4] {};     // 0xB8
     float mViewerTangent {};              // 0xC8 - tan(FOV) наблюдателя
     Vector3 mCameraPos;                   // 0xCC - позиция камеры (Init: = mCameraMatrix.pos)
-    // 0xD8 - направление "вперёд" привязанной машины в мировых осях: Process кладёт сюда
+    // 0xD8 - направление "вперёд" привязанной машины в мировых осях: OnPlayer кладёт сюда
     // gWorldFront, повёрнутый базисом позы машины. Init/AttachVehicle заливают gWorldRight {1,0,0}.
     Vector3 mVehicleFrontWorld;
     // 0xE4 - имя комнаты машины.
     char mRoomName[0x34] {};
     Filter mThrottleAxisFilter; // 0x118 - фильтры сглаживания камеры (5 шт.)
     Filter mSteerAxisFilter;    // 0x138
+    Filter mTouchThrottleFilter;
     Filter mSteerDriftFilter;   // 0x158 - сглаживание перепробега подвески для FFB Driftage
     Filter mCamRollFilter;      // 0x178
     Filter mCamPitchFilter;     // 0x198
@@ -171,8 +172,8 @@ public:
     float mCabFrontWindow1 {};       // 0x504
     float mCabFrontWindow2 {};       // 0x508
     float mCabFrontWindow3 {};       // 0x50C
-    // 0x558..0x56C - смещения HUD-панели в пикселях (UpdateHudSteerAndPan),
-    // SetupHudViewport берёт SidePan при боковом обзоре, иначе Pan.
+    // 0x558..0x56C - смещения HUD-панели в пикселях (UpdateHudSteerAndPan): SidePan при
+    // боковом обзоре, иначе Pan.
     int mHudSidePanX {};    // 0x558 - писателя нет
     int mHudSidePanY {};    // 0x55C
     int mHudPanX {};        // 0x560
@@ -230,15 +231,11 @@ public:
     Matrix GetEyeMatrix() const;
 
     // 0x531240
-    Viewer(int taskid, TheGame* game, GameApp* gameApp);
+    Viewer(TheGame* game, GameApp* gameApp);
 
     // 0x5323E0 - инициализация приборной панели: HUD-маски (цифры, rpm, руль, передачи), камера
-    // и проекция в HUD-глобалы, шрифт, viewport, Activate. Зовётся сразу после конструктора.
+    // и проекция в HUD-глобалы, шрифт, прямоугольник вида, Start. Зовётся сразу после конструктора.
     void Init();
-
-    // 0x5322E0 - расчёт HUD-viewport (по размеру окна и полям смещений) и вызов
-    // TheGame::InitGraphicsRect.
-    void SetupHudViewport();
 
     // 0x531A70 - ключи, пространства и матрицы кабины по tech-у машины: блоки-ключи из пер-tech
     // таблицы, шкалы приборов и лобовое окно из techData, затем CabChan::InitCabSpaces.
@@ -277,17 +274,14 @@ public:
     // Translation. Нет машины или carData -> identity.
     void UpdateCabShake();
 
-    // 0x53B130 - записать "up"-вектор в gDeadUpVector (читателей у него нет).
-    void UpdateDeadUpVector();
-
     // 0x531900
     ~Viewer() override;
 
-    // 0x536310 - покадровая камера: валидация машины, боковой обзор и переключение вида,
-    // saddle-таймер подрыва, поза камеры (интерьер / погоня), публикация gCameraMatrix*,
-    // точка обзора -> мир и дорожные параметры, HUD и звуки, перепланирование. Debug-накладки
-    // под флагами prn_* не реализованы.
-    void Process() override;
+    // 0x536310 - шаг наблюдателя за кадр: OnPlayer - логика, OnCamera - поза камеры по итогу
+    // расчёта, OnView - приборы и звуки. Debug-накладки под флагами prn_* не реализованы.
+    void OnPlayer() override;
+    void OnCamera() override;
+    void OnView() override;
 
     // 0x53D4E0 - показания приборов привязанной машины (скорость, одометр, обороты, передача,
     // топливо, лампы): крутит стрелки 3D-приборов.
@@ -298,6 +292,14 @@ public:
     void DrawSoftwareHud();
 
 private:
+    // Части OnPlayer в порядке тела; позу камеры они не читают
+    void UpdateSideView();
+    void UpdateViewMode();
+    void UpdateSaddleBlast();
+    void VisitDriverShapes();
+    void RememberRoadPoint();
+    void UpdateCamera();
+
     // 0x53D1A0 - стрелки 3D-приборов в виде из кабины. Читаются только speed, rpm и fuel.
     void UpdateGaugeNeedles(int32 x, int32 y, float speed, const int32* odoDigits, float rpm, int32 gear, int32 autoGear, int32 parkBrake, float fuel, int32 lowFuel, int32 trailer);
     // 0x53D870 - левый верхний угол плоской панели кабины по стороне бокового обзора; side вне
@@ -377,6 +379,10 @@ private:
 };
 
 extern Viewer* gViewerInstance;
+
+// Точка, от которой игровая логика меряет расстояние до игрока: его машина, а пока машины
+// нет - камера
+Vector3 GetPlayerReferencePos();
 
 // 0x53F070 - дамп состояний машин и предметов в warn-лог
 void DumpVehicleStatesLog();

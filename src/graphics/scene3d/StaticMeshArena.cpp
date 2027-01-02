@@ -1,6 +1,6 @@
 #include "graphics/scene3d/StaticMeshArena.h"
 
-#include "graphics/scene3d/Scene3D.h"
+#include "graphics/scene3d/SceneResources.h"
 
 #include <cstring>
 
@@ -30,14 +30,14 @@ uint32 MeshLayoutStride(MeshLayout layout) {
 } // namespace scene3d
 
 StaticMeshArena::StaticMeshArena() {
-    gScene3D.RegisterArena(this);
+    gSceneResources.RegisterArena(this);
 }
 
 StaticMeshArena::~StaticMeshArena() {
-    gScene3D.UnregisterArena(this);
+    gSceneResources.UnregisterArena(this);
     for (Chunk& chunk : mChunks) {
-        gScene3D.ReleaseBuffer(chunk.mVertexBuffer);
-        gScene3D.ReleaseBuffer(chunk.mIndexBuffer);
+        gSceneResources.ReleaseBuffer(chunk.mVertexBuffer);
+        gSceneResources.ReleaseBuffer(chunk.mIndexBuffer);
     }
 }
 
@@ -77,7 +77,7 @@ void StaticMeshArena::Upload() {
     if (mUploaded) {
         return;
     }
-    rhi::Device* const device = gScene3D.GetDevice();
+    rhi::Device* const device = gSceneResources.GetDevice();
     if (!device) {
         return;
     }
@@ -98,7 +98,6 @@ void StaticMeshArena::Upload() {
             mIndexBytes += desc.mSize;
         }
         std::vector<uint8>().swap(chunk.mVertices);
-        std::vector<uint16>().swap(chunk.mIndices);
     }
     mCopiesPending = true;
 }

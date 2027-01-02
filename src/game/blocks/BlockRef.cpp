@@ -1,5 +1,7 @@
 #include "BlockRef.h"
 
+#include "game/blocks/ModelInstanceState.h"
+#include "game/blocks/collision/ColPoint.h"
 #include "game/world/NamedResourceStorage.h"
 #include "graphics/Renderer.h"
 #include "io/GameFile.h"
@@ -26,11 +28,21 @@ int BlockRef::GetEffectiveList() {
     return id;
 }
 
-int BlockRef::GetRenderList(const Renderer* renderer) {
+int BlockRef::GetRenderList(const RenderCollector& collector) {
     BlockRef* const source = mRefTarget ? mRefTarget : this;
-    const int32 forced     = renderer->GetForcedRefList();
-    if (source == renderer->GetForcedRefSource() && forced >= 0 && forced < source->GetSubBlocksCount()) {
+    const int32 forced     = collector.GetForcedRefList();
+    if (source == collector.GetForcedRefSource() && forced >= 0 && forced < source->GetSubBlocksCount()) {
         return std::min<int>(forced, BlockContainer::GetSubBlocksCount());
+    }
+    return GetInstanceList(collector.GetInstanceState());
+}
+
+int BlockRef::GetInstanceList(const ModelInstanceState* state) {
+    if (state) {
+        const int32 list = state->FindList(mRefTarget ? mRefTarget : this);
+        if (list >= 0) {
+            return std::min<int>(list, BlockContainer::GetSubBlocksCount());
+        }
     }
     return GetEffectiveList();
 }
@@ -60,8 +72,14 @@ int BlockRef::Render(int renderFlags, Renderer* renderer) {
     if (!BlockBase::Render(renderFlags, renderer)) {
         return 0;
     }
-    RenderChildList(GetRenderList(renderer), renderFlags, renderer);
+    RenderChildList(GetRenderList(renderer->GetCollector()), renderFlags, renderer);
     return 1;
+}
+
+void BlockRef::Collect(int renderFlags, RenderCollector& collector) {
+    if (BeginCollect(collector)) {
+        CollectChildList(GetRenderList(collector), renderFlags, collector);
+    }
 }
 
 // 0x5F9670
@@ -69,7 +87,7 @@ int BlockRef::ProcessColPoint(int colFlags, ColPoint& point) {
     if (IsFlagSet(BlockFlag::Hidden)) {
         return 0;
     }
-    return ProcessColPointChildList(GetEffectiveList(), colFlags, point);
+    return ProcessColPointChildList(GetInstanceList(point.mInstanceState), colFlags, point);
 }
 
 // 0x5F9610
@@ -77,7 +95,7 @@ int BlockRef::PreRender(int renderFlags, Matrix* nodeMatrix, Matrix* viewMatrix,
     if (!BlockBase::PreRender(renderFlags, nodeMatrix, viewMatrix, renderer)) {
         return 0;
     }
-    PreRenderChildList(GetEffectiveList(), renderFlags, nodeMatrix, viewMatrix, renderer);
+    PreRenderChildList(GetRenderList(renderer->GetCollector()), renderFlags, nodeMatrix, viewMatrix, renderer);
     return 1;
 }
 

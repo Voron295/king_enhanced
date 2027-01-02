@@ -113,8 +113,8 @@ void ParticlePool<T, kCount, kAssertLine>::Preallocate() {
 // 0x5A3770 - Preallocate идёт в порядке создания, AddPool - нет: пул обломков взрыва первым,
 // чтобы звенья шлейфа, рождённые в его Update, обновились тем же кадром
 void InitUnManager(TheGame* game) {
-    gTaskUnManager = new TaskUnManager(game, 15);
-    gTaskUnManager->Activate(1);
+    gTaskUnManager = new TaskUnManager(game);
+    gTaskUnManager->Start();
 
     gSteamPuffPool    = new SteamPuffPool;
     gSmokePuffPool    = new SmokePuffPool;

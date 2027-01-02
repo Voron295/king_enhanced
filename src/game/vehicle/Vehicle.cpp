@@ -430,7 +430,7 @@ void Vehicle::InitFromTechData() {
     task->mBoxFlags |= MovingItem::kBoxAutoDetail;
     mVehinMode            = kVehinNothing;
     task->mSleepRequested = 0;
-    SetCaseSwitch(gVehicleNodes[mTechId].mCollisionKey, 1);
+    mModelState.SetList(gVehicleNodes[mTechId].mCollisionKey, 1);
     mHitFlagsRoot       = nullptr;
     task->mContactFlags = 0;
     mIsDamageStateDirty = 0;
@@ -583,8 +583,9 @@ void Vehicle::InitFromTechData() {
         mNetVehIn.mWheelSpinAngle[i] = 0;
     }
     mNetVehIn.mCollisionDetail = (uint8)task->mBoxCollisionDetail;
-    mNetVehIn.mFlags           = 0;
-    mNetVehIn.mContactMask     = 0;
+    SyncCollisionKey();
+    mNetVehIn.mFlags       = 0;
+    mNetVehIn.mContactMask = 0;
     {
         const int32 n      = 3 * (mNumWheelSlots + 8);
         mNetVehIn.mComSize = n;
@@ -881,7 +882,7 @@ void Vehicle::ApplyLoad(float loadMass, const Vector3* loadCenter) {
     BlockRoom* room            = ResolveRoomForBoxSegment(root, &task->mPosMatrixA.pos, &pose.pos);
     if (!room) {
         room = static_cast<BlockRoom*>(root);
-        task->CreateNode(1); // переактивация задачи
+        task->Destroy();
     }
     DistributePose(room, &pose);
 
@@ -1246,12 +1247,11 @@ int Vehicle::OnShapeZone(ShapeParams* zone) {
                 std::sprintf(text, "_Vehicle::checkEvent #%d (\xE4\xEB\xFF \xE5\xE6\xE0) - \xF1\xEB\xE8\xF8\xEA\xEE\xEC \xEC\xED\xEE\xE3\xEE \xF1\xEE\xE1\xFB\xF2\xE8\xE9 \xE2 \xEE\xE4\xED\xEE\xEC \xEC\xE5\xF1\xF2\xE5 %d", zone->mFlags, count + 1);
                 WriteLogError(text);
             }
-            const float* values = reinterpret_cast<const float*>(zone->mValues);
-            const Vector3 p1    = {values[0], values[1], values[2]};
-            const Vector3 p2    = {values[3], values[4], values[5]};
-            Vector3 dir         = p2 - p1;
-            const float len     = static_cast<float>(dir.Length());
-            const float width   = values[6];
+            const Vector3 p1  = zone->GetVector(0);
+            const Vector3 p2  = zone->GetVector(3);
+            Vector3 dir       = p2 - p1;
+            const float len   = static_cast<float>(dir.Length());
+            const float width = zone->GetFloat(6);
             if (!(width >= 0.01) || width > 1.5 || len > 100.0f || !(len >= 0.1)) {
                 char head[128];
                 char body[512];
@@ -1275,17 +1275,13 @@ int Vehicle::OnShapeZone(ShapeParams* zone) {
             return 1;
         }
         case 32: {
-            // По два бита на колонку, 1 - взорвана
-            const int32 mask = GetBenzoBlownMask(zone->mParam);
-            int32 pump       = -1;
-            if ((mask & ItemBenzo::kPumpMask) == ItemBenzo::kPumpBlown) {
-                pump = 0;
-            }
-            if (((mask >> 2) & ItemBenzo::kPumpMask) == ItemBenzo::kPumpBlown) {
-                pump = 1;
-            }
-            if (((mask >> 4) & ItemBenzo::kPumpMask) == ItemBenzo::kPumpBlown) {
-                pump = 2;
+            // Последняя из взорванных, но не сгоревших колонок
+            const ItemBenzo* const benzo = ItemBenzo::FromVrIndex(zone->mParam);
+            int32 pump                   = -1;
+            for (int32 i = 0; benzo && i < ItemBenzo::kPumpCount; ++i) {
+                if (benzo->GetPumpState(i) == ItemBenzo::kPumpBlown) {
+                    pump = i;
+                }
             }
             if (pump == -1) {
                 return 0;
@@ -1422,11 +1418,8 @@ void Vehicle::SetVelocity(Vector3* v) {
 void Vehicle::SetAngularVelocity(Vector3* w) {
     GetTask()->SetIW(w, nullptr);
 }
-// 0x5573D0 - признак обнуляется и когда вызова не было
+// 0x5573D0
 void Vehicle::LeaveCabView() {
-    if (mCargo.mIsCabView != 0) {
-        DrawShadowAndLightFlares();
-    }
     mCargo.mIsCabView = 0;
 }
 // 0x5573E0
@@ -1688,9 +1681,11 @@ void Vehicle::RecordFrameHistory() {
     }
 }
 
-// 0x556A00 - Process голого Vehicle; наследники зовут его квалифицированно
-void Vehicle::Process() {
+// 0x556A00 - тик голого Vehicle; наследники зовут его квалифицированно. Сцепленный
+// полуприцеп засыпает: его ведёт тягач
+void Vehicle::OnPhysics() {
     if (mIsUncoupled == 0) {
+        Suspend();
         return;
     }
     MovingBox* const task = GetTask();
@@ -1718,7 +1713,7 @@ void Vehicle::Process() {
                 }
             }
         }
-        MovingItem::Process();
+        MovingItem::OnPhysics();
     } else {
         UpdateEnvAndLights();
         if (mCarData != nullptr) {
@@ -1733,10 +1728,6 @@ void Vehicle::Process() {
             mSnapVelocity            = task->mVelocity;
             mSnapAngularVelocity     = task->mAngularVelocity;
         }
-    }
-    if (mVisibleInFrame != 0) {
-        DrawShadowAndLightFlares();
-        mVisibleInFrame = 0;
     }
     RecordFrameHistory();
 }
@@ -1768,10 +1759,10 @@ int Vehicle::TraceMoveSegment(ColPoint* ctx) {
         // Комната прошлого кадра
         result = GetTask()->mPrevBlock->ProcessColPoint(kColQueryGeometry | kColQuerySweep, q);
 
-        // Комната найдена, но mRoomBlock пуст: машина подставляет корень сама и будит свою задачу
+        // Комната найдена, но mRoomBlock пуст: машина подставляет корень сама и ставит свою задачу на удаление
         if ((result & kColHitRoom) != 0 && q.mRoomBlock == nullptr) {
             q.mRoomBlock = static_cast<BlockRoom*>(GetTask()->mPrevBlock);
-            GetTask()->CreateNode(1);
+            GetTask()->Destroy();
         }
     }
 
@@ -1921,18 +1912,17 @@ void TriggerMine(int32 vrId) {
     if (mine == nullptr) {
         return;
     }
-    if (mine->mIsOutsidePlayback != 0 && mine->mState == ItemTrap::kTrapArmed) {
+    if (mine->mIsOutsidePlayback != 0 && mine->GetState() == ItemTrap::kTrapArmed) {
         RecordMineState(mine->mVrIndex, ItemTrap::kTrapArmed);
-        mine->mState = ItemTrap::kTrapTriggered;
+        mine->SetState(ItemTrap::kTrapTriggered);
         RecordMineState(mine->mVrIndex, ItemTrap::kTrapTriggered);
-        mine->Activate(1);
+        mine->Start();
     }
     // Позиция предмета: та же развилка mGeometrySpace / mPosPtr, что у GetMatrix
-    Matrix pose;
-    mine->ItemBase::GetMatrix(&pose);
+    Matrix pose = mine->ItemBase::GetMatrix();
     // Взрыв запускается и у уже сработавшей мины - каждый кадр с mMineHitId
     Task* const blast = new TaskEffectAnim(gMenuControls->GetTheGame(), static_cast<BlockAnmObj*>(mine)->GetRoot(), pose.pos, 2.0, "mineExplose", "mineSound", 3, 0.1);
-    blast->Activate(1);
+    blast->Start();
 }
 
 // 0x5480C0 - средние точка и нормаль контакта по первым count колёсам; 0 - ни одного контакта
@@ -2463,24 +2453,23 @@ int Vehicle::ReceiveNetMessage(void* msg) {
 }
 // 0x52D540 - общее тело девяти vtable семейства Vehicle
 void Vehicle::ApplyWearRecords() {
-    ApplyWearRecordsTable(GetTask()->mWearRecords, GetTask()->mWearRecordCount);
+    ApplyWearRecordsTable(mModelState, mWearRecords, mWearRecordCount);
 }
 
 // --- переопределения блочной ветки ---
 
-// 0x546A60 - переключить "case" узла CollisionKey модели по детализации коллизии бокса,
-// затем BlockAnmObj::ProcessColPoint. Отображение детализации в номер case: 1 -> 2, 2 -> 0, 3 -> 1;
-// прочие значения (в т.ч. 0) узел не трогают
-int Vehicle::ProcessColPoint(int flags, ColPoint& point) {
-    const uint8 detail = mNetVehIn.mCollisionDetail;
+// 0x546A60 - список узла CollisionKey модели по детализации коллизии бокса: 1 -> 2, шар -> 0,
+// бокс -> 1; прочие значения список не меняют
+void Vehicle::SyncCollisionKey() {
+    BlockBase* const key = gVehicleNodes[mTechId].mCollisionKey;
+    const uint8 detail   = mNetVehIn.mCollisionDetail;
     if (detail == 1) {
-        SetCaseSwitch(gVehicleNodes[mTechId].mCollisionKey, 2);
+        mModelState.SetList(key, 2);
     } else if (detail == MovingBox::kBoxDetailBall) {
-        SetCaseSwitch(gVehicleNodes[mTechId].mCollisionKey, 0);
+        mModelState.SetList(key, 0);
     } else if (detail == MovingBox::kBoxDetailBox) {
-        SetCaseSwitch(gVehicleNodes[mTechId].mCollisionKey, 1);
+        mModelState.SetList(key, 1);
     }
-    return BlockAnmObj::ProcessColPoint(flags, point);
 }
 
 // --- Диспетчеры по номеру категории износа ---

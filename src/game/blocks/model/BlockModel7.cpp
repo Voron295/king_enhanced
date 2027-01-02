@@ -49,32 +49,38 @@ int BlockModel7::ReadFromFile(FILE* f, void* data1, void* data2) {
 }
 
 // 0x5F2660 - рендер без пространства (геометрия в координатах родителя). Видимость проверяется один раз:
-// до списка детей матрица и сфера не меняются. При ранних выходах gCurrentRenderingBlockContainer
-// остаётся выставленным
+// до списка детей матрица и сфера не меняются
 int BlockModel7::Render(int renderFlags, Renderer* renderer) {
-    gCurrentRenderingBlockContainer = this;
     if (!BlockBase::Render(renderFlags, renderer)) {
         return 0;
     }
-    if (!renderer->IsPointVisible(&mPos)) {
+    const int visibility = renderer->IsPointVisible(&mPos);
+    if (!visibility) {
         return 0;
     }
-
-    gPrimNormalMode = mFormatFlag;
-    gPrimVertsCount = mVerticesCount;
-    if (mFormatFlag == kMeshNormals || mFormatFlag == kMeshVertexColors || mFormatFlag == kMeshIntensity) {
-        gPrimData = &mPrimData;
-    } else {
-        gPrimData = nullptr;
-    }
-
+    const Renderer::SubtreeAcceptScope accept(renderer, visibility);
     RenderChildList(0, renderFlags, renderer);
-
-    gPrimVertsCount                 = 0;
-    gPrimNormalMode                 = 0;
-    gPrimData                       = nullptr;
-    gCurrentRenderingBlockContainer = nullptr;
     return 1;
+}
+
+void BlockModel7::Collect(int renderFlags, RenderCollector& collector) {
+    if (!ModelElement::CanCollectModel(*this)) {
+        CollectAsRoot(collector);
+        return;
+    }
+    if (IsExcludedByView(collector)) {
+        return;
+    }
+    const int visibility = GetViewVisibility(collector);
+    if (!visibility) {
+        collector.CountCulled();
+        return;
+    }
+    ModelElement::CollectModel(*this, renderFlags, visibility == kClipInside, collector);
+}
+
+int BlockModel7::GetViewVisibility(RenderCollector& collector) {
+    return IsRenderable() ? collector.IsPointVisible(&mPos) : 0;
 }
 
 // 0x5F2DC0 - без трансформации матрицы: с kColQueryGeometry коллизия делегируется прокси mLinkedBlock

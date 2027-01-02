@@ -421,10 +421,10 @@ bool Terrain::IsInRange(const Vector3& pos, double range) const {
 
 // 0x615600
 void Terrain::Draw(Renderer* renderer) {
-    if (renderer->IsTerrainSkipped()) {
+    if (renderer->GetView().mTerrainSkipped) {
         return;
     }
-    TerrainRoam* const mesh = renderer->GetPassKind() == Renderer::PassKind::EnvFace && mProbeMesh ? mProbeMesh : mMesh;
+    TerrainRoam* const mesh = renderer->GetView().mPass == RenderPass::EnvFace && mProbeMesh ? mProbeMesh : mMesh;
     mesh->mSurface->Draw(renderer);
     if (HasDetailLayers()) {
         for (TerrainDetailChunkLayer* layer : mChunkLayers) {

@@ -145,7 +145,7 @@ int BlockShadow::Render(int renderFlags, Renderer* renderer) {
         draw.mVertices    = mVertices;
         draw.mVertexCount = 4;
         rhi::CountEffectDraw(rhi::kEffectTreeShadow, draw.mVertexCount);
-        gScene3D.DrawDynamic(material, draw);
+        renderer->GetScene().DrawDynamic(material, draw);
     }
 
     return BlockEffectGroup::Render(renderFlags, renderer);

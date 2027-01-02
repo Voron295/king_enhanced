@@ -53,6 +53,8 @@ layout(std140) uniform SceneMaterial
 layout(std140) uniform SceneFrame
 {
     vec4 gFrameTime;
+    vec4 gFrameBackdrop;
+    vec4 gFrameRefract;
 } SceneFrame_1;
 
 struct RhiConstants_std140

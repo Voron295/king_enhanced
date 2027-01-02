@@ -17,10 +17,19 @@ class Material;
 // Рендерабл живого террейна: инлайн-буферы индексов (2x9999 uint16), два
 // материала, параметры хайтмапа и 3 LOD-тайла высот и нормалей (terrain0/1/2.raw)
 
-// 0x6083D0 - тест "окружность внутри клина" из двух полуплоскостей (пары планов
-// усечения), circle = {cx, cy, r}: 1, если (dy * na - dx * nb) >= -r и
-// (dy * nc - dx * nd) >= -r, где dx = cx - px, dy = cy - py
-int Terrain_CircleInWedge(const float* circle, float px, float py, float na, float nb, float nc, float nd);
+// Клин видимости на плоскости XY с вершиной в камере: направления двух границ, видимое -
+// слева от каждой. Правая направлена от камеры, левая - к ней. Нулевой клин пропускает всё
+struct TerrainWedge {
+    float mRightX {};
+    float mRightY {};
+    float mLeftX {};
+    float mLeftY {};
+
+    // 0x6083D0 - задевает ли клин окружность; dx, dy - её центр относительно камеры
+    bool Touches(float dx, float dy, float radius) const {
+        return !(dy * mRightX - dx * mRightY < -radius) && !(dy * mLeftX - dx * mLeftY < -radius);
+    }
+};
 
 class TerrainSurface {
 public:
@@ -53,7 +62,8 @@ public:
     uint32 mTileGridY {};
     float mOriginStepX {};         // 24.0f - порог гистерезиса UV-origin по X
     float mOriginStepY {};         // 24.0f - по Y
-    float mFrustum[8] {};          // четыре пары 2D-планов усечения: [0..3] грубые, [4..7] для dist >= 500
+    TerrainWedge mOuterWedge;      // грубое усечение
+    TerrainWedge mInnerWedge;      // вне него вес вдвое меньше при dist >= 500
     VertexData* mVertexArray {};   // вершины меша
     uint32 mVertexCount {};        // RebuildBuffers = mNodeCount
     uint32 mIndexCountA {};        // счётчики индекс-буферов, зануляет BeginFrame
@@ -122,8 +132,8 @@ public:
     void StoreViewParams(const Vector3* pos, const Vector3* fwd, const Vector3* up);
 
     // 0x614C70 - тороидальный гистерезис UV-origin (пороги mOriginStepX/Y, сдвиг
-    // взводит mInitFlag) и построение mFrustum[0..7] из нормализованного forward.xy,
-    // повёрнутого на +-полууглы конфига. У mProbeView планы нулевые: все проверки
+    // взводит mInitFlag) и построение клиньев из нормализованного forward.xy,
+    // повёрнутого на +-полууглы конфига. У mProbeView клинья нулевые: все проверки
     // клина проходят
     void BuildFrustum(const Vector3* pos, const Vector3* fwd, const Vector3* up);
     // UV-origin основной поверхности; сдвиг взводит mInitFlag

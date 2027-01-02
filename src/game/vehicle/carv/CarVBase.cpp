@@ -1438,9 +1438,9 @@ int CarVBase::WheelSurfaceResponse(ColPoint* hit, int wheelIdx) {
                     if (mCabState.mIsPlayerDriven) {
                         doEmit = true;
                     } else {
-                        const Matrix vm = gViewProvider->GetViewMatrix();
-                        double thr      = 15.0 / ((vm.pos - mMatrix.pos).Length() + 0.1);
-                        doEmit          = (double)KingRand() * 0.000030518509 > thr;
+                        // Чем ближе бот к игроку, тем реже он подрывается; ближе 15 - никогда
+                        double thr = 15.0 / ((GetPlayerReferencePos() - mMatrix.pos).Length() + 0.1);
+                        doEmit     = (double)KingRand() * 0.000030518509 > thr;
                     }
                     if (doEmit) {
                         mMineHitId   = 1;
@@ -2964,6 +2964,7 @@ float CarVBase::DistributeWheelForces() {
         }
     }
 
+    mAbsActive = false;
     // Цикл C: распределение сил по контактным колёсам.
     float forceSum = 0.0f;
     for (int i = 0; i < mWheelsCount; ++i) {
@@ -2995,7 +2996,8 @@ float CarVBase::DistributeWheelForces() {
         // сохраняет боковые силы
         if (mCabState.mAbsFitted != 0 && std::fabs(diff) > std::fabs((double)slipLoad) &&
             std::fabs((double)torqueMag[i]) > std::fabs((double)drivenShare[i]) && std::fabs((double)mForwardSpeed) > gAbsSettings.minSpeed) {
-            diff = std::copysign(gAbsSettings.gripShare * std::fabs((double)slipLoad), diff);
+            diff       = std::copysign(gAbsSettings.gripShare * std::fabs((double)slipLoad), diff);
+            mAbsActive = true;
         }
 
         if (std::fabs((double)slipLoad) >= std::fabs(diff)) {
@@ -4024,7 +4026,11 @@ void CarVBase::make_inner_EngineGearboxUpdate() {
             if (!((double)throttle >= 0.1)) { // throttle < 0.1 или NaN
                 mThrottlePressStartTime = now;
             }
-            if ((mCabState.mAbsTractionLimit != 0 || (gClutchConfigFlag != 0 && mCabState.mIsPlayerDriven != 0)) && mCabState.mNoKbd == 0) {
+            bool gripLimit = mCabState.mAbsTractionLimit != 0 || (gClutchConfigFlag != 0 && mCabState.mIsPlayerDriven != 0);
+            if (mCabState.mIsPlayerDriven != 0 && mCabState.mThrottleLimit != CarVCabState::ThrottleLimit::Default) {
+                gripLimit = mCabState.mThrottleLimit == CarVCabState::ThrottleLimit::Grip;
+            }
+            if (gripLimit && mCabState.mNoKbd == 0) {
                 double throttleCap = (double)clutchCap * 0.9;
                 if ((double)throttle > throttleCap) {
                     throttle = (float)throttleCap;
@@ -5710,7 +5716,7 @@ void CarVBase::UpdateAntiSpinBasis() {
 }
 
 // 0x4F41A0 - кламп аэро-сил.
-void CarVBase::ClampAeroDragForces(Vector3* dragForce, Vector3* dragTorque, Vector3* linVel, float* angVel, float dt) {
+void CarVBase::ClampAeroDragForces(Vector3* dragForce, Vector3* dragTorque, Vector3* linVel, const Vector3& angVel, float dt) {
     // Проекция v на ось ax = (v·ax)*ax.
     auto projectOnto = [](const Vector3& v, const Vector3& ax) -> Vector3 {
         return ax * v.Dot(ax);
@@ -5755,14 +5761,13 @@ void CarVBase::ClampAeroDragForces(Vector3* dragForce, Vector3* dragTorque, Vect
         }
     }
 
-    // --- Часть 2: раскладка момента dragTorque по осям угл.скорости angVel(a5) ---
+    // --- Часть 2: раскладка момента dragTorque по осям угл.скорости angVel ---
     if (!mAirborneFlags[0]) {
         // Проекции части 2 округляют скаляр dot во float перед масштабированием
         auto projectOntoF = [](const Vector3& v, const Vector3& ax) -> Vector3 {
             return ax * ax.Dot(v);
         };
-        // av = mInvMatrix * a5.
-        const Vector3 av = mInvMatrix.TransformDir(Vector3 {angVel[0], angVel[1], angVel[2]});
+        const Vector3 av = mInvMatrix.TransformDir(angVel);
         // Опорная ось = mSteerAngularDir масштаб mAngScale, либо gWorldUp при малой длине
         Vector3 base = mSteerAngularDir;
         if (!(mSteerAngularDir.Length() >= 0.001)) {
@@ -5954,7 +5959,7 @@ int CarVBase::IntegrateStep() {
     SumSuspensionForces(&dragForce, &dragTorque);
     double subN = std::floor((double)mSolverState.mFrameDt * 33.33333333333334);
     float subDt = (float)((double)dt / (subN + 1.0)); // dt суб-шага = полный dt / число суб-шагов
-    ClampAeroDragForces(&dragForce, &dragTorque, &mPlanarVelocity, &mRotationVelocity.x, subDt);
+    ClampAeroDragForces(&dragForce, &dragTorque, &mPlanarVelocity, mRotationVelocity, subDt);
     if (!mAirborneFlags[0]) {
         Vector3 slipVecSum = gZeroVector;
         float slipSpeedSum = 0.0f;
@@ -6337,7 +6342,7 @@ int CarVBase::SolverIterationStep(int /*placementMode - телом не испо
         }
 
         SumSuspensionForces(&accumVec, &axisVec);
-        ClampAeroDragForces(&accumVec, &axisVec, &planarVel, &s.mRotVelocity.x, s.mSubstepDtAng);
+        ClampAeroDragForces(&accumVec, &axisVec, &planarVel, s.mRotVelocity, s.mSubstepDtAng);
 
         mDriveForceSum  = gZeroVector;
         mDriveTorqueSum = gZeroVector;

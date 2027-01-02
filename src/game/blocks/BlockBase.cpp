@@ -1,7 +1,7 @@
 #include "BlockBase.h"
 
 #include "BlockContainer.h"
-#include "graphics/RenderStats.h"
+#include "graphics/Renderer.h"
 
 #include <cstring>
 
@@ -84,8 +84,33 @@ int BlockBase::Remove() {
 
 // 0x5EF7B0
 int BlockBase::Render(int renderFlags, Renderer* renderer) {
-    ++gTestInfoCount;
+    renderer->CountBlockVisit();
     return IsRenderable();
+}
+
+void BlockBase::Collect(int renderFlags, RenderCollector& collector) {
+    CollectAsRoot(collector);
+}
+
+void BlockBase::CollectAsRoot(RenderCollector& collector, bool prepared) {
+    if (IsExcludedByView(collector)) {
+        return;
+    }
+    const int visibility = GetViewVisibility(collector);
+    if (!visibility) {
+        collector.CountCulled();
+        return;
+    }
+    collector.AddRoot(this, visibility == kClipInside, prepared);
+}
+
+bool BlockBase::BeginCollect(RenderCollector& collector) {
+    collector.CountBlockVisit();
+    return IsRenderable() && !IsExcludedByView(collector);
+}
+
+bool BlockBase::IsExcludedByView(const RenderCollector& collector) const {
+    return IsFlagSet(BlockFlag::SunGlare) && !collector.GetView().Has(kViewSunGlare);
 }
 
 // 0x5EF7D0

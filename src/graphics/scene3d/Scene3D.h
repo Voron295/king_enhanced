@@ -3,24 +3,18 @@
 #include "graphics/rhi/Device.h"
 #include "graphics/scene3d/MaterialDesc.h"
 #include "graphics/scene3d/MaterialSlot.h"
+#include "graphics/scene3d/SceneResources.h"
 #include "graphics/scene3d/StaticMeshArena.h"
+#include "graphics/scene3d/ViewBase.h"
+#include "math/BoundSphere.h"
 #include "math/Rect.h"
 
 #include <memory>
-#include <mutex>
-#include <unordered_map>
 #include <vector>
 
-class CanvasImageSource;
 class Matrix;
 
-// Матрица 4x4 по строкам, трансляция в четвёртой строке
-struct RenderMatrix {
-    float _11, _12, _13, _14;
-    float _21, _22, _23, _24;
-    float _31, _32, _33, _34;
-    float _41, _42, _43, _44;
-};
+class Scene3D;
 
 namespace scene3d {
 
@@ -42,8 +36,8 @@ inline bool FormatLit(VertexFormat format) {
     return format == VertexFormat::Lit1 || format == VertexFormat::Lit2 || format == VertexFormat::Lit3;
 }
 
-// Вершины в кольце кадра: одна заливка на кадр для всех отрисовок кадра во всех
-// видах. После перехода кольца через начало кусок не годен (D3D11 отбрасывает
+// Вершины в кольце кадра: одна заливка на кадр для всех отрисовок подряд в одном
+// контексте записи, у каждого контекста кольцо своё. После перехода кольца через начало кусок не годен (D3D11 отбрасывает
 // содержимое буфера) - заливается заново
 struct FrameVertices {
     VertexFormat mFormat {};
@@ -52,6 +46,8 @@ struct FrameVertices {
     // Кадр и круг кольца заливки; кадр 0 - не залит
     uint32 mFrame {};
     uint32 mLap {};
+    // Контекст, в чьё кольцо залито
+    const Scene3D* mScene {};
 };
 
 // Веер first, first + 1, ... -> треугольники (first, first + i, first + i + 1)
@@ -73,18 +69,6 @@ enum class CullOverride : uint8 {
     // Обратное отсечению вида
     Reverse,
 };
-
-// Постоянные индексные буферы Scene3D
-enum class IndexPattern : uint8 {
-    // Квады по 4 вершины: (0, 1, 2, 0, 2, 3) + 4k, kPatternQuads квадов
-    Quads,
-    // Сетка тени 6 столбцов x 36 строк: клетки от строки 1 и столбца 1, по два
-    // треугольника; меньшая сетка - начало узора
-    ShadowGrid,
-    Count,
-};
-
-constexpr uint32 kPatternQuads = 16383;
 
 // Отрисовка вершин из памяти процесса: вершины и индексы из памяти пишутся в
 // кольца кадра
@@ -132,6 +116,20 @@ enum : int32 {
     kGObjectWaterEnv      = 0x80,
     kGObjectLightSetShift = 8,
     kGObjectEnvStageShift = 16,
+    // Салон кабины (MaterialDesc::mInterior) в отложенном прозрачном
+    kGObjectInterior = 0x40000,
+};
+
+// Доли света мира внутри кабины и высота точки над глазом, где берётся тень солнца
+struct CabLight {
+    float mAmbient {1.0f};
+    float mSun {};
+    float mLamps {};
+    float mShadowHeight {};
+    // Место капота для света: он нарисован крупнее настоящего и дальше от глаза, выглядит
+    // так же. Масштаб к глазу и сдвиг по нормали в метрах - от тени настоящего кузова
+    float mHoodScale {1.0f};
+    float mHoodLift {};
 };
 
 // Отрисовка статического меша из арены модуля
@@ -144,6 +142,7 @@ struct StaticDraw {
     uint32 mVertexCount {};
     uint32 mFirstIndex {};
     uint32 mIndexCount {};
+    rhi::IndexFormat mIndexFormat {rhi::IndexFormat::Uint16};
     // Наборы UV, которые видит отрисовка (остальные нулевые)
     uint8 mUvCount {};
     // У вершин есть второй цвет (нулевой): без освещения он идёт в блик
@@ -159,57 +158,38 @@ struct StaticDraw {
     // Анимация координат текстур; nullptr - без неё
     const UvAnimation* mUvAnimation {};
     CullOverride mCull {CullOverride::Inherit};
-    // Сфера меша в пространстве мировой матрицы: центр и радиус, радиус 0 - неизвестна
-    float mBounds[4] {};
+    // Сфера меша в пространстве мировой матрицы, радиус 0 - неизвестна
+    BoundSphere mBounds;
 };
 
 // Отложенное освещение в главном виде: G-фаза пишет непрозрачное в G-буфер, а
-// прозрачное копит в отложенный список; Late - проигрывание списка в цель света
-// после прохода освещения
+// прозрачное копит в отложенный список; Late - рисование прямо в цель света после
+// прохода освещения: проигрывание списка и виды поверх главного
 enum class DeferredPhase : uint8 {
     Off,
     GBuffer,
     Late,
 };
 
-// Камера вида G-фазы: последняя установка камеры рендерером
-struct ViewBase {
-    RenderMatrix mView {};
-    RenderMatrix mProjection {};
-    // Вьюпорт в координатах кадра
-    Rect mViewport {};
-    bool mValid {};
-};
-
 class LateDrawList;
 struct LateState;
 
-// Ключ сэмплера стадии: адрес, фильтры увеличения и уменьшения, мипы
-struct SamplerKey {
-    bool mClampU {};
-    bool mClampV {};
-    bool mMagLinear {};
-    bool mMinLinear {};
-    bool mMipLinear {};
-    bool mMipNone {};
-};
-
 } // namespace scene3d
 
-// Трёхмерная сцена поверх rhi::Device: блоки констант по частоте смены (вид,
-// окружение, материал, объект), кэш конвейеров и сэмплеров, отрисовка по
-// MaterialDesc. Вид, проекция, мировая матрица, вьюпорт, отсечение вида и
+class SceneHost;
+
+// Контекст записи трёхмерной сцены в устройство или список команд: блоки констант по частоте смены (вид,
+// окружение, материал, объект), кольца кадра и отрисовка по MaterialDesc. Общее для всех
+// контекстов - в SceneResources. Вид, проекция, мировая матрица, вьюпорт, отсечение вида и
 // окружение - текущие значения: действуют до следующей записи, кто бы её ни сделал
 class Scene3D {
 public:
     Scene3D();
     ~Scene3D();
 
-    bool Init(rhi::Device* device, CanvasImageSource* images);
+    // После SceneResources::Init. commands - куда идут команды: device или список команд
+    bool Init(rhi::Device* device, rhi::CommandContext* commands, SceneHost* host);
     void Shutdown();
-    rhi::Device* GetDevice() const { return mDevice; }
-    // Вызов из потока, который вызывает устройство
-    bool IsDeviceThread() const;
 
     // --- состояние вида и окружения
     void SetWorld(const RenderMatrix& world);
@@ -249,9 +229,20 @@ public:
         }
     }
 
+    // Размер копии сцены для стадий mBackdrop
+    void SetBackdropSize(uint32 width, uint32 height);
+    // Преломление копии сцены каплями: сдвиг и размытие в долях высоты кадра,
+    // затемнение края капли
+    void SetBackdropRefraction(float shift, float blur, float shade);
+
     // Отрисовка материала текущим видом, окружением и мировой матрицей
     void DrawDynamic(const scene3d::MaterialDesc& material, const scene3d::DynamicDraw& draw);
+    // Общие индексы групп списка в кольцо индексов списков; first - место первого. false - не поместились
+    bool UploadListIndices(const std::vector<uint32>& indices, uint32* first);
+    rhi::Buffer GetListIndexBuffer() const { return mListIndexBuffer; }
     void DrawStatic(const scene3d::MaterialDesc& material, const scene3d::StaticDraw& draw);
+    // Сплошной меш в карту теней: материал и блок материала draw не читаются
+    void DrawStaticDepth(const scene3d::StaticDraw& draw);
     // Треугольники PositionColorUv или Color2 с индексами из памяти: подряд идущие
     // отрисовки с тем же материалом, конвейером, текстурами, мировой матрицей и
     // вьюпортом сливаются в одну. Пакет рисуется перед любой другой отрисовкой,
@@ -263,39 +254,28 @@ public:
     void FlushBatchUsing(rhi::Texture texture);
     bool HasBatch() const { return mBatch.mVertexCount != 0; }
     bool IsFlushingBatch() const { return mBatchFlushing; }
-    rhi::Buffer GetIndexPattern(scene3d::IndexPattern pattern) const { return mPatterns[static_cast<uint32>(pattern)]; }
     // Кусок залит в этом кадре и с тех пор кольцо не проходило через начало
-    bool IsFrameCurrent(const scene3d::FrameVertices& vertices) const { return vertices.mFrame == mFrameSerial && vertices.mLap == mVertexLap; }
-    // Конец кадра: куски кольца прошлого кадра не годны
-    void EndFrame() { ++mFrameSerial; }
-    // Номер кадра: растёт в конце каждого кадра
-    uint32 GetFrameSerial() const { return mFrameSerial; }
-
-    // --- арены статических мешей; из любого потока
-    void RegisterArena(StaticMeshArena* arena);
-    void UnregisterArena(StaticMeshArena* arena);
-    // Буфер уничтожается сразу в потоке устройства, иначе на следующем выводе кадра
-    void ReleaseBuffer(rhi::Buffer buffer);
-    // Поток устройства: уничтожение буферов, отданных из других потоков
-    void ReleaseDeferred();
-    // Арены, чьи копии данных отрисовки ждут освобождения (залиты с отрисовки);
-    // visit зовётся под замком реестра: модуль не удаляется, пока его обходят
-    void VisitArenasWithPendingCopies(void (*visit)(StaticMeshArena& arena));
-    // Материалы изменились на ходу: постоянные блоки собираются заново
-    void InvalidateMaterials() { ++mMaterialGeneration; }
+    bool IsFrameCurrent(const scene3d::FrameVertices& vertices) const { return vertices.mScene == this && vertices.mFrame == gSceneResources.GetFrameSerial() && vertices.mLap == mVertexLap; }
 
     // --- отложенное освещение
-    void SetDeferredPhase(scene3d::DeferredPhase phase) { mDeferredPhase = phase; }
+    void SetDeferredPhase(scene3d::DeferredPhase phase);
     scene3d::DeferredPhase GetDeferredPhase() const { return mDeferredPhase; }
     // Отрисовка материала сейчас пишет в G-буфер: G-фаза, непрозрачное с записью глубины
     bool WritesGBuffer(const scene3d::MaterialDesc& material) const;
-    // Рендерер поставил камеру: в G-фазе запоминается вид для прохода света
-    void CaptureViewBase();
+    // Камера из матрицы вида, проекции и вьюпорта; не перспективная проекция даёт негодную
+    static scene3d::ViewBase MakeViewBase(const Matrix& view, const RenderMatrix& projection, const Rect& viewport);
+    // Камера главного вида для G-фазы: задаётся после её начала
+    void SetViewBase(const scene3d::ViewBase& base) { mViewBase = base; }
     const scene3d::ViewBase& GetViewBase() const { return mViewBase; }
     void ResetViewBase() { mViewBase.mValid = false; }
     // Отложенный список G-фазы рисуется текущей целью (цель света) в фазе Late;
     // текущее состояние Scene3D после проигрывания прежнее
     void ReplayLate();
+    // Свет кабины вокруг глаза главного вида: источники, достающие до сферы radius, и общий
+    // свет салона. До выбора и после сброса отрисовки фазы Late мимо отложенного списка не
+    // освещает ни один источник. true - у солнца или луны есть тень, shadow - где её искать
+    bool SelectCabLights(float radius, const scene3d::CabLight& light, rhi::InteriorShadowConstants& shadow);
+    void ResetObjectLights();
 
     // --- проходы вне кадра (тени, грани кубов, отладочный вид)
     // Только глубина: смешиваемое и без записи глубины не рисуется, цвет не пишется
@@ -306,10 +286,13 @@ public:
     void ResetShadowRaster();
     // Текущие вид и проекция; viewport - вьюпорт в координатах кадра, false - вся цель вида
     bool GetCurrentView(RenderMatrix& view, RenderMatrix& projection, Rect& viewport) const;
-    // Текущее состояние (вид, окружение, мир, вьюпорт, отсечение) и фаза
-    // отложенного освещения на время вложенного прохода; без вложения
-    void SaveState();
-    void RestoreSavedState();
+    // Состояние вида, окружения, кадра, мира, вьюпорта и отсечения - как у from, вне фаз
+    // отложенного освещения
+    void CopyState(const Scene3D& from);
+    // Глубина всей цели вида
+    void ClearDepth(float z);
+    // Рисование идёт в главный вид кадра
+    bool InPrimaryView() const;
 
 private:
     template <typename T>
@@ -336,6 +319,7 @@ private:
         rhi::Buffer mVertexBuffer;
         uint32 mStride {};
         rhi::Buffer mIndexBuffer;
+        rhi::IndexFormat mIndexFormat {rhi::IndexFormat::Uint16};
         // Постоянный блок материала; пусто - блок из кольца
         rhi::Buffer mMaterialBuffer;
         uint32 mMaterialOffset {};
@@ -377,23 +361,16 @@ private:
         Late,
         LateHdr,
     };
-    enum class BlendMode : uint8 {
-        Off,
-        Alpha,
-        // Прибавление по альфе: светящееся отложенное
-        Add,
-    };
 
     // Блок объекта: текущая мировая матрица и флаги отрисовки
     void PrepareObject(bool normal, int32 uvCount = 0, int32 meshFlags = 0, int32 gbufferFlags = 0) { WriteObject(mWorld, normal, uvCount, meshFlags, gbufferFlags); }
     const Rect* GetViewport() const { return mViewportSet ? &mViewport : nullptr; }
-    rhi::Sampler GetSampler(const scene3d::SamplerKey& key);
     // Программа варианта; повторный запрос того же ключа не идёт в устройство
     rhi::Program GetProgram(const rhi::SceneShaderKey& key);
-    rhi::Pipeline GetPipeline(rhi::Program program, const rhi::VertexLayout& layout, uint32 layoutId, BlendMode blend, bool depthTest, bool depthWrite, rhi::CompareFunc func, rhi::CullMode cull, rhi::Topology topology);
-    // Изменённые блоки - одной записью в кольцо, привязка всех блоков к обеим
+    rhi::Pipeline GetPipeline(rhi::Program program, const rhi::VertexLayout& layout, uint32 layoutId, scene3d::BlendMode blend, bool depthTest, bool depthWrite, rhi::CompareFunc func, rhi::CullMode cull, rhi::Topology topology);
+    // Изменённые блоки из blockMask - одной записью в кольцо, привязка этих блоков к обеим
     // стадиям. false - бэкенд отказал в записи
-    bool BindConstants(rhi::Buffer materialBuffer = {}, uint32 materialOffset = 0);
+    bool BindConstants(rhi::Buffer materialBuffer = {}, uint32 materialOffset = 0, uint32 blockMask = ~0u);
     // Сброс Canvas, текстуры стадий. false - текстура стадии не готова.
     // gbufferFlags - G-проход: текстуры видом sRGB, иначе бит перевода в шейдере
     bool BeginDraw(const scene3d::MaterialDesc& material, rhi::Texture* textures, rhi::Sampler* samplers, uint8* present, int32* gbufferFlags = nullptr);
@@ -402,7 +379,7 @@ private:
     DrawClass ClassifyDynamic(const scene3d::MaterialDesc& material, const scene3d::DynamicDraw& draw, bool lit) const;
     // gObjectFlags.x отрисовки класса drawClass
     int32 DrawFlags(DrawClass drawClass, const scene3d::MaterialDesc& material, bool lit, bool foliage) const;
-    static BlendMode ResolveBlend(const scene3d::MaterialDesc& material, DrawClass drawClass);
+    static scene3d::BlendMode ResolveBlend(const scene3d::MaterialDesc& material, DrawClass drawClass);
     // gObjectFlags.x отложенного: освещаемое с бликом (биты 1, 2) или светящееся (бит 3)
     static int32 LateHdrFlags(const scene3d::MaterialDesc& material, bool lit);
     // Биты воды с кубом и стадии окружения; 0 - слой воды как в данных
@@ -417,6 +394,9 @@ private:
     void RecordLate(const scene3d::MaterialDesc& material, const scene3d::DynamicDraw* dynamic, const scene3d::StaticDraw* staticDraw, bool batched, bool lit);
     // Состояние вида, окружения, мира, вьюпорта и отсечения из списка
     void RestoreState(const scene3d::LateState& state, const rhi::SceneViewConstants& view, const rhi::SceneEnvironmentConstants& environment);
+    // Текстуры и сэмплеры стадий, отражения воды или лужи поверхности
+    void BindSurface(const rhi::Texture* textures, const rhi::Sampler* samplers);
+    // textures == nullptr - программа без материала: ни текстур, ни его блоков
     void SubmitDraw(const Submit& submit, const rhi::Texture* textures, const rhi::Sampler* samplers);
     // Туман (бит 0) и блик (бит 1) мешей: в блоке объекта и в ключе программы
     static uint32 AreaFlags(const scene3d::MaterialDesc& material);
@@ -439,7 +419,8 @@ private:
     bool SameBatchState(const rhi::SceneMaterialConstants& material, rhi::Pipeline pipeline, const rhi::Texture* textures, const rhi::Sampler* samplers) const;
 
     rhi::Device* mDevice {};
-    CanvasImageSource* mImages {};
+    rhi::CommandContext* mCommands {};
+    SceneHost* mHost {};
     rhi::ConstantStream mConstants;
     BlockState<rhi::SceneViewConstants> mView;
     BlockState<rhi::SceneEnvironmentConstants> mEnvironment;
@@ -459,46 +440,34 @@ private:
     bool mViewportSet {};
     rhi::CullMode mCull {rhi::CullMode::Back};
 
-    std::unordered_map<uint64, rhi::Pipeline> mPipelines;
-    rhi::Sampler mSamplers[64];
     rhi::SceneShaderKey mProgramKey;
     rhi::Program mProgram;
+    rhi::Program mDepthProgram;
 
     rhi::Buffer mVertexBuffer;
     uint32 mVertexCapacity {};
     uint32 mVertexOffset {};
     // Круги кольца вершин; растёт и при пересоздании кольца
     uint32 mVertexLap {};
-    uint32 mFrameSerial {1};
     rhi::Buffer mIndexBuffer;
     uint32 mIndexCapacity {};
     uint32 mIndexOffset {};
-    rhi::Buffer mPatterns[static_cast<uint32>(scene3d::IndexPattern::Count)];
+    // Кольцо общих индексов списков видов, uint32
+    rhi::Buffer mListIndexBuffer;
+    uint32 mListIndexCapacity {};
+    uint32 mListIndexOffset {};
 
     Batch mBatch;
     bool mBatchFlushing {};
 
-    // Хранилище постоянных блоков материалов: дописывается, переполненное
-    // заменяется новым буфером (прежний дочитывают уже записанные отрисовки)
-    rhi::ConstantStream mMaterialStore;
-    uint32 mStoreLap {};
-    uint32 mMaterialGeneration {1};
-
     scene3d::DeferredPhase mDeferredPhase {};
     bool mDepthOnly {};
-    // Смещение и зажим глубины конвейеров: номер в ключе конвейера, 0 - без смещения
-    std::vector<rhi::RasterState> mRasterVariants;
+    // Смещение и зажим глубины конвейеров, 0 - без смещения
     uint32 mRasterVariant {};
     bool mShadowTwoSided {};
-    struct SavedState;
-    std::unique_ptr<SavedState> mSaved;
     scene3d::ViewBase mViewBase;
     std::unique_ptr<scene3d::LateDrawList> mLate;
-
-    uint32 mDeviceThread {};
-    std::mutex mArenaMutex;
-    std::vector<StaticMeshArena*> mArenas;
-    std::vector<rhi::Buffer> mDeferredBuffers;
 };
 
+// Контекст главного потока
 extern Scene3D gScene3D;

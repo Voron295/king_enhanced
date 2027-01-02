@@ -1,6 +1,7 @@
 #pragma once
 #include "graphics/frame/LightClusters.h"
 #include "graphics/rhi/Device.h"
+#include "math/BoundSphere.h"
 
 #include <array>
 #include <vector>
@@ -11,6 +12,9 @@ struct VehicleLight;
 
 // Настройка render.exposure: множитель света перед тонмаппингом отложенного освещения
 inline float gDeferredExposure = 1.0f;
+// Настройки render.tonemapStart и render.tonemapDesaturation
+inline float gTonemapStart        = 0.8f;
+inline float gTonemapDesaturation = 0.15f;
 // Настройка render.globalLamps: лампа поддерева светит всем пикселям в своей
 // дальности; выключена - только своему поддереву, как в forward
 inline bool gDeferredGlobalLamps = true;
@@ -47,8 +51,7 @@ struct GBufferViewLayout {
 // пишет непрозрачное в G-буфер, проход света добавляет источники кластера пикселя и туман,
 // копия цели света с глубиной уходит в источник отражений по экрану, резкий проход SSR
 // шероховатых пишет попадания для размытия, проход отражений добавляет куб и SSR,
-// стекло кабины снимает копию цели света, отложенное прозрачное
-// рисуется в цель света, приведение переводит её в кадр сцены. Порядок проходов
+// отложенное прозрачное рисуется в цель света, приведение переводит её в кадр сцены. Порядок проходов
 // ведёт FrameRenderer
 class DeferredRenderer {
 public:
@@ -65,8 +68,6 @@ public:
     rhi::RenderTarget GetLightTarget() const { return mLightTarget; }
     // Цель света с глубиной G-буфера: отложенное прозрачное
     rhi::RenderTarget GetLateTarget() const { return mLateTarget; }
-    // Цель света (RGBA16F, линейный цвет до экспозиции)
-    rhi::Texture GetLightTexture() const { return mLight; }
 
     // Источники главного вида: позиции и направления в мире, цвет как в данных.
     // range - дальность окна спада; subtree - лампа поддерева, limited - её
@@ -92,11 +93,14 @@ public:
     uint32 FindLightSet(const uint32* mask);
     // Источники отложенной освещаемой отрисовки в пространстве вида view:
     // направленные (не больше kLateMaxDirectional) и до kLateMaxLights прочих из
-    // глобальных и ламп набора set, чья дальность задевает сферу объекта (центр в
-    // мире и радиус; радиус < 0 - сфера неизвестна, отбор по центру). При избытке
+    // глобальных и ламп набора set, чья дальность задевает сферу объекта (в
+    // мире; радиус < 0 - сфера неизвестна, отбор по центру). При избытке
     // берутся источники с наибольшим вкладом в ближайшей к источнику точке сферы.
     // Пишет число и источники out; false - кандидатов больше предела
-    bool SelectObjectLights(const float* sphere, uint32 set, const RenderMatrix& view, rhi::SceneLightsConstants& out);
+    bool SelectObjectLights(const BoundSphere& sphere, uint32 set, const RenderMatrix& view, rhi::SceneLightsConstants& out);
+
+    // Свет ненаправленных глобальных источников в точке мира без нормали и теней, линейный
+    void SumLightsAt(const Vector3& point, float* color) const;
 
     // Проходы; цель открыта вызывающим, вьюпорт - вся цель
     void DrawImport(rhi::Texture sceneColor);
@@ -123,9 +127,7 @@ public:
     void DrawResolve();
     // Вода с кубом окружения в G-проходе и отложенном прозрачном: константы
     // заливаются при первой такой отрисовке фазы, затем куб, копия цели света и
-    // константы привязываются к каждой. Проба кадра рисуется после обхода главного
-    // вида, поэтому вода G-прохода берёт куб и точку съёмки прошлого круга,
-    // отложенное прозрачное - уже этого кадра; копию цели
+    // константы привязываются к каждой. Копию цели
     // света G-проход берёт прошлого кадра с её видом, отложенное прозрачное - этого.
     // Без куба константы помечают это, и слой воды остаётся прежним. Begin - с
     // начала G-фазы (и для констант луж), Unbind - снять куб и копию
@@ -138,6 +140,12 @@ public:
     // Атлас и константы теней для отложенного прозрачного: после прохода света (он
     // заливает константы кадра) и до проигрывания; bind false - снять атлас
     void BindLateShadows(bool bind);
+    // Тень солнца в салоне кабины: цель 1x1 живёт между кадрами, новое значение
+    // подмешивается к прошлому. Draw - после прохода света, в открытую цель; blend - доля
+    // нового значения. Bind - перед отрисовками салона, bind false - после них
+    rhi::RenderTarget GetInteriorShadowTarget() const { return mInteriorShadowTarget; }
+    void DrawInteriorShadow(rhi::InteriorShadowConstants constants, float blend);
+    void BindInteriorShadow(bool bind);
     // Просмотр G-буфера текущего кадра поверх цели сцены; false - программы нет
     bool DrawDebugView(const GBufferViewLayout& layout);
     // Наибольшие плитки для буферов mask
@@ -145,6 +153,8 @@ public:
 
 private:
     rhi::Pipeline CreatePipeline(rhi::ProgramId id, bool additive);
+    // Новое значение поверх прошлого по альфе программы
+    rhi::Pipeline CreateBlendPipeline(rhi::ProgramId id);
     // Прибавление цвета без записи альфы
     rhi::Pipeline CreateReflectPipeline(rhi::ProgramId id);
     // count не больше kFullscreenTextures; samplers == nullptr - точечный у всех
@@ -180,6 +190,12 @@ private:
     rhi::Pipeline mResolvePipeline;
     rhi::Pipeline mDebugPipeline;
     rhi::Pipeline mReflectPipeline;
+    rhi::Pipeline mInteriorShadowPipeline;
+    rhi::Buffer mInteriorShadowConstants;
+    rhi::Texture mInteriorShadow;
+    rhi::RenderTarget mInteriorShadowTarget;
+    // В цели есть значение прошлого кадра
+    bool mInteriorShadowReady {};
     rhi::Sampler mSampler;
     rhi::Buffer mConstants;
     rhi::Buffer mDebugConstants;

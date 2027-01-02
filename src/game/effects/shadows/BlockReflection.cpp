@@ -17,7 +17,6 @@
 #include "graphics/DisplayState.h"
 #include "graphics/Material.h"
 #include "graphics/Renderer.h"
-#include "graphics/frame/FrameRenderer.h"
 #include "graphics/scene3d/Scene3D.h"
 #include "math/EngineAxes.h"
 #include "math/Matrix.h"
@@ -108,7 +107,7 @@ BlockReflection::BlockReflection(TheGame* game)
     noise->mFlags |= MATERIAL_HAS_ITX;
     mMaterialRefl32->mFlags &= ~MATERIAL_NOZ;
     mMaterialRefl32->mFlags |= MATERIAL_NOZWRITE;
-    gScene3D.InvalidateMaterials();
+    gSceneResources.InvalidateMaterials();
 }
 
 // 0x4C89F0
@@ -119,7 +118,7 @@ BlockReflection::~BlockReflection() {
 // 0x4C8A50 - без отражений render-состояния не трогаются, возврат 0. Очередь кадра рисует
 // только главный вид: кабина, зеркала и виды вне кадра её не видят
 int BlockReflection::Render(int renderFlags, Renderer* renderer) {
-    if (mReflections.empty() || gFrameRenderer.GetView() != FrameView::Main || renderer->IsSideEffectFree()) {
+    if (mReflections.empty() || !renderer->InPrimaryView()) {
         return 0;
     }
 
@@ -128,7 +127,7 @@ int BlockReflection::Render(int renderFlags, Renderer* renderer) {
     scene3d::MaterialDesc material;
     if (renderer->DescribeMaterial(mMaterialRefl3, 0, &material)) {
         for (auto it = mReflections.rbegin(); it != mReflections.rend(); ++it) {
-            (*it)->Draw(material);
+            (*it)->Draw(renderer->GetScene(), material);
         }
     }
 

@@ -30,4 +30,5 @@ public:
 
     // 0x4BCC00 - слот 12. TRIANGLELIST, culling выключен на время прохода, CLIPPING включается принудительно
     int Render(int renderFlags, Renderer* renderer) override;
+    void Collect(int renderFlags, RenderCollector& collector) override { CollectAsRoot(collector); }
 };

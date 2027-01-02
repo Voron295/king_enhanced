@@ -104,7 +104,8 @@ private:
     void PutTexturedQuad(CanvasVertex* out, const RectF& dst, const Rect& src, float srcTop, float width, float height, uint32 argb, bool scaled) const;
     // Место под count вершин в пакете с этим состоянием
     CanvasVertex* Append(Kind kind, Blend blend, bool smooth, rhi::Texture texture, uint32 count);
-    rhi::Pipeline GetPipeline(Kind kind, Blend blend);
+    rhi::Pipeline GetPipeline(Kind kind, Blend blend, bool linear);
+    static rhi::ProgramId LinearProgram(Kind kind, Blend blend);
     bool Upload(uint32* baseVertex);
 
     rhi::Device* mDevice {};
@@ -114,7 +115,8 @@ private:
     rhi::Program mColorProgram;
     rhi::Program mLineProgram;
     rhi::VertexLayout mLayout;
-    rhi::Pipeline mPipelines[kKindCount][kBlendCount] {};
+    // По линейности цели: программы линейной создаются с первым обращением
+    rhi::Pipeline mPipelines[2][kKindCount][kBlendCount] {};
     rhi::Sampler mSamplerPoint;
     rhi::Sampler mSamplerLinear;
     rhi::Buffer mVertexBuffer;

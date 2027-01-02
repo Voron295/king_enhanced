@@ -14,7 +14,7 @@ struct VSOut {
 };
 
 cbuffer DeferredDebug : register(b0) {
-    // Угол сетки x, y и сторона плитки в долях цели, w - экспозиция
+    // Угол сетки x, y и сторона плитки в долях цели
     float4 gGrid;
     // x - столбцов, y - плиток
     int4 gGridSize;
@@ -45,6 +45,8 @@ cbuffer DeferredDebug : register(b0) {
     float4 gStretch;
     SsrSource gSsr;
     float4 gSsrBlur;
+    // Как у прохода приведения
+    float4 gTonemap;
 };
 
 RHI_TEXTURE2D(tex0, 0);
@@ -169,7 +171,7 @@ float3 ShadowCascadesColor(float2 uv) {
 }
 
 float3 EnvColor(float3 cubeDirection, float mip, bool farLayer) {
-    return ResolveLinear(EnvSampleLayer(cubeDirection, mip, farLayer).rgb, gGrid.w);
+    return ResolveLinear(EnvSampleLayer(cubeDirection, mip, farLayer).rgb, gTonemap);
 }
 
 // Развёртка-крест в квадрате плитки, грани куба (дальнего при farLayer): в среднем
@@ -278,7 +280,7 @@ float3 ScreenReflectionBlurColor(float2 uv, float4 g0, float4 g1, int encoded) {
     if (share > 0.0) {
         ssr += SsrGather(floor(px) + 0.5, pos, normal, (encoded & kGBufferWet) != 0, surface.roughness, surface.stretch, jitter, gSsrBlur, gSsr) * share;
     }
-    return float3(0.3, 0.0, 0.0) * (1.0 - ssr.a) + ResolveLinear(ssr.rgb, gGrid.w);
+    return float3(0.3, 0.0, 0.0) * (1.0 - ssr.a) + ResolveLinear(ssr.rgb, gTonemap);
 }
 
 // Маска луж у мокрого: от асфальта (тёмный) к середине лужи (голубой); луж нет -
@@ -376,10 +378,10 @@ float3 ViewColor(int view, float2 uv) {
     if (view == 20) {
         return EnvCrossColor(uv, true);
     }
-    float3 light = max(RHI_SAMPLE(tex4, uv).rgb, 0.0) * gGrid.w;
     if (view == 9) {
-        return ResolveLinear(light, 1.0);
+        return ResolveLinear(RHI_SAMPLE(tex4, uv).rgb, gTonemap);
     }
+    float3 light = max(RHI_SAMPLE(tex4, uv).rgb, 0.0) * gTonemap.x;
     float peak = max(light.r, max(light.g, light.b));
     if (peak <= 1.0) {
         return Gray(0.4 * dot(LinearToSrgb(light), float3(0.2126, 0.7152, 0.0722)));

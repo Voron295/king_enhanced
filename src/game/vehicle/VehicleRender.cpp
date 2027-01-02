@@ -32,8 +32,11 @@
 #include "game/vehicle/wear/VehicleWearRecord.h"
 #include "game/weather/WeatherGlobals.h"
 #include "game/world/CollisionQuery.h"
+#include "game/world/Room.h"
 #include "game/world/ShadowViews.h"
 #include "graphics/GfxSurface.h"
+#include "graphics/MirrorObj.h"
+#include "graphics/Mirrors.h"
 #include "graphics/Renderer.h"
 #include "graphics/TreeLampGrid.h"
 #include "graphics/frame/DeferredRenderer.h"
@@ -45,6 +48,7 @@
 #include "math/Vector4.h"
 #include "ui/menu/MenuControls.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <stddef.h>
@@ -209,21 +213,18 @@ void ComputeHeadlightSpots(Vehicle* veh, int32 lampCount, float spotStep, Vehicl
     }
 }
 
-// 0x4CA940 ("setLampValue") - лампы-прожекторы фар: mode 0 - погашены,
-// 1 - ближний (только lamp), 2 - дальний (обе). Каждая лампа светит в пятно
-// на земле впереди машины; пятно второй лампы дальше на шаг пятна.
-void SetHeadlightLamps(Vehicle* veh, BlockLamp* lamp, BlockLamp* lamp1, int32 mode) {
-    if (!veh) {
-        return;
-    }
-    if (!lamp && !lamp1) {
-        return;
-    }
-    if (lamp) {
-        lamp->SetFlag(BlockFlag::Hidden);
-    }
-    if (lamp1) {
-        lamp1->SetFlag(BlockFlag::Hidden);
+// 0x4CA940 ("setLampValue") - лампы-прожекторы фар в состояние экземпляра: mode 0 - погашены,
+// 1 - ближний (только lamp), 2 - дальний (обе). Каждая лампа светит в пятно на земле впереди
+// машины; пятно второй лампы дальше на шаг пятна
+void SetHeadlightLamps(Vehicle* veh, ModelInstanceState& state, const BlockLamp* lamp, const BlockLamp* lamp1, int32 mode) {
+    ModelInstanceState::LampState* const lamps[2] = {
+        lamp ? &state.AccessLamp(lamp, lamp->mLight) : nullptr,
+        lamp1 ? &state.AccessLamp(lamp1, lamp1->mLight) : nullptr,
+    };
+    for (ModelInstanceState::LampState* const l : lamps) {
+        if (l) {
+            l->mLit = false;
+        }
     }
     // Приоритет в менеджере света: у машины игрока выше.
     int32 priority  = 150;
@@ -235,11 +236,11 @@ void SetHeadlightLamps(Vehicle* veh, BlockLamp* lamp, BlockLamp* lamp1, int32 mo
         priority  = 140;
         priority1 = 130;
     }
-    if (lamp) {
-        lamp->mLight.mPriority = priority;
+    if (lamps[0]) {
+        lamps[0]->mLight.mPriority = priority;
     }
-    if (lamp1) {
-        lamp1->mLight.mPriority = priority1;
+    if (lamps[1]) {
+        lamps[1]->mLight.mPriority = priority1;
     }
 
     int32 beam = mode;
@@ -247,17 +248,9 @@ void SetHeadlightLamps(Vehicle* veh, BlockLamp* lamp, BlockLamp* lamp1, int32 mo
         case Vehicle::kHeadlightsOff:
             return;
         case Vehicle::kHeadlightsLow:
-            if (lamp) {
-                lamp->ClearFlag(BlockFlag::Hidden);
-            }
             break;
         case Vehicle::kHeadlightsHigh:
-            if (lamp) {
-                lamp->ClearFlag(BlockFlag::Hidden);
-            }
-            if (lamp1) {
-                lamp1->ClearFlag(BlockFlag::Hidden);
-            } else {
+            if (!lamps[1]) {
                 beam = Vehicle::kHeadlightsLow;
             }
             break;
@@ -274,39 +267,32 @@ void SetHeadlightLamps(Vehicle* veh, BlockLamp* lamp, BlockLamp* lamp1, int32 mo
     const float spotStep    = (float)(std::tan((outerDelta + innerCone) * 0.5f) * 30.0f);
 
     MovingBox* const task = veh->GetTask();
-    const uint32 frame    = gTheGamePtr->mPreparedFrame;
-    if (veh->mHeadlightSpotFrame != frame || veh->mHeadlightSpotCount != lampCount) {
-        veh->mHeadlightSpotFrame = frame;
-        veh->mHeadlightSpotCount = lampCount;
-        ComputeHeadlightSpots(veh, lampCount, spotStep, veh->mHeadlightSpots);
-    }
+    ComputeHeadlightSpots(veh, lampCount, spotStep, veh->mHeadlightSpots);
 
-    // При lamp == nullptr и непустой lamp1 обе ветки ниже пишут по нулевому
-    // указателю.
-    BlockLamp* const lamps[2] = {lamp, lamp1};
     for (int32 i = 0; i < lampCount; ++i) {
-        BlockLamp* const l        = lamps[i];
-        l->mLight.mOuterConeDelta = (float)outerDelta;
-        l->mLight.mInnerCone      = innerCone;
-        l->mEmitsLight            = 1;
-        l->mHidden                = 1;
-        l->mLight.mType           = LightData::kTypeSpot;
-        l->mLight.mAttenuation0   = 1.0f;
-        l->mLight.mAttenuation1   = 0.0f;
-        l->mLight.mAttenuation2   = 0.00111111114f;
-        l->mLight.mColorR         = 1.0f;
-        l->mLight.mColorG         = 1.0f;
-        l->mLight.mColorB         = 1.0f;
-
-        const Vehicle::HeadlightSpot& spot = veh->mHeadlightSpots[i];
-        if (spot.mLight > 0.0f) {
-            const Matrix body    = task->mBodyMatrix;
-            l->mLight.mPosition  = body.TransformPoint(task->GetPoseInverse().TransformPoint(spot.mHitPoint + spot.mHitNormal * 30.0f));
-            l->mLight.mDirection = body.TransformDir(task->GetPoseInverse().TransformDir(-spot.mHitNormal));
-            l->mLight.mIntensity = spot.mLight;
-        } else {
-            l->SetFlag(BlockFlag::Hidden);
+        ModelInstanceState::LampState* const l = lamps[i];
+        if (!l) {
+            continue;
         }
+        const Vehicle::HeadlightSpot& spot = veh->mHeadlightSpots[i];
+        if (!(spot.mLight > 0.0f)) {
+            continue;
+        }
+        LightData& light      = l->mLight;
+        light.mOuterConeDelta = (float)outerDelta;
+        light.mInnerCone      = innerCone;
+        light.mType           = LightData::kTypeSpot;
+        light.mAttenuation0   = 1.0f;
+        light.mAttenuation1   = 0.0f;
+        light.mAttenuation2   = 0.00111111114f;
+        light.mColorR         = 1.0f;
+        light.mColorG         = 1.0f;
+        light.mColorB         = 1.0f;
+        const Matrix body     = task->mBodyMatrix;
+        light.mPosition       = body.TransformPoint(task->GetPoseInverse().TransformPoint(spot.mHitPoint + spot.mHitNormal * 30.0f));
+        light.mDirection      = body.TransformDir(task->GetPoseInverse().TransformDir(-spot.mHitNormal));
+        light.mIntensity      = spot.mLight;
+        l->mLit               = true;
     }
 }
 
@@ -320,49 +306,35 @@ void Vehicle::UpdateLampKeys() {
     auto intact           = [&](int32 zone) {
         return ignoreWear || GetTask()->mWearRecords[zone].mValue == 0;
     };
-    BlockRef::SetActiveList(nodes.mStopFaraL, intact(kWearZoneBackLeft) && mIsBraking != 0 ? 1 : 0);
-    BlockRef::SetActiveList(nodes.mBackFaraL, intact(kWearZoneBackLeft) && mIsReverseLightOn != 0 ? 1 : 0);
-    BlockRef::SetActiveList(nodes.mBackFaraR, intact(kWearZoneBackRight) && mIsReverseLightOn != 0 ? 1 : 0);
+    mModelState.SetList(nodes.mStopFaraL, intact(kWearZoneBackLeft) && mIsBraking != 0 ? 1 : 0);
+    mModelState.SetList(nodes.mBackFaraL, intact(kWearZoneBackLeft) && mIsReverseLightOn != 0 ? 1 : 0);
+    mModelState.SetList(nodes.mBackFaraR, intact(kWearZoneBackRight) && mIsReverseLightOn != 0 ? 1 : 0);
     // Левый стоп-сигнал выставляется второй раз, по зоне 6, и первый вызов (по
     // зоне 7) теряется.
     const int32 stopList = intact(kWearZoneBackRight) && mIsBraking != 0 ? 1 : (mIsMarkerLightsOn != 0 ? 2 : 0);
-    BlockRef::SetActiveList(nodes.mStopFaraL, stopList);
-    BlockRef::SetActiveList(nodes.mStopFaraR, stopList);
+    mModelState.SetList(nodes.mStopFaraL, stopList);
+    mModelState.SetList(nodes.mStopFaraR, stopList);
     for (int32 i = 0; i < 4; ++i) {
-        BlockRef::SetActiveList(nodes.mGlowKey[i], mIsMarkerLightsOn != 0 ? 1 : 0);
+        mModelState.SetList(nodes.mGlowKey[i], mIsMarkerLightsOn != 0 ? 1 : 0);
     }
-    BlockRef::SetActiveList(nodes.mGlowFLKey, 0);
-    BlockRef::SetActiveList(nodes.mGlowFRKey, 0);
-    BlockRef::SetActiveList(mHeadLightKey, mHeadlightMode != kHeadlightsOff || mIsMarkerLightsOn != 0 ? 1 : 0);
+    mModelState.SetList(nodes.mGlowFLKey, 0);
+    mModelState.SetList(nodes.mGlowFRKey, 0);
 }
 
-// 0x546FC0
-int Vehicle::Render(int renderFlags, Renderer* renderer) {
-    if (BlockAnmObj::mSpace) {
-        Matrix spaceMatrix;
-        Matrix* const relative = BlockAnmObj::mSpace->GetMatrix(spaceMatrix);
-        renderer->SetupWorldTransform(&spaceMatrix, relative);
-        BoundSphere sphere = BlockAnmObj::mPos;
-        // Тени, блики и свечения машины включают главный вид и зеркала
-        if (renderer->IsPointVisible(&sphere) && !renderer->IsSideEffectFree()) {
-            mVisibleInFrame = 1;
-            mDrawnTime      = GetGameTickCount();
-        }
-        renderer->ResetWorldTransform();
-    }
-    // Из кабины своя машина не видна, но тень отбрасывает
-    if (mCargo.mIsCabView != 0 && renderer->GetPassKind() != Renderer::PassKind::Shadow) {
-        return 0;
+bool Vehicle::IsSkippedInPass(const RenderView& view) const {
+    if (view.Has(kViewHidesOwnVehicle) && IsOwnVehicle()) {
+        return true;
     }
     // Проба окружения стоит в камере за своей машиной: та закрыла бы ей полкуба.
     // Полуприцеп в кубе остаётся: без него отражение мокрой дороги за краем бокса
     // параллакса берёт асфальт под пробой
-    if (renderer->GetPassKind() == Renderer::PassKind::EnvFace && !gReflectionSettings.probeSelf && IsViewerVehicle()) {
-        return 0;
-    }
+    return view.mPass == RenderPass::EnvFace && !gReflectionSettings.probeSelf && IsViewerVehicle();
+}
 
+// 0x546FC0
+void Vehicle::UpdateModelState() {
+    MovingBox::UpdateModelState();
     MovingBox* const task = GetTask();
-    task->mStepPhase      = MovingItem::kStepPlacing;
 
     int32 testList = 0;
     if (gConfBolvanShow > 1) {
@@ -377,74 +349,80 @@ int Vehicle::Render(int renderFlags, Renderer* renderer) {
         }
     }
     const VehicleNodes& nodes = gVehicleNodes[mTechId];
-    BlockRef::SetActiveList(nodes.mTestKey, testList);
-
+    mModelState.SetList(nodes.mTestKey, testList);
+    mModelState.SetList(mHeadLightKey, mHeadlightMode != kHeadlightsOff || mIsMarkerLightsOn != 0 ? 1 : 0);
     if (mCarClass == kTechClassHelicopters) {
         if (mCopter) {
-            static_cast<VehicleCopterData*>(mCopter)->UpdateLights();
+            static_cast<VehicleCopterData*>(mCopter)->FillModelState(mModelState);
         }
-        // field_DE4 остаётся 1: ветка вертолёта выходит мимо общего сброса
-        return BlockAnmObj::Render(renderFlags, renderer);
+        return;
     }
 
-    static_cast<BlockAnmObj*>(task->mAttachBlock)->mRenderPass = mCarClassSlot;
     UpdateLampKeys();
-
-    if (task->mIsGuest != 0) {
-        for (int32 i = 0; i < mNumWheelSlots; ++i) {
-            Matrix& wheel = mWheelMatrices[i];
-            wheel         = Matrix::RotationX(mNetVehIn.mWheelSpinAngle[i]);
-            if (i < 2) {
-                const float steer = (float)((double)mNetVehIn.mSteerByte * gSteerLimit * 0.007874015748031496);
-                wheel             = wheel * Matrix::RotationZ(steer);
-            }
-            wheel.pos   = nodes.mWheelMatrix[i].pos;
-            wheel.pos.z = (float)((double)wheel.pos.z - (double)mNetVehIn.mSuspTravelByte[i] * mSuspTravelMax[i] * 0.00392156862745098);
-        }
-    }
-    for (int32 i = 0; i < mNumWheelSlots; ++i) {
-        if (mWheelSpace[i]) {
-            SetBlockSpaceMatrix(mWheelSpace[i], BlockSpace::kMatrixSet, &mWheelMatrices[i]);
-        }
-    }
+    mModelState.SetPaint(mCarClassSlot);
     for (int32 i = 0; i < mNumWheels; ++i) {
-        BlockRef::SetActiveList(nodes.mDamageWheelKey[i], mDamageLevels[17 + i]);
+        mModelState.SetList(nodes.mDamageWheelKey[i], mDamageLevels[17 + i]);
     }
-    BlockRef::SetActiveList(mHornKey, mResponseCurves[Vehicle::kCurveHorn].mIndex != 0 ? 1 : 0);
+    mModelState.SetList(mHornKey, mResponseCurves[Vehicle::kCurveHorn].mIndex != 0 ? 1 : 0);
 
-    Matrix booth = Matrix::RotationX(mCabRoll) * Matrix::RotationY(mCabPitch) * nodes.mBoothMatrix;
-    SetBlockSpaceMatrix(nodes.mBoothSpace, BlockSpace::kMatrixSet, &booth);
+    for (int32 i = 0; i < mNumWheelSlots; ++i) {
+        mModelState.SetMatrix(mWheelSpace[i], mWheelMatrices[i]);
+    }
+    mModelState.SetMatrix(nodes.mBoothSpace, Matrix::RotationX(mCabRoll) * Matrix::RotationY(mCabPitch) * nodes.mBoothMatrix);
 
     if (mIsSirenGlowOn != 0) {
-        BlockRef::SetActiveList(nodes.mCopSirenKey, 1);
+        mModelState.SetList(nodes.mCopSirenKey, 1);
         int32 light = (int32)((double)mSirenPhase * 0.954929658551372 + 1.0);
         if (light == 7) {
             light = 1;
         }
-        BlockRef::SetActiveList(nodes.mCopLightKey, light);
-        Matrix red = Matrix::RotationZ(mSirenPhaseSigned + mSirenPhaseSigned) * Matrix::Translation(nodes.mClRedPos.x, nodes.mClRedPos.y, nodes.mClRedPos.z);
-        SetBlockSpaceMatrix(nodes.mClRedSpace, BlockSpace::kMatrixSet, &red);
-        Matrix blue = Matrix::RotationZ(mSirenPhaseSigned + mSirenPhaseSigned) * Matrix::Translation(nodes.mClBluePos.x, nodes.mClBluePos.y, nodes.mClBluePos.z);
-        SetBlockSpaceMatrix(nodes.mClBlueSpace, BlockSpace::kMatrixSet, &blue);
+        mModelState.SetList(nodes.mCopLightKey, light);
+        const Matrix spin = Matrix::RotationZ(mSirenPhaseSigned + mSirenPhaseSigned);
+        mModelState.SetMatrix(nodes.mClRedSpace, spin * Matrix::Translation(nodes.mClRedPos.x, nodes.mClRedPos.y, nodes.mClRedPos.z));
+        mModelState.SetMatrix(nodes.mClBlueSpace, spin * Matrix::Translation(nodes.mClBluePos.x, nodes.mClBluePos.y, nodes.mClBluePos.z));
     } else {
-        BlockRef::SetActiveList(nodes.mCopSirenKey, 0);
-        BlockRef::SetActiveList(nodes.mCopLightKey, 0);
+        mModelState.SetList(nodes.mCopSirenKey, 0);
+        mModelState.SetList(nodes.mCopLightKey, 0);
     }
 
     const int32 techId = mTechId;
     if (techId >= gTechClassFirst[1] && techId < gTechClassFirst[2] && mPlayerId != gPlayersPool.end()) {
-        BlockRef::SetActiveList(nodes.mIconKey, GetPlayerCompanyLogoSlot(mPlayerId) + 1);
+        mModelState.SetList(nodes.mIconKey, GetPlayerCompanyLogoSlot(mPlayerId) + 1);
     } else if (techId < gTechClassFirstSemiTrailers || techId >= gTechClassFirstTrailers || (mCarData != nullptr && mCarData->mCabState.mHitchMode != CarVCabState::kHitchSaddleWheel)) {
-        // У полуприцепа без Car_V иконка не сбрасывается.
-        BlockRef::SetActiveList(nodes.mIconKey, 0);
+        // У полуприцепа без Car_V иконка остаётся прежней
+        mModelState.SetList(nodes.mIconKey, 0);
+    }
+}
+
+int Vehicle::Render(int renderFlags, Renderer* renderer) {
+    if (IsSkippedInPass(renderer->GetView())) {
+        return 0;
+    }
+    if (mCarClass == kTechClassHelicopters) {
+        return BlockAnmObj::Render(renderFlags, renderer);
     }
 
-    const int result = MovingBox::Render(renderFlags, renderer);
+    return MovingItem::Render(renderFlags, renderer);
+}
 
-    if (gConfBolvanShow > 1 && mCarData != nullptr && !renderer->IsSideEffectFree()) {
-        Renderer* const view   = gViewProvider->mRenderer;
-        GfxSurface* const surf = view->mSurface;
-        const Matrix full      = view->mFullMatrixStack[view->mFullMatrixTop];
+void Vehicle::Collect(int renderFlags, RenderCollector& collector) {
+    if (IsSkippedInPass(collector.GetView())) {
+        return;
+    }
+    if (mCarClass == kTechClassHelicopters) {
+        BlockAnmObj::Collect(renderFlags, collector);
+    } else {
+        MovingItem::Collect(renderFlags, collector);
+    }
+}
+
+void Vehicle::DrawDebugMarkers(Renderer* renderer) {
+    MovingBox::DrawDebugMarkers(renderer);
+    MovingBox* const task = GetTask();
+    if (gConfBolvanShow > 1 && mCarData != nullptr && renderer->GetView().Has(kViewScreenOverlay)) {
+        Renderer* const view   = renderer;
+        GfxSurface* const surf = view->GetOverlaySurface();
+        const Matrix full      = view->GetFullMatrix();
         if (gConfBolvanShow == 3) {
             for (int32 i = 0; i < mNumWheels; ++i) {
                 DrawProjectedMarker(full.TransformPoint(mCarData->mCurrentWheelWorldPos[i]), surf, 0, 4);
@@ -483,13 +461,10 @@ int Vehicle::Render(int renderFlags, Renderer* renderer) {
             }
         }
     }
-
-    task->mStepPhase = MovingItem::kStepIdle;
-    return result;
 }
 
 // 0x5528D0
-void Vehicle::DrawShadowAndLightFlares() {
+void Vehicle::BuildShadowAndLightFlares() {
     if (mCargo.mIsCabView != 0) {
         return;
     }
@@ -527,7 +502,7 @@ void Vehicle::DrawShadowAndLightFlares() {
                     ++count;
                 }
             }
-            RenderRemoteContactShadow(contacts, count, corners, extentZ, 0);
+            AddRemoteContactShadow(contacts, count, corners, extentZ, 0);
         }
     } else if (mVehinMode == kVehinCarV && mCarData != nullptr && (mFeatureFlags & kFeatureContactShadow) != 0) {
         CarVBase* const car    = mCarData;
@@ -572,7 +547,8 @@ void Vehicle::DrawShadowAndLightFlares() {
                 ++count;
             }
         }
-        RenderContactShadow(contacts, count, corners, extentZ, 0, gViewerInstance->mCameraWorldMatrix.pos);
+        AddContactShadow(contacts, count, corners, extentZ, 0, gViewerInstance->mCameraWorldMatrix.pos);
+        RecordSplashContacts(contacts, count);
     }
 
     const double dayTime = gTaskWeather->mDayTime;
@@ -728,8 +704,104 @@ void Vehicle::DrawShadowAndLightFlares() {
     }
 }
 
+namespace {
+
+// Пирамида вида наблюдателя комнаты
+struct ViewPyramid {
+    Matrix mCamera;
+    float mTanX;
+    float mTanY;
+    float mFar;
+};
+
+ViewPyramid PyramidOf(Room* room, double farPlane) {
+    ViewPyramid pyramid;
+    pyramid.mCamera = gIdentityMatrix;
+    room->GetSpace()->GetMatrix(pyramid.mCamera);
+    pyramid.mTanX = room->GetViewScaleX() * 0.5f;
+    pyramid.mTanY = room->GetViewScaleY() * 0.5f;
+    pyramid.mFar  = static_cast<float>(farPlane);
+    return pyramid;
+}
+
+bool SphereInPyramid(const ViewPyramid& pyramid, const Vector3& center, float radius) {
+    const Vector3 d   = center - pyramid.mCamera.pos;
+    const float depth = d.Dot(pyramid.mCamera.front);
+    if (depth + radius < 0.0f || depth - radius > pyramid.mFar) {
+        return false;
+    }
+    const float inside  = std::max(depth, 0.0f);
+    const float spreadX = radius * std::sqrt(1.0f + pyramid.mTanX * pyramid.mTanX);
+    const float spreadY = radius * std::sqrt(1.0f + pyramid.mTanY * pyramid.mTanY);
+    return std::fabs(d.Dot(pyramid.mCamera.right)) <= pyramid.mTanX * inside + spreadX && std::fabs(d.Dot(pyramid.mCamera.up)) <= pyramid.mTanY * inside + spreadY;
+}
+
+} // namespace
+
+void Vehicle::UpdateGuestWheels() {
+    for (ListItem* link = gVehicleListHead; link; link = link->mNext) {
+        Vehicle* const veh = VehicleFromLink(link);
+        if (veh->mCarClass == kTechClassHelicopters || veh->GetTask()->mIsGuest == 0) {
+            continue;
+        }
+        const VehicleNodes& nodes = gVehicleNodes[veh->mTechId];
+        const NetVehIn& net       = veh->mNetVehIn;
+        for (int32 i = 0; i < veh->mNumWheelSlots; ++i) {
+            Matrix& wheel = veh->mWheelMatrices[i];
+            wheel         = Matrix::RotationX(net.mWheelSpinAngle[i]);
+            if (i < 2) {
+                const float steer = (float)((double)net.mSteerByte * gSteerLimit * 0.007874015748031496);
+                wheel             = wheel * Matrix::RotationZ(steer);
+            }
+            wheel.pos   = nodes.mWheelMatrix[i].pos;
+            wheel.pos.z = (float)((double)wheel.pos.z - (double)net.mSuspTravelByte[i] * veh->mSuspTravelMax[i] * 0.00392156862745098);
+        }
+    }
+}
+
+void Vehicle::UpdateFrameVisibility() {
+    ViewPyramid views[2];
+    int32 viewCount    = 0;
+    views[viewCount++] = PyramidOf(gTheGame->mCurrentRoom, gTheGame->mIniParams->mFarPlane);
+    if (gMirrorObj.GetMode() != 0 && gMirrorObj.GetView().side != MirrorSide::None) {
+        views[viewCount++] = PyramidOf(gMirrorObj.GetRoom(), gMirrorObj.GetMirrors()->mIniParams->mFarPlane);
+    }
+    for (ListItem* link = gVehicleListHead; link; link = link->mNext) {
+        Vehicle* const veh   = VehicleFromLink(link);
+        veh->mVisibleInFrame = 0;
+        if (!veh->BlockAnmObj::mSpace) {
+            continue;
+        }
+        Matrix pose;
+        veh->BlockAnmObj::mSpace->GetMatrix(pose);
+        const Vector3 center = pose.TransformPoint(veh->BlockAnmObj::mPos.center);
+        for (int32 i = 0; i < viewCount; ++i) {
+            if (SphereInPyramid(views[i], center, veh->BlockAnmObj::mPos.radius)) {
+                veh->mVisibleInFrame = 1;
+                veh->mDrawnTime      = GetGameTickCount();
+                break;
+            }
+        }
+    }
+}
+
+void Vehicle::BuildVisibleShadowsAndFlares() {
+    for (ListItem* link = gVehicleListHead; link; link = link->mNext) {
+        Vehicle* const veh = VehicleFromLink(link);
+        if (veh->mVisibleInFrame == 0) {
+            continue;
+        }
+        veh->BuildShadowAndLightFlares();
+        // Автопоезд строится целиком: сферу одного из двоих вид может отсечь
+        Vehicle* const coupled = veh->GetCoupledVehicle();
+        if (coupled && coupled->mVisibleInFrame == 0) {
+            coupled->BuildShadowAndLightFlares();
+        }
+    }
+}
+
 void Vehicle::SubmitDeferredLights() {
-    if (!gDeferredHeadlightCones || !gFrameRenderer.InGBufferPhase()) {
+    if (!gDeferredHeadlightCones || !gFrameRenderer.IsDeferredLighting()) {
         return;
     }
     for (ListItem* link = gVehicleListHead; link; link = link->mNext) {
@@ -768,6 +840,11 @@ void Vehicle::AddDeferredLights() {
 
 bool Vehicle::IsViewerVehicle() const {
     return gViewerInstance && gViewerInstance->mAttachedVehicle == this;
+}
+
+bool Vehicle::IsOwnVehicle() const {
+    Vehicle* const own = gViewerInstance ? gViewerInstance->mAttachedVehicle : nullptr;
+    return own && (own == this || own->GetCoupledVehicle() == this);
 }
 
 bool Vehicle::IsInDeferredLightRange() {
@@ -849,26 +926,31 @@ int32 Vehicle::GatherLights(int32 beamMode, VehicleLight* out) {
 
 // 0x546AF0
 int Vehicle::PreRender(int renderFlags, Matrix* nodeMatrix, Matrix* viewMatrix, Renderer* renderer) {
-    const VehicleNodes& nodes = gVehicleNodes[mTechId];
-    if (mIsSirenOn != 0 && GetConditionFactor() > 0.4) {
-        BlockRef::SetActiveList(nodes.mCopSirenKey, 1);
-        BlockRef::SetActiveList(nodes.mCopLightKey, 1);
-    } else {
-        mIsSirenOn = 0;
-        BlockRef::SetActiveList(nodes.mCopSirenKey, 0);
-        BlockRef::SetActiveList(nodes.mCopLightKey, 0);
+    // До машины дошёл обход света вида, пишущего состояние: следующий шаг сцены посчитает ей фары
+    if (renderer->GetView().Has(kViewWritesState)) {
+        mLightPassFrame = gTheGamePtr->mPreparedFrame;
     }
-    MovingBox* const task = GetTask();
-    task->ApplyWearRecords();
-
-    BlockLamp* const lamp  = static_cast<BlockLamp*>(nodes.mFaraLamp);
-    BlockLamp* const lamp1 = static_cast<BlockLamp*>(nodes.mFaraLamp1);
-    if ((lamp || lamp1) && !renderer->IsSideEffectFree()) {
-        // Ночью фары горят, пока цела зона 1 и хотя бы одна из зон 2/3.
-        const VehicleWearRecord* const wear = task->mWearRecords;
-        const bool broken                   = wear[1].mValue != 0 || (wear[2].mValue != 0 && wear[3].mValue != 0);
-        SetHeadlightLamps(this, lamp, lamp1, mHeadlightMode != kHeadlightsOff && !broken ? mHeadlightMode : kHeadlightsOff);
-    }
-    BlockRef::SetActiveList(mHeadLightKey, mHeadlightMode != kHeadlightsOff || mIsMarkerLightsOn != 0 ? 1 : 0);
     return BlockAnmObj::PreRender(renderFlags, nodeMatrix, viewMatrix, renderer);
+}
+
+void Vehicle::UpdateHeadlightLamps() {
+    const VehicleNodes& nodes    = gVehicleNodes[mTechId];
+    const BlockLamp* const lamp  = static_cast<const BlockLamp*>(nodes.mFaraLamp);
+    const BlockLamp* const lamp1 = static_cast<const BlockLamp*>(nodes.mFaraLamp1);
+    if (!lamp && !lamp1) {
+        return;
+    }
+    // Ночью фары горят, пока цела зона 1 и хотя бы одна из зон 2/3
+    const VehicleWearRecord* const wear = mWearRecords;
+    const bool broken                   = wear[1].mValue != 0 || (wear[2].mValue != 0 && wear[3].mValue != 0);
+    // Видимость этого кадра считается до шага сцены, обход света - после: машине в виде
+    // фары ставятся сразу, машине за его краем, чей свет падает в вид, - по обходу прошлого кадра
+    const bool reached = mVisibleInFrame != 0 || mLightPassFrame + 1 == gTheGamePtr->mPreparedFrame;
+    SetHeadlightLamps(this, mModelState, lamp, lamp1, reached && !broken ? mHeadlightMode : kHeadlightsOff);
+}
+
+void Vehicle::UpdateAllHeadlightLamps() {
+    for (ListItem* link = gVehicleListHead; link; link = link->mNext) {
+        VehicleFromLink(link)->UpdateHeadlightLamps();
+    }
 }

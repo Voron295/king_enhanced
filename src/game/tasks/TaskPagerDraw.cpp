@@ -211,14 +211,57 @@ static const char* PickNavGlyph(Vehicle* veh) {
     return "lm";
 }
 
+// Тик приборной строки: счётчик, мигание, тревога и её звук
+void TaskPager::UpdateHud() {
+    const int32 counter = ++mRefreshCounter;
+
+    // Средняя длительность тика и производный "fps"
+    const int32 tickPlus1 = mTheGame->mTaskManager.mTickCount + 1;
+    double avgFrame       = mTheGame->mTimePassed / static_cast<double>(tickPlus1);
+    // NaN уходит в кламп
+    if (!(avgFrame >= 0.001)) {
+        avgFrame = 0.001;
+    }
+    int32 fps = static_cast<int32>(1.0 / avgFrame);
+    // Мигание (топливо и износ на исходе, тревога) - раз в секунду и поверх меню
+    const int32 blinkPeriod = fps;
+
+    // Пока открыто меню заправки, СТО или подключения - пересчитывать значения каждый тик
+    if (gGameApp.mInputScreen == gMenuInGameService || gGameApp.mInputScreen == gMenuInGameGas || gGameApp.mInputScreen == gMenuInGameConnect) {
+        fps = 1;
+    }
+
+    // Гейт частоты пересчёта: значения приборов, мигание и тревога обновляются при остатке 0 и 1
+    // и в первые 10 тиков
+    const int32 remainder = counter % fps;
+    if (remainder != 0 && remainder != 1 && counter >= 10) {
+        return;
+    }
+    if (counter % blinkPeriod == 0) {
+        gHudBlinkPhase ^= 1;
+    }
+    gHudAlarmBeep = 0;
+
+    Vehicle* const veh = gViewerInstance->mAttachedVehicle;
+    if (veh == nullptr) {
+        gHudView.mVisible = false;
+        return;
+    }
+    UpdateInstruments(veh, fps);
+
+    if (gHudAlarmBeep != 0) {
+        mEmptyTankSound->UpdateSoundVoice(0.6f, 0.6f, 0);
+    }
+}
+
 // Пересчёт приборной строки; рисует её DrawInstruments каждый кадр. Тревога gHudAlarmBeep
 // взводится здесь же.
 void TaskPager::UpdateInstruments(Vehicle* veh, int32 fps) {
     // gUseKmph == 0 -> отображать мили
     const int32 useMiles = (gUseKmph == 0) ? 1 : 0;
 
-    // Значения пересъёмываются раз в fps кадров; первые 10 кадров - каждый кадр
-    if (mDrawCounter % fps == 0 || mDrawCounter < 10) {
+    // Значения пересъёмываются раз в fps тиков; первые 10 тиков - каждый тик
+    if (mRefreshCounter % fps == 0 || mRefreshCounter < 10) {
         // У машины без игрока весь блок гонки и времени пропускается
         if (veh->mPlayerId != gPlayersPool.end()) {
             PlayerData pd;
@@ -313,7 +356,7 @@ void TaskPager::UpdateInstruments(Vehicle* veh, int32 fps) {
 // ---------------------------------------------------------------------------
 //  Приборная строка по значениям последнего пересчёта
 // ---------------------------------------------------------------------------
-void TaskPager::DrawInstruments(ScreenElement* screen, int32 hudX) {
+void TaskPager::DrawInstruments(ScreenElement* screen, int32 hudX) const {
     char buf[20];
 
     // Строка гонки и времени - только у машины с игроком
@@ -412,7 +455,7 @@ void TaskPager::DrawInstruments(ScreenElement* screen, int32 hudX) {
 
 // Поля по бокам от полосы приборов до краёв кадра: повтор крайних кусков фона.
 // Рисуется в пространстве полосы; tabloRight - правый край фона в нём
-void TaskPager::DrawBarSideFill(GfxSurface* surface, const HudSpace& space, int32 tabloRight) {
+void TaskPager::DrawBarSideFill(GfxSurface* surface, const HudSpace& space, int32 tabloRight) const {
     // Декоративные блоки фона слева и справа от окна приборов
     static const int32 kTileWidth = 480;
     const int32 texWidth          = mTabloTexture->mWidth;
@@ -437,7 +480,7 @@ void TaskPager::DrawBarSideFill(GfxSurface* surface, const HudSpace& space, int3
 }
 
 // 0x569A40
-void TaskPager::Draw() {
+void TaskPager::Draw() const {
     ScreenElement* const screen = gGameApp.mRootScreen;
 
     // Результат первого GetWidth не используется.
@@ -472,61 +515,17 @@ void TaskPager::Draw() {
         hudX   = 0x46;
     }
 
-    // Перерисовка без шага мира рисует последний пересчёт: без счётчика, мигания и звука
-    const bool redraw       = gTheGame->mRedrawOnly;
-    const int32 drawCounter = redraw ? mDrawCounter : ++mDrawCounter;
-
-    // Средняя длительность кадра и производный "fps"
-    TheGame* const game   = gTheGame;
-    const int32 tickPlus1 = game->mTaskManager.mTickCount + 1;
-    double avgFrame       = game->mTimePassed / static_cast<double>(tickPlus1);
-    // NaN уходит в кламп
-    if (!(avgFrame >= 0.001)) {
-        avgFrame = 0.001;
-    }
-    int32 fps = static_cast<int32>(1.0 / avgFrame);
-    // Мигание (топливо и износ на исходе, тревога) - раз в секунду и поверх меню
-    const int32 blinkPeriod = fps;
-
-    // Пока открыто меню заправки, СТО или подключения - пересчитывать значения каждый кадр
-    if (gGameApp.mInputScreen == gMenuInGameService || gGameApp.mInputScreen == gMenuInGameGas || gGameApp.mInputScreen == gMenuInGameConnect) {
-        fps = 1;
-    }
-
-    // Гейт частоты пересчёта: значения приборов, мигание и тревога обновляются при остатке 0 и 1
-    // и в первые 10 кадров; приборная строка рисуется каждый кадр по последнему пересчёту
-    const int32 remainder = drawCounter % fps;
-    const bool refresh    = !redraw && (remainder == 0 || remainder == 1 || drawCounter < 10);
-    if (refresh) {
-        if (drawCounter % blinkPeriod == 0) {
-            gHudBlinkPhase ^= 1;
-        }
-        gHudAlarmBeep = 0;
-    }
-
     // Фон приборной строки
     DrawTexture2(screen->pGraphicsData, tabloX, 0, mTabloTexture);
     DrawBarSideFill(screen->pGraphicsData, space, tabloX + mTabloTexture->mWidth);
 
-    if (refresh) {
-        // Без привязанной машины выход мимо хвоста: панель пейджера тоже не рисуется
-        Vehicle* const veh = gViewerInstance->mAttachedVehicle;
-        if (veh == nullptr) {
-            gHudView.mVisible = false;
-            return;
-        }
-        UpdateInstruments(veh, fps);
+    // Без привязанной машины панель пейджера тоже не рисуется
+    if (!gHudView.mVisible) {
+        return;
     }
-    if (gHudView.mVisible) {
-        DrawInstruments(screen, hudX);
-    }
+    DrawInstruments(screen, hudX);
 
     // --- общий хвост ---
-
-    // Звук пустого бака
-    if (gHudAlarmBeep != 0 && !redraw) {
-        mEmptyTankSound->UpdateSoundVoice(0.6f, 0.6f, 0);
-    }
 
     // Строка-заглушка из одного пробела в (20, 20), рисуется безусловно
     DrawMenuText(screen->pGraphicsData, 0x14, 0x14, mMatrixFont, " ", 0, 0);
@@ -565,10 +564,6 @@ void TaskPager::Draw() {
             const char c    = mCurrentMessage[copied];
             textBuf[copied] = c;
             if (c == '\0') {
-                // Строка кончилась раньше счётчика - доматываем счётчик до конечного значения
-                if (mShowingCounter < 0x3E8) {
-                    mShowingCounter = 0x3E8;
-                }
                 break;
             }
             ++copied;

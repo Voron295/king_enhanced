@@ -24,7 +24,7 @@
 
 // Жизненный цикл
 
-// 0x55EA70 - конструктор полуприцепа. SetupMassData и Task::Activate вызываются
+// 0x55EA70 - конструктор полуприцепа. SetupMassData и Task::Start вызываются
 // квалифицированно - базовые тела, без виртуального диспатча.
 Trailer::Trailer(TheGame* game, CarVBase* cv, PlayerId playerId)
     : Vehicle(game, cv, playerId, 0) {
@@ -36,7 +36,7 @@ Trailer::Trailer(TheGame* game, CarVBase* cv, PlayerId playerId)
     mCarData->mCabState.mBrakeInput = 1.0f;
     Vehicle::SetupMassData();
 
-    GetTask()->Task::Activate(1);
+    GetTask()->Task::Start();
 }
 
 // 0x55ED20 - снять сцепку со стороны полуприцепа.
@@ -51,11 +51,6 @@ void Trailer::ReleaseTractor() {
     mCarData->ResetHitchState();
 
     mTractor = nullptr;
-
-    BlockBase* const supportKey = gVehicleNodes[mTechId].mSupportKey;
-    if (supportKey != nullptr) {
-        SetCaseSwitch(supportKey, 0);
-    }
 }
 
 // 0x55EC40 - сцепить со стороны полуприцепа.
@@ -71,11 +66,6 @@ void Trailer::AttachTractor(Tractor* tractor) {
     mCarData->mCabState.mBrakeKey     = 0;
     mCarData->mCabState.mHandbrakeFsm = CarVCabState::kHandbrakeOff;
     mCarData->mCabState.mHandbrakeKey = 0;
-
-    BlockBase* const supportKey = gVehicleNodes[mTechId].mSupportKey;
-    if (supportKey != nullptr) {
-        SetCaseSwitch(supportKey, 0);
-    }
 }
 
 // 0x4D0C40 + 0x55EBC0 - деструктор: запись состояния в реестр модулей, затем
@@ -169,12 +159,16 @@ void Trailer::ApplyHitDamage(Vector3* /*a1*/, Vector3* a2) {
 
 // Task-сторона
 
-// 0x55EDC0 - два стора в Car_V и базовое тело Vehicle::Process. Квалификация
+Vehicle* Trailer::GetCoupledVehicle() {
+    return mTractor;
+}
+
+// 0x55EDC0 - два стора в Car_V и базовое тело Vehicle::OnPhysics. Квалификация
 // обязательна: без неё вызов ушёл бы обратно сюда - бесконечная рекурсия.
-void Trailer::Process() {
+void Trailer::OnPhysics() {
     mCarData->mCabState.mBrakeKey   = 1;
     mCarData->mCabState.mBrakeInput = 1.0f;
-    Vehicle::Process();
+    Vehicle::OnPhysics();
 }
 // Task-слоты 36/37/38 - чистые форвардеры в базовые тела.
 void Trailer::SetV(const Vector3* v, const char* context) {
@@ -190,22 +184,16 @@ void Trailer::SetWMP(const Vector3* w, const char* context) {
 // Блочная ветка
 
 // 0x55EE10
-int Trailer::Render(int renderFlags, Renderer* renderer) {
+void Trailer::UpdateModelState() {
     if (mTractor) {
         const PlayerId owner = mTractor->mPlayerId;
         if (owner != gPlayersPool.end()) {
-            BlockRef::SetActiveList(gVehicleNodes[mTechId].mIconKey, GetPlayerCompanyLogoSlot(owner) + 1);
+            mModelState.SetList(gVehicleNodes[mTechId].mIconKey, GetPlayerCompanyLogoSlot(owner) + 1);
         } else {
-            BlockRef::SetActiveList(gVehicleNodes[mTechId].mIconKey, 0);
+            mModelState.SetList(gVehicleNodes[mTechId].mIconKey, 0);
         }
-        if (BlockBase* const supportKey = gVehicleNodes[mTechId].mSupportKey) {
-            SetCaseSwitch(supportKey, 0);
-        }
-    } else if (BlockBase* const supportKey = gVehicleNodes[mTechId].mSupportKey) {
-        SetCaseSwitch(supportKey, 1);
     }
-    if (BlockBase* const mirrorKey = gVehicleNodes[mTechId].mTextureMirrorKey) {
-        BlockRef::SetActiveList(mirrorKey, mCarClassSlot == 2 ? 1 : 0);
-    }
-    return Vehicle::Render(renderFlags, renderer);
+    mModelState.SetList(gVehicleNodes[mTechId].mSupportKey, mTractor ? 0 : 1);
+    mModelState.SetList(gVehicleNodes[mTechId].mTextureMirrorKey, mCarClassSlot == 2 ? 1 : 0);
+    Vehicle::UpdateModelState();
 }

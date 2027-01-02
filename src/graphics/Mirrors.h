@@ -1,7 +1,7 @@
 #pragma once
 #include "game/core/SceneElement.h"
+#include "game/world/GameViews.h"
 #include "game/world/RoomRenderParams.h"
-#include "graphics/frame/FrameRenderer.h"
 
 class Mask;
 class Room;
@@ -26,20 +26,33 @@ public:
     // 0x595050
     Mirrors(ScreenElement* screen, Rect* rect, Room* room);
 
-    // 0x595230 - кадр бокового зеркала со стороны взгляда: вид в подпрямоугольнике сцены, рамка,
-    // возврат вида кабины
-    void ProcessRender() override;
-    // Выбор зеркала на кадр (при gMirrorSidePass == 0 верхнего, иначе бокового) и
-    // все записи состояния: параметры, поза ТВ-камеры, комната, прямоугольник.
-    // false - зеркала в этом кадре нет
-    bool PrepareView(MirrorFrame* frame);
-    // Вид зеркала; возврат - прежний признак вида кабины для RestoreCabView
-    int32 RenderView(FrameView view, const MirrorFrame& frame);
-    void RestoreCabView(int32 savedCabView);
+    // Подготовка бокового зеркала
+    void PrepareRender() override;
+    // Подготовка зеркала прохода sidePass (иначе верхнего): раскладка, описание вида, сбор слоёв
+    void PrepareMirror(bool sidePass);
+    // 0x595230 - кадр бокового зеркала со стороны взгляда: вид в подпрямоугольнике сцены, рамка
+    void Render() override;
+    // Кадр верхнего зеркала, если он подготовлен; frame - его рамка
+    bool RenderTop(MirrorFrame* frame);
     // 0x5951E0 - события уходят игре
     int ProcessEvents(void* controllerData) override;
+
+private:
+    enum class Pass : uint8 {
+        None,
+        Side,
+        Top,
+    };
+
+    // Раскладка зеркала прохода sidePass (иначе верхнего): параметры вида, комната,
+    // прямоугольник. false - зеркала в этом кадре нет
+    bool PrepareView(MirrorFrame* frame, bool sidePass);
+    void RenderView(GameView view, const MirrorFrame& frame);
+
+    Pass mPrepared {};
+    MirrorFrame mFrame;
 };
 
 // 0x6F6A64 - верхнее зеркало включено; переключает клавиша kActionTv в
-// TaskTvCameraMonitor::Process.
+// TaskTvCameraMonitor::OnService.
 inline int32 gTopMirrorOn = 0;

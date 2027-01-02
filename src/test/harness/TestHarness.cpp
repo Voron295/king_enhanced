@@ -33,14 +33,35 @@
 namespace {
 
 // Первые пурпурные кадры сохраняются все, дальше - каждый N-й
-constexpr uint32 kMagentaSavedAll   = 16;
-constexpr uint32 kMagentaSaveEvery  = 25;
-constexpr uint32 kNo3DSavedMax      = 30;
-constexpr uint32 kSeedBase          = 12345u;
+constexpr uint32 kMagentaSavedAll  = 16;
+constexpr uint32 kMagentaSaveEvery = 25;
+constexpr uint32 kNo3DSavedMax     = 30;
+constexpr uint32 kSeedBase         = 12345u;
+// Зёрна кадров игры считаются от её первого кадра: длина загрузки на них не влияет
+constexpr uint32 kGameSeedBase      = 1000000u;
 constexpr int16 kDefaultFixedStepMs = 33;
 // Метка ввода харнесса в поле which: настоящий ввод фильтр отбрасывает
 constexpr SDL_MouseID kHarnessMouse       = 0x52484D53u;
 constexpr SDL_KeyboardID kHarnessKeyboard = 0x52484B42u;
+
+// KING_HARNESS_INPUT_DELAY: события харнесса уходят в очередь при следующем показе кадра
+bool gDelayInput = false;
+std::vector<SDL_Event> gDelayedEvents;
+
+void PostEvent(SDL_Event& event) {
+    if (gDelayInput) {
+        gDelayedEvents.push_back(event);
+    } else {
+        SDL_PushEvent(&event);
+    }
+}
+
+void FlushDelayedEvents() {
+    for (SDL_Event& event : gDelayedEvents) {
+        SDL_PushEvent(&event);
+    }
+    gDelayedEvents.clear();
+}
 
 void PushKey(const char* name, bool down) {
     SDL_Event event {};
@@ -50,7 +71,7 @@ void PushKey(const char* name, bool down) {
     event.key.down     = down;
     event.key.windowID = 0;
     event.key.which    = kHarnessKeyboard;
-    SDL_PushEvent(&event);
+    PostEvent(event);
 }
 
 void PushMouse(Uint32 type, float x, float y) {
@@ -72,7 +93,7 @@ void PushMouse(Uint32 type, float x, float y) {
         event.button.x        = x;
         event.button.y        = y;
     }
-    SDL_PushEvent(&event);
+    PostEvent(event);
 }
 
 // Мышь и клавиатура - только из сценария: настоящий курсор и случайные нажатия
@@ -140,6 +161,7 @@ void TestHarness::Start() {
     mMagenta         = getenv("KING_HARNESS_MAGENTA") != nullptr;
     mRealTime        = getenv("KING_HARNESS_REALTIME") != nullptr;
     mUiInFrame       = getenv("KING_HARNESS_UI") != nullptr;
+    gDelayInput      = getenv("KING_HARNESS_INPUT_DELAY") != nullptr;
     const char* step = getenv("KING_HARNESS_STEP");
     gFixedStepMs     = step ? static_cast<int16>(atoi(step)) : kDefaultFixedStepMs;
     SDL_SetEventFilter(DropRealInput, nullptr);
@@ -190,6 +212,7 @@ void TestHarness::OnPresent() {
         Start();
     }
     ++mFrame;
+    FlushDelayedEvents();
     if (const uint32 other = mClock.TakeOtherThreadCalls(); other && mLog && !mRealTime) {
         fprintf(mLog, "clockx %u g%u %u\n", mFrame, GetGameFrame(), other);
     }
@@ -203,6 +226,11 @@ void TestHarness::OnPresent() {
         return;
     }
     mClock.SetFrame(mFrame);
+    // Шаг кадра игры задаётся числом, как и шаг физики: от числа чтений часов до начала
+    // расчёта он не зависит
+    if (gTheGame && !mRealTime) {
+        gTheGame->mDebugTime = gFixedStepMs;
+    }
     if (mGameStart != 0) {
         LogStats();
     }
@@ -224,7 +252,7 @@ void TestHarness::OnPresent() {
     LogScene();
     AnalyzeFrame(shotName);
     LogState();
-    KingSrand(kSeedBase + mFrame);
+    KingSrand(mGameStart ? kGameSeedBase + GetGameFrame() : kSeedBase + mFrame);
     for (const ScenarioStep& step : mScenario.GetSteps()) {
         if (IsStepNow(step)) {
             RunStep(step);
@@ -442,18 +470,18 @@ void TestHarness::Photo(const std::string& name) {
 
 // 16-битная копия кадра паузы - источник миниатюры сохранения
 void TestHarness::Thumb(const std::string& name) {
-    if (!gPauseScreenshot) {
+    if (!gSaveThumbnailShot) {
         if (mLog) {
             fprintf(mLog, "thumb %s none\n", name.c_str());
         }
         return;
     }
-    gSurfaces.ReadFrameCopy(gPauseScreenshot);
-    const size_t size = static_cast<size_t>(gPauseScreenshot->mWidth) * gPauseScreenshot->mHeight * 2;
+    gSurfaces.ReadFrameCopy(gSaveThumbnailShot);
+    const size_t size = static_cast<size_t>(gSaveThumbnailShot->mWidth) * gSaveThumbnailShot->mHeight * 2;
     if (mLog) {
-        fprintf(mLog, "thumb %s %dx%d %016llx\n", name.c_str(), gPauseScreenshot->mWidth, gPauseScreenshot->mHeight, static_cast<unsigned long long>(harness::Fnv1a(gPauseScreenshot->mImageData, size)));
+        fprintf(mLog, "thumb %s %dx%d %016llx\n", name.c_str(), gSaveThumbnailShot->mWidth, gSaveThumbnailShot->mHeight, static_cast<unsigned long long>(harness::Fnv1a(gSaveThumbnailShot->mImageData, size)));
     }
-    harness::WriteRgb565Png(mOutDir + "/thumb_" + name + ".png", gPauseScreenshot->mImageData, gPauseScreenshot->mWidth, gPauseScreenshot->mHeight);
+    harness::WriteRgb565Png(mOutDir + "/thumb_" + name + ".png", gSaveThumbnailShot->mImageData, gSaveThumbnailShot->mWidth, gSaveThumbnailShot->mHeight);
 }
 
 void TestHarness::Quit() {

@@ -1,6 +1,8 @@
 #pragma once
 #include "BlockContainer.h"
 
+class ModelInstanceState;
+
 // Блок-ссылка (файловый тип 21, внутренний 18): контейнер, у которого
 // рендерится/коллизится только ОДИН список детей - с номером mActiveList.
 // Если имя блока начинается с "refer", номер берется из другого блока
@@ -36,13 +38,16 @@ public:
 
     int ReadFromFile(FILE* f, void* data1, void* data2) override;                                        // 0x5F9510
     int Render(int renderFlags, Renderer* renderer) override;                                            // 0x5F95C0
+    void Collect(int renderFlags, RenderCollector& collector) override;
     int ProcessColPoint(int flags, ColPoint& point) override;                                            // 0x5F9670
     int PreRender(int renderFlags, Matrix* nodeMatrix, Matrix* viewMatrix, Renderer* renderer) override; // 0x5F9610
 
     // Эффективный номер списка: из mRefTarget, если ссылка разрешена. Кламп - до числа списков, а не до
     // последнего индекса: результат может выйти за массив
     int GetEffectiveList();
-    // Номер списка для отрисовки: эффективный с учётом подмены рендерера
-    // (Renderer::ForceRefList) для источника номера
-    int GetRenderList(const Renderer* renderer);
+    // Номер списка у экземпляра модели: запись состояния для источника номера, без неё - эффективный
+    int GetInstanceList(const ModelInstanceState* state);
+    // Номер списка для отрисовки: подмена рендерера (Renderer::ForceRefList) для источника номера,
+    // иначе список экземпляра, чья модель обходится
+    int GetRenderList(const RenderCollector& collector);
 };

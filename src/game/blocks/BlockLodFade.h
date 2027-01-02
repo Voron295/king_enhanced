@@ -35,6 +35,14 @@ public:
 
     int ReadFromFile(FILE* f, void* data1, void* data2) override;                                        // 0x5F9E00
     int Render(int renderFlags, Renderer* renderer) override;                                            // 0x5F9EB0
+    void Collect(int renderFlags, RenderCollector& collector) override;
     int ProcessColPoint(int flags, ColPoint& point) override;                                            // 0x5F3D10
     int PreRender(int renderFlags, Matrix* nodeMatrix, Matrix* viewMatrix, Renderer* renderer) override; // 0x5FA2A0
+
+private:
+    // Уровень LOD в текущем состоянии обхода и метрика, по которой он выбран; -1 - ничего
+    int SelectLevel(const RenderCollector& collector, float& metric);
+    // Списки уровня level и при кроссфейде соседних с прозрачностью fade (рендерер или сборщик)
+    template <class Fade, class Visit>
+    void VisitLevels(int renderFlags, int level, float metric, Fade& fade, Visit visit);
 };

@@ -24,7 +24,7 @@ public:
 
 protected:
     // Текущие значения осей устройства по слотам (со знаком инверсии);
-    // RenderMenu обновляет их каждый кадр
+    // UpdateMenu обновляет их каждый кадр
     double mAxisValues[input::kAxisSlotCount] {};
     // Опорные значения осей: отклонение от них назначает ось действию
     double mAxisBase[input::kAxisSlotCount] {};
@@ -86,7 +86,8 @@ public:
     void SetMultiplayerMode(int mode) { mMultiplayerMode = mode; }
     // Номер текущего устройства ввода (0 - клавиатура)
     int GetInputId() const { return mInputId; }
-    void SetInputId(int id) { mInputId = id; }
+    // Выбрать устройство ввода и взять его привязки по умолчанию, без чтения профиля
+    void SelectDeviceWithDefaults(int32 id);
     TheGame* GetTheGame() const { return m_pTheGame; }
     // Сбрасывается в null при выходе из игры (RestoreGraphicsForMainMenu)
     void SetTheGame(TheGame* game) { m_pTheGame = game; }
@@ -119,6 +120,7 @@ public:
     int ProcessEvents(void* controllerData) override;
 
     // sprite overrides
+    void UpdateMenu() override;
     int RenderMenu(GfxSurface* data) override;
     void SpriteClicked(int spriteId) override;
 

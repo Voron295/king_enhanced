@@ -4,6 +4,7 @@
 #include "game/vrstate/ModuleRegistry.h"
 #include "game/world/RoomRenderParams.h"
 #include "graphics/DisplayState.h"
+#include "graphics/scene3d/ViewBase.h"
 #include "math/Matrix.h"
 #include "math/Vector3.h"
 #include "math/dVector3.h"
@@ -23,8 +24,7 @@ class GameBase : public SceneElement {
 public:
     // ---- поля L1 ----
     int mLastMainPaletteId {-1};  // прошлокадровый mMainPaletteId; сменился -> mPaletteChangedFlag = 1
-    int mStereoEye {};            // при mRenderFlags & kRenderStereo
-    int mPendingTimeSet {};       // GameBase::Process: если != 0 - принять mPendingTimePassed
+    int mPendingTimeSet {};       // GameBase::Update: если != 0 - принять mPendingTimePassed
     double mPendingTimePassed {}; // отложенное значение mTimePassed
     Vector3 mViewProbeStart;      // начало отрезка-пробы вида: позиция корневого пространства комнаты (слот 43)
     Vector3 mStreamingPos;        // позиция для фоновой подгрузки (UpdateBackgroundStage -> VisitShapesAtPoint)
@@ -62,11 +62,12 @@ public:
     double mPitchCurrent {};  // слот 44 клампит +-RENDER/tanglimith
     double mRollCurrent {};   // слот 44 режим 2: крен от поворота
     double mYawOffset {};
-    double mGlobalRate {0.1}; // -> mRenderer->mGlobalRate
+    double mGlobalRate {0.1}; // -> mView.mGlobalRate
     double mTimePassed {};
     double mFrameLen {0.1};
-    // Номер кадра, растёт в PrepareFrame: все виды одного кадра видят одно значение
+    // Номер кадра с расчётом, растёт в шаге эффектов: все виды одного кадра видят одно значение
     uint32 mPreparedFrame {};
+    scene3d::ViewBase mFrameCamera;
     // Режим вида (F2/F3/F4 и средняя кнопка мыши в слоте 37; читатели - слоты 39/43/44). В kViewModeOrbit слот 43
     // возвращает углы вида, снятые до вызова слота 44
     enum : int32 {
@@ -84,23 +85,41 @@ public:
     };
     int mViewInputFlags {};
     TaskManager mTaskManager;
-    // Кадр рисует текущее состояние без задач: время и мир не шагают (новый снимок под паузой)
-    bool mRedrawOnly {};
+    // Меню или панель просит остановить мир; в сетевой игре запрос его не останавливает
+    bool mWorldStopRequested {};
+    // Стадии кадра исполняются только у поднятой сессии: между сносом задач и
+    // InitInternalTasks объектов, которые они читают, уже нет
+    bool mFrameStagesActive {};
+    // Рисовать ли оверлей переднего плана в этом кадре: ответ UpdateForegroundStage
+    bool mForegroundOverlay {};
+    // Расчёт этого кадра прошёл и ждёт отрисовки; исполнял ли он стадии движка
+    bool mFrameUpdated {};
+    bool mFrameStages {};
+    // Игра считалась в этом кадре; гасит кадр приложения после своих запросов
+    bool mUpdatedThisFrame {};
+    // Что рисует Render по итогу подготовки: ничего, кадр без расчёта или кадр с расчётом
+    enum class FrameDraw : uint8 {
+        None,
+        Redraw,
+        Updated,
+    };
+    FrameDraw mFrameDraw {};
+    // Кадр без расчёта идёт с нулевым шагом: прежний шаг возвращается после отрисовки
+    double mRedrawRate {};
+    bool mReplayReopenPending {};
     uint32 mRenderFlags {};    // биты kRender*, публикуется в gRenderStateFlags
-    int mSessionEndPending {}; // GameBase::Process при простое фоновой загрузки -> слот 35 OnSessionEnd
+    int mSessionEndPending {}; // запрос конца сессии; исполняет GameApp::ProcessFrameRequests -> слот 35 OnSessionEnd
     // Гейт коллизии вида со сценой; TheGame::PreLoadGame сбрасывает в 0. При нуле слот 43 делает один проход
     // запроса с colFlags = 0 и не отталкивает камеру
     int mIsViewCollisionEnabled {1};
     int mDebugTime {}; // ENV/debugtime
     // Выход из игры запрошен: ставят PauseMenuCommand (код 4) и сообщение реплея 0x3B8, обрабатывает
-    // GameApp::ProcessFrame
+    // GameApp::ProcessFrameRequests
     int mExitToMenuPending {};
-    int mIsViewUpdateTaskEnabled {1}; // флаг задачи taskinternal id 40
+    int mIsViewUpdateTaskEnabled {1}; // стадия UpdateView в кадре
     double mXPyramid {0.8};           // RENDER/xpyramid
     double mYPyramid {0.6};           // RENDER/ypyramid
-    double mStereoSeparation {};      // ENV/stereo: разнос глаз
-    double mStereoAngle {};           // ENV/stereo: угол (рад)
-    int mPaletteChangedFlag {};       // BeginFrame ставит 1 при смене палитры, EndFrame применяет и сбрасывает
+    int mPaletteChangedFlag {};       // BeginFrameRender ставит 1 при смене палитры, EndFrameRender применяет и сбрасывает
     GraphicsPalette mPalette;
 
     // 0x5DC450: окно на весь текущий экран приложения, настройки ENV/RENDER/
@@ -132,30 +151,54 @@ public:
     // в слот 13
     int Draw(void* controllerData) override;
 
-    // 0x5E16C0 (слот 12) - тело одного кадра: сброс таймингов -> Clear/BeginScene -> первокадровая настройка ->
-    // драйвер задач (mTaskManager.Tick) -> EndScene -> запись таймингов -> конец сессии
-    void ProcessRender() override;
+    // Update - расчёт, подготовка и шаг эффектов кадра. PrepareRender - свет и сбор слоёв главного вида.
+    // Render (0x5E16C0, слот 12) - Clear/BeginScene -> первокадровая настройка -> отрисовка -> конец кадра ->
+    // запись таймингов
+    void Update() override;
+    void PrepareRender() override;
+    void Render() override;
+    // Исполнить запрошенный конец сессии, если фоновая подгрузка модуля простаивает
+    void EndSessionIfIdle();
+    // Рестарт сессии по команде игрока. При записи и воспроизведении файл реплея перед
+    // подъёмом сессии открывается заново; конец сессии, который ставит расчёт, файл не трогает
+    void RequestSessionRestart() {
+        mSessionEndPending   = 1;
+        mReplayReopenPending = true;
+    }
+    // Удалить все задачи сессии и остановить стадии кадра
+    void ClearTasks();
+
+    // Остановка мира под меню и панелями: расчёт кадра пропускается, отрисовка идёт по
+    // последнему состоянию
+    void StopWorld() { mWorldStopRequested = true; }
+    void ResumeWorld() { mWorldStopRequested = false; }
+    bool IsWorldStopRequested() const { return mWorldStopRequested; }
+    bool IsWorldStopped() const;
+    // Простой в шаг первого кадра после остановки не входит
+    void SkipIdleTime();
+    // Кадр без расчёта: отрисовка не заводит частицы, тени и звуки и не ведёт счётчики
+    bool IsRedrawFrame() const { return !mUpdatedThisFrame; }
 
     // 0x5DF660 (слот 25) - рендер текущей комнаты под матрицей вида. Живой путь - прямой вызов из
     // TheGame::RenderRoom
     void* RenderRoom() override;
-    // 0x5DFA00 (слот 26) - фон и скайдом с замером gBackgroundTime. Зовёт стадия 30 после UpdateBackgroundStage
+    // 0x5DFA00 (слот 26) - фон и скайдом с замером gBackgroundTime
     void* RenderBackground() override;
     // 0x5DFF30 (слот 27) - передний план под обратной матрицей позы и база SceneElement с замером
-    // gForegroundTime. Зовёт стадия 10 перед UpdateForegroundStage
+    // gForegroundTime
     void* RenderForeground() override;
 
-    // Логика стадий тика вокруг отрисовки фона и переднего плана (EngineTask 30/31
-    // и 10/11). Стадия 30: UpdateBackgroundStage -> RenderBackground. Стадия 10:
-    // RenderForeground -> UpdateForegroundStage -> DrawForegroundOverlay, если
-    // UpdateForegroundStage вернул true.
+    // Логика стадий движка в расчёте кадра. UpdateForegroundStage возвращает, рисовать ли
+    // оверлей переднего плана (DrawForegroundOverlay).
     // База: заявка фоновой подгрузки модуля мира по форме-маркеру у mStreamingPos
     virtual void UpdateBackgroundStage();
     virtual bool UpdateForegroundStage();
     virtual void DrawForegroundOverlay();
-    // Подготовка кадра перед первым видом (стадия 20 до RenderRoom): всё, что шагает
-    // раз за кадр. Кабина и зеркала рисуют её результат без своего шага
-    virtual void PrepareFrame();
+    // Данные кадра, общие для всех видов: идёт в каждом кадре, в том числе без расчёта
+    virtual void PrepareScene();
+    // Шаг сцены раз за кадр с расчётом: всё, что живёт по времени кадра и что читают все
+    // виды. Кабина и зеркала рисуют её результат без своего шага
+    virtual void StepScene();
 
     // 0x5DF340 - разложить позу на mViewPos и углы; текущие углы вида подтягиваются к углам позы, оставаясь
     // не дальше 0.001 рад, а позиция позы становится позицией стриминга
@@ -204,7 +247,8 @@ public:
     virtual int DrawPauseScreen();       // слот 42
     virtual int UpdateView();            // слот 43
     virtual int UpdateFreeCamera();      // слот 44
-    // Слоты 45/46: тайминг кадра и палитра. TheGame::BeginFrame/EndFrame зовут эти базовые тела обычным вызовом
+    // Слоты 45/46: начало расчёта кадра и конец кадра после отрисовки. TheGame::BeginFrame/EndFrame зовут эти
+    // базовые тела обычным вызовом
     virtual int BeginFrame(); // слот 45
     virtual void EndFrame();  // слот 46
     // слот 47
@@ -228,9 +272,28 @@ public:
     virtual int ApplyNetMessageBlock(InetMessage* msg, int32 applyInterp, float t) { return 0; }
 
 private:
-    // Кадр при mRedrawOnly
+    // Кадр без расчёта
     void RedrawFrame();
-    // Отрисовочные половины BeginFrame и EndFrame
+    // Расчёт кадра и шаг эффектов; stages - исполнять ли логику стадий движка
+    void UpdateFrame(bool stages);
+    void UpdateCameraStage(bool stages);
+    void StepEffects(bool stages);
+    void PrepareFrame();
+    // Камера главного вида по окончательной позе комнаты
+    void PrepareCamera();
+    // Камера главного вида с его плоскостями: в описание вида и в рендерер
+    void ApplyMainCamera();
+    void PrepareLights();
+    // Сбор слоёв главного вида после его света
+    void CollectMainLayers();
+    void PlaceSkyDome();
+    // Купол неба главного вида ставит PrepareLights прямо в дерево
+    const ModelInstanceState* PlaceBackground() override { return nullptr; }
+    // Отрисовка главного вида; overlay - рисовать ли оверлей переднего плана
+    void RenderFrame(bool overlay);
+    // Отрисовка комнаты: главный вид со светом, тенями и отражениями
+    void DrawRoomStage();
+    // Начало и конец прохода отрисовки главного вида
     int BeginFrameRender();
     void EndFrameRender();
     // Флаги PreRender: без звука устройства и при перерисовке звуки блоков не обновляются

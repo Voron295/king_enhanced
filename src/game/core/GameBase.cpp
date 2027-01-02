@@ -9,33 +9,41 @@
 #include "game/blocks/BlockLamp.h"
 #include "game/blocks/BlockRef.h"
 #include "game/blocks/BlockRoom.h"
+#include "game/blocks/BlockSound.h"
 #include "game/blocks/BlockSpace.h"
 #include "game/blocks/collision/BlockCollisionShape.h"
 #include "game/blocks/collision/ColPoint.h"
 #include "game/blocks/model/ModelElement.h"
 #include "game/blocks/model/StaticMeshBuilder.h"
 #include "game/core/TheGame.h"
-#include "game/effects/glow/TaskTwinsCollector.h"
+#include "game/effects/AEffects.h"
 #include "game/items/TaskTouch.h"
-#include "game/ovl/OvlRoom.h"
-#include "game/tasks/EngineTask.h"
 #include "game/tasks/Task.h"
+#include "game/vehicle/Vehicle.h"
+#include "game/world/CascadeShadows.h"
+#include "game/world/EnvProbeViews.h"
 #include "game/world/GameModule.h"
+#include "game/world/GameViews.h"
 #include "game/world/NamedResourceStorage.h"
+#include "game/world/OffscreenLamps.h"
 #include "game/world/Room.h"
+#include "game/world/SceneView.h"
+#include "game/world/ShadowViews.h"
 #include "graphics/DisplayState.h" // gD3DTexSize
-#include "graphics/GameRenderer.h"
+#include "graphics/FrameLights.h"
 #include "graphics/GfxSurface.h"
 #include "graphics/Material.h"
 #include "graphics/RenderStats.h"
 #include "graphics/Renderer.h"
 #include "graphics/Texture.h"
 #include "graphics/TreeRender.h"
+#include "graphics/frame/DeferredRenderer.h"
 #include "graphics/frame/FrameRenderer.h"
 #include "io/ConfigHelpers.h"
 #include "io/FilePath.h"
 #include "io/GameFile.h"
 #include "io/Ini.h"
+#include "net/NetSession.h"
 #include "platform/Events.h"
 #include "platform/Platform.h"
 #include "ui/ControllerData.h"
@@ -68,14 +76,11 @@ static char* DupConfigString(const char* text, size_t extra) {
 GameBase::GameBase(Rect* rect)
     : SceneElement(gGameApp.mRootScreen, rect, static_cast<TheGame*>(this)), mTaskManager() {
     mModuleRegistry.Init();
-    mConfigFileName          = DupConfigString(gGameApp.mConfigFileName, 1);
-    mIniParams               = &mIniParamsData;
-    mTaskManager.mTimePassed = &mTimePassed;
+    mConfigFileName = DupConfigString(gGameApp.mConfigFileName, 1);
+    mIniParams      = &mIniParamsData;
+    mView.mCaps |= kViewPrimary;
 
     GameApp* const app = &gGameApp;
-    if (app->mDrawFlags & GfxSurface::kStereoBuffers) {
-        mRenderFlags |= kRenderStereo;
-    }
     if (app->mDepth == kDepth8) {
         mRenderFlags |= kRenderPalette8;
     }
@@ -83,29 +88,13 @@ GameBase::GameBase(Rect* rect)
     int32 value = 0;
     GetPrivateProfileInt2("ENV", "taskdump", 0, &value, mConfigFileName);
     if (value) {
-        gConsoleEnabled               = 1;
-        mTaskManager.mTaskDumpEnabled = 1;
+        gConsoleEnabled = 1;
         gStateDumpFile.Open("state.dump", 0x80000);
     }
     GetPrivateProfileInt2("ENV", "debugtime", 0, &value, mConfigFileName);
     mDebugTime = value;
 
     char text[64];
-    char* cursor = text;
-    IniReadString("ENV", "stereo", "off", text, 0x3C, mConfigFileName);
-    const char* token = GameStrtok(&cursor);
-    if (token && strcmp(token, "on") == 0) {
-        mStereoSeparation = 2.0;
-        mStereoAngle      = 0.0;
-        token             = GameStrtok(&cursor);
-        if (token) {
-            mStereoSeparation = atof(token);
-            token             = GameStrtok(&cursor);
-            if (token) {
-                mStereoAngle = atof(token) * 0.017453292222222222;
-            }
-        }
-    }
 
     GetPrivateProfileInt2("RENDER", "skyshift", 0, &mIniParams->mBackOffsetY, mConfigFileName);
     GetPrivateProfileInt2("RENDER", "showfacemode", 0, &value, mConfigFileName);
@@ -131,8 +120,8 @@ GameBase::GameBase(Rect* rect)
     }
 
     IniReadString("RENDER", "fog", "off", text, 0x3C, mConfigFileName);
-    cursor = text;
-    token  = GameStrtok(&cursor);
+    char* cursor      = text;
+    const char* token = GameStrtok(&cursor);
     if (token && strcmp(token, "on") == 0) {
         mRenderFlags |= kRenderFog;
         mIniParams->mFogNear = 300.0;
@@ -219,17 +208,18 @@ GameBase::~GameBase() {
     delete mMenuFont;
 }
 
-// 0x5E16C0 (слот 12) - тело одного кадра
-void GameBase::ProcessRender() {
-    if (mRedrawOnly) {
-        RedrawFrame();
+// Расчёт, подготовка и шаг эффектов кадра. Номер кадра планировщика двигает отрисовка:
+// она читает его тем же, каким его видел расчёт
+void GameBase::Update() {
+    // Прошлый кадр остался без отрисовки: экран скрыли посреди кадра
+    if (mFrameUpdated) {
+        mTaskManager.EndTick();
+        mFrameUpdated = false;
+    }
+    if (IsWorldStopped()) {
+        SkipIdleTime();
         return;
     }
-    // Сброс аккумуляторов таймингов кадра
-    gSceneTimeAcc      = 0.0;
-    gFacesTimeAcc      = 0.0;
-    gRasterTimeAcc     = 0.0;
-    mExitToMenuPending = 0;
 
     // Отложенная установка времени кадра
     if (mPendingTimeSet) {
@@ -237,52 +227,123 @@ void GameBase::ProcessRender() {
         mPendingTimeSet = 0;
     }
 
-    gFrameRenderer.BeginView(FrameView::Main);
+    mFrameStages      = mFrameStagesActive;
+    mUpdatedThisFrame = true;
+    UpdateFrame(mFrameStages);
+    UpdateCameraStage(mFrameStages);
+    if (mFrameStages) {
+        PrepareFrame();
+    }
+    StepEffects(mFrameStages);
+    mFrameUpdated = true;
+}
+
+// Свет кадра и сбор слоёв главного вида; что рисовать - в mFrameDraw
+void GameBase::PrepareRender() {
+    mFrameDraw = FrameDraw::None;
+    // Расчёт прошлого кадра остался без отрисовки, а экран показали после его места
+    // в обходе расчёта: кадр закрывается и рисуется как кадр без расчёта
+    if (mFrameUpdated && !mUpdatedThisFrame) {
+        mTaskManager.EndTick();
+        mFrameUpdated = false;
+    }
+    // Без расчёта в этом кадре рисуется прежнее состояние
+    if (!mFrameUpdated) {
+        // До первого полного кадра сессии рисовать нечего
+        if (mFrameStagesActive && mTaskManager.mTickCount > 0) {
+            const ClockTrackScope clock(platform::ClockTrack::Render);
+            PrepareFrame();
+            // Всё, что шагает раз за кадр (террейн, море, ветер), стоит
+            mRedrawRate = mGlobalRate;
+            mGlobalRate = 0.0;
+            PrepareLights();
+            CollectMainLayers();
+            mFrameDraw = FrameDraw::Redraw;
+        }
+        return;
+    }
+    // Сброс аккумуляторов таймингов кадра
+    gSceneTimeAcc  = 0.0;
+    gFacesTimeAcc  = 0.0;
+    gRasterTimeAcc = 0.0;
+    if (mFrameStages) {
+        PrepareLights();
+        CollectMainLayers();
+    }
+    mFrameDraw = FrameDraw::Updated;
+}
+
+void GameBase::CollectMainLayers() {
+    const ClockTrackScope clock(platform::ClockTrack::Render);
+    // Флаги рендера кадра читает сбор всех видов
+    gRenderStateFlags = mRenderFlags;
+    // Пул свечений и двойники наполняет подготовка слоя комнат: до неё они пусты
+    AEffectsBeginRender();
+    CollectLayers(*mIniParams);
+    // Источники теней и точка съёмки куба выбираются по камере главного вида
+    if (mCurrentRoom && gFrameRenderer.WillLightScene()) {
+        ApplyMainCamera();
+        gScene3D.SetViewBase(mFrameCamera);
+    }
+    gShadowViews.Prepare(this);
+    gCascadeShadows.Prepare(this);
+    gEnvProbeViews.Prepare(this);
+    gSceneViewCollection.Start();
+}
+
+// 0x5E16C0 (слот 12) - отрисовка кадра и его конец
+void GameBase::Render() {
+    const FrameDraw draw = mFrameDraw;
+    mFrameDraw           = FrameDraw::None;
+    if (draw == FrameDraw::Redraw) {
+        RedrawFrame();
+        return;
+    }
+    if (draw != FrameDraw::Updated) {
+        return;
+    }
+    mFrameUpdated = false;
+    gFrameRenderer.BeginView(DescribeGameView(GameView::Main));
     pGraphicsData->ClearGraphicsBuffers();
 
-    // Первый кадр: палитра, очистка. Базовые состояния рендера задаёт каждый вид: отсечение - ApplyIniParams,
+    // Первый кадр: палитра, очистка. Базовые состояния рендера задаёт каждый вид: отсечение - DrawRoomLayer,
     // остальное - описание материала
     if (mTaskManager.mTickCount == 0) {
         pGraphicsData->SetPalette(mGameModules->mPaletteTextures[mGameModules->mMainPaletteId]);
         ClearDevice(0);
     }
 
-    mTaskManager.Tick();
+    if (mFrameStages) {
+        RenderFrame(mForegroundOverlay);
+        EndFrame();
+    }
+    mTaskManager.EndTick();
     gFrameRenderer.EndView();
 
     // Запись таймингов профайлера
     mSceneTime  = gSceneTimeAcc * 0.001;
     mFacesTime  = gFacesTimeAcc * 0.001;
     mRasterTime = gRasterTimeAcc * 0.001;
+}
 
-    // Хвост: конец сессии / обработчик win-app
-    if (mExitToMenuPending) {
-        if (gGameApp.mSoundEnabled) {
-            gGameApp.ReapStaleVoices();
-        }
-    } else if (mSessionEndPending) {
-        // конец сессии при простое фоновой загрузки
-        if (!mBackgroundLoader || !mBackgroundLoader->mPendingModuleName) {
-            OnSessionEnd();
-            mSessionEndPending = 0;
-        }
+void GameBase::EndSessionIfIdle() {
+    if (mBackgroundLoader && mBackgroundLoader->mPendingModuleName) {
+        return;
     }
+    OnSessionEnd();
+    mSessionEndPending = 0;
 }
 
 // 0x5DBA00 (слот 10)
 void GameBase::InitGraphicsData(int width, int height, int depth, int flags) {
     ScreenElement::InitGraphicsData(width, height, depth, flags);
-    delete mRenderer;
-    mRenderer = new GameRenderer(pGraphicsData, static_cast<TheGame*>(this));
+    mView.SetTarget(pGraphicsData);
 }
 
 // 0x5DBB30 (слот 11)
 void GameBase::InitGraphicsRect(Rect rect) {
     ScreenElement::InitGraphicsRect(rect);
-    const int marker = mRenderer->mFrameMarker;
-    delete mRenderer;
-    mRenderer               = new GameRenderer(pGraphicsData, static_cast<TheGame*>(this));
-    mRenderer->mFrameMarker = marker;
+    mView.SetTarget(pGraphicsData);
 }
 
 // 0x4E01E0 (слот 13)
@@ -311,7 +372,7 @@ int GameBase::Draw(void* controllerData) {
 // TheGame::EndLevel зовёт это тело прямым вызовом
 int GameBase::EndLevel() {
     mModuleRegistry.Destroy();
-    mTaskManager.Clear();
+    ClearTasks();
     return 0;
 }
 
@@ -391,29 +452,13 @@ Matrix GameBase::GetInversePoseMatrix() {
 
 // 0x5DF660 (слот 25)
 void* GameBase::RenderRoom() {
-    Matrix nodeMatrix;
-    Matrix viewMatrix;
-
     if (!mCurrentRoom) {
         return nullptr;
     }
-
-    viewMatrix = GetInversePoseMatrix();
-    nodeMatrix = viewMatrix;
     ProfileBegin(&gSceneTimeStart);
-
-    if (gRenderStateFlags & kRenderStereo) {
-        mRenderer->mStereoEye = mStereoEye;
+    if (mLayersCollected && mCurrentRoom->GetRoom()) {
+        DrawRoomLayer(mRoomView, mCurrentRoom, mCurrentRoom->GetRoom(), 1, &gRenderer);
     }
-    mRenderer->mGlobalRate = mGlobalRate;
-    mRenderer->mTimePassed = mTimePassed;
-
-    if (mCurrentRoom && mCurrentRoom->GetRoom()) {
-        mRenderer->SetCameraTransform(&gIdentityMatrix, &gIdentityMatrix);
-        BlockRoom* const room = mCurrentRoom ? mCurrentRoom->GetRoom() : nullptr;
-        room->PreRender(PreRenderFlags(), &nodeMatrix, &viewMatrix, mRenderer);
-    }
-    mGameModules->RenderRoom(mCurrentRoom, mIniParams, 1, mRenderer);
 
     ProfileEnd(&gSceneTimeStart, &gSceneTimeAcc);
     return &gSceneTimeAcc;
@@ -424,25 +469,14 @@ static float gForegroundTime = 0.0f;
 
 // 0x5DFF30 (слот 27)
 void* GameBase::RenderForeground() {
-    Matrix nodeMatrix;
-    Matrix viewMatrix;
     if (!mCurrentRoom) {
         return nullptr;
     }
-
-    viewMatrix        = GetInversePoseMatrix();
-    nodeMatrix        = viewMatrix;
     const float start = static_cast<float>(GameTimeMs());
 
-    if (gRenderStateFlags & kRenderStereo) {
-        mRenderer->mStereoEye = mStereoEye;
-    }
-    mRenderer->mGlobalRate = mGlobalRate;
-    mRenderer->mTimePassed = mTimePassed;
-
     if (mForegroundObject) {
-        mRenderer->SetCameraTransform(&gIdentityMatrix, &gIdentityMatrix);
-        mForegroundObject->PreRender(PreRenderFlags(), &nodeMatrix, &viewMatrix, mRenderer);
+        gRenderer.SetCameraTransform(&gIdentityMatrix, &gIdentityMatrix);
+        gRenderer.ReplayLights(FrameLights::Stage::Foreground);
     }
     SceneElement::RenderForeground();
     gForegroundTime = static_cast<float>(GameTimeMs() - start);
@@ -477,62 +511,39 @@ bool GameBase::UpdateForegroundStage() {
 void GameBase::DrawForegroundOverlay() {
 }
 
-void GameBase::PrepareFrame() {
-    ++mPreparedFrame;
+void GameBase::PrepareScene() {
     ReleaseDrawUploadedCopies();
+}
+
+void GameBase::StepScene() {
 }
 
 // 0x5DFA00 (слот 26), без заявки фоновой подгрузки - она в UpdateBackgroundStage
 void* GameBase::RenderBackground() {
     Matrix spaceMatrix;
-    Matrix nodeMatrix;
-    Matrix viewMatrix;
 
     if (!mCurrentRoom) {
         return nullptr;
     }
-
-    viewMatrix        = GetInversePoseMatrix();
-    nodeMatrix        = viewMatrix;
     const float start = static_cast<float>(GameTimeMs());
 
     mCurrentRoom->GetSpace()->GetMatrix(spaceMatrix);
     float yaw, pitch, fov;
     GetMatrixRot(&spaceMatrix, &yaw, &pitch, &fov);
 
-    if (gRenderStateFlags & kRenderStereo) {
-        mRenderer->mStereoEye = mStereoEye;
-    }
-
-    // Проход фона идёт по копии параметров: back-файл ovl-узла комнаты перебивает общий. Пустой блок
-    // комнаты не проверяется
+    // Проход фона идёт по копии параметров: back-файл ovl-узла комнаты перебивает общий
     RoomRenderParams params = *mIniParams;
-    BlockRoom* const room   = mCurrentRoom->GetRoom();
-    if (room->mType == BlockType::Room && room->GetOvlRoom() && room->GetOvlRoom()->mBackFileId != -2) {
-        params.mBackFile = room->GetOvlRoom()->mBackFileId;
-    }
-    // Гейт - по общим параметрам, кадр скайдома - по копии
-    int32 frame = 0;
+    params.mBackFile        = mIniParams->mBackFile;
+    // Гейт - по общим параметрам
     if (mIniParams->mBackFile >= 0) {
-        mGameModules->RenderTerrainLayer(mCurrentRoom, yaw, pitch, fov, mRenderer, &params);
-        frame = params.mBackFile + 1;
-    }
-    BlockRef::SetActiveList(mSkyDomeKey, frame);
-
-    mRenderer->mGlobalRate = mGlobalRate;
-    mRenderer->mTimePassed = mTimePassed;
-
-    const double base = mIniParams->mSkyDomeBaseZ;
-    const float z     = (float)((spaceMatrix.pos.z - base) * mIniParams->mSkyDomeZScale + base);
-    Matrix skyMatrix  = Matrix::Translation(spaceMatrix.pos.x, spaceMatrix.pos.y, z);
-    SetBlockSpaceMatrix(mSkyDomeSpace, BlockSpace::kMatrixSet, &skyMatrix);
-
-    if (mBackgroundObject) {
-        ApplyIniParams(mCurrentRoom, mBackgroundObject, mIniParams, 1, mRenderer);
+        mGameModules->RenderTerrainLayer(mCurrentRoom, yaw, pitch, fov, pGraphicsData, &params);
     }
     if (mBackgroundObject) {
-        mRenderer->SetCameraTransform(&gIdentityMatrix, &gIdentityMatrix);
-        mBackgroundObject->PreRender(PreRenderFlags(), &nodeMatrix, &viewMatrix, mRenderer);
+        if (mLayersCollected) {
+            DrawRoomLayer(mBackgroundView, mCurrentRoom, mBackgroundObject, 1, &gRenderer);
+        }
+        gRenderer.SetCameraTransform(&gIdentityMatrix, &gIdentityMatrix);
+        gRenderer.ReplayLights(FrameLights::Stage::Background);
     }
     gBackgroundTime = static_cast<float>(GameTimeMs() - start);
     return nullptr;
@@ -580,33 +591,202 @@ Matrix GameBase::GetViewMatrix() {
     return Matrix::RotationY(rotZ) * Matrix::RotationX(-rotY) * Matrix::RotationZ(rotX) * Matrix::Translation(posX, posY, posZ);
 }
 
-// Создать EngineTask(taskId), поставить в менеджер владения и активировать
-static void SpawnInternalTask(GameBase* game, int taskId) {
-    EngineTask* t = new EngineTask(game, taskId);
-    game->mTaskManager.Add(t); // ставит t->mTaskManager = &mTaskManager
-    t->Activate(0);            // mode-2 узел в расписание
-}
-
-// 0x5DE010 (слот 30) - регистрирует генератор деревьев $$TreeGenerator1 (TreeRender) и создаёт внутренние
-// render-задачи. $$TreeGenerator и $$SeaGenerator не регистрируются: в игре они не используются
+// 0x5DE010 (слот 30) - регистрирует генератор деревьев $$TreeGenerator1 (TreeRender).
+// $$TreeGenerator и $$SeaGenerator не регистрируются: в игре они не используются
 void GameBase::InitInternalTasks() {
     gNamedResourceStorage.AddResource("$$TreeGenerator1",
         reinterpret_cast<void*>(&TreeRender::TreeGeneratorCallback1));
     gNamedResourceStorage.ProcessLink();
+    mFrameStagesActive = true;
+}
 
-    SpawnInternalTask(this, 400);
-    SpawnInternalTask(this, 0);
-    SpawnInternalTask(this, 20); // TASKINTERNAL_RENDER
-    SpawnInternalTask(this, 30);
-    SpawnInternalTask(this, 10);
-    if (gRenderStateFlags & kRenderStereo) {
-        SpawnInternalTask(this, 21);
-        SpawnInternalTask(this, 31);
-        SpawnInternalTask(this, 11);
+void GameBase::ClearTasks() {
+    mTaskManager.Clear();
+    mFrameStagesActive  = false;
+    mWorldStopRequested = false;
+}
+
+void GameBase::SkipIdleTime() {
+    mPrevFrameTick = GameTimeMs() * 0.001;
+    mRenderTime    = 0.0;
+}
+
+bool GameBase::IsWorldStopped() const {
+    return gGameApp.mGamePause != 0 || (mWorldStopRequested && !gNetSession.mIsOn);
+}
+
+// Виды вне кадра (тени, грани куба окружения) рисуются до G-буфера: его проход не
+// прерывается, а вода и мокрая дорога берут куб этого кадра
+void GameBase::DrawRoomStage() {
+    if (mCurrentRoom && mCurrentRoom->GetRoom()) {
+        gRenderer.SetCameraTransform(&gIdentityMatrix, &gIdentityMatrix);
+        gRenderer.ReplayLights(FrameLights::Stage::Room);
     }
-    if (mIsViewUpdateTaskEnabled) {
-        SpawnInternalTask(this, 40);
+    if (mCurrentRoom && gFrameRenderer.CanLightScene()) {
+        ApplyMainCamera();
+        gScene3D.SetViewBase(mFrameCamera);
     }
+    gShadowViews.Draw();
+    gCascadeShadows.Draw();
+    gEnvProbeViews.Draw();
+    gFrameRenderer.BeginLitScene();
+    if (gFrameRenderer.InGBufferPhase()) {
+        gScene3D.SetViewBase(mFrameCamera);
+    }
+    RenderRoom();
+}
+
+// Расчёт кадра: фазы задач и логика стадий движка между ними
+void GameBase::UpdateFrame(bool stages) {
+    if (stages) {
+        BeginFrame();
+    }
+    mTaskManager.RunPhase(TaskPhase::kPhysics);
+    mTaskManager.RunPhase(TaskPhase::kWorld);
+    mTaskManager.RunPhase(TaskPhase::kPlayer);
+    mTaskManager.RunPhase(TaskPhase::kService);
+    if (stages) {
+        // До тика AI: он создаёт машины на загруженном модуле в этом же кадре
+        UpdateBackgroundStage();
+    }
+    mTaskManager.RunPhase(TaskPhase::kHud);
+    if (stages) {
+        mForegroundOverlay = UpdateForegroundStage();
+    }
+    mTaskManager.RunPhase(TaskPhase::kLate);
+}
+
+// Камера кадра по итогу расчёта, затем всё, что от неё зависит
+void GameBase::UpdateCameraStage(bool stages) {
+    mTaskManager.RunPhase(TaskPhase::kCamera);
+    if (stages && mIsViewUpdateTaskEnabled) {
+        UpdateView();
+    }
+    mTaskManager.RunPhase(TaskPhase::kView);
+}
+
+// Данные кадра по состоянию игры и окончательной позе камеры. Идёт в каждом кадре, в том
+// числе без расчёта, и состояние игры не меняет
+void GameBase::PrepareFrame() {
+    const ClockTrackScope clock(platform::ClockTrack::Render);
+    PrepareScene();
+    PrepareCamera();
+}
+
+// Кадр скайдома по back-файлу вида; купол стоит над камерой, высота - со сжатием
+// относительно базовой
+void GameBase::PlaceSkyDome() {
+    BlockRef::SetActiveList(mSkyDomeKey, mIniParams->mBackFile >= 0 ? mIniParams->mBackFile + 1 : 0);
+
+    Matrix spaceMatrix;
+    mCurrentRoom->GetSpace()->GetMatrix(spaceMatrix);
+    const double base = mIniParams->mSkyDomeBaseZ;
+    const float z     = (float)((spaceMatrix.pos.z - base) * mIniParams->mSkyDomeZScale + base);
+    Matrix skyMatrix  = Matrix::Translation(spaceMatrix.pos.x, spaceMatrix.pos.y, z);
+    SetBlockSpaceMatrix(mSkyDomeSpace, BlockSpace::kMatrixSet, &skyMatrix);
+}
+
+// Проход света главного вида: обход PreRender фона, комнат и переднего плана собирает
+// лампы кадра до отрисовки. Идёт после шага эффектов: пятна фар считаются раз на шаг и
+// уходят в сетку ламп деревьев, которую шаг очищает
+void GameBase::PrepareLights() {
+    const ClockTrackScope clock(platform::ClockTrack::Render);
+    gEnvProbeViews.BeginFrame();
+    gShadowViews.BeginFrame();
+    gFrameLights.Begin();
+    if (!mCurrentRoom) {
+        return;
+    }
+    Renderer* const renderer = &gRenderer;
+    const bool deferred      = gFrameRenderer.IsDeferredLighting();
+    if (deferred) {
+        gDeferredRenderer.BeginView();
+    }
+    mView.mFrameMarker = mGameModules->mFrameCounter++;
+    mView.mGlobalRate  = mGlobalRate;
+    mView.mTimePassed  = mTimePassed;
+    ApplyRoomParams(mView, *mIniParams);
+    renderer->SetView(mView);
+    renderer->SetOverlaySurface(pGraphicsData);
+    PlaceSkyDome();
+
+    Matrix viewMatrix = GetInversePoseMatrix();
+    const int flags   = PreRenderFlags();
+    const auto walk   = [&](FrameLights::Stage stage, BlockBase* root) {
+        gFrameLights.SetStage(stage);
+        if (!root) {
+            return;
+        }
+        Matrix nodeMatrix = viewMatrix;
+        renderer->SetCameraTransform(&gIdentityMatrix, &gIdentityMatrix);
+        root->PreRender(flags, &nodeMatrix, &viewMatrix, renderer);
+    };
+    renderer->SetLightPass(true);
+    walk(FrameLights::Stage::Background, mBackgroundObject);
+    if (deferred) {
+        Vehicle::SubmitDeferredLights();
+    }
+    walk(FrameLights::Stage::Room, mCurrentRoom->GetRoom());
+    walk(FrameLights::Stage::Foreground, mForegroundObject);
+    renderer->SetLightPass(false);
+    BlockSound::UpdateHeardVoices();
+
+    if (deferred) {
+        ApplyMainCamera();
+        gOffscreenLamps.Submit(mGameModules, renderer);
+    }
+    gFrameLights.Finish();
+}
+
+void GameBase::PrepareCamera() {
+    mFrameCamera = {};
+    if (!mCurrentRoom) {
+        return;
+    }
+    Matrix view;
+    Matrix proj;
+    mCurrentRoom->BuildCamera(mView, &view, &proj);
+    mFrameCamera = Renderer::BuildSceneCamera(mView, view, proj, mIniParams->mNearPlane, mIniParams->mFarPlane);
+}
+
+void GameBase::ApplyMainCamera() {
+    mView.mFarPlane  = mIniParams->mFarPlane;
+    mView.mNearPlane = mIniParams->mNearPlane;
+    Matrix view;
+    Matrix proj;
+    mCurrentRoom->BuildCamera(mView, &view, &proj);
+    mView.SetCamera(view, proj);
+    gRenderer.SetView(mView);
+    gRenderer.SetCameraTransform(&view, &proj);
+    mCurrentRoom->CaptureDebugCamera(gRenderer);
+}
+
+// Шаг того, что живёт по времени кадра и только рисуется: сцена, частицы, осадки, свечения.
+// Идёт вместе с расчётом
+void GameBase::StepEffects(bool stages) {
+    if (stages) {
+        const ClockTrackScope clock(platform::ClockTrack::Render);
+        ++mPreparedFrame;
+        StepScene();
+    }
+    mTaskManager.RunPhase(TaskPhase::kEffects);
+}
+
+// Отрисовка главного вида по текущему состоянию
+void GameBase::RenderFrame(bool overlay) {
+    const ClockTrackScope clock(platform::ClockTrack::Render);
+    BeginFrameRender();
+    if (mIniParams->mBackFile == -1) {
+        ClearDevice(8);
+    }
+    RenderBackground();
+    DrawRoomStage();
+    RenderForeground();
+    if (overlay) {
+        DrawForegroundOverlay();
+    }
+    EndFrameRender();
+    mLayersCollected = false;
 }
 
 // 0x5E0260 (слот 31) - поза корневого пространства комнаты из mCurrentRoomMatrix, FOV-множители комнаты,
@@ -684,8 +864,6 @@ void GameBase::OnSessionEnd() {
     mFreeCamStrafe         = 0.0;
     mYawOffset             = 0.0;
     mViewMode              = 0;
-    mEventQueueWrite       = 0;
-    mEventQueueRead        = 0;
     mLastMainPaletteId     = -1;
     // Голова списка модулей к концу сессии всегда существует
     mGameModules->mMainPaletteId = 0;
@@ -695,12 +873,13 @@ void GameBase::OnSessionEnd() {
     }
 
     mViewInputFlags = 0;
-    mTaskManager.Clear();
+    ClearTasks();
 
     // Хвост - перезапуск сессии виртуальными слотами
     PreLoadGame();       // слот 31
     InitInternalTasks(); // слот 30
-    mSessionEndPending = 0;
+    mSessionEndPending   = 0;
+    mReplayReopenPending = false;
 }
 
 // 0x5E00C0 (слот 36) - зовётся напрямую из деструктора L1. Слоты 17 и 51 зовутся виртуально:
@@ -863,7 +1042,7 @@ int GameBase::ProcessKeyEvent(ControllerData* event) {
             strcat(text, line);
             sprintf(line, "yaw: %f \n", mYawCurrent * 57.295780490442965);
             strcat(text, line);
-            sprintf(line, "test info: %d \n", gTestInfoCount);
+            sprintf(line, "test info: %d \n", gRenderer.GetBlockVisits());
             strcat(text, line);
             // Пустые комната или её блок не проверяются
             BlockRoom* const room = mCurrentRoom ? mCurrentRoom->GetRoom() : nullptr;
@@ -931,7 +1110,7 @@ int GameBase::PushViewOutOfWall(Matrix* viewMatrix, Matrix* roomMatrix, ColPoint
 // 27 (Esc) - вернуть управление меню; прочие коды игнорируются (возврат 0). У TheGame слот 40 свой
 int GameBase::PauseMenuCommand(int a) {
     if (a == 3) {
-        mSessionEndPending = 1;
+        RequestSessionRestart();
     } else if (a == 4) {
         mExitToMenuPending = 1;
     } else if (a != 27) {
@@ -963,7 +1142,7 @@ int GameBase::DrawPauseScreen() {
     return 0;
 }
 
-// 0x5DECB0 (слот 43) - сопровождение вида, стадия кадрового конвейера (EngineTask id 40): поза вида
+// 0x5DECB0 (слот 43) - сопровождение вида, стадия кадра после фазы эффектов: поза вида
 // кладётся в корневое пространство комнаты, отрезок "позиция пространства -> позиция вида" пробивается
 // заметаемой сферой радиуса mViewCollisionRadius, при попадании камера либо отталкивается вдоль нормали
 // (до 10 итераций), либо отдаётся слоту 39; в конце обновляются mViewPos, mStreamingPos, комната наблюдателя
@@ -1280,42 +1459,21 @@ int GameBase::UpdateFreeCamera() {
 }
 
 int GameBase::PreRenderFlags() const {
-    return gGameApp.mSoundEnabled && !mRedrawOnly ? BlockBase::kDrawReverse : BlockBase::kDrawReverse | BlockBase::kDrawSkipSound;
+    return gGameApp.mSoundEnabled && !IsRedrawFrame() ? BlockBase::kDrawReverse : BlockBase::kDrawReverse | BlockBase::kDrawSkipSound;
 }
 
-// Стадии идут в порядке планировщика: фон, комната, передний план. Всё, что шагает раз за
-// кадр (террейн, море, ветер, лампы), стоит. Тени и блики машин остаются от последнего кадра
-// с шагом мира, вспышек мигалок нет: они живут один кадр
+// Отрисовка без расчёта с нулевым шагом. Тени и блики машин остаются от последнего шага эффектов
 void GameBase::RedrawFrame() {
     const ClockTrackScope clock(platform::ClockTrack::Render);
-    const double rate = mGlobalRate;
-    mGlobalRate       = 0.0;
-    mStereoEye        = 0;
-
-    gFrameRenderer.BeginView(FrameView::Main);
+    gFrameRenderer.BeginView(DescribeGameView(GameView::Main));
     pGraphicsData->ClearGraphicsBuffers();
-    BeginFrameRender();
-    if (mIniParams->mBackFile == -1) {
-        ClearDevice(8);
-    }
-    RenderBackground();
-    ReleaseDrawUploadedCopies();
-    TreeRender::ResetLamps();
-    EngineTask::DrawRoomStage(this);
-    RenderForeground();
-    // Обход комнаты собрал двойников свечений заново: следующий кадр нарисовал бы их дважды
-    if (gAEffectsGame && gTaskTwinsCollector) {
-        gTaskTwinsCollector->Clear();
-    }
-    EndFrameRender();
+    RenderFrame(false);
     gFrameRenderer.EndView();
-
-    mGlobalRate = rate;
+    mGlobalRate = mRedrawRate;
 }
 
-// 0x5DE570 (слот 45) - начало кадра: замер времени кадра (mFrameLen/mGlobalRate/mTimePassed), сброс
-// тайминга рендера, публикация стерео-параметров и маркера кадра в Renderer, копия текущей палитры модуля
-// в mPalette, публикация mRenderFlags в gRenderStateFlags. Возврат не используется
+// 0x5DE570 (слот 45) - начало расчёта кадра: замер времени кадра (mFrameLen/mGlobalRate/mTimePassed)
+// и сброс тайминга рендера. Возврат не используется
 int GameBase::BeginFrame() {
     // Игровой высокоточный таймер: грубый таймер квантует rawDelta в 0 -> dt = 0 -> NaN в физике
     double now    = GameTimeMs() * 0.001;
@@ -1327,7 +1485,7 @@ int GameBase::BeginFrame() {
     if (debugTime > 0) {
         mGlobalRate = (double)debugTime * 0.001;
     } else {
-        double step = rawDelta - mRenderTime - gGameApp.mPauseDurationMs * 0.001;
+        double step = rawDelta - mRenderTime;
         mGlobalRate = step;
         if (step > 0.3 && debugTime == 0) {
             mGlobalRate = 0.05; // кламп зависания кадра
@@ -1340,26 +1498,20 @@ int GameBase::BeginFrame() {
         mGlobalRate = 0.0;
     }
 
-    mRenderTime    = 0.0; // сброс аккумулятора профайлера рендера
-    mPrevFrameTick = now;
-    return BeginFrameRender();
+    mRenderTime     = 0.0; // сброс аккумулятора профайлера рендера
+    gColFacesTested = 0;
+    mPrevFrameTick  = now;
+    return 0;
 }
 
 int GameBase::BeginFrameRender() {
-    Renderer* r = mRenderer;
-
-    // Начало кадра рендера: сброс статистики, света и кэшей, без clear
-    r->BeginRenderPass(-1);
-
-    r->mStereoEyeShift = mStereoSeparation;
-    r->mStereoTilt     = mStereoAngle;
-
-    r->mFrameMarker = mGameModules->mFrameCounter; // счётчик кадра
-    ++mGameModules->mFrameCounter;
+    // Начало кадра рендера: сброс статистики, света и кэшей
+    gRenderer.BeginRenderPass();
+    gRenderer.SetOverlaySurface(pGraphicsData);
 
     gPixelsCount = 0;
 
-    // Копия текущей палитры модуля в mPalette (256 RGB); EndFrame применит её при mPaletteChangedFlag
+    // Копия текущей палитры модуля в mPalette (256 RGB); EndFrameRender применит её при mPaletteChangedFlag
     GraphicsPalette* palTex = mGameModules->mPaletteTextures[mGameModules->mMainPaletteId];
     for (int i = 0; i < 256; ++i) {
         mPalette.mColors[i] = palTex->mColors[i];
@@ -1386,13 +1538,12 @@ void GameBase::EndFrameRender() {
     }
 
     // Конец кадра рендера: снять текстурные стадии и весь стек света
-    mRenderer->EndRenderPass();
+    gRenderer.EndRenderPass();
 }
 
-// 0x5DE740 (слот 46) - конец кадра: применение сменённой палитры, сброс текстур и света рендера,
-// удаление устаревших звуковых голосов
+// 0x5DE740 (слот 46) - конец кадра после отрисовки: удаление отслуживших ламп и звуковых голосов,
+// которые отрисовка этого кадра не обновила
 void GameBase::EndFrame() {
-    EndFrameRender();
     BlockLamp::DeleteRetired();
 
     if (gGameApp.mSoundEnabled) {

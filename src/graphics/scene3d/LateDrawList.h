@@ -1,6 +1,7 @@
 #pragma once
 #include "graphics/rhi/Programs.h"
 #include "graphics/scene3d/Scene3D.h"
+#include "math/BoundSphere.h"
 
 #include <vector>
 
@@ -21,7 +22,7 @@ struct LateState {
     // неизвестна, центр - начало объекта)
     bool mLit {};
     uint32 mLightSet {};
-    float mBounds[4] {};
+    BoundSphere mBounds;
 };
 
 enum class LateKind : uint8 {

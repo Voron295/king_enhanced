@@ -2,8 +2,8 @@
 // Сгенерировано tools/shaders/build_shaders.py из Quad2D.slang (PSLine), не править
 
 in vec2 vUv;
-in vec4 vUvBounds;
 in vec4 vColor;
+in vec4 vUvBounds;
 layout(location = 0) out vec4 rhi_FragColor;
 
 void main()

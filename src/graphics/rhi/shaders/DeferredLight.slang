@@ -34,7 +34,7 @@ cbuffer DeferredLighting : register(b0) {
     float4 gViewport;
     // Размер цели в пикселях
     float4 gTargetSize;
-    // x - экспозиция
+    // x - экспозиция, y - начало сжатия, z - обесцвечивание
     float4 gTonemap;
     // x - число направленных
     int4 gLightCount;
@@ -91,8 +91,7 @@ DeferredLight FetchLight(int k) {
     light.spot        = RHI_FETCH(tex4, 4, k);
     light.up          = RHI_FETCH(tex4, 5, k);
     light.beam        = RHI_FETCH(tex4, 6, k);
-    light.shape       = RHI_FETCH(tex4, 7, k);
-    light.shadow      = RHI_FETCH(tex4, 8, k);
+    light.shadow      = RHI_FETCH(tex4, 7, k);
     return light;
 }
 
@@ -164,8 +163,7 @@ float4 PSLight(VSOut i) : SV_Target {
             }
             AccumulateLight(light, pos, normal, toEye, power, visibility, wrap, diffuse, specular);
         }
-        // Свет вершин D3D7 насыщался на 1, здесь - прямой свет и блик по отдельности
-        lit = g0.rgb * min(diffuse, 1.0) + min(g0.a * specular, 1.0);
+        lit = g0.rgb * diffuse + g0.a * specular;
     }
     return float4(lit * fog + SrgbToLinear(g2.rgb) * (1.0 - fog), fog);
 }
@@ -174,5 +172,32 @@ float4 PSLight(VSOut i) : SV_Target {
 
 [shader("fragment")]
 float4 PSResolve(VSOut i) : SV_Target {
-    return float4(ResolveLinear(RHI_SAMPLE(tex0, i.uv).rgb, gTonemap.x), 1.0);
+    return float4(ResolveLinear(RHI_SAMPLE(tex0, i.uv).rgb, gTonemap), 1.0);
+}
+
+// --- доля солнца в салоне кабины: одно число на весь салон, цель 1x1
+
+cbuffer InteriorShadow : register(b1) {
+    // Точка над крышей в виде, w - доля нового значения в смешивании
+    float4 gInteriorPoint;
+    // Направление на источник в виде
+    float4 gInteriorToSun;
+    // DeferredLight::shadow источника
+    float4 gInteriorShadow;
+};
+
+// Разнос выборок в метрах: край тени накрывает салон постепенно
+static const float kInteriorShadowSpread = 1.5;
+
+[shader("fragment")]
+float4 PSInteriorShadow(VSOut i) : SV_Target {
+    DeferredLight light = (DeferredLight)0;
+    light.shadow        = gInteriorShadow;
+    float lit           = 0.0;
+    for (int s = 0; s < 4; s++) {
+        float side    = (s & 1) != 0 ? kInteriorShadowSpread : -kInteriorShadowSpread;
+        float3 offset = s < 2 ? float3(side, 0.0, 0.0) : float3(0.0, 0.0, side);
+        lit += 0.25 * ShadowVisibility(light, gInteriorPoint.xyz + offset, gInteriorToSun.xyz, i.pos.xy);
+    }
+    return float4(lit, lit, lit, gInteriorPoint.w);
 }

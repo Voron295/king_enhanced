@@ -21,7 +21,6 @@ struct SdlDevice {
     SDL_JoystickID mId;
     JoystickInfo mInfo;
     int32 mAxisCount;
-    bool mVirtual;
 };
 
 bool sInitialized = false;
@@ -33,11 +32,20 @@ SDL_Joystick* sJoystick  = nullptr;
 SDL_Gamepad* sGamepad    = nullptr;
 SDL_Haptic* sHaptic      = nullptr;
 uint32 sHapticGeneration = 0;
-JoystickSelectParams sParams {};
+int32 sAxisRange         = 0;
+bool sAdaptiveTriggers   = false;
+TriggerEffect sLeftTrigger;
+TriggerEffect sRightTrigger;
 
-bool sVirtualEnabled = false;
-float sVirtualAxis[kPadAxisCount] {};
-bool sVirtualButtons[kPadButtonCount] {};
+// Отчёт эффектов DualSense (DS5EffectsState_t в SDL): биты разрешения, затем блоки курков
+constexpr int32 kDualSenseReportSize    = 47;
+constexpr int32 kDualSenseRightTrigger  = 10;
+constexpr int32 kDualSenseLeftTrigger   = 21;
+constexpr uint8 kDualSenseEnableRight   = 0x04;
+constexpr uint8 kDualSenseEnableLeft    = 0x08;
+constexpr uint8 kDualSenseModeOff       = 0x05;
+constexpr uint8 kDualSenseModeFeedback  = 0x21;
+constexpr uint8 kDualSenseModeVibration = 0x26;
 
 void LogSdlError(const char* what) {
     char text[300];
@@ -159,39 +167,36 @@ const char* KindName(JoyDeviceKind kind) {
     }
 }
 
-void AddVirtualDevice() {
-    if (!sVirtualEnabled || sDeviceCount >= kJoyMaxDevices) {
+// Блок курка: режим, маска зон (16 бит), сила зон (по 3 бита), частота в байте 9
+void WriteTriggerBlock(const TriggerEffect& effect, uint8* block) {
+    if (effect.mMode == TriggerEffect::Mode::Off) {
+        block[0] = kDualSenseModeOff;
         return;
     }
-    SdlDevice& device  = sDevices[sDeviceCount];
-    device             = SdlDevice {};
-    device.mVirtual    = true;
-    JoystickInfo& info = device.mInfo;
-    info.mKind         = JoyDeviceKind::Gamepad;
-    CopyName(info.mProductName, kVirtualPadName);
-    CopyName(info.mInstanceName, kVirtualPadName);
-    info.mNumAxes    = static_cast<uint16>(kPadAxisCount);
-    info.mNumButtons = static_cast<uint16>(kPadButtonCount);
-    char text[200];
-    std::snprintf(text, sizeof(text), "\nJOYSTICK(SDL): #%d \"%s\" virtual gamepad", sDeviceCount, info.mInstanceName);
-    WriteLogLine(text);
-    ++sDeviceCount;
-}
-
-void PollVirtual(JoystickState* state) {
-    for (int32 i = 0; i < kJoyPovCount; ++i) {
-        state->mPov[i] = 0xFFFFFFFF;
+    const uint32 force = static_cast<uint32>(std::clamp(effect.mForce, 1, TriggerEffect::kMaxForce) - 1);
+    uint32 zones       = 0;
+    uint32 forces      = 0;
+    for (int32 zone = std::max(effect.mZone, 0); zone < TriggerEffect::kZones; ++zone) {
+        zones |= 1u << zone;
+        forces |= force << (3 * zone);
     }
-    const float range = static_cast<float>(sParams.mAxisRange);
-    for (int32 axis = 0; axis < kPadAxisCount; ++axis) {
-        state->mPadAxis[axis] = static_cast<int32>(std::lround(sVirtualAxis[axis] * range));
+    const bool vibration = effect.mMode == TriggerEffect::Mode::Vibration;
+    block[0]             = vibration ? kDualSenseModeVibration : kDualSenseModeFeedback;
+    block[1]             = static_cast<uint8>(zones);
+    block[2]             = static_cast<uint8>(zones >> 8);
+    for (int32 i = 0; i < 4; ++i) {
+        block[3 + i] = static_cast<uint8>(forces >> (8 * i));
     }
-    for (int32 button = 0; button < kPadButtonCount; ++button) {
-        state->mPadButtons[button] = sVirtualButtons[button] ? JoystickState::kButtonDown : 0;
+    if (vibration) {
+        block[9] = static_cast<uint8>(std::clamp(effect.mFrequencyHz, 1, 255));
     }
 }
 
 void CloseSelected() {
+    JoystickSetTriggerEffects({}, {});
+    sAdaptiveTriggers = false;
+    sLeftTrigger      = {};
+    sRightTrigger     = {};
     if (sHaptic) {
         SDL_CloseHaptic(sHaptic);
         sHaptic = nullptr;
@@ -210,16 +215,14 @@ void CloseSelected() {
 
 bool OpenSelected(int32 index) {
     const SdlDevice& device = sDevices[index];
-    if (device.mVirtual) {
-        return true;
-    }
     if (device.mInfo.mKind == JoyDeviceKind::Gamepad) {
         sGamepad = SDL_OpenGamepad(device.mId);
         if (!sGamepad) {
             LogSdlError("SDL_OpenGamepad");
             return false;
         }
-        sJoystick = SDL_GetGamepadJoystick(sGamepad);
+        sJoystick         = SDL_GetGamepadJoystick(sGamepad);
+        sAdaptiveTriggers = SDL_GetRealGamepadType(sGamepad) == SDL_GAMEPAD_TYPE_PS5;
         return true;
     }
 
@@ -252,21 +255,7 @@ bool OpenSelected(int32 index) {
     return true;
 }
 
-// Ход оси DirectInput: внутри мёртвой зоны центр, остаток растягивается до
-// полного диапазона
-int32 ScaleAxis(int16 raw, int32 deadZone, int32 range) {
-    const float value     = (static_cast<float>(raw) + 0.5f) / 32767.5f;
-    const float magnitude = std::fabs(value);
-    const float zone      = static_cast<float>(std::clamp(deadZone, 0, 10000)) / 10000.0f;
-    if (magnitude <= zone || zone >= 1.0f) {
-        return 0;
-    }
-    const float stretched = std::min((magnitude - zone) / (1.0f - zone), 1.0f);
-    const int32 result    = static_cast<int32>(std::lround(stretched * static_cast<float>(range)));
-    return value < 0.0f ? -result : result;
-}
-
-int32 ScaleGamepadAxis(int16 raw, int32 range) {
+int32 ScaleAxis(int16 raw, int32 range) {
     const float value = std::clamp(static_cast<float>(raw) / 32767.0f, -1.0f, 1.0f);
     return static_cast<int32>(std::lround(value * static_cast<float>(range)));
 }
@@ -300,7 +289,7 @@ void PollGamepad(JoystickState* state) {
         state->mPov[i] = 0xFFFFFFFF;
     }
     for (int32 axis = 0; axis < kPadAxisCount; ++axis) {
-        state->mPadAxis[axis] = ScaleGamepadAxis(SDL_GetGamepadAxis(sGamepad, static_cast<SDL_GamepadAxis>(axis)), sParams.mAxisRange);
+        state->mPadAxis[axis] = ScaleAxis(SDL_GetGamepadAxis(sGamepad, static_cast<SDL_GamepadAxis>(axis)), sAxisRange);
     }
     for (int32 button = 0; button < kPadButtonCount; ++button) {
         state->mPadButtons[button] = SDL_GetGamepadButton(sGamepad, static_cast<SDL_GamepadButton>(button)) ? JoystickState::kButtonDown : 0;
@@ -311,7 +300,7 @@ void PollJoystick(JoystickState* state) {
     const SdlDevice& device = sDevices[sSelected];
     int32 axes[kJoyAxisCount];
     for (int32 slot = 0; slot < kJoyAxisCount; ++slot) {
-        axes[slot] = slot < device.mAxisCount ? ScaleAxis(SDL_GetJoystickAxis(sJoystick, slot), sParams.mDeadZone[slot], sParams.mAxisRange) : 0;
+        axes[slot] = slot < device.mAxisCount ? ScaleAxis(SDL_GetJoystickAxis(sJoystick, slot), sAxisRange) : 0;
     }
     for (int32 i = 0; i < 6; ++i) {
         state->mAxis[i] = axes[i];
@@ -378,13 +367,11 @@ int32 JoystickInit() {
     SDL_JoystickID* const ids = SDL_GetJoysticks(&count);
     if (!ids) {
         LogSdlError("SDL_GetJoysticks");
-        AddVirtualDevice();
         return kJoyResultOk;
     }
     for (int32 i = 0; i < count && sDeviceCount < kJoyMaxDevices; ++i) {
         SdlDevice& device = sDevices[sDeviceCount];
         device.mId        = ids[i];
-        device.mVirtual   = false;
         if (!DescribeDevice(device)) {
             continue;
         }
@@ -408,7 +395,6 @@ int32 JoystickInit() {
         ++sDeviceCount;
     }
     SDL_free(ids);
-    AddVirtualDevice();
     return kJoyResultOk;
 }
 
@@ -433,7 +419,7 @@ bool JoystickIsSelected() {
     return sSelected >= 0;
 }
 
-int32 JoystickSelect(int32 index, const JoystickSelectParams& params, JoystickSelectResult* result) {
+int32 JoystickSelect(int32 index, int32 axisRange, JoystickSelectResult* result) {
     if (index < 0 || index >= sDeviceCount) {
         return kJoyResultInvalidParam;
     }
@@ -447,7 +433,7 @@ int32 JoystickSelect(int32 index, const JoystickSelectParams& params, JoystickSe
         sSelected = index;
     }
 
-    sParams = params;
+    sAxisRange = axisRange;
     for (int32 slot = 0; slot < kJoyAxisCount; ++slot) {
         result->mAxisUsable[slot] = slot < sDevices[index].mAxisCount;
     }
@@ -465,6 +451,7 @@ int32 JoystickAcquire(bool acquire) {
         if (sHaptic) {
             SDL_StopHapticEffects(sHaptic);
         }
+        JoystickSetTriggerEffects({}, {});
         if (sGamepad) {
             SDL_RumbleGamepad(sGamepad, 0, 0, 0);
         }
@@ -475,10 +462,6 @@ int32 JoystickAcquire(bool acquire) {
 int32 JoystickPoll(JoystickState* state) {
     if (sSelected < 0) {
         return kJoyResultNotInitialized;
-    }
-    if (sDevices[sSelected].mVirtual) {
-        PollVirtual(state);
-        return kJoyResultOk;
     }
     SDL_UpdateJoysticks();
     if (!SDL_JoystickConnected(sJoystick)) {
@@ -505,21 +488,25 @@ int32 JoystickRumble(float low, float high, uint32 durationMs) {
     return kJoyResultOk;
 }
 
-void VirtualPadEnable(bool enable) {
-    sVirtualEnabled = enable;
+bool JoystickHasAdaptiveTriggers() {
+    return sAdaptiveTriggers;
 }
 
-bool JoystickIsVirtual(int32 index) {
-    return index >= 0 && index < sDeviceCount && sDevices[index].mVirtual;
-}
-
-void VirtualPadSetAxis(GamepadAxis axis, float value) {
-    const float low    = axis >= kPadAxisLeftTrigger ? 0.0f : -1.0f;
-    sVirtualAxis[axis] = std::clamp(value, low, 1.0f);
-}
-
-void VirtualPadSetButton(GamepadButton button, bool down) {
-    sVirtualButtons[button] = down;
+void JoystickSetTriggerEffects(const TriggerEffect& left, const TriggerEffect& right) {
+    if (!sAdaptiveTriggers || (left == sLeftTrigger && right == sRightTrigger)) {
+        return;
+    }
+    uint8 report[kDualSenseReportSize] {};
+    report[0] = kDualSenseEnableRight | kDualSenseEnableLeft;
+    WriteTriggerBlock(right, report + kDualSenseRightTrigger);
+    WriteTriggerBlock(left, report + kDualSenseLeftTrigger);
+    // Без драйвера HIDAPI команды не проходят, и каждая попытка задерживает кадр
+    if (!SDL_SendGamepadEffect(sGamepad, report, sizeof(report))) {
+        LogSdlError("SDL_SendGamepadEffect");
+        sAdaptiveTriggers = false;
+    }
+    sLeftTrigger  = left;
+    sRightTrigger = right;
 }
 
 } // namespace platform

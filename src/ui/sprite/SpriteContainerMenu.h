@@ -8,6 +8,9 @@ public:
 
     void UpdateRect() override;
     int RenderMenu(GfxSurface* data) override;
+    // Покадровая логика меню: идёт до RenderMenu; в кадре, где экраны не обновляются
+    // (клавиша Pause), не идёт, поэтому RenderMenu рисует по сохранённому состоянию
+    virtual void UpdateMenu() { UpdateState(); }
     virtual int ProcessInput(void* controllerData);
     virtual void SpriteClicked(int spriteId) {}
 

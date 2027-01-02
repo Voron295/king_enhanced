@@ -43,6 +43,11 @@ void FrameProfiler::EndFrame(uint64 presentTicks) {
     mSum.mConstantSkips += frame.mConstantSkips;
     mSum.mConstantBytes += frame.mConstantBytes;
     mSum.mTransformCalls += frame.mTransformCalls;
+    mSum.mListRoots += frame.mListRoots;
+    mSum.mListCulled += frame.mListCulled;
+    mSum.mListContexts += frame.mListContexts;
+    mSum.mListOpaque += frame.mListOpaque;
+    mSum.mListGroups += frame.mListGroups;
     mSum.mSceneStretches += frame.mSceneStretches;
     for (uint32 i = 0; i < rhi::kMeshPathCount; ++i) {
         mSum.mMesh.mDraws[i] += frame.mMesh.mDraws[i];
@@ -93,6 +98,7 @@ void FrameProfiler::EndFrame(uint64 presentTicks) {
     deferredSum.mLateLightsOver += deferred.mLateLightsOver;
     deferredSum.mVehicleLights += deferred.mVehicleLights;
     deferredSum.mOffscreenLamps += deferred.mOffscreenLamps;
+    deferredSum.mLateLamps += deferred.mLateLamps;
     deferredSum.mClusterCells += deferred.mClusterCells;
     deferredSum.mClusterIndices += deferred.mClusterIndices;
     deferredSum.mClusterOverflow += deferred.mClusterOverflow;
@@ -207,7 +213,7 @@ void FrameProfiler::Publish(double seconds) {
     }
     snprintf(mLines[1], kLineSize, "dev: prep %.1f upl %.1f bind %.1f draw %.1f other %.1f", sectionMs[rhi::kSectionPrepare], sectionMs[rhi::kSectionUpload], sectionMs[rhi::kSectionBind], sectionMs[rhi::kSectionDraw], otherMs);
     snprintf(mLines[2], kLineSize, "draws %u 3D %u 2D %u pso %u tex %u rt %u pass %u maps %u cb %u skip %u", perFrame(mSum.mDraws3D + mSum.mDraws2D), perFrame(mSum.mDraws3D), perFrame(mSum.mDraws2D), perFrame(mBackendSum.mPipelineChanges), perFrame(mBackendSum.mTextureBinds), perFrame(mBackendSum.mTargetSwitches), perFrame(mBackendSum.mPasses), perFrame(mBackendSum.mBufferMaps), perFrame(mSum.mConstantUploads), perFrame(mSum.mConstantSkips));
-    snprintf(mLines[3], kLineSize, "vtx %u idx %u texup %u %uKB xf %u stretch %u", perFrame(mSum.mVertices3D), perFrame(mSum.mIndices3D), perFrame(mBackendSum.mTextureUploads), perFrame(mBackendSum.mTextureUploadBytes) / 1024, perFrame(mSum.mTransformCalls), perFrame(mSum.mSceneStretches));
+    snprintf(mLines[3], kLineSize, "vtx %u idx %u texup %u %uKB xf %u stretch %u | list roots %u ctx %u culled %u opaque %u/%u", perFrame(mSum.mVertices3D), perFrame(mSum.mIndices3D), perFrame(mBackendSum.mTextureUploads), perFrame(mBackendSum.mTextureUploadBytes) / 1024, perFrame(mSum.mTransformCalls), perFrame(mSum.mSceneStretches), perFrame(mSum.mListRoots), perFrame(mSum.mListContexts), perFrame(mSum.mListCulled), perFrame(mSum.mListOpaque), perFrame(mSum.mListGroups));
     // main - время устройства на главном потоке без проигрывания и ожидания потока рендера
     const double mainMs   = devMs - static_cast<double>(mSum.mDeviceReplayTicks) * tickMs / frames;
     const double replayMs = static_cast<double>(mBackendSum.mReplayTicks) * tickMs / frames;
@@ -243,7 +249,7 @@ void FrameProfiler::Publish(double seconds) {
         // Отложенное прозрачное по классам; over - освещаемым не хватило предела ламп объекта
         snprintf(mLines[12], kLineSize, "late: lit %.1f glow %.1f alpha %.1f | lights over %.1f", average(deferred.mLateLit), average(deferred.mLateEmissive), average(deferred.mLateAlpha), average(deferred.mLateLightsOver));
         // Кластеры прохода света; full - кластеры, упёршиеся в предел списка, drop - потерянные попадания
-        snprintf(mLines[13], kLineSize, "clusters: cells %.1f idx %.1f max %u full %.1f drop %.1f | vehicle lights %.1f offscreen lamps %.1f", average(deferred.mClusterCells), average(deferred.mClusterIndices), deferred.mClusterPeak, average(deferred.mClusterOverflow), average(deferred.mClusterDropped), average(deferred.mVehicleLights), average(deferred.mOffscreenLamps));
+        snprintf(mLines[13], kLineSize, "clusters: cells %.1f idx %.1f max %u full %.1f drop %.1f | vehicle lights %.1f offscreen lamps %.1f late lamps %.1f", average(deferred.mClusterCells), average(deferred.mClusterIndices), deferred.mClusterPeak, average(deferred.mClusterOverflow), average(deferred.mClusterDropped), average(deferred.mVehicleLights), average(deferred.mOffscreenLamps), average(deferred.mLateLamps));
     }
     // Тени: обходы видов, карты прошлых кадров, отрисовки и время главного потока на кадр; slots - наибольшее
     // число видов атласа; cascades - обходы каскадов солнца и луны, их отрисовки и время; blobs - пятна-тени

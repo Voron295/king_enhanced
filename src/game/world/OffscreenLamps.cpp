@@ -59,8 +59,7 @@ void OffscreenLamps::NoteVisited(const BlockLamp* lamp, const Vector3& position)
 }
 
 void OffscreenLamps::Submit(GameModule* modules, Renderer* renderer) {
-    if (!gDeferredOffscreenLamps || !gDeferredGlobalLamps || !renderer || !gFrameRenderer.IsDeferredLighting() || !gFrameRenderer.InGBufferPhase() ||
-        gFrameRenderer.GetView() != FrameView::Main || gFrameRenderer.InOffscreenView()) {
+    if (!gDeferredOffscreenLamps || !gDeferredGlobalLamps || !renderer || !gFrameRenderer.IsDeferredLighting()) {
         return;
     }
     const uint32 generation = mGeneration.load(std::memory_order_acquire);
@@ -80,7 +79,7 @@ void OffscreenLamps::Submit(GameModule* modules, Renderer* renderer) {
     }
     std::sort(mVisits.begin(), mVisits.end(), [](const Visit& a, const Visit& b) { return LessLamp(a.mLamp, b.mLamp); });
 
-    Plane planes[Renderer::kFrustumPlaneCount];
+    Plane planes[RenderCollector::kFrustumPlaneCount];
     renderer->GetFrustumPlanes(planes);
     const Vector3 camera = *renderer->GetWorldCameraPos();
 
@@ -153,7 +152,7 @@ bool OffscreenLamps::EvaluatePath(const Entry& entry, Renderer* renderer, const 
                 }
                 break;
             case StepKind::RefList:
-                if (static_cast<BlockRef*>(step.mBlock)->GetRenderList(renderer) != step.mList) {
+                if (static_cast<BlockRef*>(step.mBlock)->GetRenderList(renderer->GetCollector()) != step.mList) {
                     return false;
                 }
                 break;

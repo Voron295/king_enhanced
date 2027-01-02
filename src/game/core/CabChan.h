@@ -12,7 +12,6 @@ class BlockBase;
 class BlockContainer;
 class BlockSpace;
 class BlockAnmObj;
-struct GlassCapture;
 class TheGame;
 class Vehicle;
 
@@ -37,8 +36,6 @@ private:
     Filter mSeatVertFilter;
     Filter mSeatSideFilter;
     TheGame* m_pTheGame;
-    // Ключ кэша "какой класс кабины сейчас загружен в кластер"; -1 - форсировать перезагрузку
-    int mLoadedCabClusterKey {-1};
     Filter mHeadTurnFilter;
     BlockContainer* Panel {};
     BlockSpace* PanelSpace {};
@@ -70,52 +67,44 @@ private:
     float mDriversNeckAngles[7] {};
     // Радиус цилиндра, на который натянута кабина, вокруг глаза водителя
     float mCabRadius {};
+    // Во сколько раз настоящий капот ближе к глазу, чем нарисованный в кабине
+    float mHoodScale {1.0f};
+    // Игровое время прошлого кадра кабины; отрицательное - кабина в прошлом кадре не рисовалась
+    double mLightTime {-1.0};
     // Лобовое стекло - плоская модель на настоящей глубине, а кабина нарисована
     // на цилиндре: при сдвиге глаза (крен, ход сиденья) плоскость уезжает
-    // относительно нарисованных стоек. На время вида кабины элемент стекла
-    // рисует сетку, лежащую на цилиндре. Модуль кабин выгружается раньше конца
-    // сессии, поэтому данные модуля вне вида кабины не меняются
+    // относительно нарисованных стоек. В виде кабины элемент стекла рисует
+    // сетку, лежащую на цилиндре
     ModelElement* mGlassElement {};
-    ModelElement::FaceRun mGlassRun;
+    ModelFaceRun mGlassRun;
     std::unique_ptr<StaticMeshArena> mGlassArena;
     // Модель стекла: углы по развёртке (u0, v0), (u1, v0), (u0, v1), (u1, v1) и
     // матрица пространства стекла на момент сборки сетки
-    BlockSpace* mGlassSpace {};
     Vector3 mGlassCorners[4];
-    float mGlassU[2] {};
-    float mGlassV[2] {};
     Matrix mGlassToCab;
     Matrix mGlassFromCab;
-    // Точки сетки захвата преломления в пространстве стекла по периодам развёртки:
-    // от камеры они не зависят и считаются при сборке стекла
-    int32 mCaptureFirstPeriod {};
-    int32 mCapturePeriods {};
-    std::vector<Vector3> mCaptureCenters;
-    std::vector<uint8> mCaptureCenterInGlass;
-    std::vector<Vector3> mCaptureCorners;
 
     void InitCylinderGlass(const char* prefix);
+    void InitHoodScale();
     void ReleaseGlass();
     // Точка сетки стекла с долями развёртки (a, b) в пространстве стекла:
     // plane - на плоской модели, cylinder - на стенке цилиндра
     bool GetCylinderGlassPoint(float a, float b, Vector3* plane, Vector3* cylinder) const;
-    // Точка стекла с развёрткой (u, v) на цилиндре, вне цилиндра - на плоскости
-    Vector3 GetGlassGridPoint(float u, float v) const;
-    void BuildGlassCaptureGrid();
 
     // Пределы поворота головы из техданных, сжатые под ширину кадра
     void InitNeckAngles();
 
 public:
+    // Элемент лобового стекла кабины и прогон, которым его рисует вид кабины; nullptr - стекло модуля
+    const ModelElement* GetGlassElement() const { return mGlassElement; }
+    const ModelFaceRun& GetGlassRun() const { return mGlassRun; }
+
     // Накопители тряски кабины пишет и читает только Viewer::UpdateCabShake
     float GetCabShakeRotX() const { return mCabShakeRotX; }
     void SetCabShakeRotX(float v) { mCabShakeRotX = v; }
     float GetCabShakeRotY() const { return mCabShakeRotY; }
     void SetCabShakeRotY(float v) { mCabShakeRotY = v; }
     float GetCabRadius() const { return mCabRadius; }
-    // Сетка захвата преломления: куда камера кабины проецирует видимое стекло.
-    // false - стекла нет
-    bool GetGlassCaptureGrid(GlassCapture* capture);
 
     CabChan(Rect rect);
 
@@ -124,12 +113,11 @@ public:
     // приборной панели
     void Init(TheGame* game);
 
-    void ProcessRender() override;
-    // Состояние кабины к кадру: прямоугольники, вне кабины - сброс тряски, урон,
-    // кластер кабины. false - вид не из кабины, рисовать нечего
-    bool UpdateCabState();
-    // Кабина отдельным видом сцены, под эмбиентом от времени суток
-    void RenderCabView();
+    // Сбор кабины отдельным видом сцены, под эмбиентом от времени суток: только в виде из кабины
+    void PrepareRender() override;
+    void Render() override;
+    // Вид не из кабины: модель кабины скрыта, тряска кабины и фильтры наклона и сиденья гаснут
+    void ResetCabView();
     // 0x4DDE50 (слот 17) - сброс call-cab узла и блока панели, затем SetActive
     int EndLevel() override;
 
@@ -141,9 +129,8 @@ public:
     // previousFactor - GetRaceViewWideScreenFactor до смены
     void UpdateWideScreen(float previousFactor);
 
-    // 0x4DE2B0 - перезагрузить CPU-данные кластера кабины при смене класса кабины. Зовут InitCabSpaces
-    // и ProcessRender как ReinitCabCluster(veh->mCarClassSlot + 1)
-    void ReinitCabCluster(int32 cabClassSlot);
+    // 0x4DE2B0 - загрузить кластер текстур кабины машины наблюдателя; зовёт InitCabSpaces
+    void LoadCabCluster();
 
     // 0x4DDE90 - сброс call-cab узла: удалить BlockSpace узла и сам BlockAnmObj, включить элемент (SetActive).
     // Зовут Viewer::DetachVehicle и EndLevel
@@ -157,8 +144,8 @@ public:
     static double UpdateViewAngle();
 
     // 0x4DED40 - вид из кабины: показать модель кабины, снять из пер-tech кэша матрицу RuleSpace и довернуть её
-    // по углу руля, отметить времена переключения бокового обзора, собрать базис камеры (GetCabCameraBasis
-    // с noPitch = 1), добавить ход амортизатора сиденья (два фильтра) и крен/тангаж корпуса, затем подменить
+    // по углу руля, отметить времена переключения бокового обзора, собрать базис камеры салона
+    // (GetCabCameraBasis), добавить ход амортизатора сиденья (два фильтра) и крен/тангаж корпуса, затем подменить
     // пространства корневой комнаты и RuleSpace. Гейт: наблюдатель, привязанная машина и Viewer::mCameraMode == 0
     void UpdateCabView();
 };
@@ -166,11 +153,11 @@ public:
 extern CabChan* gCabChan;
 
 // 0x696D30 - накопленный угол бокового обзора кабины (радианы). Пишет только CabChan::UpdateViewAngle,
-// читают GetCabCameraBasis, UpdateCabView и Viewer::Process
+// читают GetCabCameraBasis, UpdateCabView и Viewer::OnCamera
 extern float gCabViewAngle;
 
-// 0x696D34 - флаг "боковой обзор надо сбросить": ставит Viewer::Process при переключении вида, снимает
-// CabChan::UpdateViewAngle, когда |gFloat6D1BB8| падает ниже 0.01. Обнуляют Viewer::Process и Viewer::AttachVehicle
+// 0x696D34 - флаг "боковой обзор надо сбросить": ставит Viewer::OnPlayer при переключении вида, снимает
+// CabChan::UpdateViewAngle, когда |gFloat6D1BB8| падает ниже 0.01. Обнуляют Viewer::OnPlayer и Viewer::AttachVehicle
 extern int gCabViewAngleReset;
 // 0x6D1BB8 - величина, по которой снимается gCabViewAngleReset. Назначение не установлено; единственный
 // писатель - Viewer::AttachVehicle
@@ -178,5 +165,5 @@ extern float& gFloat6D1BB8;
 
 // 0x4DEA10 - базис камеры: тряска машины вдоль gWorldUp, поворот бокового обзора (RotationZ, угол
 // gCabViewAngle) и поза наблюдателя (Viewer::mViewerTangent и Viewer::mCabShakeMatrix). Нет наблюдателя
-// или машины - identity. noPitch != 0 отменяет только наклон по тангенсу обзора
-Matrix GetCabCameraBasis(int32 noPitch);
+// или машины - identity. cabRoom - камера комнаты салона, иначе камера мира
+Matrix GetCabCameraBasis(bool cabRoom);

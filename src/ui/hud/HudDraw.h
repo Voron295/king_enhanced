@@ -16,8 +16,10 @@ void DrawTheHud();
 // 0x575680 - панели F1/F2/F3, карта, зеркало.
 void DrawMapAndEtc();
 
-// Правая инфопанель (TaskInfo) и сообщения TaskMess - после насоса ввода: меню заезда,
-// открытое клавишей, снимает фон раньше, и на снимке их нет. Рисуется то, что допустил
+// Звук панели F3 в тике HUD
+void UpdateStatusPanelSound();
+
+// Правая инфопанель (TaskInfo) и сообщения TaskMess поверх готового кадра. Рисуется то, что допустил
 // DrawTheHud этого кадра: инфопанель - если ввод остался у игры, сообщения - если игровой
 // экран виден
 void DrawHudAfterInput();
@@ -40,7 +42,7 @@ inline Texture* gBackF1Txr      = nullptr; // 0x6F33F4
 inline Texture* gBackF2Txr      = nullptr; // 0x6F33F8
 inline Texture* gBackF2TballTxr = nullptr; // 0x6F33FC
 inline Texture* gBackF3Txr      = nullptr; // 0x6F3400
-// 0x6F3448 - запрос ролика: GameApp::ProcessFrame видит единицу, запускает "trirr.bne" и гасит
+// 0x6F3448 - запрос ролика: GameApp::ProcessFrameRequests видит единицу, запускает "trirr.bne" и гасит
 // флаг; DrawTheHud на время запроса подавляет пейджер
 inline int32 gPendingMovieRequest = 0;
 

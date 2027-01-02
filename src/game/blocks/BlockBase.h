@@ -1,5 +1,6 @@
 #pragma once
 #include "core/DoubleLinkedNode.h"
+#include "graphics/PolyClipper.h"
 #include "math/BoundSphere.h"
 #include "math/Plane.h"
 #include "math/Vector4.h"
@@ -8,6 +9,7 @@ class GameModule;
 class BlockBase;
 class BlockContainer;
 class Renderer;
+class RenderCollector;
 class ColPoint;
 class Matrix;
 
@@ -90,7 +92,7 @@ enum class BlockType : int {
     Generator       = 24  // 40
 };
 
-// Биты поля BlockBase::flags; 0x10..0x80 не используются. Проверять через IsFlagSet()
+// Биты поля BlockBase::flags; 0x20..0x80 не используются. Проверять через IsFlagSet()
 enum class BlockFlag : uint8 {
     // Блок и его поддерево пропускаются в проходах кадра - Render, PreRender и коллизии (ProcessColPoint).
     // Взводится в рантайме
@@ -104,6 +106,9 @@ enum class BlockFlag : uint8 {
     // Только AnmObj: пропуск поддерева в точечном запросе VisitShapesAtPoint. Писатель бита не найден -
     // имя по читателю
     SkipPointQuery = 0x8,
+    // Блик солнца на стекле: стоит в координатах камеры главного вида, вид без kViewSunGlare
+    // его не собирает. Взводит TaskLightOnGlass
+    SunGlare = 0x10,
 };
 
 class BlockBase : public DoubleLinkedNode {
@@ -136,8 +141,20 @@ public:
         // свечения, спрайты, следы, пятна-тени): грани куба окружения
         kDrawNoEffects = 0x20,
     };
-    virtual int ReadFromFile(FILE* f, void* data1, void* data2) { return 1; }                           // 0x592FB0
-    virtual int Render(int renderFlags, Renderer* renderer);                                            // 0x5EF7B0
+    virtual int ReadFromFile(FILE* f, void* data1, void* data2) { return 1; } // 0x592FB0
+    virtual int Render(int renderFlags, Renderer* renderer);                  // 0x5EF7B0
+    // Сбор списка отрисовки вида: корень отрисовки (по умолчанию) встаёт в список, если
+    // виден, и рисует своё поддерево сам; контейнер ставит своё состояние обхода и собирает
+    // детей
+    virtual void Collect(int renderFlags, RenderCollector& collector);
+    // Видимость корня отрисовки в текущем состоянии обхода: 0 - ничего не нарисует, сбор
+    // не кладёт его в список; kClipInside - целиком в виде, его части проверку не проходят
+    virtual int GetViewVisibility(RenderCollector& collector) { return kClipFrustumMask; }
+    // Подготовка корня, собранного с пометкой prepared: после сбора вида, до его
+    // отрисовки, при том же состоянии рендерера
+    virtual void PrepareListed(int renderFlags, Renderer* renderer) {}
+    // Отладочный оверлей поверх вида: запись ставит Collect, рисует проигрывание списка
+    virtual void RenderOverlay(Renderer* renderer) {}
     virtual int ProcessColPoint(int flags, ColPoint& point) { return 0; }                               // 0x50D130
     virtual int PreRender(int renderFlags, Matrix* nodeMatrix, Matrix* viewMatrix, Renderer* renderer); // 0x5EF7D0
     virtual int GetSubBlocksCount() { return -1; }                                                      // 0x4BD670
@@ -153,6 +170,12 @@ public:
     // Рендерится ли блок в этом кадре (бит Hidden снят) - по нему база
     // Render/PreRender гейтит всю иерархию
     bool IsRenderable() const { return !IsFlagSet(BlockFlag::Hidden); }
+    // Начало Collect контейнера: учёт в счётчике обхода; false - блок скрыт
+    bool BeginCollect(RenderCollector& collector);
+    // Вид collector блок не собирает при любом флаге Hidden
+    bool IsExcludedByView(const RenderCollector& collector) const;
+    // Collect корня отрисовки: в список, если виден; prepared - с подготовкой до отрисовки
+    void CollectAsRoot(RenderCollector& collector, bool prepared = false);
 
     char* mName;
     BlockType mType;

@@ -23,14 +23,12 @@ static float gVegScale[7] = {1.0f, 7.5f, 3.0f, 7.5f, 15.0f, 7.5f, 7.5f}; // 0x68
 // 0x616EF0 - детерминированный per-cell хэш по rand-таблицам: индекс цепочкой
 // перестановок от |x|, |y|, |z| (младшие байты). Выдаёт нормаль, масштаб и тип;
 // возврат - есть ли в клетке растительность
-static int32 TerrainVeg_SampleCellRaw(int32 x, int32 y, int32 z, float* outNormal, float* outScale, int32* outType) {
+static int32 TerrainVeg_SampleCellRaw(int32 x, int32 y, int32 z, Vector3* outNormal, float* outScale, int32* outType) {
     const uint32 ax = static_cast<uint8>(x <= 0 ? -x : x);
     const uint32 ay = static_cast<uint8>(y <= 0 ? -y : y);
     const uint32 az = static_cast<uint8>(z <= 0 ? -z : z);
     const int32 idx = static_cast<int32>(az) + gVegShuffle[ay + gVegShuffle[ax]];
-    outNormal[0]    = gVegNormals[3 * idx];
-    outNormal[1]    = gVegNormals[3 * idx + 1];
-    outNormal[2]    = gVegNormals[3 * idx + 2];
+    *outNormal      = gVegNormals[idx];
     *outType        = gVegTypes[idx];
     *outScale       = gVegCellScale[idx];
     return gVegAlive[idx];
@@ -38,12 +36,7 @@ static int32 TerrainVeg_SampleCellRaw(int32 x, int32 y, int32 z, float* outNorma
 
 // 0x616FB0 - обёртка для сетки: z = 1
 static int32 TerrainVeg_SampleCell(int32 x, int32 y, Vector3* outNormal, float* outScale, int32* outType) {
-    float n[3];
-    const int32 alive = TerrainVeg_SampleCellRaw(x, y, 1, n, outScale, outType);
-    outNormal->x      = n[0];
-    outNormal->y      = n[1];
-    outNormal->z      = n[2];
-    return alive;
+    return TerrainVeg_SampleCellRaw(x, y, 1, outNormal, outScale, outType);
 }
 
 // 0x619900

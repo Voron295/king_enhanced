@@ -53,7 +53,7 @@ int BlockGlowingDots::Render(int renderFlags, Renderer* renderer) {
         draw.mVertexCount = static_cast<uint32>(mVerticesCount);
 
         rhi::CountEffectDraw(rhi::kEffectGlow, draw.mVertexCount);
-        gScene3D.DrawDynamic(mMaterial, draw);
+        renderer->GetScene().DrawDynamic(mMaterial, draw);
     }
 
     return 1;

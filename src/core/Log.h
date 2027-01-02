@@ -31,7 +31,7 @@ int CloseWarnLogFile();
 // 0x4E9DD6 - закрыть все 10 debug-логов. Возврат - их число (10)
 int CloseDebugLogFiles();
 // 0x4E9E60 - сбросить буфер warn-лога на диск. Гейт - те же gWarnLogFlag/gWarnLogFile, что
-// у WriteWarnLog. Зовёт хвост Viewer::Process
+// у WriteWarnLog. Зовёт хвост Viewer::OnCamera
 void FlushWarnLog();
 // 0x4E4508 - строка локального времени "DD-Mon-YYYY HH:MM:SS" в dest. Возврат - длина
 int GetTime(char* dest);
@@ -50,6 +50,8 @@ void WriteLogLine(const char* str);
 void DebugLog(const char* fmt, ...);
 // То же, но одинаковая строка пишется один раз за запуск
 void DebugLogOnce(const char* fmt, ...);
+// Записать падение или фатальную ошибку в king_debug.log и сбросить его на диск
+void LogCrash(const char* what);
 // Сбросить накопленное в king_debug.log на диск
 void FlushDebugLog();
 

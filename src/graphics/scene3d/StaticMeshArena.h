@@ -50,7 +50,7 @@ struct StaticMeshRange {
 // загрузок ThreadedDevice. Меш не делится между кусками; вершины разных раскладок
 // лежат в одном буфере, начало меша выровнено на шаг его раскладки.
 // Упаковка - в любом потоке, создание буферов - в потоке устройства, после него
-// копии данных отрисовки модуля в памяти процесса освобождаются
+// копии данных отрисовки модуля в памяти процесса освобождаются, кроме индексов
 class StaticMeshArena {
 public:
     StaticMeshArena();
@@ -81,6 +81,8 @@ public:
     void ReleaseCopies() const;
     rhi::Buffer GetVertexBuffer(uint32 chunk) const { return mChunks[chunk].mVertexBuffer; }
     rhi::Buffer GetIndexBuffer(uint32 chunk) const { return mChunks[chunk].mIndexBuffer; }
+    // Индексы куска арены: из них виды склеивают общие индексы групп
+    const uint16* GetIndices(uint32 chunk) const { return mChunks[chunk].mIndices.data(); }
     uint32 GetChunkCount() const { return static_cast<uint32>(mChunks.size()); }
 
     // Байты вершин и индексов, залитые в буферы

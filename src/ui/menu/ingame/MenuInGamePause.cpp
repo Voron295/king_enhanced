@@ -29,23 +29,10 @@
 
 #include <new>
 
-// 0x50C180. Закрыть паузу: удалить замороженный скриншот, вернуть игре флаги
-// отрисовки и сбросить пейджер. В отличие от CloseFrozenPause весь хвост
-// (зануление, bFlags |= kScreenShown, сброс пейджера) выполняется только при
-// живом gPauseScreenshot.
+// 0x50C180
 void CloseInGamePause() {
-    if (!gPauseScreenshot) {
-        return;
-    }
-    delete gPauseScreenshot;
-    gPauseScreenshot = nullptr;
-    gTheGame->bFlags |= ScreenElement::kScreenShown;
-    ResetPagerFlag();
-}
-
-void TakePauseScreenshot() {
-    if (!gPauseScreenshot) {
-        DoScreenshot(&gPauseScreenshot);
+    if (gTheGame->IsWorldStopRequested()) {
+        CloseFrozenPause();
     }
 }
 
@@ -126,13 +113,13 @@ MenuInGamePause::MenuInGamePause(TheGame* game)
     game->mMenuPauseSpriteContainer = static_cast<SpriteContainerMenu*>(this);
 }
 
-// 0x511620. Переключение паузы: открыть (скриншот кадра) либо, если пауза
+// 0x511620. Переключение паузы: открыть либо, если пауза
 // уже показана и открыта панель HUD, закрыть. Гейт: планировщик прогрет (tick>=5)
 // и меню сервиса не активно (нет kScreenVisible).
 void MenuInGamePause::Preload() {
     TheGame* game = mTheGame;
     if (game->mTaskManager.mTickCount >= 5 && (gMenuInGameService->bFlags & ScreenElement::kScreenVisible) == 0) {
-        if (gMenuControls->IsAnyHudPanelOpen() && gPauseScreenshot) {
+        if (gMenuControls->IsAnyHudPanelOpen() && game->IsWorldStopRequested()) {
             gMenuControls->CloseHudPanels();
             CloseInGamePause();
             joySendFFBCommand(8);
@@ -141,15 +128,18 @@ void MenuInGamePause::Preload() {
         ResetInGameKeyStates();
         SaveMousePosForPause();
         joySendFFBCommand(4);
-        DoScreenshot(&gPauseScreenshot); // захват фона паузы
+        StopWorldForMenu();
+        // Меню в этом кадре ещё не нарисовано: в снимке последний кадр игры
+        DoScreenshot(&gSaveThumbnailShot);
         ScreenElement::Preload();
         return;
     }
 }
 
-// 0x511700 - фон-скриншот паузы + отрисовка контейнера.
+// 0x511700
 int MenuInGamePause::RenderMenu(GfxSurface* data) {
-    return InGameMenuRenderBackdrop(this, data);
+    DrawContainer(data);
+    return 1;
 }
 
 // 0x5116E0 - маршрутизация нажатой кнопки в TheGame::PauseMenuCommand.
@@ -281,7 +271,7 @@ int TheGame::PauseMenuCommand(int subtype) {
                 CloseFrozenPause();
                 gTheGame->Preload();
                 ResetRecordAndReplay();
-                mSessionEndPending = 1;
+                RequestSessionRestart();
                 PutMouseAt320x240();
                 joySendFFBCommand(8);
                 if (gMenuControls->GetEnableMusic()) {

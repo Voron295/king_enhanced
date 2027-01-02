@@ -13,22 +13,28 @@ namespace {
 
 TrashBoxWear::TrashBoxWear(TheGame* game, BlockContainer* carNode, int32 techId, int32 subNum, int32 mode)
     : TrashBox(game, carNode, techId, subNum, mode) {
-    BuildWearRecords(&mWearRecords, &mWearRecordCount);
+    InitWear();
 }
 
 TrashBoxWear::TrashBoxWear(TheGame* game, BlockBase* poseRoot, BlockContainer* carNode, const Matrix* pose, int32 techId, int32 subNum, int32 mode)
     : TrashBox(game, poseRoot, carNode, pose, techId, subNum, mode) {
-    BuildWearRecords(&mWearRecords, &mWearRecordCount);
+    InitWear();
 }
 
 TrashBoxWear::TrashBoxWear(TheGame* game, BlockContainer* carNode, int32 techId, int32 subNum, int32 netId, int32 mode)
     : TrashBox(game, carNode, techId, subNum, netId, mode) {
-    BuildWearRecords(&mWearRecords, &mWearRecordCount);
+    InitWear();
 }
 
 TrashBoxWear::TrashBoxWear(TheGame* game, BlockBase* poseRoot, BlockContainer* carNode, const Matrix* pose, int32 techId, int32 subNum, int32 netId, int32 mode)
     : TrashBox(game, poseRoot, carNode, pose, techId, subNum, netId, mode) {
+    InitWear();
+}
+
+// Коллизия ящика идёт по списку 1 узла кластера
+void TrashBoxWear::InitWear() {
     BuildWearRecords(&mWearRecords, &mWearRecordCount);
+    mModelState.SetList(gTBClusterRows[mTechId].mCaseNode, 1);
 }
 
 // Слот 41, 0x52D560
@@ -38,16 +44,5 @@ void TrashBoxWear::ApplyImpulse(Vector3* dir, Vector3* impulse) {
 
 // Слот 58, 0x52D540
 void TrashBoxWear::ApplyWearRecords() {
-    ApplyWearRecordsTable(mWearRecords, mWearRecordCount);
-}
-
-// Блочный слот 12, 0x52D5C0
-int TrashBoxWear::Render(int renderFlags, Renderer* renderer) {
-    return TrashBox::Render(renderFlags, renderer);
-}
-
-// Блочный слот 13, 0x52D580
-int TrashBoxWear::ProcessColPoint(int flags, ColPoint& point) {
-    SetCaseSwitch(gTBClusterRows[mTechId].mCaseNode, 1);
-    return BlockAnmObj::ProcessColPoint(flags, point);
+    ApplyWearRecordsTable(mModelState, mWearRecords, mWearRecordCount);
 }

@@ -40,7 +40,8 @@ public:
     ~MainMenu();
 
     // ScreenElement overrides
-    void ProcessRender() override;
+    void Update() override;
+    void Render() override;
     int ProcessEvents(void* controllerData) override;
 
     // SpriteContainerMenu overrides

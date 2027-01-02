@@ -37,7 +37,7 @@ public:
     TaskLightOnGlass(TheGame* game, double sunYaw, double sunPitch, const char* prefix, int32 count, int32 flags);
 
     // 0x5A6A50
-    void Process() override;
+    void OnEffects() override;
 
     // Биты lockMask у SetAngles запрещают запись угла
     enum : uint8 {
@@ -46,13 +46,4 @@ public:
     };
     // 0x5A67E0
     void SetAngles(double sunYaw, double sunPitch, uint8 lockMask);
-
-    // Блик стоит в координатах камеры главного вида: на время граней куба окружения
-    // он прячется, после - возвращается прежняя видимость
-    void HideForEnvFace();
-    void RestoreAfterEnvFace();
-
-private:
-    bool mEnvSavedHidden0 {};
-    bool mEnvSavedHidden1 {};
 };

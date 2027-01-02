@@ -419,7 +419,7 @@ void DrawSourceTable() {
             ImGui::EndTable();
         }
     }
-    ImGui::TextDisabled("Вклад - яркость x (дальность / расстояние до камеры)^2 x доля экрана; карта - кадров с отрисовки");
+    ImGui::TextDisabled("Вклад - яркость x (заметная дальность / расстояние до камеры)^2 x доля экрана; карта - кадров с отрисовки");
     if (sShowFrusta) {
         for (uint32 i = 0; i < ShadowViews::kMaxSources; ++i) {
             const ShadowSource& source = gShadowViews.GetSource(i);

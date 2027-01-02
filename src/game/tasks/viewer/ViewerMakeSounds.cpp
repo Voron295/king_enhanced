@@ -61,7 +61,7 @@ void Viewer::MakeSounds() {
 }
 
 // Прибор антирадара: mResponseCurves[Vehicle::kCurveAntiRadar].mIndex - признак установленного апгрейда,
-// mRadarSignal - уровень сигнала радара (пишет PassCar::Process).
+// mRadarSignal - уровень сигнала радара (пишет PassCar::OnPhysics).
 void Viewer::UpdateAntiRadar(Vehicle* veh) {
     if (!veh->mResponseCurves[Vehicle::kCurveAntiRadar].mIndex) {
         BlockRef::SetActiveList(mAntiRadarKey, 0);

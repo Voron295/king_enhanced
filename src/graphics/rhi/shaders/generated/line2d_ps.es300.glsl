@@ -4,8 +4,8 @@ precision mediump float;
 precision highp int;
 
 in highp vec2 vUv;
-in highp vec4 vUvBounds;
 in highp vec4 vColor;
+in highp vec4 vUvBounds;
 layout(location = 0) out highp vec4 rhi_FragColor;
 
 void main()

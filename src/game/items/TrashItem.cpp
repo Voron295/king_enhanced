@@ -128,7 +128,7 @@ void TrashItem::InitFromTechData(int32 techId, int32 subNum) {
     MakeOut1();
 }
 
-void TrashItem::Process() {
+void TrashItem::OnPhysics() {
     if (mIsGuest != 0) {
         SlaveRun();
         return;
@@ -148,7 +148,7 @@ void TrashItem::Process() {
     RunStep(dtBits, 0);
     mHadContact         = (mHadContact != 0 || mContactFlags != 0) ? 1 : 0;
     mSyncedContactFlags = mContactFlags;
-    MovingItem::Process();
+    MovingItem::OnPhysics();
 }
 
 // Блочный слот 12, 0x52E190

@@ -7,10 +7,9 @@ class Material;
 class TheGame;
 
 // Анимированный billboard-столб "motion": задача, которая сама является блоком свечения.
-// Обе базы происходят от DoubleLinkedNode, поэтому обращения к унаследованному оттуда квалифицированы.
 // Геометрия: mElementCount квадов с UV-кольцом на полуокружности радиуса width*0.5 (угол e*PI/count),
 // высота столба - height; UV каждый кадр переставляется по атласу, кадр = mElapsed / mFrameDuration.
-// Блок рождается спрятанным, Process показывает его и снимает задачу, когда mElapsed перевалит mLifeTime
+// Блок рождается спрятанным, OnEffects показывает его и удаляет задачу, когда mElapsed перевалит mLifeTime
 class TaskMotion : public Task, public BlockGlow {
 public:
     TheGame* mTheGame;
@@ -31,10 +30,10 @@ public:
     int32 mAnimFlags;
 
     // 0x5A4800
-    TaskMotion(TheGame* game, BlockBase* host, Vector3 pos, float width, float height, const char* materialName, int32 frameCount, int32 atlasColumns, int32 atlasRows, float frameDuration, float lifeTime, int32 taskId, int32 elementCount);
+    TaskMotion(TheGame* game, BlockBase* host, Vector3 pos, float width, float height, const char* materialName, int32 frameCount, int32 atlasColumns, int32 atlasRows, float frameDuration, float lifeTime, int32 elementCount);
     // 0x5A4E10
     ~TaskMotion() override;
 
     // 0x5A4C20
-    void Process() override;
+    void OnEffects() override;
 };

@@ -3,7 +3,7 @@
 #include "platform/Joystick.h"
 
 // Покадровый опрос ввода: отпустить незадействованные клавиши, снять снимок выбранного джойстика; раскладка
-// по gKeyEntries / gAxisEntries - в GameApp::Draw2D
+// по gKeyEntries / gAxisEntries - в GameApp::PollDeviceInput
 
 struct KeyEntry;
 
@@ -35,13 +35,13 @@ extern JoyDeviceCaps* gJoyDeviceCaps;
 // 0x6F3540 - общий масштаб осей, 1.0 / диапазон устройства
 extern double gAxisScale;
 
-// Снимок устройства ввода; Draw2D зануляет его перед каждым опросом
+// Снимок устройства ввода; опрос зануляет его перед каждым чтением
 using JoyState = platform::JoystickState;
 
 // 0x578F70 - опрос выбранного устройства. dumpLog != 0 дописывает снимок в joydata.log; единственный вызыватель -
-// GameApp::Draw2D - шлёт 0. Возврат 0 = состояние получено, иначе код ошибки
+// GameApp::PollDeviceInput - шлёт 0. Возврат 0 = состояние получено, иначе код ошибки
 int32 joyReadState(JoyState* state, int32 dumpLog);
 
 // 0x52FFF0 - вторая точка входа ResetKeyStates: отпустить все записи, которых нет ни в одной привязке.
-// Единственный вызыватель - Draw2D
+// Единственный вызыватель - GameApp::PollDeviceInput
 void ReleaseUnboundKeys(KeyEntry* entries);

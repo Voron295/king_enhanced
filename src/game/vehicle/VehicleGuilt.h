@@ -11,7 +11,7 @@
 class MovingBox;
 class Vehicle;
 
-// 0x4CFFB0 - хвост тика машины игрока; зовут Process у Truck, PassCar и Tractor
+// 0x4CFFB0 - хвост тика машины игрока; зовут OnPhysics у Truck, PassCar и Tractor
 void VehicleUpdateGuiltAndPosition(Vehicle* veh, uint32* flags);
 
 // 0x4CFE50. Есть ли рядом с точкой свидетель-полицейский

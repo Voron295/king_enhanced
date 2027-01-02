@@ -3,12 +3,14 @@
 #include "graphics/Renderer.h"
 #include "io/GameFile.h"
 
+#include <algorithm>
 #include <cmath>
+#include <limits>
 
 // 0x5FB6D0 - позиция для сортировки: при flag != 0 точка дополнительно переводится верхней мировой матрицей рендера
-static void SortTransformPos(Vector3& io, bool flag, Renderer* data) {
+static void SortTransformPos(Vector3& io, bool flag, const Matrix& world) {
     if (flag) {
-        data->mWorldMatrixStack[data->mWorldMatrixTop].OffsetPoint(io);
+        world.OffsetPoint(io);
     }
 }
 
@@ -37,67 +39,48 @@ int BlockSortedContainer::ReadFromFile(FILE* f, void* data1, void* data2) {
     return LoadChildren(f, count, 1, data1, data2);
 }
 
-// 0x5FB4E0 - покадровая пузырьковая сортировка списка 0 по дальности от мировой камеры (дальние всплывают
-// к голове), затем отрисовка. Перестановка зовёт Remove базы напрямую, не виртуально: иначе AnmObj удалял бы
-// свой прокси. Голова слота mChildren[0] при переносе головы не обновляется
+// 0x5FB4E0 - дети списка 0 рисуются по дальности от мировой камеры, ближние первыми (главный
+// вид идёт с kDrawReverse, то есть от дальних к ближним). Порядок детей в дереве не меняется:
+// от него зависит порядок попаданий коллизии. Равноудалённые идут в порядке дерева
 int BlockSortedContainer::Render(int renderFlags, Renderer* renderer) {
     if (!BlockBase::Render(renderFlags, renderer)) {
         return 0;
     }
-
-    Vector3 cam = *renderer->GetWorldCameraPos();
-
-    BlockBase* a = GetSubBlockAt(0);
-    if (!a) {
-        return 1;
-    }
-    // Перестановка меняет порядок попаданий коллизии: только видами кадра
-    if (renderer->IsSideEffectFree()) {
+    // В карту теней пишется только глубина: порядок не важен
+    if (renderer->GetView().mPass == RenderPass::Shadow) {
         RenderChildList(0, renderFlags, renderer);
         return 1;
     }
 
-    int guard = 0;
-    while (true) {
-        int changed = 0;
-
-        Vector3 p {};
-        const bool f = a->GetPos(p);
-        SortTransformPos(p, f, renderer);
-        double distA = DistTo(cam, p);
-
-        for (BlockBase* b = static_cast<BlockBase*>(a->mNext); b;
-             b            = static_cast<BlockBase*>(a->mNext)) {
-            Vector3 q {};
-            const bool fb = b->GetPos(q);
-            SortTransformPos(q, fb, renderer);
-            double distB = DistTo(cam, q);
-
-            if (distA - 0.00001 <= distB) {
-                // b дальше или равен - окно сдвигается на него
-                distA = distB;
-                a     = b;
-            } else {
-                // b ближе - a переносится за него
-                a->BlockBase::Remove();
-                a->mParentBlock = b->mParentBlock;
-                a->InsertAfter(b);
-                a->mModule = b->mModule;
-                changed    = 1;
-            }
-        }
-
-        if (guard++ > 10000 || !changed) {
-            break;
-        }
-        a = GetSubBlockAt(0);
-        if (!a) {
-            return 1;
-        }
-    }
-
-    RenderChildList(0, renderFlags, renderer);
+    VisitSorted(renderer->GetSortBuffer(), renderFlags, *renderer->GetWorldCameraPos(), renderer->GetWorldMatrix(), [&](BlockBase* child) { child->Render(renderFlags, renderer); });
     return 1;
+}
+
+void BlockSortedContainer::Collect(int renderFlags, RenderCollector& collector) {
+    if (!BeginCollect(collector)) {
+        return;
+    }
+    const RenderView& view = collector.GetView();
+    if (view.mPass == RenderPass::Shadow) {
+        CollectChildList(0, renderFlags, collector);
+        return;
+    }
+    VisitSorted(collector.GetSortBuffer(), renderFlags, view.mCameraToWorld.pos, collector.GetWorldMatrix(), [&](BlockBase* child) { child->Collect(renderFlags, collector); });
+}
+
+template <class Visit>
+void BlockSortedContainer::VisitSorted(RenderCollector::SortBuffer& buffer, int renderFlags, const Vector3& cam, const Matrix& world, Visit visit) {
+    const size_t begin = buffer.size();
+    uint32 order       = 0;
+    for (BlockBase* child = GetSubBlockAt(0); child; child = static_cast<BlockBase*>(child->mNext)) {
+        Vector3 p {};
+        const bool local = child->GetPos(p);
+        SortTransformPos(p, local, world);
+        const double dist = DistTo(cam, p);
+        // NaN нарушил бы порядок сортировки: такой ребёнок считается дальним
+        buffer.push_back({std::isnan(dist) ? std::numeric_limits<double>::infinity() : dist, order++, child});
+    }
+    RenderCollector::VisitSorted(buffer, begin, (renderFlags & kDrawReverse) != 0, visit);
 }
 
 // 0x5F3D10

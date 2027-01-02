@@ -48,20 +48,28 @@ bool OvlBase::AddChild(OvlBase* child) {
 
 // 0x5EDF20 - загрузка CPU-данных
 bool OvlBase::Reinit() {
-    auto flags = mFlags;
-    if ((flags & OVL_DATA_LOADED) != 0) {
+    if (!MarkLoaded()) {
         return false;
     }
+    NotifyLoaded();
+    return true;
+}
 
+bool OvlBase::MarkLoaded() {
+    if ((mFlags & OVL_DATA_LOADED) != 0) {
+        return false;
+    }
     mFlags |= OVL_DATA_LOADED;
     for (int i = 0; i < mMaxChildrenCount; ++i) {
         mChildren[i]->Reinit();
     }
+    return true;
+}
 
+void OvlBase::NotifyLoaded() {
     if (mParent) {
         mParent->OnChildReinit(this);
     }
-    return true;
 }
 
 // 0x5EDE10 - базовая переадресация: узел без собственной логики пробрасывает

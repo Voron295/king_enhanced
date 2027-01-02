@@ -10,6 +10,7 @@
 #include "game/vehicle/VehicleGlobals.h"
 #include "game/vehicle/carv/Car_V.h"
 #include "game/vehicle/tech/TechData.h"
+#include "input/FeedbackSettings.h"
 #include "input/InputDevices.h"
 #include "io/FfbBounce.h"
 #include "io/FfbConstant.h"
@@ -20,7 +21,6 @@
 #include "io/Joystick.h"
 #include "math/EngineAxes.h"
 
-#include <algorithm>
 #include <cmath>
 #include <cstdio>
 
@@ -28,9 +28,6 @@
 static float gOffRoadFfbFrequency = 1.0f;
 
 namespace {
-
-// Скорость, с которой кочки вибрируют геймпадом в полную силу
-constexpr float kRumbleRoughSpeed = 15.0f;
 
 void LogFfb(const char* format, double a) {
     if (gPrintJoy) {
@@ -125,7 +122,7 @@ void Viewer::UpdateSteeringFfb(Vehicle* veh, CarVBase* car, int32 ffbGate, float
         }
         // Только упорядоченное >
         if (centering > 0.025) {
-            gFfbToCenter->SetCentering(centering, side);
+            gFfbToCenter->SetCentering(centering * gFeedbackSettings.WheelGain(), side);
             if (gPrintJoy) {
                 char buf[0x100];
                 std::sprintf(buf, "dief_Center %f %f", (double)centering, (double)side);
@@ -147,7 +144,7 @@ void Viewer::UpdateSteeringFfb(Vehicle* veh, CarVBase* car, int32 ffbGate, float
             resist = 1.0f;
         }
         if (resist > 0.05) {
-            gFfbResistOnMove->SetGain(resist);
+            gFfbResistOnMove->SetGain(resist * gFeedbackSettings.WheelGain());
             LogFfb("dief_Resist %f ", resist);
         } else {
             gFfbResistOnMove->Stop();
@@ -218,27 +215,26 @@ void Viewer::UpdateSteeringFfb(Vehicle* veh, CarVBase* car, int32 ffbGate, float
         } else if (!(filtered >= -1.0f)) {
             filtered = -1.0;
         }
-        steer = (float)(filtered + steer);
-
-        int32 bumpyWheels = 0;
-        for (int32 i = 0; i < 2; ++i) {
-            const WheelContact& wheel = car->mCurrentWheels[i];
-            const ShapeParams* hit    = wheel.mStoredHit.mHitShapeParams;
-            if (wheel.mHasContact && hit && hit->mFlags == 1 && hit->mParam == 1 && !car->mCurrentWheelAtLimit[i]) {
-                ++bumpyWheels;
-            }
-        }
         if (rumble) {
-            const float speedShare = std::min(std::fabs(car->mCurrentPlanarSpeed) / kRumbleRoughSpeed, 1.0f);
             gGamepadRumble.SetSlip(steer);
-            gGamepadRumble.SetRoughness(static_cast<float>(bumpyWheels) * 0.5f * speedShare);
+            gGamepadRumble.SetBump((float)filtered);
         }
 
-        // Шум увода на кочках (материал 1 под передним колесом): толчок
+        // Мелкие толчки на дороге (материал 1 под передним колесом): толчок
         // случайного знака, когда пробег колеса превысил случайный порог.
         if (gFfbDriftage) {
+            steer = (float)(filtered * gFeedbackSettings.road + steer * gFeedbackSettings.slip);
+
+            int32 roadWheels = 0;
+            for (int32 i = 0; i < 2; ++i) {
+                const WheelContact& wheel = car->mCurrentWheels[i];
+                const ShapeParams* hit    = wheel.mStoredHit.mHitShapeParams;
+                if (wheel.mHasContact && hit && hit->mFlags == 1 && hit->mParam == 1 && !car->mCurrentWheelAtLimit[i]) {
+                    ++roadWheels;
+                }
+            }
             float noise = 0.0f;
-            if (bumpyWheels) {
+            if (roadWheels) {
                 const double dt = mGameInstance->mGlobalRate;
                 for (int32 k = 0; k < 4; ++k) {
                     mDriftNoiseTravel[k] = (float)(dt * car->mCurrentPlanarSpeed + mDriftNoiseTravel[k]);
@@ -276,7 +272,7 @@ void Viewer::UpdateSteeringFfb(Vehicle* veh, CarVBase* car, int32 ffbGate, float
                 }
             }
 
-            const double withNoise = (double)noise + steer;
+            const double withNoise = noise * gFeedbackSettings.road + steer;
             steer                  = (float)withNoise;
             if (withNoise > 1.0) {
                 steer = 1.0f;
@@ -284,6 +280,7 @@ void Viewer::UpdateSteeringFfb(Vehicle* veh, CarVBase* car, int32 ffbGate, float
             if (!(steer >= -1.0)) {
                 steer = -1.0f;
             }
+            steer *= (float)gFeedbackSettings.strength;
             if (std::fabs((double)steer) > 0.02) {
                 gFfbDriftage->SetForce(steer);
                 LogFfb("dief_Driftage %f ", steer);
@@ -306,7 +303,7 @@ void Viewer::UpdateSteeringFfb(Vehicle* veh, CarVBase* car, int32 ffbGate, float
             }
         }
         if (damage > 0.05) {
-            gFfbSteerDamage->SetForce(damage);
+            gFfbSteerDamage->SetForce(damage * gFeedbackSettings.WheelGain());
             LogFfb("dief_SteerDamage %f ", damage);
         } else {
             gFfbSteerDamage->Stop();
@@ -366,7 +363,7 @@ int32 Viewer::UpdateOffRoadFfb(CarVBase* car, int32 ffbGate, float stonesVolume)
         frequency *= 1.1;
     }
     const float vibration = (float)frequency;
-    gFfbOffRoad->SetVibration(magnitude, offset, vibration);
+    gFfbOffRoad->SetVibration(magnitude * gFeedbackSettings.RoadGain(), offset * gFeedbackSettings.RoadGain(), vibration);
     if (gPrintJoy) {
         char buf[0x100];
         std::sprintf(buf, "dief_offRoad %f %f %f ", (double)magnitude, (double)offset, (double)vibration);
@@ -414,7 +411,7 @@ int32 Viewer::UpdateBounceFfb(Vehicle* veh, int32 ffbGate, int32 anyImpact) {
     if (!gFfbBounce) {
         return 0;
     }
-    gFfbBounce->Play(force, duration);
+    gFfbBounce->Play(force * gFeedbackSettings.ImpactGain(), duration);
     if (gPrintJoy) {
         char buf[0x100];
         std::sprintf(buf, "dief_Bounce %f %f ", (double)force, (double)duration);

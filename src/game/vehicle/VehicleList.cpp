@@ -319,7 +319,7 @@ Vehicle* CreateVehicleByTechClass(TheGame* game, Car_V* cv, PlayerId playerId) {
         veh->mHeadlightMode = gSaveStatOpt1;
     }
     ApplyPlayerUpgradesToVehicle(veh);
-    veh->GetTask()->Activate(1);
+    veh->GetTask()->Start();
     // Флаги встроенного блока |= SkipPointQuery.
     veh->GetEmbeddedBlock()->SetFlag(BlockFlag::SkipPointQuery);
     return veh;

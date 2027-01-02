@@ -22,9 +22,14 @@
 #include "game/vehicle/carv/Car_V.h"
 #include "game/vehicle/copter/VehicleCopterData.h"
 #include "graphics/GfxSurface.h"
+#include "input/AxisSettings.h"
+#include "input/InputDevices.h"
 #include "input/InputManager.h"
+#include "input/TouchControls.h"
+#include "io/AdaptiveTriggers.h"
 #include "math/EngineAxes.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -58,6 +63,11 @@ void ReleaseKey(int32 code) {
 
 bool IsCtrlKeyDown(int32 code) {
     return IsKeyDown(code) && IsKeyDown(kKeyCtrl);
+}
+
+float CutDeadZone(float value, double zone) {
+    const double magnitude = std::fabs(value);
+    return magnitude <= zone ? 0.0f : static_cast<float>(std::copysign((magnitude - zone) / (1.0 - zone), value));
 }
 
 // 0x530050 - значение оси действия: среднее основной и альтернативной привязки, либо та, что есть.
@@ -304,6 +314,7 @@ void Viewer::ReadCabControls(CarVBase* car) {
     mAttachedVehicle->mCarData->TractionRatio();
     car->mCabState.mBrakeInput    = 0.0f;
     car->mCabState.mThrottleInput = 0.0f;
+    car->mCabState.mThrottleLimit = CarVCabState::ThrottleLimit::Default;
 
     const int32 accel           = GetActionKeyState(kActionAccel) != 0;
     const int32 brake           = GetActionKeyState(kActionBrake) != 0;
@@ -317,14 +328,25 @@ void Viewer::ReadCabControls(CarVBase* car) {
         car->mCabState.mBrakeKey = 2;
     }
 
+    // У геймпада мёртвые зоны вырезаны при опросе
+    const bool gamepad     = IsGamepadRecord(gCurrentInputDevice);
+    const double pedalZone = gamepad ? 0.0 : gAxisSettings.pedalDeadZone;
     if (gSteerAxesDiffer) {
-        const float pedalA = static_cast<float>(GetActionAxis(2));
-        const float pedalB = static_cast<float>(GetActionAxis(1));
+        // Отпущенная педаль - -1
+        const auto readPedal = [pedalZone](int32 action) {
+            return CutDeadZone(static_cast<float>((GetActionAxis(action) + 1.0) * 0.5), pedalZone) * 2.0f - 1.0f;
+        };
+        const float pedalA = readPedal(2);
+        const float pedalB = readPedal(1);
         mThrottleAxisFilter.AddVal(pedalA, "injoyfilterA");
         car->mCabState.mThrottleInput = static_cast<float>((mThrottleAxisFilter.Calculate() + 1.0f) * 0.5);
         car->mCabState.mBrakeInput    = static_cast<float>(((double)pedalB + 1.0f) * 0.5);
+        if (gAdaptiveTriggers.HasGasWall()) {
+            const bool pastWall           = car->mCabState.mThrottleInput >= gAdaptiveTriggers.GasFreeTravel();
+            car->mCabState.mThrottleLimit = pastWall ? CarVCabState::ThrottleLimit::None : CarVCabState::ThrottleLimit::Grip;
+        }
     } else {
-        const float pedal = static_cast<float>(GetActionAxis(2));
+        const float pedal = CutDeadZone(static_cast<float>(GetActionAxis(2)), pedalZone);
         mThrottleAxisFilter.AddVal(pedal, "injoyfilterA");
         const double value = mThrottleAxisFilter.Calculate();
         // NaN уходит в ветку тормоза
@@ -336,42 +358,33 @@ void Viewer::ReadCabControls(CarVBase* car) {
             car->mCabState.mBrakeInput    = 0.0f;
         }
     }
+    if (gTouchControls.IsEnabled()) {
+        mTouchThrottleFilter.AddVal(gTouchControls.GetThrottle(), "touchthrottle");
+        car->mCabState.mThrottleInput = std::max(car->mCabState.mThrottleInput, static_cast<float>(mTouchThrottleFilter.Calculate()));
+        car->mCabState.mBrakeInput    = std::max(car->mCabState.mBrakeInput, gTouchControls.GetBrake());
+    }
     if (car->mCabState.mSeatMode == 0) {
         car->mCabState.mBrakeKey   = 1;
         car->mCabState.mBrakeInput = 1.0f;
+    } else {
+        gAdaptiveTriggers.Drive(car->mAbsActive);
     }
     car->mCabState.mNoKbd = static_cast<uint8>(GetActionKeyState(kActionAccel2) != 0);
 
-    // Руль: смесь сырого и сглаженного значения оси с долей сырого по рывку,
-    // затем кубическая кривая по модулю.
-    const float steer = static_cast<float>(GetActionAxis(0));
+    // Руль: смесь сырого и сглаженного значения оси с долей сырого по рывку, затем кривая отклика
+    float steer = CutDeadZone(static_cast<float>(GetActionAxis(0)), gamepad ? 0.0 : gAxisSettings.wheelDeadZone);
+    // Ось действия положительна влево, экранный руль - вправо
+    if (std::fabs(gTouchControls.GetSteer()) > std::fabs(steer)) {
+        steer = -gTouchControls.GetSteer();
+    }
     mSteerAxisFilter.AddVal(steer, "injoyfilterS");
     const double smooth = mSteerAxisFilter.Calculate();
     double rawShare     = std::sqrt(std::fabs(steer - smooth)) * 3.0 + 0.1;
     if (rawShare > 1.0f) {
         rawShare = 1.0f;
     }
-    const float mixed     = static_cast<float>((1.0f - rawShare) * smooth + rawShare * steer);
-    const float magnitude = std::fabs(mixed);
-    double a, b, c;
-    float d = 0.0f;
-    // NaN - мягкая кривая
-    if (!(smooth >= 0.5f)) {
-        a = 0.4f;
-        b = 0.6f;
-        c = 0.1f;
-    } else {
-        a = -8.0f;
-        b = 17.0f;
-        c = -10.0f;
-        d = 2.0f;
-    }
-    double curve = ((a * magnitude + b) * magnitude + c) * magnitude + d;
-    // Ноль и NaN дают отрицательную ветку
-    if (!(mixed > 0.0f)) {
-        curve = -curve;
-    }
-    car->mCabState.mSteerCenterSmoothed = static_cast<float>(curve);
+    const float mixed                   = static_cast<float>((1.0f - rawShare) * smooth + rawShare * steer);
+    car->mCabState.mSteerCenterSmoothed = static_cast<float>(std::copysign(AxisSettings::SteerCurve(gAxisSettings.steerResponse, std::min(std::fabs(mixed), 1.0f)), mixed));
     car->mCabState.mSteerLeftPressed    = static_cast<uint8>(GetActionKeyState(kActionSteerLeft) != 0);
     car->mCabState.mSteerRightPressed   = static_cast<uint8>(GetActionKeyState(kActionSteerRight) != 0);
 }

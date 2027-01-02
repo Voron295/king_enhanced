@@ -42,7 +42,7 @@ enum EffectPath : uint32 {
     kEffectDynamicGlow, // $$DynamicGlow (GlowNode)
     kEffectParticle,    // частицы AnimParticleNode и наследников
     kEffectTwin,        // двойники $$StaticGlow (TwinNode): модель b3d
-    kEffectShadow,      // тени машин и TrashBox (ShadowStackItem)
+    kEffectShadow,      // тени машин и TrashBox (ContactShadowMesh)
     kEffectReflection,  // блики фар на мокрой дороге (ReflectionItem)
     kEffectTrace,       // следы колёс (BlockTraceGroup)
     kEffectPeople,      // $$People (BlockPeople)
@@ -102,6 +102,8 @@ struct DeferredCounters {
     uint32 mDropped {};
     // Неподвижные лампы, поданные без обхода их блока
     uint32 mOffscreenLamps {};
+    // Лампы, которых проход света не подал: в список вида их дописал обход отрисовки
+    uint32 mLateLamps {};
     // Наборы ламп поддерева вида и пиксели, которым не хватило своего набора
     uint32 mLightSets {};
     uint32 mLightSetOverflow {};
@@ -194,6 +196,13 @@ struct FrameCounters {
     uint32 mConstantSkips {};
     uint32 mConstantBytes {};
     uint32 mTransformCalls {};
+    // Списки отрисовки видов: записи, контексты и корни, отсечённые при сборе
+    uint32 mListRoots {};
+    uint32 mListCulled {};
+    uint32 mListContexts {};
+    // Непрозрачные куски очередей и группы, которыми они нарисованы
+    uint32 mListOpaque {};
+    uint32 mListGroups {};
     // Переносы уменьшенной трёхмерной сцены в кадр полного размера и обратно
     uint32 mSceneStretches {};
     MeshDrawCounters mMesh {};

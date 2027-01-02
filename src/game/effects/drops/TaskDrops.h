@@ -27,7 +27,7 @@ public:
     // "snow" при создании из AEffectsInit и "rain" из AEffectsRestart
     Material* mSecondMaterial;
     TheGame* mTheGame;
-    // Блок-гейт "rain_key" (BlockRef): пока его активный список пуст, задача только перевзводится
+    // Блок-гейт "rain_key" (BlockRef): пока его активный список пуст, задача только сбрасывает счётчики вершин
     BlockBase* mGateBlock;
 
     // 0x4C0F40
@@ -36,5 +36,5 @@ public:
     ~TaskDrops() override;
 
     // 0x4C42D0
-    void Process() override;
+    void OnEffects() override;
 };

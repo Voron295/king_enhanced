@@ -1,5 +1,6 @@
 #include "game/tasks/TaskInfo.h"
 
+#include "core/GameApp.h"
 #include "core/StringHelpers.h"
 #include "game/ai/Player.h"
 #include "game/ai/Present.h"
@@ -24,7 +25,7 @@ TaskInfo* gTaskInfo   = nullptr;         // 0x6F3454
 PresentId gHudPresent = gPresents.end(); // 0x6F2F28
 
 TaskInfo::TaskInfo()
-    : Task(9, "Info") {
+    : Task("Info", TaskPhase::kLate) {
     mPanelEvent = kPanelNone;
     mPanelParam = -1;
 }
@@ -33,10 +34,6 @@ TaskInfo::~TaskInfo() {
     if (gTaskInfo == this) {
         gTaskInfo = nullptr;
     }
-}
-
-void TaskInfo::Process() {
-    AddNodeToManager(1);
 }
 
 namespace {
@@ -61,7 +58,7 @@ void ReadPlayerSystems(VehCoeff* systems) {
 }
 
 void ShowPanelHint(int32 localeId) {
-    if (gTaskMess != nullptr && gTaskMess->mMessageState == TaskMess::kMessNone) {
+    if (gTaskMess != nullptr && gTaskMess->GetState() == TaskMess::kMessNone) {
         gTaskMess->ShowMessage(TaskMess::kMessHint, BindKeyHints(GetLocaleString(localeId)).c_str());
     }
 }
@@ -90,17 +87,31 @@ void DrawOrderTail(GfxSurface* surface, int32 x, int32 y, const OrderInfo& order
 
 } // namespace
 
-// 0x56BC10. Панель выбирается кодом события mPanelEvent (неизвестный код -
-// ничего); по любому пути выхода mPanelEvent гасится в kPanelNone, поэтому панель живёт
-// ровно кадр, пока событие не придёт снова.
-void TaskInfo::DrawRightSideHud() {
+// Панель живёт тик, пока событие не придёт снова. Подсказку показывает только панель,
+// которую видно: её рисует HUD над самой игрой
+void TaskInfo::OnLate() {
+    mShownEvent = mPanelEvent;
+    mShownParam = mPanelParam;
+    mPanelEvent = kPanelNone;
+    if (gGameApp.mInputScreen != gTheGame) {
+        return;
+    }
+    if (mShownEvent == kPanelVehicleSale && mShownParam >= 0) {
+        ShowPanelHint(kStrBuyHint);
+    } else if (mShownEvent == kPanelHireDriver && gParkingInfo.mOwner != gPlayersPool.end()) {
+        ShowPanelHint(kStrHireHint);
+    }
+}
+
+// 0x56BC10. Панель выбирается кодом события mShownEvent (неизвестный код - ничего)
+void TaskInfo::DrawRightSideHud() const {
     TheGame* const game   = gTheGame;
     GfxSurface* const scr = game->pGraphicsData;
     char text[128];
 
-    switch (mPanelEvent) {
+    switch (mShownEvent) {
         case kPanelTownOrder: {
-            if (mPanelParam % 100 == 0) {
+            if (mShownParam % 100 == 0) {
                 DrawTexture2(scr, gSideBarOffsetX, gSideBarOffsetY, gBackOrderTxr);
                 const int32 x = gSideBarOffsetX + 0x78;
                 const int32 y = gSideBarOffsetY + 0x22D;
@@ -109,7 +120,7 @@ void TaskInfo::DrawRightSideHud() {
             }
 
             OrderInfo order;
-            GetTownOrderInfo(GetCurrentPlayerId(), mPanelParam / 100, mPanelParam % 100, &order);
+            GetTownOrderInfo(GetCurrentPlayerId(), mShownParam / 100, mShownParam % 100, &order);
             const int32 merchId = order.mMerchId;
             if (merchId == -1) {
                 break;
@@ -118,7 +129,7 @@ void TaskInfo::DrawRightSideHud() {
             const int32 left = gSideBarOffsetX + 0x78;
             const int32 y    = gSideBarOffsetY + 0x22D;
             const int32 x    = left + 5;
-            snprintf(text, sizeof(text), "%s %d", GetLocaleString(kStrLoadingWarehouse), mPanelParam % 100);
+            snprintf(text, sizeof(text), "%s %d", GetLocaleString(kStrLoadingWarehouse), mShownParam % 100);
             DrawMenuText(scr, left - 0x14, y + 0xAF, gMatrix1Font, text, 4, 0);
 
             MerchandiseProperties props;
@@ -140,7 +151,7 @@ void TaskInfo::DrawRightSideHud() {
         }
 
         case kPanelVehicleSale: {
-            if (mPanelParam < 0) {
+            if (mShownParam < 0) {
                 break;
             }
             const int32 y = gSideBarOffsetY + 0x249;
@@ -164,14 +175,13 @@ void TaskInfo::DrawRightSideHud() {
             DrawMenuText(scr, x + 0x2D, y + 0x37, gMatrix1Font, text, 5, 0);
             sprintf(text, "%d", Ftol(gParkingInfo.mLoad));
             DrawMenuText(scr, x + 0x2D, y + 0x4B, gMatrix1Font, text, 5, 0);
-            ShowPanelHint(kStrBuyHint);
             break;
         }
 
         case kPanelTown: { // свои заказы и до четырёх встречных
             DrawTexture2(scr, gRightSideBarOffsetX + 2, gRightSideBarOffsetY, gBackInfoTxr);
             TownInfo town;
-            GetTownInfo(GetCurrentPlayerId(), mPanelParam, &town);
+            GetTownInfo(GetCurrentPlayerId(), mShownParam, &town);
             const int32 x = gRightSideBarOffsetX + 0x31;
             if (town.mOrderCount > 0) {
                 int32 y = gRightSideBarOffsetY + 0x227;
@@ -239,13 +249,10 @@ void TaskInfo::DrawRightSideHud() {
             DrawMenuText(scr, x, y + 0x73, gMatrix1Font, text, 5, 0);
             Texture* const photo = gMenuInGameMy->GetEscPhotoByPhotoId(GetPlayerPhotoId(gParkingInfo.mOwner));
             DrawTexture2(scr, left, gSideBarOffsetY + 0x1C6, photo);
-            ShowPanelHint(kStrHireHint);
             break;
         }
 
         default:
             break;
     }
-
-    mPanelEvent = kPanelNone;
 }

@@ -40,6 +40,8 @@ static const double kIllumOnBase        = 21.5;
 static const double kIllumOffBase       = 23.5;
 // Окно уровня освещённости, сдвинутое на 17 часов назад (переход через полночь)
 static const double kIllumWindow = 17.0;
+// Облачность, с которой идёт дождь
+static const double kRainCloudiness = 0.7;
 
 // Четвёрка профилей weather.ini, между которыми блендится окружение: профиль
 // местности (SetWeatherEnvMode) и профиль суточного цикла (0..3), у каждого
@@ -91,7 +93,7 @@ static T* FindKeyBlock(char* tmpKey, const char* prefix, const char* suffix) {
 
 // 0x5A73B0
 TaskWeatherAndTime::TaskWeatherAndTime(TheGame* game, const char* sun, const char* moon, const char* rain, const char* fon, const char* sky)
-    : Task(100, "weatherandtime") {
+    : Task("weatherandtime", TaskPhase::kWorld) {
     // Шестой аргумент не читается
     (void)fon;
 
@@ -150,15 +152,15 @@ TaskWeatherAndTime::TaskWeatherAndTime(TheGame* game, const char* sun, const cha
     mWeatherRate  = 1.0;
 
     mTheGame->mTaskManager.Add(this);
-    Task::Activate(1);
+    Task::Start();
 
     // Блик солнца на стекле.
     mLightOnGlass = new TaskLightOnGlass(mTheGame, kSunGlareYaw, kSunGlarePitch, sun, 8, 8);
-    mLightOnGlass->Activate(1);
+    mLightOnGlass->Start();
 
     // Грозовой таймер: 10 с между вспышками, громкость 0.3.
     mThunders = new TaskThunders(mTheGame, "flash", "thunderSound", 10.0, 0.3);
-    mThunders->Activate(1);
+    mThunders->Start();
     // Грозы запрещены сразу, разрешает их профиль погоды
     mThunders->mFlags |= TaskThunders::kFlagDisabled;
 
@@ -224,7 +226,7 @@ static bool IsWindGust(const TheGame* game) {
     return static_cast<int32>(game->mTimePassed * 0.5) % 3 == 0;
 }
 
-void TaskWeatherAndTime::Process() {
+void TaskWeatherAndTime::OnWorld() {
     const double hours = mDayTime - 2.0;
     mDayFraction       = hours;
     if (!(hours >= 0.0)) {
@@ -320,12 +322,6 @@ void TaskWeatherAndTime::Process() {
         mDayTime -= 24.0;
     }
 
-    // 3.1415926 / 3.6 и 3.1415926 / 7.2
-    if (mSkySpaceKey) {
-        Matrix rot = Matrix::RotationY(static_cast<float>(mCloudiness * 0.8726646111111112 - 0.4363323055555556));
-        SetBlockSpaceMatrix(mSkySpaceKey, BlockSpace::kMatrixSet, &rot);
-    }
-
     if (mCloudiness > 0.7) {
         mWindStrength = IsWindGust(mTheGame) ? 4.0f : 2.0f;
     } else if (mCloudiness > 0.65 || mCloudiness > 0.2) {
@@ -353,21 +349,85 @@ void TaskWeatherAndTime::Process() {
         mWindSound->UpdateSoundVoice(volume, volume, 0);
     }
 
-    if (mCloudiness > 0.7) {
-        // Включение - без проверки mRainKey на null, выключение - с проверкой
-        BlockRef::SetActiveList(mRainKey, 1);
-        if (mRainSound) {
-            double rainVolume = (mCloudiness - 0.7) * mRainVolumeScale;
-            if (gWeatherNoThunder != 0 && rainVolume > gWeatherCycleWeight) {
-                rainVolume = gWeatherCycleWeight;
-            }
-            const float volume = static_cast<float>(rainVolume);
-            mRainSound->UpdateSoundVoice(volume, volume, 0);
+    if (mCloudiness > kRainCloudiness && mRainSound) {
+        double rainVolume = (mCloudiness - kRainCloudiness) * mRainVolumeScale;
+        if (gWeatherNoThunder != 0 && rainVolume > gWeatherCycleWeight) {
+            rainVolume = gWeatherCycleWeight;
         }
-    } else if (mRainKey) {
-        BlockRef::SetActiveList(mRainKey, 0);
+        const float volume = static_cast<float>(rainVolume);
+        mRainSound->UpdateSoundVoice(volume, volume, 0);
     }
-    AddNodeToManager(1);
+}
+
+void TaskWeatherAndTime::ApplyToScene() {
+    if (!mEnv.mReady) {
+        return;
+    }
+
+    RoomRenderParams* const params = mTheGame->mIniParams;
+    params->mAmbientR              = mBaseLightR;
+    params->mAmbientG              = mBaseLightG;
+    params->mAmbientB              = mBaseLightB;
+    params->mFogMode               = 8;
+    params->mFogFar                = mEnv.mFogFar;
+    params->mFogNear               = mEnv.mFogNear;
+    params->mFarPlane              = mEnv.mFarPlane;
+    params->mBackFile              = mBackFileIndex;
+
+    if (mSkyEnvKey) {
+        mSkyEnvKey->mAmbientR      = mEnv.mSky[0];
+        mSkyEnvKey->mAmbientG      = mEnv.mSky[1];
+        mSkyEnvKey->mAmbientB      = mEnv.mSky[2];
+        mSkyEnvKey->mFogStart      = params->mFogNear * kEnvFogScale;
+        mSkyEnvKey->mFogEnd        = params->mFogFar * kEnvFogScale;
+        mSkyEnvKey->mFogColorIndex = 8;
+
+        // Цвет тумана уходит в палитру базового модуля
+        GraphicsPalette** const palettes = mTheGame->mGameModules->mPaletteTextures;
+        if (palettes && palettes[0]) {
+            RGB& fog = palettes[0]->mColors[mSkyEnvKey->mFogColorIndex];
+            // Произведение в double: во float 255 * 0.99999994 округлилось бы до 255
+            fog.r = static_cast<uint8>(static_cast<int32>(static_cast<double>(mEnv.mFog[0]) * 255.0f));
+            fog.g = static_cast<uint8>(static_cast<int32>(static_cast<double>(mEnv.mFog[1]) * 255.0f));
+            fog.b = static_cast<uint8>(static_cast<int32>(static_cast<double>(mEnv.mFog[2]) * 255.0f));
+        }
+    }
+
+    const auto setLamp = [](BlockLamp* lamp, const float* color, float intensity) {
+        if (!lamp) {
+            return;
+        }
+        lamp->mLight.mIntensity = intensity;
+        lamp->mLight.mColorR    = color[0];
+        lamp->mLight.mColorG    = color[1];
+        lamp->mLight.mColorB    = color[2];
+    };
+    const auto emits = [](const float* color) {
+        return (static_cast<double>(color[0]) + color[1] + color[2] >= 0.01) ? 1 : 0;
+    };
+    setLamp(mSunLampKey, mEnv.mSun, mEnv.mSunIntensity);
+    setLamp(mSkyLampKey, mEnv.mSkyLamp, 1.0f);
+    setLamp(mSkyLamp1Key, mEnv.mSkyLamp1, 1.0f);
+    setLamp(mMoonLampKey, mEnv.mMoon, 1.0f);
+    if (mSunLampKey) {
+        mSunLampKey->mEmitsLight = emits(mEnv.mSun);
+    }
+    if (mMoonLampKey) {
+        mMoonLampKey->mEmitsLight = emits(mEnv.mMoon);
+    }
+
+    for (int32 i = 0; i < kIllumLevelCount; ++i) {
+        BlockRef::SetActiveList(mIllumBlocks[i], mEnv.mIllum[i] ? 1 : 0);
+    }
+
+    // 3.1415926 / 3.6 и 3.1415926 / 7.2
+    if (mSkySpaceKey) {
+        Matrix rot = Matrix::RotationY(static_cast<float>(mCloudiness * 0.8726646111111112 - 0.4363323055555556));
+        SetBlockSpaceMatrix(mSkySpaceKey, BlockSpace::kMatrixSet, &rot);
+    }
+    BlockRef::SetActiveList(mRainKey, mCloudiness > kRainCloudiness ? 1 : 0);
+
+    ApplyPuddle();
 }
 
 // 0x5A8920
@@ -382,7 +442,7 @@ void TaskWeatherAndTime::SetPuddle() {
         }
     }
     // 3.333333333333333 == 1.0 / (1.0 - 0.7)
-    const double rain = (GetCloudiness(-lag) - 0.7) * 3.333333333333333;
+    const double rain = (GetCloudiness(-lag) - kRainCloudiness) * 3.333333333333333;
     mRainIntensity    = static_cast<float>(rain);
     if (!(rain >= 0.0)) {
         mRainIntensity = 0.0f;
@@ -392,10 +452,18 @@ void TaskWeatherAndTime::SetPuddle() {
     }
     mRainIntensity = static_cast<float>(std::sqrt(static_cast<double>(mRainIntensity)));
 
-    TheGame* const game = mTheGame;
-    if (game->mTaskManager.mTickCount % 4 != 1) {
+    if (mTheGame->mTaskManager.mTickCount % 4 == 1) {
+        mPuddleDue = true;
+    }
+}
+
+void TaskWeatherAndTime::ApplyPuddle() {
+    if (!mPuddleDue) {
         return;
     }
+    mPuddleDue = false;
+
+    TheGame* const game                = mTheGame;
     BackgroundModuleLoad* const loader = game->mBackgroundLoader;
     if (loader && loader->mPendingModuleName) {
         return;
@@ -617,8 +685,6 @@ static void SetIllumColorAndWind(double brightness, double wind) {
 }
 
 void TaskWeatherAndTime::SetEnv() {
-    RoomRenderParams* const params = mTheGame->mIniParams;
-
     // Явления берутся у следующего профиля: цикла, если он почти полностью в силе
     const int32 flags = gWeatherFlags[(gWeatherCycleWeight > 0.95) ? gWeatherCycleProfileNext : gWeatherEnvProfileNext];
     if (!(flags & kWeatherFlagRain) && mWipers) {
@@ -645,100 +711,34 @@ void TaskWeatherAndTime::SetEnv() {
     const float dayFrac   = static_cast<float>(mDayFraction);
     const float bad       = static_cast<float>(mBadWeather);
 
-    float skyR;
-    float skyG;
-    float skyB;
-    BlendWeatherColor(sunHeight, dayFrac, bad, &skyR, &skyG, &skyB, gWeatherSkyAmb, 0);
+    BlendWeatherColor(sunHeight, dayFrac, bad, &mEnv.mSky[0], &mEnv.mSky[1], &mEnv.mSky[2], gWeatherSkyAmb, 0);
     BlendWeatherColor(sunHeight, dayFrac, bad, &mBaseLightR, &mBaseLightG, &mBaseLightB, gWeatherEnvAmb, 0);
 
     // Вспышка молнии мигает с частотой 5 Гц
     if ((mThunders->mFlags & TaskThunders::kFlagFlashActive) && static_cast<int32>(mTheGame->mTimePassed * 5.0) % 2 == 0) {
-        mBaseLightR = 0.9f;
-        skyR        = 0.9f;
-        mBaseLightG = 1.0f;
-        skyG        = 1.0f;
-        mBaseLightB = 1.0f;
-        skyB        = 1.0f;
+        mBaseLightR  = 0.9f;
+        mEnv.mSky[0] = 0.9f;
+        mBaseLightG  = 1.0f;
+        mEnv.mSky[1] = 1.0f;
+        mBaseLightB  = 1.0f;
+        mEnv.mSky[2] = 1.0f;
     }
 
-    params->mAmbientR = mBaseLightR;
-    params->mAmbientG = mBaseLightG;
-    params->mAmbientB = mBaseLightB;
-    params->mFogMode  = 8;
-    params->mFogFar   = BlendWeatherScalar(dayFrac, bad, gWeatherFogFar);
-    params->mFogNear  = BlendWeatherScalar(dayFrac, bad, gWeatherFogNear);
-    params->mFarPlane = BlendWeatherScalar(dayFrac, bad, gWeatherFrpl) * params->mFogFar;
+    mEnv.mFogFar   = BlendWeatherScalar(dayFrac, bad, gWeatherFogFar);
+    mEnv.mFogNear  = BlendWeatherScalar(dayFrac, bad, gWeatherFogNear);
+    mEnv.mFarPlane = BlendWeatherScalar(dayFrac, bad, gWeatherFrpl) * mEnv.mFogFar;
 
-    if (mSkyEnvKey) {
-        mSkyEnvKey->mAmbientR      = skyR;
-        mSkyEnvKey->mAmbientG      = skyG;
-        mSkyEnvKey->mAmbientB      = skyB;
-        mSkyEnvKey->mFogStart      = params->mFogNear * kEnvFogScale;
-        mSkyEnvKey->mFogEnd        = params->mFogFar * kEnvFogScale;
-        mSkyEnvKey->mFogColorIndex = 8;
+    double fogBad = mBadWeather + mBadWeather;
+    if (fogBad > 1.0) {
+        fogBad = 1.0;
+    }
+    BlendWeatherColor(sunHeight, dayFrac, static_cast<float>(fogBad), &mEnv.mFog[0], &mEnv.mFog[1], &mEnv.mFog[2], gWeatherFog, 0);
 
-        double fogBad = mBadWeather + mBadWeather;
-        if (fogBad > 1.0) {
-            fogBad = 1.0;
-        }
-        float fogR;
-        float fogG;
-        float fogB;
-        BlendWeatherColor(sunHeight, dayFrac, static_cast<float>(fogBad), &fogR, &fogG, &fogB, gWeatherFog, 0);
-
-        // Цвет тумана уходит в палитру базового модуля
-        const int32 fogIndex = mSkyEnvKey->mFogColorIndex;
-        if (fogIndex >= 0) {
-            GraphicsPalette** const palettes = mTheGame->mGameModules->mPaletteTextures;
-            if (palettes && palettes[0]) {
-                // Произведение в double: во float 255 * 0.99999994 округлилось бы до 255
-                palettes[0]->mColors[fogIndex].r = static_cast<uint8>(static_cast<int32>(static_cast<double>(fogR) * 255.0f));
-                palettes[0]->mColors[fogIndex].g = static_cast<uint8>(static_cast<int32>(static_cast<double>(fogG) * 255.0f));
-                palettes[0]->mColors[fogIndex].b = static_cast<uint8>(static_cast<int32>(static_cast<double>(fogB) * 255.0f));
-            }
-        }
-    }
-
-    float r;
-    float g;
-    float b;
-    if (mSunLampKey) {
-        BlendWeatherColor(sunHeight, dayFrac, bad, &r, &g, &b, gWeatherSunEnv, 1);
-        mSunLampKey->mLight.mIntensity = 1.0f;
-        mSunLampKey->mLight.mColorR    = r;
-        mSunLampKey->mLight.mColorG    = g;
-        mSunLampKey->mLight.mColorB    = b;
-        mSunLampKey->mEmitsLight       = (static_cast<double>(r) + g + b >= 0.01) ? 1 : 0;
-    }
-    if (mSkyLampKey) {
-        BlendWeatherColor(sunHeight, dayFrac, bad, &r, &g, &b, gWeatherSunSky, 0);
-        mSkyLampKey->mLight.mIntensity = 1.0f;
-        mSkyLampKey->mLight.mColorR    = r;
-        mSkyLampKey->mLight.mColorG    = g;
-        mSkyLampKey->mLight.mColorB    = b;
-    }
-    if (mSkyLamp1Key) {
-        BlendWeatherColor(sunHeight, dayFrac, bad, &r, &g, &b, gWeatherSunCld, 0);
-        mSkyLamp1Key->mLight.mIntensity = 1.0f;
-        mSkyLamp1Key->mLight.mColorR    = r;
-        mSkyLamp1Key->mLight.mColorG    = g;
-        mSkyLamp1Key->mLight.mColorB    = b;
-    }
-    if (mMoonLampKey) {
-        BlendWeatherColor(sunHeight, dayFrac, bad, &r, &g, &b, gWeatherMoon, 0);
-        mMoonLampKey->mLight.mIntensity = 1.0f;
-        mMoonLampKey->mLight.mColorR    = r;
-        mMoonLampKey->mLight.mColorG    = g;
-        mMoonLampKey->mLight.mColorB    = b;
-        mMoonLampKey->mEmitsLight       = (static_cast<double>(r) + g + b >= 0.01) ? 1 : 0;
-    }
-    if (mSunLampKey) {
-        if ((mStateFlags & kStateNoSun) && (mStateFlags & kStateSunOverride)) {
-            mSunLampKey->mLight.mIntensity = mSunIntensityOverride;
-        } else {
-            mSunLampKey->mLight.mIntensity = 1.0f;
-        }
-    }
+    BlendWeatherColor(sunHeight, dayFrac, bad, &mEnv.mSun[0], &mEnv.mSun[1], &mEnv.mSun[2], gWeatherSunEnv, 1);
+    BlendWeatherColor(sunHeight, dayFrac, bad, &mEnv.mSkyLamp[0], &mEnv.mSkyLamp[1], &mEnv.mSkyLamp[2], gWeatherSunSky, 0);
+    BlendWeatherColor(sunHeight, dayFrac, bad, &mEnv.mSkyLamp1[0], &mEnv.mSkyLamp1[1], &mEnv.mSkyLamp1[2], gWeatherSunCld, 0);
+    BlendWeatherColor(sunHeight, dayFrac, bad, &mEnv.mMoon[0], &mEnv.mMoon[1], &mEnv.mMoon[2], gWeatherMoon, 0);
+    mEnv.mSunIntensity = ((mStateFlags & kStateNoSun) && (mStateFlags & kStateSunOverride)) ? mSunIntensityOverride : 1.0f;
 
     if (mLightOnGlass) {
         if (mSunHeightEnv > 0.2 && !(mCloudiness >= 0.2) && !(mStateFlags & kStateNoGlare)) {
@@ -761,12 +761,10 @@ void TaskWeatherAndTime::SetEnv() {
         }
         mStateFlags |= kStateNoSun;
     }
-    mTheGame->mIniParams->mBackFile = mBackFileIndex;
 
-    // Лампы солнца и луны разыменовываются без проверки
-    const LightData& sun    = mSunLampKey->mLight;
-    const LightData& moon   = mMoonLampKey->mLight;
-    const double brightness = (sun.mColorR * 0.3 + sun.mColorB * 0.11 + sun.mColorG * 0.59) + (moon.mColorR * 0.3 + moon.mColorB * 0.11 + moon.mColorG * 0.59) + (mBaseLightG * 0.59 + mBaseLightR * 0.3 + mBaseLightB * 0.11);
+    const float* const sun  = mEnv.mSun;
+    const float* const moon = mEnv.mMoon;
+    const double brightness = (sun[0] * 0.3 + sun[2] * 0.11 + sun[1] * 0.59) + (moon[0] * 0.3 + moon[2] * 0.11 + moon[1] * 0.59) + (mBaseLightG * 0.59 + mBaseLightR * 0.3 + mBaseLightB * 0.11);
     mDayBrightness          = static_cast<float>(brightness);
     // Сравнивается неокруглённая сумма
     if (brightness > 1.0f) {
@@ -775,20 +773,13 @@ void TaskWeatherAndTime::SetEnv() {
     SetIllumColorAndWind(mDayBrightness, mWindStrength);
 
     for (int32 i = 0; i < kIllumLevelCount; ++i) {
-        BlockBase* const block = mIllumBlocks[i];
-        if (!block) {
-            continue;
-        }
         const double onTime  = mIllumTimes[i][0];
         const double offTime = mIllumTimes[i][1];
-        int32 active;
         if (i < kIllumLevelNoOffFrom) {
-            active = ((mDayTime > onTime && !(mDayTime >= offTime)) || (!(onTime - kIllumWindow >= mDayTime) && offTime - kIllumWindow > mDayTime))
-                         ? 1
-                         : 0;
+            mEnv.mIllum[i] = (mDayTime > onTime && !(mDayTime >= offTime)) || (!(onTime - kIllumWindow >= mDayTime) && offTime - kIllumWindow > mDayTime);
         } else {
-            active = (mDayTime > onTime || onTime - kIllumWindow > mDayTime) ? 1 : 0;
+            mEnv.mIllum[i] = mDayTime > onTime || onTime - kIllumWindow > mDayTime;
         }
-        BlockRef::SetActiveList(block, active);
     }
+    mEnv.mReady = true;
 }

@@ -28,6 +28,7 @@ public:
 
     int ReadFromFile(FILE* f, void* data1, void* data2) override;                                        // 0x5FC2D0
     int Render(int renderFlags, Renderer* renderer) override;                                            // 0x5FB790
+    void Collect(int renderFlags, RenderCollector& collector) override;
     int ProcessColPoint(int flags, ColPoint& point) override;                                            // 0x5FC230
     int PreRender(int renderFlags, Matrix* nodeMatrix, Matrix* viewMatrix, Renderer* renderer) override; // 0x5FBC00
 

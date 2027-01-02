@@ -38,13 +38,13 @@ Material* TraceManager::FindMaterial(const char* name, GameModule* module) {
 // 0x4BC7F0 - найденный материал не проверяется на null: без "trace0"/"shadow0"
 // в модуле "common" - разыменование NULL. mBlock выставляет AttachToContainer
 TraceManager::TraceManager(const char* prefix, TheGame* game, int32 capacity) {
-    mGame = game;
+    mGame           = game;
+    mMaterialModule = mGame->FindGameModule("common");
 
     for (int32 i = 0; i < kLayerCount; ++i) {
         char name[256];
         sprintf(name, "%s%d", prefix, i);
-        GameModule* const module = mGame->FindGameModule("common");
-        mMaterials[i]            = FindMaterial(name, module);
+        mMaterials[i] = FindMaterial(name, mMaterialModule);
         mMaterials[i]->mFlags |= MATERIAL_NOZWRITE;
     }
 
@@ -100,6 +100,7 @@ void TraceManager::AttachToContainer(BlockContainer* parent) {
     BlockContainer* attachTo = mParent;
 
     BlockTraceGroup* block = new BlockTraceGroup();
+    block->mModule         = mMaterialModule;
 
     if (attachTo) {
         attachTo->AddBlock(0, block);

@@ -1,6 +1,6 @@
 #include "game/items/MovingItem.h"
 
-#include "core/GameApp.h"      // gPrintSlave - гейт диагностики Process
+#include "core/GameApp.h"      // gPrintSlave - гейт диагностики OnPhysics
 #include "core/GameClock.h"
 #include "core/GameHeap.h"     // gPoolFreeLists - emptyString в set_V
 #include "core/Log.h"          // WriteLogError, WriteWarnLog
@@ -17,11 +17,12 @@
 #include "game/items/ItemWallCollision.h"
 #include "game/items/MovingBox.h"                      // ResolveRoomForBoxSegment
 #include "game/items/VrItems.h"
-#include "game/tasks/viewer/Viewer.h"                  // gViewerInstance - гейт диагностики set_V
+#include "game/tasks/TaskManager.h"
+#include "game/tasks/viewer/Viewer.h"    // gViewerInstance - гейт диагностики set_V
 #include "game/vehicle/Vehicle.h"
-#include "game/vehicle/VehicleGlobals.h"               // gViewProvider - адресат рассылок
+#include "game/vehicle/VehicleGlobals.h" // gViewProvider - адресат рассылок
 #include "game/vehicle/VehicleList.h"
-#include "game/vehicle/carv/Car_V.h"                   // Check_V / Check_V_len (валидаторы длины)
+#include "game/vehicle/carv/Car_V.h"     // Check_V / Check_V_len (валидаторы длины)
 #include "game/vrstate/ModuleRegistry.h"
 #include "game/vrstate/VrStateObj.h"
 #include "game/world/CollisionQuery.h" // FindRoomForSegment
@@ -261,13 +262,17 @@ void MovingItem::TestAM(const Matrix* m, const char* context, int32 stepIndex) {
 }
 
 // 0x580D50 (слот 5) - пер-кадровый тик предмета.
-void MovingItem::Process() {
+void MovingItem::OnPhysics() {
     if (mSleepRequested != 0 && mContactFlags != 0) {
-        // Шаг уже отработан и событие взведено: предмет только объявляет о себе в сеть и
-        // уходит - задача себя не перепланирует.
+        // Шаг уже отработан и событие взведено: предмет объявляет о себе в сеть и засыпает.
+        // Тягач зовёт тик и для полуприцепа: чужую задачу он не усыпляет, иначе та
+        // пропустила бы свой ещё не наступивший черёд в этом кадре.
         mIsAwake = 0;
         if (mIsGuest == 0) {
             SendNetSleep(); // слот 51
+        }
+        if (mTaskManager && mTaskManager->IsRunning(this)) {
+            Suspend();
         }
         return;
     }
@@ -279,7 +284,8 @@ void MovingItem::Process() {
 
     mSleepRequested = 0;
     mIsAwake        = 1;
-    AddNodeToManager(1);
+    // Для полуприцепа, которого ведёт тягач, это пробуждение чужой задачи
+    Resume();
 
     if (gPrintSlave == 0) {
         return;
@@ -303,6 +309,29 @@ void MovingItem::Process() {
 // 0x57D500 (блочный слот 12). Диагностика "Show" под gPrintSlave, база, затем при
 // gConfBolvanShow > 1 - экранный прицел на mPosMatrixA.pos.
 int MovingItem::Render(int renderFlags, Renderer* renderer) {
+    LogShow();
+    const int result = BlockAnmObj::Render(renderFlags, renderer);
+    DrawDebugMarkers(renderer);
+    return result;
+}
+
+void MovingItem::Collect(int renderFlags, RenderCollector& collector) {
+    BlockAnmObj::Collect(renderFlags, collector);
+    if (HasDebugOverlay()) {
+        collector.AddOverlay(this);
+    }
+}
+
+void MovingItem::RenderOverlay(Renderer* renderer) {
+    LogShow();
+    DrawDebugMarkers(renderer);
+}
+
+bool MovingItem::HasDebugOverlay() const {
+    return gConfBolvanShow > 1 || gPrintSlave;
+}
+
+void MovingItem::LogShow() {
     if (gPrintSlave) {
         Matrix local;
         static_cast<BlockAnmObj*>(mAttachBlock)->mSpace->CopyMatrix(&local);
@@ -314,30 +343,30 @@ int MovingItem::Render(int renderFlags, Renderer* renderer) {
         std::sprintf(dest, "  %s_M %6.3f %6.3f %6.3f ", modelName, mPosMatrixA.pos.x, mPosMatrixA.pos.y, mPosMatrixA.pos.z);
         WriteWarnLog(dest);
     }
+}
 
-    const int result = BlockAnmObj::Render(renderFlags, renderer);
+void MovingItem::DrawDebugMarkers(Renderer* renderer) {
     if (gConfBolvanShow <= 1) {
-        return result;
+        return;
     }
 
-    Renderer* const view = gViewProvider->mRenderer;
-    const Matrix m       = view->mFullMatrixStack[view->mFullMatrixTop];
+    Renderer* const view = renderer;
+    const Matrix m       = view->GetFullMatrix();
     const Vector3 v      = m.TransformPoint(mPosMatrixA.pos);
     // NaN глубины прицел не рисует
     if (!(v.y >= 1.0f)) {
-        return result;
+        return;
     }
 
-    GfxSurface* const surface = view->mSurface;
+    GfxSurface* const surface = view->GetOverlaySurface();
     const int32 width         = surface->mWidth;
     const int32 height        = surface->mHeight;
     const int32 sx            = static_cast<int32>((double)v.x / v.y * width * 0.5f + width / 2);
     const int32 sy            = static_cast<int32>(height / 2 - (double)v.z / v.y * height * 0.5f);
     DrawLine(surface, sx, sy - 4, sx, sy + 4, SurfaceColor::Index(0));
-    DrawLine(gViewProvider->mRenderer->mSurface, sx - 4, sy, sx + 4, sy, SurfaceColor::Index(0));
-    DrawLine(gViewProvider->mRenderer->mSurface, sx - 3, sy - 3, sx + 3, sy + 3, SurfaceColor::Index(4));
-    DrawLine(gViewProvider->mRenderer->mSurface, sx + 3, sy - 3, sx - 3, sy + 3, SurfaceColor::Index(4));
-    return result;
+    DrawLine(surface, sx - 4, sy, sx + 4, sy, SurfaceColor::Index(0));
+    DrawLine(surface, sx - 3, sy - 3, sx + 3, sy + 3, SurfaceColor::Index(4));
+    DrawLine(surface, sx + 3, sy - 3, sx - 3, sy + 3, SurfaceColor::Index(4));
 }
 
 // 0x57E0C0 (слот 12) - запрос коллизии отрезком "прошлая поза -> текущая" по блоку
@@ -360,7 +389,7 @@ int MovingItem::TraceMoveSegment(ColPoint* ctx) {
 
     // Комната найдена; mRoomBlock проверяется после бита.
     if ((result & kColHitRoom) != 0 && col->mRoomBlock == nullptr) {
-        CreateNode(1); // слот 7
+        Destroy();
     }
 
     // Геометрическое попадание: точку и нормаль надо вернуть из системы попавшего блока
@@ -410,9 +439,8 @@ int MovingItem::PlaceInRoom() {
         &local.pos,
         mRoomTransitionName);
     if (room == nullptr) {
-        // Комната читается из mBlockA до вызова слота 7.
         room = mBlockA;
-        CreateNode(1); // слот 7 - переактивация задачи
+        Destroy();
     }
     return SetPlace(&local, room);
 }
@@ -834,10 +862,6 @@ int FindFuelEventCallback(ShapeParams* params, void* arg) {
     return 0;
 }
 
-ItemBenzo* GetBenzo(int32 vrId) {
-    return static_cast<ItemBenzo*>(gMenuControls->GetTheGame()->mModuleRegistry.GetById(vrId)->mSpawned);
-}
-
 // 0x568F90 - записать маску колонок заправки в реплей
 void RecordBenzoMask(int32 vrId, int32 mask) {
     if (gMenuControls->GetRecordPlayState() == kRecordOn) {
@@ -853,53 +877,45 @@ void RecordBenzoMask(int32 vrId, int32 mask) {
 // 0x569020 - колбэк колонки pump: mode 0 - взорвана, 1 - сгорела, 2 - только запрос.
 // Маска пишется в реплей и до, и после изменения.
 int32 UpdateBenzoPump(int32 pump, int32 mode, ItemBenzo* benzo) {
-    const int32 shift  = pump * ItemBenzo::kPumpBits;
-    const int32 wasHit = (ItemBenzo::kPumpMask << shift) & benzo->mBlownMask;
-    RecordBenzoMask(benzo->mVrIndex, benzo->mBlownMask);
+    const bool wasHit = benzo->GetPumpState(pump) != 0;
+    RecordBenzoMask(benzo->mVrIndex, benzo->GetBlownMask());
     if (mode == 0) {
-        benzo->mBlownMask |= ItemBenzo::kPumpBlown << shift;
+        benzo->AddPumpState(pump, ItemBenzo::kPumpBlown);
     } else if (mode == 1) {
-        benzo->mBlownMask |= ItemBenzo::kPumpBurnt << shift;
+        benzo->AddPumpState(pump, ItemBenzo::kPumpBurnt);
     }
-    RecordBenzoMask(benzo->mVrIndex, benzo->mBlownMask);
+    RecordBenzoMask(benzo->mVrIndex, benzo->GetBlownMask());
     VrStateObj* const obj = gTheGame->mModuleRegistry.GetById(benzo->mVrIndex);
     if (obj && obj->mPayload) {
-        static_cast<ItemSpawnRecord*>(obj->mPayload)->mState = benzo->mBlownMask;
+        static_cast<ItemSpawnRecord*>(obj->mPayload)->mState = benzo->GetBlownMask();
     }
-    return wasHit != 0 ? 1 : 0;
+    return wasHit ? 1 : 0;
 }
 
 // 0x56F0B0 - взорвать колонку pump. Первый взрыв по вине машины игрока добавляет
 // полицейское обвинение 6200 с нарушением "халатность" (бит 0x20).
 void BlowBenzoPump(int32 vrId, int32 pump, MovingItem* culprit) {
-    ItemBenzo* const benzo = GetBenzo(vrId);
+    ItemBenzo* const benzo = ItemBenzo::FromVrIndex(vrId);
     if (!benzo) {
         return;
     }
-    if (benzo->mBlownMask == 0) {
+    if (benzo->GetBlownMask() == 0) {
         Vehicle* const vehicle = VehicleFromContactItem(culprit);
         if (vehicle && vehicle == gViewerInstance->mAttachedVehicle) {
             vehicle->mPlayerId->mGuilt.mPoliceCharge.mAmount += 6200.0;
             vehicle->mPlayerId->mGuilt.mPoliceCharge.mViolationMask |= GuiltCharge::kViolationNegligence;
         }
     }
-    if ((benzo->mBlownMask & (ItemBenzo::kPumpMask << (ItemBenzo::kPumpBits * pump))) != 0) {
+    if (benzo->GetPumpState(pump) != 0) {
         return;
     }
-    Matrix pose;
-    benzo->GetMatrix(&pose);
+    Matrix pose = benzo->GetMatrix();
     CreateTaskBlowBenzo(&pose, pump, UpdateBenzoPump, benzo);
 }
 
 } // namespace
 
 } // namespace
-
-// 0x56F1A0 - маска взорванных колонок заправки (по два бита на колонку), -1 без объекта.
-int32 GetBenzoBlownMask(int32 vrId) {
-    const ItemBenzo* const benzo = GetBenzo(vrId);
-    return benzo ? benzo->mBlownMask : -1;
-}
 
 // 0x587DB0 - id узла разобран на два знаковых полуслова; дальше пространство, блок,
 // последняя записанная точка контакта и хвост параметров узла.
@@ -950,8 +966,8 @@ int32 MovingItem::MarkSharpNodeHit(int32 idLow, int32 idHigh, int32 mode, BlockS
                               "32 near the filling station");
                 break;
             }
-            const int32 blown = GetBenzoBlownMask(vrId);
-            if ((blown & (ItemBenzo::kPumpMask << (ItemBenzo::kPumpBits * pump))) == 0 && pump <= 2) {
+            const ItemBenzo* const benzo = ItemBenzo::FromVrIndex(vrId);
+            if (benzo && pump < ItemBenzo::kPumpCount && benzo->GetPumpState(pump) == 0) {
                 BlowBenzoPump(vrId, pump, this);
             }
             break;
@@ -1055,7 +1071,7 @@ int MovingItemResolveSegmentContact(MovingItem* self, Matrix* stepMatrix, float*
             &from);
     if (room == nullptr) {
         room = self->GetBlock();
-        self->CreateNode(1); // слот 7
+        self->Destroy();
     }
 
     int32 resultCode;
@@ -1725,7 +1741,7 @@ void MovingItem::MoveItem23(int32 flags, float dt) {
         &mPosMatrixAlt.pos);
     if (mBlockAlt == nullptr) {
         mBlockAlt = mSubStepStartBlock;
-        CreateNode(1); // слот 7
+        Destroy();
     }
 
     // Гашение скоростей на (1-dt).
@@ -1948,7 +1964,7 @@ void MovingItem::FinishStep(int32* out) {
         mBlockA         = room;
         if (room == nullptr) {
             mBlockA = mPrevBlock;
-            CreateNode(1); // слот 7
+            Destroy();
         }
         mSpeed      = static_cast<float>(mVelocity.Length());
         mPosMatrixA = mStepPose;
@@ -2229,7 +2245,6 @@ void MovingItem::RunAfterSRMIEvents() {
     SetV(&mVelocity, "_MovingItem::run_after_SRMIEvents #1");
     SetIW(&mAngularVelocity, "_MovingItem::run_after_SRMIEvents #2");
     if (mContactFlags || mHadContact) {
-        mStepPhase = kStepPlacing;
         PlaceInRoom();
         mContactFlags = 0;
     }
@@ -2237,7 +2252,6 @@ void MovingItem::RunAfterSRMIEvents() {
 
 // 0x586D80 ("Item::slave_run")
 void MovingItem::SlaveRun() {
-    mStepPhase = kStepRunning;
     UpdateNeighbours();
     const float dt = static_cast<float>(GetClampedFrameDt());
 
@@ -2369,12 +2383,12 @@ void MovingItem::SlaveRun() {
 
     SavePrevState();
     MakeOut1();
-    AddNodeToManager(1);
+    // Для полуприцепа, которого ведёт тягач, это пробуждение чужой задачи
+    Resume();
     if (gPrintSlave != 0) {
         static_cast<BlockAnmObj*>(mAttachBlock)->mSpace->CopyMatrix(&spaceMatrix);
         LogSlavePose("slave_run#2", modelName, spaceMatrix, mPosMatrixA.pos);
     }
-    mStepPhase = kStepIdle;
 }
 
 // 0x5C3910 (слот 41) - пустое тело; работу делает переопределение MovingBox.
@@ -2390,7 +2404,7 @@ void MovingItem::ReceiveHit(ColPoint* col, MovingItem* other, float force, Matri
 
     if (mIsAwake == 0) {
         // Предмет спал: разбудить задачу и объявить об этом в сеть.
-        AddNodeToManager(1);
+        Resume();
         mIsAwake = 1;
         SendNetWake(); // слот 52
 
@@ -2437,7 +2451,7 @@ void MovingItem::ReceiveHit(ColPoint* col, MovingItem* other, float force, Matri
 // упорядоченном "v > 0.5", NaN проходит мимо клампа.
 void MovingItem::ReceiveHitLocal(ColPoint* col, MovingItem* other, float force) {
     if (mIsAwake == 0) {
-        AddNodeToManager(1);
+        Resume();
         mIsAwake = 1;
         SendNetWake(); // слот 52
 
@@ -2667,7 +2681,7 @@ void MovingItem::OnNetSleep() {
         return;
     }
     mIsAwake = 1;
-    AddNodeToManager(1);
+    Resume();
 }
 
 // Второй слот того же тела.
@@ -2676,7 +2690,7 @@ void MovingItem::OnNetWake() {
         return;
     }
     mIsAwake = 1;
-    AddNodeToManager(1);
+    Resume();
 }
 
 // 0x5828E0 (слот 55). Кэш: пока квадрат расстояния до прошлой точки контакта

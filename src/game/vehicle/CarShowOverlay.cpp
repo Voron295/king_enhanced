@@ -9,22 +9,20 @@
 
 #include <cstring>
 
-// 0x672980 - кэш ключа carshow: -1 - ещё не прочитан, 0 - выключен, 1 - включен
-static int32 gCarShowState = -1;
-
-void DrawCarShowOverlay(Vehicle* veh, Renderer* renderer) {
-    if (gCarShowState == -1) {
+// 0x672980 - кэш ключа carshow
+bool IsCarShowEnabled() {
+    static const bool enabled = [] {
         char value[80];
         IniReadString("EFFECTS", "carshow", "off", value, 0x32, gGameApp.mConfigFileName);
-        if (std::strcmp(value, "on") != 0) {
-            gCarShowState = 0;
-            return;
-        }
-        gCarShowState = 1;
-    } else if (gCarShowState == 0) {
+        return std::strcmp(value, "on") == 0;
+    }();
+    return enabled;
+}
+
+void DrawCarShowOverlay(Vehicle* veh, Renderer* renderer) {
+    if (!IsCarShowEnabled() || !renderer->GetView().Has(kViewScreenOverlay)) {
         return;
     }
-
     Car_V* const cv = static_cast<Car_V*>(veh->mCarData);
     Vector3 pos     = veh->GetTaskPosMatrix().pos;
 

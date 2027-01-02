@@ -5,6 +5,10 @@
 #include "graphics/rhi/PipelineKeys.h"
 #include "graphics/rhi/d3d11/ShadersD3D11.h"
 
+#ifdef KING_TEST_HARNESS
+#include "test/harness/HarnessHooks.h"
+#endif
+
 #include <algorithm>
 #include <cstring>
 
@@ -270,6 +274,9 @@ void DeviceD3D11::Shutdown() {
     mBackBuffer       = {};
     mBackBufferWidth  = 0;
     mBackBufferHeight = 0;
+#ifdef KING_TEST_HARNESS
+    SafeRelease(mPassQuery);
+#endif
     SafeRelease(mSwapChain);
     SafeRelease(mContext1);
     SafeRelease(mContext);
@@ -1074,6 +1081,11 @@ void DeviceD3D11::EndPass() {
     assert(mPassTarget != 0);
     const TargetEntry* const entry = mTargets.Get(mPassTarget);
     mPassTarget                    = 0;
+#ifdef KING_TEST_HARNESS
+    if (harness::WaitsForGpuPasses()) {
+        WaitForGpuPass();
+    }
+#endif
     if (!entry || !mContext1) {
         return;
     }
@@ -1089,6 +1101,19 @@ void DeviceD3D11::EndPass() {
         mContext1->DiscardView(views.mDepth);
     }
 }
+
+#ifdef KING_TEST_HARNESS
+void DeviceD3D11::WaitForGpuPass() {
+    const D3D11_QUERY_DESC desc {D3D11_QUERY_EVENT, 0};
+    if (!mPassQuery && FAILED(mDevice->CreateQuery(&desc, &mPassQuery))) {
+        return;
+    }
+    mContext->End(mPassQuery);
+    BOOL done = FALSE;
+    while (mContext->GetData(mPassQuery, &done, sizeof(done), 0) == S_FALSE) {
+    }
+}
+#endif
 
 void DeviceD3D11::SetPassStore(StoreAction colorStore, StoreAction depthStore) {
     assert(mPassTarget != 0);
@@ -1189,11 +1214,12 @@ void DeviceD3D11::SetVertexBuffer(Buffer buffer, uint32 stride) {
     }
 }
 
-void DeviceD3D11::SetIndexBuffer(Buffer buffer) {
+void DeviceD3D11::SetIndexBuffer(Buffer buffer, IndexFormat format) {
     BufferEntry* const entry   = mBuffers.Get(buffer.mId);
     ID3D11Buffer* const object = entry ? entry->mBuffer : nullptr;
-    if (mBoundIndexBuffer.Change(object)) {
-        mContext->IASetIndexBuffer(object, DXGI_FORMAT_R16_UINT, 0);
+    if (mBoundIndexBuffer.Change(object) || mBoundIndexFormat != format) {
+        mBoundIndexFormat = format;
+        mContext->IASetIndexBuffer(object, format == IndexFormat::Uint32 ? DXGI_FORMAT_R32_UINT : DXGI_FORMAT_R16_UINT, 0);
     }
 }
 

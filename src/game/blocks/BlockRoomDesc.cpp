@@ -121,6 +121,25 @@ int BlockRoomDesc::Render(int renderFlags, Renderer* renderer) {
     return 1;
 }
 
+void BlockRoomDesc::Collect(int renderFlags, RenderCollector& collector) {
+    if (!BeginCollect(collector) || !mLinkedBlock || (renderFlags & kDrawNoPortals) || !collector.IsPointVisible(&mCenter)) {
+        return;
+    }
+    const Vector3& cam = collector.GetView().GetWorldCameraPos();
+    const float side   = mPlaneNormal.z * (mCorners[0].z - cam.z) + mPlaneNormal.y * (mCorners[0].y - cam.y) + mPlaneNormal.x * (mCorners[0].x - cam.x);
+    if (!(side > 0.0f) || !collector.PushPortalWindow(mCorners, mIsMirror)) {
+        return;
+    }
+    if (mIsMirror) {
+        collector.BeginMirrorRoom();
+    }
+    mLinkedBlock->Collect(renderFlags, collector);
+    if (mIsMirror) {
+        collector.EndMirrorRoom();
+    }
+    collector.PopPortalWindow();
+}
+
 // 0x5FBD60
 // Пересечение сегмента запроса с квадом портала (луч должен идти против
 // нормали). При попадании: с mLinkedBlock - запрос продолжается в соседе
@@ -226,7 +245,7 @@ int BlockRoomDesc::PreRender(int renderFlags, Matrix* nodeMatrix, Matrix* viewMa
             return 1;
         }
         BlockRoom* room   = static_cast<BlockRoom*>(mLinkedBlock);
-        const int32 frame = renderer->mFrameMarker;
+        const int32 frame = renderer->GetView().mFrameMarker;
         if (room->mPortalFrameMarker == frame) {
             return 0;
         }

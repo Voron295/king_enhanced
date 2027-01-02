@@ -8,7 +8,8 @@
 #include "game/world/Room.h"
 #include "game/world/SceneView.h"
 #include "graphics/frame/FrameRenderer.h"
-#include "graphics/scene3d/Scene3D.h"
+#include "graphics/frame/ViewRecorder.h"
+#include "graphics/scene3d/SceneResources.h"
 
 DebugSceneView gDebugSceneView;
 
@@ -18,11 +19,11 @@ constexpr uint32 kSize = 512;
 
 } // namespace
 
-bool DebugSceneView::Prepare() {
+bool DebugSceneView::CreateTarget() {
     if (mTarget.IsValid()) {
         return true;
     }
-    rhi::Device* const device = gScene3D.GetDevice();
+    rhi::Device* const device = gSceneResources.GetDevice();
     if (!device) {
         return false;
     }
@@ -42,56 +43,59 @@ bool DebugSceneView::Prepare() {
     return mTarget.IsValid();
 }
 
-void DebugSceneView::Render() {
-    mDrawn              = false;
+void DebugSceneView::Collect() {
+    mCollected          = false;
     TheGame* const game = gTheGame;
-    if (!gDebugSceneViewEnabled || !game || !game->mCurrentRoom || !game->mIniParams || !game->mRenderer || !gViewerInstance) {
+    if (!gDebugSceneViewEnabled || !game || !game->mCurrentRoom || !game->mIniParams || !gViewerInstance) {
         return;
     }
     Vehicle* const vehicle = gViewerInstance->mAttachedVehicle;
-    if (!vehicle || !vehicle->GetTask() || !Prepare()) {
+    if (!vehicle || !vehicle->GetTask() || !CreateTarget()) {
         return;
     }
-    if (mRenderer && mRenderer->mSurface != game->pGraphicsData) {
-        delete mRenderer;
-        mRenderer = nullptr;
-    }
-    if (!mRenderer) {
-        mRenderer = new Renderer(game->pGraphicsData);
-    }
-    const Matrix pose = vehicle->GetTask()->GetPosMatrix();
-    SceneViewDesc desc;
-    desc.mRenderer   = mRenderer;
-    desc.mRoom       = game->mCurrentRoom->GetRoom();
-    desc.mParams     = game->mIniParams;
-    desc.mPass       = Renderer::PassKind::Shadow;
-    desc.mFlags      = BlockBase::kDrawSkipShapes | BlockBase::kDrawSkipSound | BlockBase::kDrawNoPortals;
-    desc.mCamera     = pose;
-    desc.mCamera.pos = pose.pos + pose.up * 2.0f + pose.front * 3.0f;
+    const Matrix pose   = vehicle->GetTask()->GetPosMatrix();
+    mDesc               = {};
+    SceneViewDesc& desc = mDesc;
+    desc.mCollected     = &mView;
+    desc.mRoom          = game->mCurrentRoom->GetRoom();
+    desc.mParams        = game->mIniParams;
+    desc.mPass          = RenderPass::Shadow;
+    desc.mFlags         = BlockBase::kDrawSkipShapes | BlockBase::kDrawSkipSound | BlockBase::kDrawNoPortals;
+    desc.mCamera        = pose;
+    desc.mCamera.pos    = pose.pos + pose.up * 2.0f + pose.front * 3.0f;
     // Конус фар около 60 град
-    desc.mViewScaleX     = 1.1547f;
-    desc.mViewScaleY     = 1.1547f;
-    const Vector3 lodEye = *game->mRenderer->GetWorldCameraPos();
-    desc.mLodEye         = &lodEye;
-    desc.mTimePassed     = game->mRenderer->mTimePassed;
-    gFrameRenderer.BeginOffscreenView(mTarget, kSize, kSize);
-    RenderSceneView(desc);
-    gFrameRenderer.EndOffscreenView();
+    desc.mViewScaleX = 1.1547f;
+    desc.mViewScaleY = 1.1547f;
+    mLodEye          = game->mView.GetWorldCameraPos();
+    desc.mLodEye     = &mLodEye;
+    desc.mTimePassed = game->mView.mTimePassed;
+    mView.EditView().SetTarget(game->pGraphicsData);
+    CollectSceneView(desc);
+    mCollected = true;
+}
+
+void DebugSceneView::Render() {
+    mDrawn = false;
+    if (!mCollected) {
+        return;
+    }
+    mCollected = false;
+    DrawSceneView(mDesc, &gViewRecorder.Begin(OffscreenView::Whole(mTarget, kSize, kSize)));
+    gViewRecorder.End();
     mDrawn = true;
 }
 
 void DebugSceneView::Shutdown() {
-    if (rhi::Device* const device = gScene3D.GetDevice()) {
+    if (rhi::Device* const device = gSceneResources.GetDevice()) {
         device->DestroyRenderTarget(mTarget);
         device->DestroyTexture(mColor);
         device->DestroyTexture(mDepth);
     }
-    mTarget = {};
-    mColor  = {};
-    mDepth  = {};
-    delete mRenderer;
-    mRenderer = nullptr;
-    mDrawn    = false;
+    mTarget    = {};
+    mColor     = {};
+    mDepth     = {};
+    mDrawn     = false;
+    mCollected = false;
 }
 
 void DebugSceneView::Present() {

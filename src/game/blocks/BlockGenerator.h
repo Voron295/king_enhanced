@@ -1,6 +1,8 @@
 #pragma once
 #include "game/blocks/collision/BlockCollisionShape.h"
 
+#include <atomic>
+
 class BlockGenerator;
 class Material;
 
@@ -35,12 +37,26 @@ public:
     // Номер вида отложенного освещения (DeferredRenderer::GetViewSerial), в котором
     // главный вид в последний раз нарисовал дерево
     uint32 mMainViewSerial = 0;
+    // Крона дерева: нужна какому-то виду кадра (отмечает сбор, он идёт в заданиях) и
+    // готовая крона TreeRender - номер кадра и место
+    std::atomic<bool> mCrownWanted {false};
+    uint32 mCrownFrame = 0;
+    uint32 mCrownIndex = 0;
 
     BlockGenerator(const char* name);
     ~BlockGenerator() override;                                   // 0x57C2B0 - освобождение mParams.mValues
 
     int ReadFromFile(FILE* f, void* data1, void* data2) override; // 0x5F35E0
     int Render(int renderFlags, Renderer* renderer) override;     // 0x5F3530
-    int ProcessColPoint(int flags, ColPoint& point) override;     // 0x5F3580
-    BlockBase* GetLinkedBlock() override;                         // 0x5F0670 - возвращает mCollisionBlock
+    void Collect(int renderFlags, RenderCollector& collector) override;
+    void PrepareListed(int renderFlags, Renderer* renderer) override;
+    int ProcessColPoint(int flags, ColPoint& point) override; // 0x5F3580
+    BlockBase* GetLinkedBlock() override;                     // 0x5F0670 - возвращает mCollisionBlock
+
+    // Колбэк подготовки генератора с колбэком отрисовки render: выпуск в сцену после сбора
+    // вида, до его отрисовки
+    static void SetPrepareCallback(GeneratorRenderCallback render, GeneratorRenderCallback prepare);
+
+private:
+    GeneratorRenderCallback FindPrepareCallback() const;
 };

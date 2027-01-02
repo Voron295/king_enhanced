@@ -11,6 +11,7 @@
 #include "game/vehicle/Vehicle.h"
 #include "game/world/NamedResourceStorage.h"
 #include "ui/Font.h"
+#include "ui/hud/HudDraw.h"
 
 #include <cstring>
 
@@ -22,13 +23,13 @@ static double gSemitrailerDropMs = 0.0;
 // переносится в следующий кадр.
 static double gPagerAnimCarryMs = 0.0;
 
-// 0x5696F0. Планирование (TaskManager::Add + Activate) - внутри конструктора.
+// 0x5696F0. Планирование (TaskManager::Add + Start) - внутри конструктора.
 TaskPager::TaskPager(TheGame* game)
-    : Task(11, "pager") {
+    : Task("pager", TaskPhase::kHud) {
     mTheGame = game;
 
     game->mTaskManager.Add(this);
-    Task::Activate(1);
+    Task::Start();
 
     mSpriteData            = Sprite::gDefaultStateDataTmp4;
     mSpriteData.mFillColor = 5;
@@ -95,7 +96,7 @@ void TaskPager::RecallLastMessage() {
 }
 
 // 0x56AA00. Остатки % 4 у обоих индексов знаковые, порог закрытия 1100 - знаковое сравнение.
-void TaskPager::Process() {
+void TaskPager::OnHud() {
     // --- 1. Автомат "полуприцеп отцепился" -------------------------------
     Vehicle* const vehicle = gViewerInstance->mAttachedVehicle;
     // Гейт означает "мы за рулём тягача"
@@ -161,11 +162,16 @@ void TaskPager::Process() {
             } else {
                 // elapsed выбрасывается
                 mShowingCounter   = 1;
-                mDrawCounter      = 0;
+                mRefreshCounter   = 0;
                 gPagerAnimCarryMs = 0.0;
             }
             mShowTimeStart = now;
         }
+    }
+
+    // Строка короче напечатанного - доматываем счётчик до конечного значения
+    if (mShowingCounter > 1 && mShowingCounter < 0x3E8 && static_cast<int32>(strlen(mCurrentMessage)) < mShowingCounter - 1) {
+        mShowingCounter = 0x3E8;
     }
 
     // --- 3. Строка добежала до конца - в историю --------------------------
@@ -181,5 +187,6 @@ void TaskPager::Process() {
         mCurrentMessage[0] = 0;
     }
 
-    Task::AddNodeToManager(1);
+    UpdateHud();
+    UpdateStatusPanelSound();
 }

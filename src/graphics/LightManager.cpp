@@ -297,7 +297,7 @@ void LightManager::ResortAndReprogram(Renderer* renderer) {
             Matrix m; // identity; GetMatrix перезаписывает
             gTheGamePtr->mCurrentRoom->GetSpace()->GetMatrix(m);
             Vector3 d {m.pos.x - node->mLight.mPosition.x, m.pos.y - node->mLight.mPosition.y, 0.0f};
-            key = (1.0 - d.Length() / renderer->mFarPlane) * 75.0 + key;
+            key = (1.0 - d.Length() / renderer->GetView().mFarPlane) * 75.0 + key;
         }
         node->mSortKey = (float)((double)node->mPriority * 0.39215687 + key);
     }
@@ -345,14 +345,14 @@ bool LightManager::AddLight(const RenderLight* light, Renderer* renderer, LightD
     if (mActiveCount >= mCapacity || CountEnabled() >= mCapacity) {
         ++mLightCount;
         ResortAndReprogram(renderer);
-        PublishLights();
+        PublishLights(renderer->GetScene());
         return true;
     }
 
     node->Program(*this, 1, 0);
     ++mActiveCount;
     ++mLightCount;
-    PublishLights();
+    PublishLights(renderer->GetScene());
     return true;
 }
 
@@ -380,7 +380,7 @@ void LightManager::RemoveTopLight(Renderer* renderer) {
     node = mLightNodes[mLightCount - 1];
     --mLightCount;
     ResortAndReprogram(renderer);
-    PublishLights();
+    PublishLights(renderer->GetScene());
 }
 
 int32 LightManager::CountEnabled() const {
@@ -415,7 +415,7 @@ void LightManager::EnableSlot(int32 slot, bool enable) {
     }
 }
 
-void LightManager::PublishLights() const {
+void LightManager::PublishLights(Scene3D& scene) const {
     rhi::LightConstants lights[rhi::kSceneMaxLights] {};
     bool published[kLightSlots] {};
     bool hidden[kLightSlots] {};
@@ -457,7 +457,7 @@ void LightManager::PublishLights() const {
         dst.spot[0]        = cosf(src.mTheta * 0.5f);
         dst.spot[1]        = cosf(src.mPhi * 0.5f);
     }
-    gScene3D.SetLights(lights, count);
+    scene.SetLights(lights, count);
 
     rhi::LightCounters& stats = rhi::gFrameCounters.mLights;
     stats.mPeakSources        = std::max<uint32>(stats.mPeakSources, static_cast<uint32>(mLightCount));
@@ -480,14 +480,14 @@ void LightManager::PublishLights() const {
 
 void LightManager::SetHideHeadlights(bool hide) {
     mHideHeadlights = hide;
-    PublishLights();
+    PublishLights(gScene3D);
 }
 
 // 0x4CCFD0 - 255 узлов.
 LightManager::LightManager(uint32 capacity) {
     mCapacity   = capacity > 8 ? 8 : capacity;
     mLightNodes = new LightNode[kLightSlots];
-    PublishLights();
+    PublishLights(gScene3D);
 }
 
 // 0x60D310

@@ -20,7 +20,10 @@ public:
 
     static constexpr uint32 kMaxCommandSize = 0xFFF8;
 
-    CommandBuffer()                                = default;
+    static constexpr size_t kDefaultUploadBlock = 4 * 1024 * 1024;
+
+    explicit CommandBuffer(size_t uploadBlockSize = kDefaultUploadBlock)
+        : mUploadBlockSize(uploadBlockSize) {}
     CommandBuffer(const CommandBuffer&)            = delete;
     CommandBuffer& operator=(const CommandBuffer&) = delete;
 
@@ -76,6 +79,7 @@ private:
     void* Allocate(uint16 type, uint32 payloadSize);
     Block* NextCommandBlock();
 
+    size_t mUploadBlockSize;
     std::vector<Block> mCommandBlocks;
     size_t mCommandBlock {};
     // mCommandBlocks[mCommandBlock]; nullptr - блоков ещё нет

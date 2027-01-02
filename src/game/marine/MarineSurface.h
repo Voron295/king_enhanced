@@ -124,7 +124,7 @@ private:
     void DrawBucket(Renderer* renderer, const MarineVertex* vertices, scene3d::FrameVertices* source, const uint16* indices, uint32 indexCount);
     // Вершины кадра с UV отражения неба от точки eye: UV в mVertexBuffer посчитаны от
     // камеры главного вида, и в грани куба слой отражения лёг бы со сдвигом
-    const MarineVertex* PrepareEnvVertices(const Vector3& eye);
+    const MarineVertex* PrepareEnvVertices(const Scene3D& scene, const Vector3& eye);
     // Near-вершина (mLodLevel <= 7): плоский (z = 0) отражающий и пенный оверлей
     void BuildNearVertex(uint16 idx);
     // Far-вершина (mLodLevel > 7): волновая вершина, z - высота волны

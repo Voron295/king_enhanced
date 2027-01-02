@@ -2,7 +2,6 @@
 
 #include "graphics/Material.h"
 #include "graphics/Renderer.h"
-#include "graphics/frame/FrameRenderer.h"
 #include "graphics/scene3d/Scene3D.h"
 
 // 0x4C09B0
@@ -58,7 +57,7 @@ void BlockParticleBatch::PushVertex(const Vector3* pos, const uint32* color, flo
 
 void BlockParticleBatch::DrawParticles(Renderer* renderer, DrawVariant variant) {
     // Батч кадра рисует только главный вид: кабина и зеркала его не видят
-    if (gFrameRenderer.GetView() != FrameView::Main) {
+    if (!renderer->InPrimaryView()) {
         return;
     }
     scene3d::MaterialDesc material;
@@ -73,7 +72,7 @@ void BlockParticleBatch::DrawParticles(Renderer* renderer, DrawVariant variant) 
     if (draw.mVertexCount != 0) {
         rhi::CountEffectDraw(rhi::kEffectWeather, draw.mVertexCount);
     }
-    gScene3D.DrawDynamic(material, draw);
+    renderer->GetScene().DrawDynamic(material, draw);
 }
 
 // 0x4C0E90

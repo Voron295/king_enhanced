@@ -7,6 +7,7 @@
 #include "game/vehicle/tech/TechDataLoader.h"
 #include "game/world/CollisionQuery.h"
 #include "game/world/GameModule.h"
+#include "graphics/TreeRender.h"
 #include "math/EngineAxes.h"
 
 #include <cstring>  // memcpy блока mValues
@@ -23,7 +24,7 @@ TreeBox::TreeBox(TheGame* game, BlockBase* poseRoot, BlockContainer* carNode, co
     mBoxKind   = kBoxKindTree;
 }
 
-void TreeBox::Process() {
+void TreeBox::OnPhysics() {
     RunBoxStep("_FTree::run#1", "_FTree::run#2", "_FTree::run#3");
 }
 
@@ -35,11 +36,6 @@ void TreeBox::ReceiveHit(ColPoint* col, MovingItem* other, float force, Matrix* 
 // Слот 43, 0x52D880
 void TreeBox::ReceiveHitLocal(ColPoint* col, MovingItem* other, float force) {
     MovingItem::ReceiveHitLocal(col, other, force);
-}
-
-// Блочный слот 12, 0x52D6A0 - MovingBox::Render, без тени придорожного кластера.
-int TreeBox::Render(int renderFlags, Renderer* renderer) {
-    return MovingBox::Render(renderFlags, renderer);
 }
 
 // 0x52EF20. Порядок округлений воспроизводит числа оригинала: длина скорости соседа
@@ -62,7 +58,7 @@ TreeBox* CreateHostTreeBox(BlockContainer* room, const Matrix* pose, BlockContai
     // poseRoot и carNode - разные аргументы фабрики (room и treeBox).
     TreeBox* box = new TreeBox(gViewProvider, room, treeBox, pose, techId, 0, 0, 0, 1.0f, 0);
 
-    box->Activate(1);
+    box->Start();
 
     // --- вертикальный зонд [pos + 10*up -> pos - 10*up] по комнате ------------
     // X считается одной цепочкой в double, Y и Z сперва роняются во float.
@@ -188,7 +184,7 @@ void ApplyTreeBend(const Vector3* impulse, BlockGenerator* gen, int32 skip) {
     if (gen == nullptr) {
         return;
     }
-    if (gen->mParams.mValueCount != 12) {
+    if (gen->mParams.mValueCount != kTreeLiveValues) {
         return;
     }
     if (gen->mParams.mValues == nullptr) {
@@ -257,7 +253,7 @@ void ApplyTreeBend(const Vector3* impulse, BlockGenerator* gen, int32 skip) {
 int32 BreakTreeGenerator(BlockGenerator* gen, int32 skip) {
     ShapeParams& params = gen->mParams;
 
-    if (params.mValueCount != 12) {
+    if (params.mValueCount != kTreeLiveValues) {
         return 0;
     }
     if (gTreeBoxFactory == nullptr) {
@@ -290,7 +286,7 @@ int32 BreakTreeGenerator(BlockGenerator* gen, int32 skip) {
     if (spawned == nullptr) {
         delete[] params.mValues;
         params.mValues     = saved;
-        params.mValueCount = 12;
+        params.mValueCount = kTreeLiveValues;
         root->AddBlock(0, gen);
         return 0;
     }

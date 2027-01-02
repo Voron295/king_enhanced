@@ -292,18 +292,17 @@ void MarineSurface::BuildVertexPlain(const uint32* gridPair, uint16 index) {
 // 0x6123E0 - рендер водной поверхности в каждом виде:
 //   1) SetupFromGameModule(модуль текущей комнаты) - цепочка слоёв материала воды;
 //   2) два прохода по одним вершинам с разными индексными бакетами (near #1, far #2);
-//   3) SetupFromGameModule(модуль по умолчанию) - восстановление;
+//   3) SetupFromGameModule(прежний модуль рендерера) - восстановление;
 //   4) пенный слой MarineFoam::Draw
 void MarineSurface::Draw(Renderer* renderer) {
     // Модуль текущей комнаты: mCurrentRoom -> Room::mRoom -> BlockBase::mModule
-    GameModule* roomModule = gMarineTheGame->mCurrentRoom->GetRoom()->mModule;
-    // Модуль по умолчанию для восстановления - голова списка модулей
-    GameModule* restoreModule = gMarineTheGame->mGameModules;
+    GameModule* roomModule          = gMarineTheGame->mCurrentRoom->GetRoom()->mModule;
+    GameModule* const restoreModule = renderer->mCurrentGameModule;
 
     const MarineVertex* vertices   = mVertexBuffer;
     scene3d::FrameVertices* source = &mFrameVertices;
-    if (renderer->GetPassKind() == Renderer::PassKind::EnvFace) {
-        vertices = PrepareEnvVertices(*renderer->GetWorldCameraPos());
+    if (renderer->GetView().mPass == RenderPass::EnvFace) {
+        vertices = PrepareEnvVertices(renderer->GetScene(), *renderer->GetWorldCameraPos());
         source   = &mEnvFrameVertices;
     }
 
@@ -316,8 +315,8 @@ void MarineSurface::Draw(Renderer* renderer) {
     mFoam->Draw(renderer, mFoamMaterial);
 }
 
-const MarineVertex* MarineSurface::PrepareEnvVertices(const Vector3& eye) {
-    const bool current = gScene3D.IsFrameCurrent(mEnvFrameVertices) && mEnvFrameVertices.mCount == mVertexCount;
+const MarineVertex* MarineSurface::PrepareEnvVertices(const Scene3D& scene, const Vector3& eye) {
+    const bool current = scene.IsFrameCurrent(mEnvFrameVertices) && mEnvFrameVertices.mCount == mVertexCount;
     if (current && mEnvEye.x == eye.x && mEnvEye.y == eye.y && mEnvEye.z == eye.z) {
         return mEnvVertices.data();
     }
@@ -354,8 +353,8 @@ void MarineSurface::DrawBucket(Renderer* renderer, const MarineVertex* vertices,
     draw.mIndexCount   = indexCount;
     draw.mUvCount      = 3;
     draw.mDepthInOrder = true;
-    rhi::CountEffectDraw(rhi::kEffectWater, gScene3D.IsFrameCurrent(*source) ? 0 : mVertexCount, indexCount);
-    gScene3D.DrawDynamic(desc, draw);
+    rhi::CountEffectDraw(rhi::kEffectWater, renderer->GetScene().IsFrameCurrent(*source) ? 0 : mVertexCount, indexCount);
+    renderer->GetScene().DrawDynamic(desc, draw);
 }
 
 // 0x612500 - максимальная глубина дробления (11, ставит MarineConfig_Init)

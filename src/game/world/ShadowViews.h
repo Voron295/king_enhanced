@@ -1,9 +1,12 @@
 #pragma once
+#include "game/world/SceneView.h"
+#include "graphics/CollectedView.h"
 #include "graphics/frame/DeferredRenderer.h"
 #include "graphics/frame/ShadowMaps.h"
 #include "graphics/frame/VehicleLight.h"
 #include "math/Matrix.h"
 
+#include <memory>
 #include <vector>
 
 class BlockLamp;
@@ -91,8 +94,10 @@ public:
     void OfferBeam(const Vehicle* vehicle, const VehicleLight& light, int32 index, bool player);
     // Прожектор лампы: номер в списке вида
     void OfferLamp(const BlockLamp* lamp, int32 index);
-    // После обхода главного вида, в G-фазе: выбор, карты и тени источников
-    void Render(SceneElement* game);
+    // Подготовка кадра после света главного вида: выбор источников, их камеры, виды - на сбор
+    void Prepare(SceneElement* game);
+    // В G-фазе главного вида: карты собранных видов и тени источников
+    void Draw();
     void Shutdown();
 
     const ShadowSource& GetSource(uint32 index) const { return mSources[index]; }
@@ -112,20 +117,36 @@ private:
         ShadowSource* mSource {};
     };
 
+    // Вид кадра между сбором и рисованием. Виды рисуются в порядке сбора: от него
+    // зависят номера видов атласа
+    struct SourceView {
+        CollectedView mCollected;
+        SceneViewDesc mDesc;
+        SceneViewCapture mCapture;
+        Vector3 mLodEye;
+        ShadowSource* mSource {};
+        Rect mRegion;
+        ShadowFrustum mFrustum;
+        bool mReuse {};
+    };
+
     ShadowSource* Find(const Offer& offer);
     ShadowSource* Take(Offer& offer);
     void Release(ShadowSource& source);
     void Select(bool enabled);
-    bool PrepareRenderer(SceneElement* game);
-    void RenderSource(SceneElement* game, ShadowSource& source);
+    void AddSourceView(SceneElement* game, ShadowSource& source);
+    void DrawView(SourceView& view);
     bool CanReuse(const ShadowSource& source, const rhi::DeferredLightConstants& light) const;
 
     std::vector<Offer> mOffers;
     // Кандидаты выбора: вклад и номер предложения
     std::vector<std::pair<float, uint32>> mCandidates;
     ShadowSource mSources[kMaxSources];
-    Renderer* mRenderer {};
-    uint64 mLastTicks {};
+    SourceView mViews[rhi::kShadowMaxViews];
+    uint32 mViewCount {};
+    // Подготовка кадра прошла, виды ждут отрисовки
+    bool mDrawPending {};
+    uint64 mPrepareTicks {};
     float mStep {};
     Vector3 mCameraPos {};
 };

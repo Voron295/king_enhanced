@@ -27,11 +27,11 @@ public:
     ~TaskTvCamera() override;
 
     // 0x596F10
-    void Process() override;
+    void OnCamera() override;
 
     // 0x5967E0 - привязать камеру к комнате и позе.
     void Attach(BlockRoom* room, const Matrix* pose);
-    // 0x595C00 - снять паузу, сбросить угол облёта и поставить задачу в расписание.
+    // 0x595C00 - снять паузу, сбросить угол облёта и запустить задачу.
     void Restart();
     // 0x595E40 - поставить камеру по заготовке id вокруг машины игрока.
     void SelectPreset(int32 id);
@@ -73,6 +73,9 @@ private:
 // 0x594DA0 - точка камеры из техданных машины: side -1 - правый угол, иначе позиция ТВ-камеры
 // с этим номером.
 Vector3 GetMirrorCameraPosForVehicle(Vehicle* veh, int32 side);
+
+// Поза камеры зеркала в осях машины: в точке pos, взгляд назад
+Matrix GetMirrorCameraOffset(const Vector3& pos);
 
 // 0x594E10 - sphere sweep радиусом 0.3 от from к *to: при попадании конец выталкивается из
 // стены (до десяти раз), в *to уходит итоговая точка.

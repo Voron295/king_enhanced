@@ -7,8 +7,11 @@
 #include "Version.h"
 #include "audio/Sound.h" // DeinitSoundFiles
 #include "audio/SoundDevice.h"
+#include "core/CrashReport.h"
 #include "core/DisplaySettings.h"
 #include "core/GameClock.h"
+#include "core/JobPool.h"
+#include "core/JobSettings.h"
 #include "core/Settings.h"
 #include "core/TruckConfig.h"
 #include "game/core/ScreenElement.h"
@@ -309,8 +312,8 @@ static const char* ProbeSoundCaps() {
     return SoundLib_ErrorString(result);
 }
 
-// 0x5D3EF0 - видеорежим и растяжение окна в глобалы графического ядра; flags не читается
-static void SetDisplayParams(int32 width, int32 height, int32 depth, int32 flags, int32 xStretch, int32 yStretch) {
+// 0x5D3EF0 - видеорежим и растяжение окна в глобалы графического ядра
+static void SetDisplayParams(int32 width, int32 height, int32 depth, int32 xStretch, int32 yStretch) {
     gDWidth           = width;
     gDHeight          = height;
     gXStretch         = xStretch;
@@ -337,7 +340,7 @@ void GameApp::FirstInit() {
         if (yStretch < 1) {
             yStretch = 1;
         }
-        SetDisplayParams(mWidth, mHeight, mDepth, mDrawFlags & GfxSurface::kStereoBuffers, xStretch, yStretch);
+        SetDisplayParams(mWidth, mHeight, mDepth, xStretch, yStretch);
         gGraphicsDevice.ActivateDisplay(mDrawFlags);
         GameClockInit();
 
@@ -497,6 +500,7 @@ void ShutdownSubsystems() {
 }
 
 int GameMain(const char* commandLine) {
+    crash_report::Install();
     GameApp* const app = &gGameApp;
     app->mCmdLine      = commandLine;
     app->mExePath      = platform::ExecutablePath();
@@ -505,6 +509,7 @@ int GameMain(const char* commandLine) {
     // Ключи оригинала из truck.ini прочитаны при статической инициализации; настройки
     // Enhanced - здесь, когда каталог данных уже выбран на всех платформах
     LoadSettings();
+    gJobs.Start(gJobSettings.WorkerCount());
     // Steam требует инициализации до создания устройства рендера, иначе не работает оверлей
     steam::Init();
     if (!RunDisplayDialog(commandLine)) {

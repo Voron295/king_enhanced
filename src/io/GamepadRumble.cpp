@@ -1,6 +1,7 @@
 #include "io/GamepadRumble.h"
 
 #include "core/GameClock.h"
+#include "input/FeedbackSettings.h"
 #include "input/InputPoll.h"
 #include "platform/Joystick.h"
 
@@ -17,20 +18,22 @@ struct MotorMix {
     float mLow;
     float mHigh;
 };
-// Увод ниже порога - обычное прохождение поворота, вибрирует только занос
-constexpr float kSlipThreshold = 0.35f;
-constexpr MotorMix kSlipMix {0.5f, 0.15f};
-constexpr MotorMix kRoughnessMix {0.15f, 0.3f};
+// Увод руля ниже порога - обычная езда, вибрируют только занос и сильные кочки
+constexpr float kSteerThreshold = 0.35f;
+constexpr MotorMix kSteerMix {0.5f, 0.15f};
 // Амплитуда offRoad 0..0.5 - вклад удваивается
 constexpr MotorMix kOffRoadMix {1.2f, 2.0f};
 constexpr MotorMix kImpactMix {1.0f, 0.6f};
-constexpr float kMasterGain = 1.0f;
 
 // Моторы держатся столько без нового значения: при остановке кадров вибрация
 // гаснет сама
 constexpr uint32 kHoldMs     = 250;
 constexpr double kResendMs   = 100.0;
 constexpr float kResendDelta = 0.02f;
+
+float AboveSteerThreshold(float force) {
+    return std::max(std::fabs(force) - kSteerThreshold, 0.0f) / (1.0f - kSteerThreshold);
+}
 
 } // namespace
 
@@ -61,19 +64,24 @@ void GamepadRumble::Update(int32 active) {
     float low  = 0.0f;
     float high = 0.0f;
     if (active && !mPaused) {
-        const float slip = std::max(std::fabs(mSlip) - kSlipThreshold, 0.0f) / (1.0f - kSlipThreshold);
-        low += slip * kSlipMix.mLow + mRoughness * kRoughnessMix.mLow + mOffRoad * kOffRoadMix.mLow;
-        high += slip * kSlipMix.mHigh + mRoughness * kRoughnessMix.mHigh + mOffRoad * kOffRoadMix.mHigh;
+        const float slipGain = static_cast<float>(gFeedbackSettings.slip);
+        const float roadGain = static_cast<float>(gFeedbackSettings.road);
+        const float strength = static_cast<float>(gFeedbackSettings.strength);
+        const float steer    = AboveSteerThreshold(mSlip) * slipGain + AboveSteerThreshold(mBump) * roadGain;
+        const float offRoad  = mOffRoad * roadGain;
+        low += steer * kSteerMix.mLow + offRoad * kOffRoadMix.mLow;
+        high += steer * kSteerMix.mHigh + offRoad * kOffRoadMix.mHigh;
         if (GameTimeMs() < mImpactEndMs) {
-            low += mImpact * kImpactMix.mLow;
-            high += mImpact * kImpactMix.mHigh;
+            const float impact = mImpact * static_cast<float>(gFeedbackSettings.impacts);
+            low += impact * kImpactMix.mLow;
+            high += impact * kImpactMix.mHigh;
         }
-        low  = std::min(low * kMasterGain, 1.0f);
-        high = std::min(high * kMasterGain, 1.0f);
+        low  = std::min(low, 1.0f) * strength;
+        high = std::min(high, 1.0f) * strength;
     }
-    mSlip      = 0.0f;
-    mRoughness = 0.0f;
-    mOffRoad   = 0.0f;
+    mSlip    = 0.0f;
+    mBump    = 0.0f;
+    mOffRoad = 0.0f;
 
     if (!IsAvailable()) {
         return;

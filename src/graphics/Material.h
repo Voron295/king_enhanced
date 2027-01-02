@@ -28,6 +28,10 @@
 #define MATERIAL_NOZWRITE      0x40000 // Z-тест без записи
 #define MATERIAL_HAS_WAVE      0x100000
 #define MATERIAL_HAS_BUMP      0x80000
+// Слой читает копию сцены под стеклом кабины, капли базового слоя её преломляют
+#define MATERIAL_BACKDROP 0x200000
+// Салон кабины: картина на цилиндре, свет один на весь салон
+#define MATERIAL_INTERIOR 0x400000
 
 class Material {
 public:
@@ -43,6 +47,8 @@ public:
     int32 mParentId {-1};
     int32 mTextureId {};
     int32 mMaskId {};
+    // Место последнего элемента с этим материалом в дереве модуля
+    uint32 mDrawRank {};
     // Развёртка env-текстуры: "env" - kEnvPlanar, "envN" - N
     enum : int32 {
         kEnvPlanar     = 0,
@@ -70,3 +76,12 @@ public:
 };
 
 #endif
+
+// Флаги материала mat и всех его слоёв по цепочке mInternalId; materials - материалы модуля
+int32 GetMaterialChainFlags(const Material* materials, const Material* mat);
+// Материал экземпляра с раскраской paint: шагов по цепочке родителей mParentId
+Material* GetPaintedMaterial(Material* materials, Material* mat, int32 paint);
+// Материал смешивается из-за альфы текстур своих слоёв
+bool BlendsByTextures(const Material* materials, const Material* mat);
+// В цепочке слоёв есть текстура с цветовым ключом: материал с вырезами
+bool HasColorKeyTexture(const Material* materials, const Material* mat);

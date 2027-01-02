@@ -8,8 +8,9 @@ constexpr uint32 kPersistentRingFrames = 3;
 
 } // namespace
 
-bool ConstantStream::Init(Device* device, uint32 capacity) {
+bool ConstantStream::Init(Device* device, CommandContext* commands, uint32 capacity) {
     mDevice    = device;
+    mCommands  = commands;
     mAlignment = device->GetConstantAlignment();
     mCapacity  = capacity * (device->HasPersistentBuffers() ? kPersistentRingFrames : 1);
     mOffset    = 0;
@@ -25,8 +26,15 @@ void ConstantStream::Shutdown() {
     if (mDevice && mBuffer.IsValid()) {
         mDevice->DestroyBuffer(mBuffer);
     }
-    mBuffer = {};
-    mDevice = nullptr;
+    Detach();
+}
+
+Buffer ConstantStream::Detach() {
+    const Buffer buffer = mBuffer;
+    mBuffer             = {};
+    mDevice             = nullptr;
+    mCommands           = nullptr;
+    return buffer;
 }
 
 uint8* ConstantStream::Map(uint32 size, uint32* offset) {
@@ -37,7 +45,7 @@ uint8* ConstantStream::Map(uint32 size, uint32* offset) {
     if (mOffset + aligned > mCapacity) {
         mOffset = 0;
     }
-    uint8* const data = static_cast<uint8*>(mDevice->MapBuffer(mBuffer, mOffset, aligned, mOffset == 0 ? MapMode::Discard : MapMode::NoOverwrite));
+    uint8* const data = static_cast<uint8*>(mCommands->MapBuffer(mBuffer, mOffset, aligned, mOffset == 0 ? MapMode::Discard : MapMode::NoOverwrite));
     if (!data) {
         return nullptr;
     }
@@ -47,7 +55,7 @@ uint8* ConstantStream::Map(uint32 size, uint32* offset) {
 }
 
 void ConstantStream::Unmap() {
-    mDevice->UnmapBuffer(mBuffer);
+    mCommands->UnmapBuffer(mBuffer);
 }
 
 } // namespace rhi

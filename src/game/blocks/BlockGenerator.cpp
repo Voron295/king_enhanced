@@ -7,6 +7,14 @@
 #include "io/GameFile.h"
 
 #include <cstring>
+#include <utility>
+#include <vector>
+
+namespace {
+
+std::vector<std::pair<GeneratorRenderCallback, GeneratorRenderCallback>> gPrepareCallbacks;
+
+} // namespace
 
 BlockGenerator::BlockGenerator(const char* name)
     : BlockBase(name, BlockType::Generator) {
@@ -52,6 +60,42 @@ int BlockGenerator::Render(int renderFlags, Renderer* renderer) {
         return mRenderCallback(renderFlags, renderer, this);
     }
     return 0;
+}
+
+void BlockGenerator::Collect(int renderFlags, RenderCollector& collector) {
+    CollectAsRoot(collector, FindPrepareCallback() != nullptr);
+    if (mTreeCrownMaterial && IsRenderable() && collector.IsPointVisible(&mPos)) {
+        TreeRender::RequestCrown(this, collector);
+    }
+}
+
+void BlockGenerator::PrepareListed(int renderFlags, Renderer* renderer) {
+    const GeneratorRenderCallback prepare = FindPrepareCallback();
+    if (prepare && IsRenderable() && renderer->IsPointVisible(&mPos)) {
+        prepare(renderFlags, renderer, this);
+    }
+}
+
+void BlockGenerator::SetPrepareCallback(GeneratorRenderCallback render, GeneratorRenderCallback prepare) {
+    for (auto& entry : gPrepareCallbacks) {
+        if (entry.first == render) {
+            entry.second = prepare;
+            return;
+        }
+    }
+    gPrepareCallbacks.emplace_back(render, prepare);
+}
+
+GeneratorRenderCallback BlockGenerator::FindPrepareCallback() const {
+    if (!mRenderCallback) {
+        return nullptr;
+    }
+    for (const auto& entry : gPrepareCallbacks) {
+        if (entry.first == mRenderCallback) {
+            return entry.second;
+        }
+    }
+    return nullptr;
 }
 
 // 0x5F3580 - коллизия по требованию: делегирует связанному блоку либо

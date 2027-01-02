@@ -28,11 +28,13 @@
 #include "game/world/DebugSceneView.h"
 #include "game/world/NamedResourceStorage.h"
 #include "game/world/Room.h"
+#include "game/world/SceneView.h"
 #include "graphics/DisplayState.h"
 #include "graphics/GfxSurface.h"
 #include "graphics/GraphicsDevice.h"
 #include "graphics/MirrorObj.h"
 #include "graphics/RenderStats.h"
+#include "graphics/TreeRender.h"
 #include "graphics/frame/FrameRenderer.h"
 #include "input/GamepadLayout.h"
 #include "input/InputDevices.h"
@@ -41,6 +43,7 @@
 #include "input/InputPoll.h"
 #include "input/JoyProfile.h"
 #include "input/TouchControls.h"
+#include "io/AdaptiveTriggers.h"
 #include "io/ConfigHelpers.h"
 #include "io/FilePath.h"
 #include "io/GameFile.h"
@@ -58,9 +61,8 @@
 #include "ui/hud/Map.h"
 #include "ui/menu/MainMenu.h"
 #include "ui/menu/MenuControls.h"
-#include "ui/menu/MenuGameStart.h" // OpenRecordReplayFile
+#include "ui/menu/MenuGameStart.h"            // OpenRecordReplayFile
 #include "ui/menu/ingame/InGameMenu.h"
-#include "ui/menu/ingame/RaceFrameResize.h"
 #include "ui/menu/movie/ScreenElementMovie.h" // PlayMovie
 #include "ui/sprite/Sprite.h"
 
@@ -127,7 +129,7 @@ bool IsDeviceKeyPressed(const JoyState& state, const JoyDeviceCaps* caps, int32 
 }
 
 // Кнопки устройства -> gKeyEntries. Нажатие пишется в таблицу клавиш только на фронте; отпускание
-// отложено на 0.3 с после последнего кадра удержания и только у записи, задействованной в привязках
+// отложено на 0.03 с после последнего кадра удержания и только у записи, задействованной в привязках
 void UpdateDeviceKeys(const JoyState& state, float now) {
     const JoyDeviceCaps* const caps = gJoyDeviceCaps;
     for (int32 i = 0; i < input::kDeviceKeyCount; ++i) {
@@ -373,67 +375,26 @@ static void DrawDebugInfo(GameApp* app) {
     }
 }
 
-// Состояние оверлея паузы: был ли хотя бы один паузный кадр; снимок снят чужим (MenuInGamePause::Preload)
-// и освобождать его нельзя; mGamePause прошлого вызова - для детекта фронта паузы
-static int32 gPauseOverlayRan  = 0; // 0x6CED5C
-static int32 gPauseShotForeign = 0; // 0x6CED60
-static int32 gPauseWasPaused   = 0; // 0x6CED64
-
-// 0x50C250 - оверлей паузы: на первом паузном кадре гасит клавиши и снимает экран, дальше рисует
-// снимок и маску "PAUSE", на выходе из паузы освобождает снимок, если снимал его сам
+// 0x50C250 - маска "PAUSE" поверх кадра
 static void DrawPauseOverlay() {
-    if (gGameApp.mGamePause != 0) {
-        if (gPauseScreenshot == nullptr) {
-            ResetInGameKeyStates();
-            DoScreenshot(&gPauseScreenshot);
-            gPauseShotForeign = 0; // снимок наш - освободим сами
-        } else if (gPauseWasPaused == 0) {
-            // Пауза только что включилась, а снимок уже был: его сделал
-            // MenuInGamePause::Preload - освобождать его нам нельзя
-            gPauseShotForeign = 1;
-        }
-
-        ScreenElement* const screen = gGameApp.mRootScreen;
-        GfxSurface* const surface   = screen->pGraphicsData;
-
-        if (gPauseScreenshot != nullptr) {
-            DrawFrameSnapshot(gPauseScreenshot);
-        }
-        if (gPauseMask != nullptr) {
-            const int32 x = (screen->GetWidth() - gPauseMask->mWidth) / 2;
-            const int32 y = (screen->GetHeight() - gPauseMask->mHeight) / 2;
-            DrawMask2(surface, x, y, gPauseMask, 0);
-        }
-
-        gPauseOverlayRan = 1;
-        gPauseWasPaused  = gGameApp.mGamePause;
+    if (gGameApp.mGamePause == 0 || gPauseMask == nullptr) {
         return;
     }
-
-    // Паузы нет
-    if (gPauseScreenshot == nullptr || gPauseOverlayRan == 0) {
-        gPauseWasPaused = gGameApp.mGamePause; // в этой ветке всегда 0
-        return;
-    }
-    gPauseOverlayRan = 0;
-    if (gPauseShotForeign == 0) {
-        CloseFrozenPause();
-    }
-    gPauseShotForeign = 0;
-    gPauseWasPaused   = gGameApp.mGamePause;
+    ScreenElement* const screen = gGameApp.mRootScreen;
+    const int32 x               = (screen->GetWidth() - gPauseMask->mWidth) / 2;
+    const int32 y               = (screen->GetHeight() - gPauseMask->mHeight) / 2;
+    DrawMask2(screen->pGraphicsData, x, y, gPauseMask, 0);
 }
 
-// 0x4E0E70 - слот +0xB0 игровой vtable: HUD, отладочный и паузный оверлеи, опрос устройства ввода
+// 0x4E0E70 - слот +0xB0 игровой vtable: HUD, отладочный и паузный оверлеи
 void GameApp::Draw2D() {
     DrawFrameOverlays();
-    PollDeviceInput();
     DrawTheHud();
 }
 
 void GameApp::DrawFrameOverlays() {
     DrawDebugInfo(this);
     DrawFpsCounter(this);
-    DrawPauseOverlay();
 
     // Первые два тика сессии экран заливается индексом палитры 0: мир ещё не построен
     if (gViewerInstance && gMenuControls->GetTheGame()->mTaskManager.mTickCount < 2) {
@@ -447,11 +408,18 @@ void GameApp::DrawFrameOverlays() {
     }
 }
 
+// Отметки времени ввода читаются по дорожке часов рендера: число событий в кадре не
+// должно сдвигать время расчёта
+static double InputTimeMs() {
+    const ClockTrackScope clock(platform::ClockTrack::Render);
+    return GameTimeMs();
+}
+
 void GameApp::PollDeviceInput() {
     ReleaseUnboundKeys(gKeyEntries); // 0x4E0F16
 
-    // Отметка времени в сотых долях секунды
-    const float now = static_cast<float>(GameTimeMs() * 0.01);
+    // Отметка времени в десятых долях секунды
+    const float now = static_cast<float>(InputTimeMs() * 0.01);
 
     gTouchControls.Update();
     if (gInputDevicesReady) {
@@ -460,14 +428,12 @@ void GameApp::PollDeviceInput() {
             UpdateDeviceKeys(state, now);
             UpdateDeviceAxes(state);
         }
+        gAdaptiveTriggers.Update();
     }
 }
 
 // 0x5E1FB0 - драйвер кадра, слот +0xA4 vtable семейства GameApp
 void GameApp::DrawFrame() {
-    gTestInfoCount          = 0;
-    const double frameStart = GameTimeMs();
-
     // Сброс mmap-дампа и метка начала кадра; mPos обнуляется до проверки буфера
     if (gConsoleEnabled) {
         MappedFile& dump = gStateDumpFile;
@@ -478,54 +444,59 @@ void GameApp::DrawFrame() {
         dump.WriteString("\n\nBEGIN FRAME\n");
     }
 
-    if (mGamePause == 0) {
-        // Обычный кадр
-        gFrameRenderer.BeginGameFrame();
-        mRootScreen->SetupViewport();
-        mRootScreen->ClearDevice(mClearMode);
-        gClearTime = static_cast<float>(GameTimeMs() - frameStart);
-        // Перерисовка не двигает игру, и ввод игрока в ней не читается
-        if (!gTheGame || !gTheGame->mRedrawOnly) {
-            ProcessGamepad();
-        }
-
-        if (gConsoleEnabled) {
-            gStateDumpFile.WriteString("BEGIN EXECUTE\n");
-        }
-
-        // Прогон экранных элементов, кроме текущего главного: сначала трёхмерные виды, затем остальные
-        RenderScreenElements(true);
-        // Верхнее зеркало - тот же гейт, что у его вывода в HUD (DrawMapAndEtc)
-        if (mInputScreen == gTheGame) {
-            gMirrorObj.RenderTopMirror();
-            gDebugSceneView.Render();
-        }
-        gFrameRenderer.EndScene();
-        RenderScreenElements(false);
-
-        if (gConsoleEnabled) {
-            gStateDumpFile.WriteString("END EXECUTE\n");
-        }
-
-        mRootScreen->SetupViewport(); // второй раз
-        Draw2D();
-        gDebugSceneView.Present();
-        // Пауза учтена: её длительность уже вычел GameBase
-        mPauseDurationMs = 0.0;
-    } else {
-        // В паузе рисуется только 2D-накладка: без clear, ProcessGamepad и цикла элементов
-        mRootScreen->SetupViewport();
-        Draw2D();
-    }
-    // Меню, открытые клавишами ниже, снимают фон с уже готового кадра
-    gGraphicsDevice.MarkFrameComplete();
-    CompleteRaceFrameResize();
-
-    // Насос ввода и курсор; без игрового экрана пропускается всё, включая курсор
+    // Ввод кадра. Опрос идёт до раздачи событий: он гасит клавиши одного нажатия, и
+    // обратный порядок стёр бы нажатие раньше, чем его увидит расчёт
+    PollDeviceInput();
     if (mInputScreen) {
         ProcessInputEvents();
     }
+    // Время кадра для профайлера не включает ввод: его обработчик может загрузить уровень
+    const double renderStart = GameTimeMs();
+
+    // Расчёт всех экранов, затем отрисовка. Под остановленным миром ввод игрока не
+    // читается, на клавишной паузе стоят и меню
+    if (!gTheGame || !gTheGame->IsWorldStopped()) {
+        ProcessGamepad();
+    }
+    if (mGamePause == 0) {
+        UpdateScreenElements();
+    }
+
+    gFrameRenderer.BeginGameFrame();
+    mRootScreen->SetupViewport();
+    mRootScreen->ClearDevice(mClearMode);
+    gClearTime = static_cast<float>(GameTimeMs() - renderStart);
+
+    if (gConsoleEnabled) {
+        gStateDumpFile.WriteString("BEGIN EXECUTE\n");
+    }
+
+    // Все трёхмерные виды готовятся и собираются до отрисовки первого: зеркала и кабина
+    // берут свет и свечения, которые выпустила подготовка главного вида
+    PrepareScreenElements();
+    // Прогон экранных элементов, кроме текущего главного: сначала трёхмерные виды, затем остальные
+    RenderScreenElements(true);
+    // Верхнее зеркало - тот же гейт, что у его вывода в HUD (DrawMapAndEtc)
+    if (mInputScreen == gTheGame) {
+        gMirrorObj.RenderTopMirror();
+        gDebugSceneView.Render();
+    }
+    TreeRender::WaitCrowns();
+    gFrameRenderer.EndScene();
+    RenderScreenElements(false);
+
+    if (gConsoleEnabled) {
+        gStateDumpFile.WriteString("END EXECUTE\n");
+    }
+
+    mRootScreen->SetupViewport(); // второй раз
+    Draw2D();
+    gDebugSceneView.Present();
+    gGraphicsDevice.MarkFrameComplete();
+
     DrawHudAfterInput();
+    mRootScreen->SetupViewport();
+    DrawPauseOverlay();
     WriteRequestedPhoto();
     if (mInputScreen) {
         DrawCursor();
@@ -558,6 +529,30 @@ void GameApp::DrawFrame() {
     }
 }
 
+void GameApp::UpdateScreenElements() {
+    for (ScreenElement* e = mScreenListHead; e; e = static_cast<ScreenElement*>(e->mNext)) {
+        if ((e->bFlags & ScreenElement::kScreenVisible) && e != mRootScreen) {
+            e->Update();
+        }
+    }
+}
+
+void GameApp::PrepareScreenElements() {
+    for (ScreenElement* e = mScreenListHead; e; e = static_cast<ScreenElement*>(e->mNext)) {
+        if ((e->bFlags & ScreenElement::kScreenVisible) && e != mRootScreen && e->IsSceneView()) {
+            e->PrepareRender();
+        }
+    }
+    // Верхнее зеркало и отладочный вид - тот же гейт, что у их отрисовки
+    if (mInputScreen == gTheGame) {
+        gMirrorObj.PrepareTopMirror();
+        gDebugSceneView.Collect();
+    }
+    // Задания сбора теней и отражений ещё читают сцену, а отрисовка её меняет: дождаться их до первого вида
+    gSceneViewCollection.Wait();
+    TreeRender::StartNewCrowns();
+}
+
 void GameApp::RenderScreenElements(bool sceneViews) {
     bool overlaySeen = false;
     for (ScreenElement* e = mScreenListHead; e;
@@ -576,7 +571,7 @@ void GameApp::RenderScreenElements(bool sceneViews) {
         const double elemStart = GameTimeMs();
         e->SetupViewport();
         e->setupTime = GameTimeMs() - elemStart;
-        e->ProcessRender();
+        e->Render();
         // Между двумя выборками таймера нет работы, поэтому unkTime - шум около нуля
         const double afterRender = GameTimeMs();
         const double now         = GameTimeMs();
@@ -606,10 +601,10 @@ void GameApp::ProcessInputEvents() {
             case platform::kEvRButtonDown:
             case platform::kEvRButtonUp:
                 ringEmpty      = 0;
-                mLastInputTime = GameTimeMs();
+                mLastInputTime = InputTimeMs();
                 [[fallthrough]];
             case platform::kEvMouseMove: {
-                mLastInputTime         = GameTimeMs();
+                mLastInputTime         = InputTimeMs();
                 const int32 stateFlags = mStateFlags; // снимок до вызовов
                 if (stateFlags & kAppMouseSmoothing) {
                     // Сглаживание: среднее прежней и новой координаты с усечением к нулю
@@ -644,18 +639,20 @@ void GameApp::ProcessInputEvents() {
             default: { // клавиатура и kEvLButtonDblClk
                 mInputScreen->pGraphicsData->ClientToParent(&ev.x, &ev.y);
                 if (!(mStateFlags & (kAppNoPresent | kAppGameKeysLocked)) && ev.id == platform::kEvKeyDown) {
-                    mLastInputTime  = GameTimeMs();
+                    mLastInputTime  = InputTimeMs();
                     const int16 key = ev.keyPressed;
                     if (key == platform::kKeyPause && gNetSession.mIsOn) {
                         // В сетевой игре паузы нет
+                    } else if (key == platform::kKeyPause && mGamePause != 0) {
+                        mGamePause = 0;
+                        JoySendFFBCommandId(1); // возвращаем FFB
+                        gTheGame->SkipIdleTime();
                     } else if (key == platform::kKeyPause) {
-                        mGamePause ^= 1;
-                        if (mGamePause != 0) {
-                            JoySendFFBCommandId(0);          // глушим FFB
-                            mPauseDurationMs = GameTimeMs(); // отметка начала
-                        } else {
-                            JoySendFFBCommandId(1);          // возвращаем FFB
-                            mPauseDurationMs = GameTimeMs() - mPauseDurationMs;
+                        // Пауза ставится только поверх кадра игры: ролик и меню до заезда не замирают
+                        if (gTheGame && (gTheGame->bFlags & ScreenElement::kScreenVisible) != 0) {
+                            mGamePause = 1;
+                            JoySendFFBCommandId(0); // глушим FFB
+                            ResetInGameKeyStates();
                         }
                     } else if (mGamePause != 0) {
                         ProcessCheatcode(key);
@@ -854,28 +851,58 @@ static void CheckCheatCodeChar(char key) {
     gCheatInputLength = 0;
 }
 
-// 0x5695E0 - кадр (слот +0xA4), затем отложенные запросы игры: ролик "\trirr.bne", сброс
-// интерфейсов по флагу mExitToMenuPending, конец сессии - в режиме записи/воспроизведения
-// новый файл реплея, в сетевой игре слот 35
+// 0x5695E0 - кадр (слот +0xA4), затем отложенные запросы игры
 void GameApp::ProcessFrame() {
     DrawFrame();
     DebugUiRunRequests();
+    ProcessFrameRequests();
+}
+
+// Запросы, которые расчёт и ввод ставят посреди кадра, исполняются между кадрами: ролик
+// "\trirr.bne", выход в меню, конец сессии
+void GameApp::ProcessFrameRequests() {
     if (gPendingMovieRequest) {
         PlayMovie("\\trirr.bne", MoviePlayer::kModeGameOver);
         gPendingMovieRequest = 0;
     }
+    const bool gameRan          = gTheGame->mUpdatedThisFrame;
+    gTheGame->mUpdatedThisFrame = false;
     if (gTheGame->mExitToMenuPending) {
         gTheGame->mExitToMenuPending = 0;
+        if (mSoundEnabled) {
+            ReapStaleVoices();
+        }
         ResetGameInterfacesAndVars();
+        // Уровень снят: запрос конца сессии этого же кадра исполнять не на чем
+        gTheGame->mSessionEndPending   = 0;
+        gTheGame->mReplayReopenPending = false;
+        return;
     }
-    if (gMenuControls->GetRecordPlayState() && gTheGame->mSessionEndPending) {
-        gTheGame->mTaskManager.Clear();
-        gViewerInstance = nullptr;
-        OpenRecordReplayFile();
+    if (!gTheGame->mSessionEndPending) {
+        return;
     }
-    if (gMenuControls->GetMultiplayerMode() && gTheGame->mSessionEndPending) {
+    // Рестарт при записи и воспроизведении: задачи старой сессии снимаются, файл реплея
+    // открывается заново
+    if (gTheGame->mReplayReopenPending) {
+        gTheGame->mReplayReopenPending = false;
+        if (gMenuControls->GetRecordPlayState()) {
+            // Без задач подгрузку некому закончить, а конец сессии ждёт её простоя
+            if (gTheGame->mBackgroundLoader) {
+                gTheGame->mBackgroundLoader->CompletePending();
+            }
+            gTheGame->ClearTasks();
+            gViewerInstance = nullptr;
+            OpenRecordReplayFile();
+        }
+    }
+    if (gMenuControls->GetMultiplayerMode()) {
         gTheGame->OnSessionEnd();
         gTheGame->mSessionEndPending = 0;
+        return;
+    }
+    // Сессия пересоздаётся только в кадре, где игра считалась: не под меню, не на паузе
+    if (gameRan) {
+        gTheGame->EndSessionIfIdle();
     }
 }
 
@@ -1034,7 +1061,7 @@ void GameApp::StartGame(int argn, const char** argv) {
     if (gPrintJoy)
         gLogFunc = WriteLogString;
 
-    gInputDevicesReady = (::InitJoysticks(100 * gJoyDeadZone) == 0);
+    gInputDevicesReady = (::InitJoysticks() == 0);
     InitInputData();
     SelectInputDevice(0);
     InputManager::SetupCallbacks(&InputManager::DropJoystickEffects, &InputManager::CreateJoystickEffects);

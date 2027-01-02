@@ -5,12 +5,12 @@
 class Texture;
 
 // 0x64FE80 - служебная задача HUD "Info" (vtable). Планирование (TaskManager::Add +
-// Activate(1)) делает вызыватель.
+// Start) делает вызыватель.
 class TaskInfo : public Task {
 public:
-    // Заявка на правую панель HUD на один кадр: код события триггер-объёма
+    // Заявка на правую панель HUD на один тик: код события триггер-объёма
     // и его аргумент. Ставят HandleGameplayEvent и стоянка в
-    // TaskTvCameraMonitor; DrawRightSideHud рисует панель и гасит mPanelEvent
+    // TaskTvCameraMonitor; OnLate снимает её в mShownEvent и гасит mPanelEvent
     // в kPanelNone, mPanelParam не трогает.
     enum : int32 {
         kPanelNone               = -1,
@@ -23,15 +23,18 @@ public:
     };
     int32 mPanelEvent; // 0x20
     int32 mPanelParam; // 0x24
+    // Панель, которую рисует DrawRightSideHud
+    int32 mShownEvent {kPanelNone};
+    int32 mShownParam {-1};
 
     TaskInfo();
     ~TaskInfo() override;
 
-    // 0x56CD10 - только перевзвод; панель рисует DrawRightSideHud
-    void Process() override;
+    // Снимок заявки для отрисовки и подсказки панелей покупки и найма
+    void OnLate() override;
 
     // 0x56BC10 - правая информационная панель заезда.
-    void DrawRightSideHud();
+    void DrawRightSideHud() const;
 };
 
 // 0x6F3454 - живой экземпляр; ставит его InitHudAndSpawnTasks

@@ -64,6 +64,8 @@ void ApplyNetItemNamePayload(void* target, const void* buffer, uint32 size) {
     NetItem* const item = static_cast<NetItem*>(target);
     static_cast<BlockAnmObj*>(item)->Remove();
     item->AttachToContainer(block, module);
+    // Комната предмета - корень нового места: прежняя могла уйти вместе со своим модулем
+    item->UpdateRootBlock();
 }
 
 } // namespace
@@ -170,8 +172,8 @@ void NetItem::RegisterAsGuest(TheGame* game, int32 netId) {
 // 0x5C5F20. Подменённые container и pose - собственные копии аргументов: в базу
 // ItemNode уходят исходные значения, в RegisterOnNet - подменённые. Своя vtable
 // нужна уже здесь: RegisterOnNet передаёт this наружу, в узлы с колбэком.
-NetItem::NetItem(TheGame* game, BlockBase* container, BlockBase* anmObj, int32 taskId, float nodeRadius, int32 a7, Matrix pose, const char* name, int32 mode)
-    : ItemNode(game, container, anmObj, taskId, nodeRadius, a7, pose, mode) {
+NetItem::NetItem(TheGame* game, BlockBase* container, BlockBase* anmObj, uint32 phases, int32 taskId, float nodeRadius, int32 a7, Matrix pose, const char* name, int32 mode)
+    : ItemNode(game, container, anmObj, phases, nodeRadius, a7, pose, mode) {
     BlockAnmObj* const block = this;
     if (mode == 1) {
         // Привязка "по объекту": контейнером становится корень дерева блока, а позой -
@@ -184,8 +186,8 @@ NetItem::NetItem(TheGame* game, BlockBase* container, BlockBase* anmObj, int32 t
 }
 
 // 0x5C6130. Контейнер и позу гость себе не подменяет.
-NetItem::NetItem(TheGame* game, BlockBase* container, BlockBase* anmObj, int32 taskId, float nodeRadius, int32 a7, Matrix pose, int32 netId, int32 mode)
-    : ItemNode(game, container, anmObj, taskId, nodeRadius, a7, pose, mode) {
+NetItem::NetItem(TheGame* game, BlockBase* container, BlockBase* anmObj, uint32 phases, int32 /*taskId*/, float nodeRadius, int32 a7, Matrix pose, int32 netId, int32 mode)
+    : ItemNode(game, container, anmObj, phases, nodeRadius, a7, pose, mode) {
     RegisterAsGuest(game, netId);
 }
 

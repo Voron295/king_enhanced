@@ -94,6 +94,7 @@ public:
     void SetAngularVelocity(Vector3* w) override; // 0x55E4E0
     // База, затем тот же слот прицепа.
     void LeaveCabView() override; // 0x55E510
+    Vehicle* GetCoupledVehicle() override;
     void EnterCabView() override; // 0x55E530
     // 0x55E550 - база, слот прицепа и сброс флага в Car_V прицепа. Наличие
     // Car_V у прицепа не проверяется.
@@ -134,7 +135,7 @@ public:
     // Переопределения Task-стороны (подобъект MovingBox).
 
     // 0x4D2710
-    void Process() override;
+    void OnPhysics() override;
     // Общие с Trailer форвардеры в базовые тела.
     void SetV(const Vector3* v, const char* context) override;
     void SetIW(const Vector3* w, const char* context) override;
@@ -146,9 +147,9 @@ public:
 
     // Переопределение блочной ветки (подобъект BlockAnmObj).
 
-    // 0x4D11C0 - DrawCarShowOverlay, затем Vehicle::Render. Общее тело с Truck
-    // и PassCar.
-    int Render(int renderFlags, Renderer* renderer) override;
+    // 0x4D11C0 - общее тело Truck/PassCar/Tractor: оверлей carshow, затем метки машины
+    bool HasDebugOverlay() const override;
+    void DrawDebugMarkers(Renderer* renderer) override;
 
     // Тик сцепки и тела, которые зовёт только он.
 

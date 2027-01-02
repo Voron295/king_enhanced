@@ -11,7 +11,7 @@ class TheGame;
 // кончается MovingItem.
 // Три vtable: Task-сторона 0x64F068 (56 слотов), блочная 0x64F01C (19),
 // ListItem-сторона 0x64F018 (1); от таблиц MovingItem отличаются слотами 0, 5
-// (Process) и блочным 12 (Render).
+// (OnPhysics) и блочным 12 (Render).
 class TrashItem : public MovingItem {
 public:
     // 0xDF0 - индекс записи gTechDataAdd. Своё поле ветки без бокса (не
@@ -45,7 +45,7 @@ public:
     // Слот 5, 0x52E000. Ведомый по сети предмет идёт через SlaveRun; иначе снимок кадра,
     // новая поза, при контакте угловая скорость гаснет как 0.95^(10*dt), затем шаг слотом
     // 20 и общий хвост MovingItem.
-    void Process() override;
+    void OnPhysics() override;
 
     // Блочный слот 12, 0x52E190 - форвардер в MovingItem::Render.
     int Render(int renderFlags, Renderer* renderer) override;

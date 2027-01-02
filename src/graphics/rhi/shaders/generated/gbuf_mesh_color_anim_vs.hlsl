@@ -62,6 +62,8 @@ cbuffer SceneMaterial_0 : register(b2)
 struct SLANG_ParameterGroup_SceneFrame_0
 {
     float4 gFrameTime_0;
+    float4 gFrameBackdrop_0;
+    float4 gFrameRefract_0;
 };
 
 cbuffer SceneFrame_0 : register(b4)

@@ -179,9 +179,14 @@ struct PassActions {
     float mClearDepth {1.0f};
 };
 
+enum class IndexFormat : uint8 {
+    Uint16,
+    Uint32,
+};
+
 enum class BufferBind : uint8 {
     Vertex,
-    Index, // всегда uint16
+    Index,
     Constant,
     // Блоки констант, записываемые по кругу (NoOverwrite кусками, Discard в начале
     // круга) и привязываемые участками; только Dynamic

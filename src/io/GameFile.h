@@ -1,6 +1,8 @@
 #pragma once
 #include "core/common.h"
+#include "math/BoundSphere.h"
 #include "math/Matrix.h" // ReadMatrixFromFile пишет поля right/front/up/pos
+#include "math/Plane.h"
 #include "math/Vector4.h"
 
 #include <cstdio>
@@ -125,12 +127,22 @@ inline void ReadMatrixFromFile(Matrix& m, FILE* f) {
     ReadVectorFromFile(m.pos, f);
 }
 
-// 0x5E5670 - 4 float (Vector3 + w). Читает в любой 16-байтный тип с layout
-// {Vector3, float}: Vector4 / Plane / BoundSphere.
-template <class T>
-inline void ReadVector4FromFile(T& v, FILE* f) {
-    ReadVectorFromFile(*reinterpret_cast<Vector3*>(&v), f);
-    reinterpret_cast<float*>(&v)[3] = ReadFloatFromFile(f);
+// 0x5E5670 - 4 float
+inline void ReadVector4FromFile(Vector4& v, FILE* f) {
+    v.x = ReadFloatFromFile(f);
+    v.y = ReadFloatFromFile(f);
+    v.z = ReadFloatFromFile(f);
+    v.w = ReadFloatFromFile(f);
+}
+
+inline void ReadVector4FromFile(BoundSphere& sphere, FILE* f) {
+    ReadVectorFromFile(sphere.center, f);
+    sphere.radius = ReadFloatFromFile(f);
+}
+
+inline void ReadVector4FromFile(Plane& plane, FILE* f) {
+    ReadVectorFromFile(plane.normal, f);
+    plane.dist = ReadFloatFromFile(f);
 }
 
 // -------------------------------------------------------------------------

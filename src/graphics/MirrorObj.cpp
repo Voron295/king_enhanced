@@ -5,50 +5,56 @@
 #include "game/blocks/BlockContainer.h"
 #include "game/blocks/BlockRoom.h"
 #include "game/blocks/BlockSpace.h"
+#include "game/core/CabChan.h"
 #include "game/core/SceneElement.h" // слоты 12/15 экрана зеркал
 #include "game/core/TheGame.h"      // mTheGame->mTaskManager
 #include "game/tasks/TaskManager.h"
 #include "game/tasks/TaskTvCamera.h"
 #include "game/tasks/TaskTvCameraMonitor.h"
+#include "game/tasks/viewer/Viewer.h"
 #include "game/vehicle/Vehicle.h"
+#include "game/vehicle/carv/Car_V.h"
+#include "game/vehicle/tech/TechDataLoader.h"
 #include "game/world/NamedResourceStorage.h"
 #include "game/world/Room.h"
 #include "graphics/GfxSurface.h"
 #include "graphics/Mask.h"
 #include "graphics/Mirrors.h"
 #include "graphics/frame/FrameRenderer.h"
+#include "math/EngineAxes.h"
 #include "ui/hud/HudLayout.h"
 #include "ui/menu/MenuGraphics.h" // gMenuGraphics, GetVideoIni
 
-MirrorObj gMirrorObj;             // 0x6F68D0
+#include <cmath>
 
-int32 gMirrorSidePass = 1;        // 0x67E178
+MirrorObj gMirrorObj;     // 0x6F68D0
 
-int32 gMirrorLeftDX  = 0;         // 0x6F6A40
-int32 gMirrorLeftDY  = 0;         // 0x6F6A30
-int32 gMirrorLeftW   = 0;         // 0x6F6970
-int32 gMirrorLeftH   = 0;         // 0x6F695C
-int32 gMirrorRightDX = 0;         // 0x6F6A44
-int32 gMirrorRightDY = 0;         // 0x6F6A38
-int32 gMirrorRightW  = 0;         // 0x6F6974
-int32 gMirrorRightH  = 0;         // 0x6F6964
-int32 gMirrorTopDX   = 0;         // 0x6F6A3C
-int32 gMirrorTopDY   = 0;         // 0x6F6A34
-int32 gMirrorTopW    = 0;         // 0x6F696C
-int32 gMirrorTopH    = 0;         // 0x6F6960
-int32 gMirrorTopX    = 0;         // 0x6F6A5C
-int32 gMirrorTopY    = 0;         // 0x6F6A60
+int32 gMirrorLeftDX  = 0; // 0x6F6A40
+int32 gMirrorLeftDY  = 0; // 0x6F6A30
+int32 gMirrorLeftW   = 0; // 0x6F6970
+int32 gMirrorLeftH   = 0; // 0x6F695C
+int32 gMirrorRightDX = 0; // 0x6F6A44
+int32 gMirrorRightDY = 0; // 0x6F6A38
+int32 gMirrorRightW  = 0; // 0x6F6974
+int32 gMirrorRightH  = 0; // 0x6F6964
+int32 gMirrorTopDX   = 0; // 0x6F6A3C
+int32 gMirrorTopDY   = 0; // 0x6F6A34
+int32 gMirrorTopW    = 0; // 0x6F696C
+int32 gMirrorTopH    = 0; // 0x6F6960
+int32 gMirrorTopX    = 0; // 0x6F6A5C
+int32 gMirrorTopY    = 0; // 0x6F6A60
+
+void MirrorObj::PrepareTopMirror() {
+    GetMirrorsScreen()->PrepareMirror(false);
+}
 
 // 0x595200. Сперва настройка вьюпорта, затем кадр зеркала.
 void MirrorObj::RenderTopMirror() {
-    mTopMirrorDrawn = false;
-    gMirrorSidePass = 0;
-    GetMirrorsScreen()->SetupViewport();
+    mTopMirrorDrawn        = false;
+    Mirrors* const mirrors = GetMirrorsScreen();
+    mirrors->SetupViewport();
     MirrorFrame frame;
-    if (GetMirrorsScreen()->PrepareView(&frame)) {
-        Mirrors* const mirrors   = GetMirrorsScreen();
-        const int32 savedCabView = mirrors->RenderView(FrameView::MirrorTop, frame);
-        mirrors->RestoreCabView(savedCabView);
+    if (mirrors->RenderTop(&frame)) {
         const GfxSurface* const surface = mirrors->pGraphicsData;
         const Rect window               = mirrors->pGraphicsData->GetWindowRect();
         mTopArea                        = {window.left, window.top, window.left + surface->mWidth, window.top + surface->mHeight};
@@ -57,17 +63,14 @@ void MirrorObj::RenderTopMirror() {
         mTopY                           = frame.mY;
         mTopMirrorDrawn                 = true;
     }
-    gMirrorSidePass = 1;
 }
 
 void MirrorObj::DrawTopMirror() {
     if (!mTopMirrorDrawn) {
         return;
     }
-    mTopMirrorDrawn  = false;
-    const Rect& area = mTopArea;
-    const RectF dst  = {static_cast<float>(area.left), static_cast<float>(area.top), static_cast<float>(area.right), static_cast<float>(area.bottom)};
-    gCanvas.DrawTexture(gFrameRenderer.GetMirrorTexture(), gFrameRenderer.GetMirrorWidth(), gFrameRenderer.GetMirrorHeight(), dst, area);
+    mTopMirrorDrawn = false;
+    gFrameRenderer.DrawOwnTarget(mTopArea);
     DrawMask2(gGameApp.mRootScreen->pGraphicsData, mTopX, mTopY, mTopMask, 0);
 }
 
@@ -103,7 +106,7 @@ void MirrorObj::Disable(int32 mode) {
     mMode = 0;
     mMirrors->SetActive();
     if (mTaskTvCamera && mTaskTvCamera->mTaskManager) {
-        mTaskTvCamera->mTaskManager->DetachTask(mTaskTvCamera);
+        mTaskTvCamera->Suspend();
     }
 }
 
@@ -129,6 +132,69 @@ void MirrorObj::SetRoomBlock(BlockRoom* room, Matrix* matrix) {
     }
     ReplaceSpace(mSpace, BlockSpace::kMatrixSet, matrix);
     mRoom->SetRoom(room);
+}
+
+void MirrorObj::SelectView(const Viewer& viewer) {
+    // При взгляде прямо качение кабины меняет знак frontX, и боковое зеркало мерцало бы,
+    // переключаясь между левым и правым: при малых углах поворота головы его нет
+    constexpr float kMinSideMirrorAngleRad = 0.2f;
+
+    mView                  = {};
+    Vehicle* const vehicle = viewer.mAttachedVehicle;
+    if (!vehicle || viewer.mCameraMode != Viewer::kCameraCab) {
+        return;
+    }
+    Matrix roomMatrix = gIdentityMatrix;
+    gRootRoom->GetSpace()->GetMatrix(roomMatrix);
+    const float frontX = roomMatrix.TransformDir(gWorldFront).x;
+
+    // NaN уходит в верхнее зеркало, а затем в левое
+    if (gTopMirrorOn && !(std::fabs(frontX) >= 0.1)) {
+        mView.side                = MirrorSide::Top;
+        const CarVBase* const car = vehicle->mCarData;
+        if (car && car->mTechId >= gTechClassFirst[0] && car->mTechId < gTechClassFirst[1]) {
+            mView.isCar         = true;
+            const Vector3 left  = GetMirrorCameraPosForVehicle(vehicle, 0);
+            const Vector3 right = GetMirrorCameraPosForVehicle(vehicle, 2);
+            mView.cameraPos     = (left + right) * 0.5f;
+        } else {
+            mView.cameraPos = GetMirrorCameraPosForVehicle(vehicle, 0);
+        }
+    } else if (!(std::fabs(gCabViewAngle) < kMinSideMirrorAngleRad)) {
+        if (!(frontX >= 0.0f)) {
+            mView.side      = MirrorSide::Left;
+            mView.cameraPos = GetMirrorCameraPosForVehicle(vehicle, 0);
+        } else {
+            mView.side      = MirrorSide::Right;
+            mView.cameraPos = GetMirrorCameraPosForVehicle(vehicle, 2);
+        }
+    }
+    ApplyViewShape();
+}
+
+void MirrorObj::ApplyViewShape() {
+    int32 width  = 0;
+    int32 height = 0;
+    switch (mView.side) {
+        case MirrorSide::Top:
+            width  = gMirrorTopW;
+            height = gMirrorTopH;
+            break;
+        case MirrorSide::Left:
+            width  = gMirrorLeftW;
+            height = gMirrorLeftH;
+            break;
+        case MirrorSide::Right:
+            width  = gMirrorRightW;
+            height = gMirrorRightH;
+            break;
+        default:
+            return;
+    }
+    mRoom->SetMirrorFlag(1);
+    mRoom->SetViewScaleX(1.0f);
+    // Угол обзора зеркала задаёт штатная форма области, размер на экране на него не влияет
+    mRoom->SetViewScaleY(static_cast<float>(static_cast<double>(height) * mRoom->GetViewScaleX() / width));
 }
 
 // 0x597500. Комната - ItemBase::mRootBlock подобъекта MovingBox.
@@ -234,6 +300,7 @@ void MirrorObj::SetupView(BlockRoom* room, Matrix* viewMatrix, int32 /*unused*/)
     mMirrorsScreen = mMirrors;
     mRoom          = mOwnRoom;
     mMode          = 0;
+    mView          = {};
     mRoomBlock     = room;
     mViewMatrix    = *viewMatrix;
     mRoom->SetRoom(room);
@@ -243,7 +310,6 @@ void MirrorObj::SetupView(BlockRoom* room, Matrix* viewMatrix, int32 /*unused*/)
     mMirrorsScreen->ShareGameModules(mTheGame->mGameModules);
     mMirrorsScreen->InitMainObjects();
     ApplyHudLayout();
-    mRainNode = BlockContainer::FindBlockByName(nullptr, "RainNode");
 }
 
 void MirrorObj::ApplyHudLayout() {
@@ -296,8 +362,7 @@ void MirrorObj::SetCameraMode(int32 mode) {
         mTaskTvCamera->SelectPreset(TaskTvCamera::kTvCameraFixed);
         return;
     }
-    const Vector3 pos = GetMirrorCameraPosForVehicle(mVehicle, 0);
-    mTaskTvCamera->SetPose(TaskTvCamera::kTvCameraFixed, Matrix::RotationZ(3.14159274f) * Matrix::Translation(pos.x, pos.y, pos.z));
+    mTaskTvCamera->SetPose(TaskTvCamera::kTvCameraFixed, GetMirrorCameraOffset(GetMirrorCameraPosForVehicle(mVehicle, 0)));
 }
 
 // 0x598CF0
@@ -309,8 +374,8 @@ void MirrorObj::Reinstall() {
     SetEnabled(1);
 }
 
-// 0x5979B0. Создаёт две задачи и кладёт их в расписание игры: TaskTvCamera (в mTaskTvCamera) и
-// TaskTvCameraMonitor (никуда не сохраняется, живёт только в расписании).
+// 0x5979B0. Создаёт две задачи и отдаёт их планировщику игры: TaskTvCamera (в mTaskTvCamera) и
+// TaskTvCameraMonitor (никуда не сохраняется, ею владеет только планировщик).
 void MirrorObj::Rebuild() {
     TaskTvCamera* const camera = new TaskTvCamera();
     mTaskTvCamera              = camera;
@@ -320,5 +385,5 @@ void MirrorObj::Rebuild() {
 
     TaskTvCameraMonitor* const monitor = new TaskTvCameraMonitor();
     mTheGame->mTaskManager.Add(monitor);
-    monitor->Activate(1);
+    monitor->Start();
 }

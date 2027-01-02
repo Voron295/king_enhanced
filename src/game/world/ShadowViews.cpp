@@ -12,6 +12,7 @@
 #include "graphics/frame/FrameRenderer.h"
 #include "graphics/frame/HeadlightSettings.h"
 #include "graphics/frame/LightClusters.h"
+#include "graphics/frame/ViewRecorder.h"
 #include "graphics/rhi/FrameCounters.h"
 #include "graphics/scene3d/Scene3D.h"
 #include "math/EngineAxes.h"
@@ -43,6 +44,8 @@ constexpr float kVehicleRadius = 12.0f;
 constexpr float kMaxSpotHalfAngle = 1.3089969f;
 // Дальняя плоскость карты прожектора, м: у ламп без квадратичного затухания дальность 10 км
 constexpr float kMaxSpotRange = 300.0f;
+// Свет слабее этого в кадре уже не виден, 1 - белое становится белым
+constexpr float kVisibleLight = 0.05f;
 // Ось прожектора ближе к вертикали - "вверх" камеры берётся вдоль мира вперёд
 constexpr float kSpotUpLimit = 0.9f;
 // Та же лампа в другом месте мира (блок, подключённый ссылками несколько раз), м;
@@ -65,32 +68,19 @@ Vector3 LightDirection(const rhi::DeferredLightConstants& light) {
     return Vector3 {light.direction[0], light.direction[1], light.direction[2]}.Normalized();
 }
 
-// Камера карты луча из профиля: ось наклонена в середину вертикального диапазона
-// луча, рамка охватывает профиль с запасом на выборки PCF
+// Камера карты луча: рамка охватывает конус с запасом на выборки PCF
 ShadowFrustum BeamFrustum(const VehicleLight& light, const BeamShape& s, const Rect& region) {
     const BeamAxes axes = BeamAxes::From(light, s.mTilt);
-    const float top     = atanf(s.mCutoff + s.mRightRaise + s.mCutoffSoftness);
-    const float bottom  = -atanf(s.mBottomOuter);
-    const float mid     = 0.5f * (top + bottom);
-    const float half    = 0.5f * (top - bottom);
-    const float cosMid  = cosf(mid);
-    const float sinMid  = sinf(mid);
-    const Vector3 axis  = axes.mAxis * cosMid + axes.mUp * sinMid;
-    const Vector3 up    = axes.mUp * cosMid - axes.mAxis * sinMid;
-    // Ширина в тангенсах повёрнутой оси растёт у краёв по высоте, где точка ближе к камере вдоль оси
-    const float nearTop    = cosMid + tanf(top) * sinMid;
-    const float nearBottom = cosMid + tanf(bottom) * sinMid;
-    const float stretch    = 1.0f / std::max(std::min(nearTop, nearBottom), 0.1f);
-    const float width      = static_cast<float>(std::max(region.Width(), 1));
-    const float height     = static_cast<float>(std::max(region.bottom - region.top, 1));
-    const float margin     = ShadowSettings::FilterReach(gShadowSettings.Active().filter, gShadowSettings.Active().pcfRadius) + kFrustumMarginTexels;
+    const float width   = static_cast<float>(std::max(region.Width(), 1));
+    const float height  = static_cast<float>(std::max(region.bottom - region.top, 1));
+    const float margin  = ShadowSettings::FilterReach(gShadowSettings.Active().filter, gShadowSettings.Active().pcfRadius) + kFrustumMarginTexels;
     ShadowFrustum frustum;
     frustum.mCamera.right = axes.mRight;
-    frustum.mCamera.front = axis;
-    frustum.mCamera.up    = up;
+    frustum.mCamera.front = axes.mAxis;
+    frustum.mCamera.up    = axes.mUp;
     frustum.mCamera.pos   = light.mPosition;
-    frustum.mTanX         = s.mOuterWidth * stretch * (1.0f + 2.0f * margin / width);
-    frustum.mTanY         = tanf(half) * (1.0f + 2.0f * margin / height);
+    frustum.mTanX         = s.mTangent * (1.0f + 2.0f * margin / width);
+    frustum.mTanY         = s.mTangent * (1.0f + 2.0f * margin / height);
     frustum.mNear         = gShadowSettings.nearPlane;
     frustum.mFar          = std::max(s.mRange, frustum.mNear + 1.0f);
     return frustum;
@@ -128,7 +118,22 @@ void TransformRow(const RenderMatrix& m, const float* in, float w, float* out) {
     out[2] = in[0] * m._13 + in[1] * m._23 + in[2] * m._33 + w * m._43;
 }
 
-// Вклад источника в кадр: яркость * (дальность / расстояние до камеры)^2 * доля
+// Расстояние, на котором свет источника ещё заметен, с учётом затухания
+float VisibleReach(const rhi::DeferredLightConstants& light, float luminance) {
+    const float range    = std::min(light.position[3], kMaxSpotRange);
+    const float constant = light.attenuation[0] - luminance / kVisibleLight;
+    const float linear   = light.attenuation[1];
+    const float square   = light.attenuation[2];
+    if (constant >= 0.0f) {
+        return std::min(range, 1.0f);
+    }
+    if (square > 0.0f) {
+        return std::min(range, (sqrtf(linear * linear - 4.0f * square * constant) - linear) / (2.0f * square));
+    }
+    return linear > 0.0f ? std::min(range, -constant / linear) : range;
+}
+
+// Вклад источника в кадр: яркость * (заметная дальность / расстояние до камеры)^2 * доля
 // экрана под сферой-оболочкой его конуса (оболочка - как у кластеров); 0 -
 // оболочка вне пирамиды главной камеры
 float Contribution(const rhi::DeferredLightConstants& world, const scene3d::ViewBase& base) {
@@ -162,7 +167,7 @@ float Contribution(const rhi::DeferredLightConstants& world, const scene3d::View
     }
     const float luminance = 0.2126f * world.color[0] + 0.7152f * world.color[1] + 0.0722f * world.color[2];
     const float distance  = std::max(sqrtf(view.position[0] * view.position[0] + view.position[1] * view.position[1] + view.position[2] * view.position[2]), 1.0f);
-    const float range     = std::min(world.position[3], kMaxSpotRange) / distance;
+    const float range     = VisibleReach(world, luminance) / distance;
     return luminance * range * range * screen;
 }
 
@@ -391,26 +396,16 @@ void ShadowViews::Select(bool enabled) {
     }
 }
 
-bool ShadowViews::PrepareRenderer(SceneElement* game) {
-    if (mRenderer && mRenderer->mSurface != game->pGraphicsData) {
-        delete mRenderer;
-        mRenderer = nullptr;
-    }
-    if (!mRenderer && game->pGraphicsData) {
-        mRenderer = new Renderer(game->pGraphicsData);
-    }
-    return mRenderer != nullptr;
-}
-
-void ShadowViews::Render(SceneElement* game) {
-    const uint64 now   = platform::PerfCounter();
-    const float step   = mLastTicks != 0 ? std::min(static_cast<float>(static_cast<double>(now - mLastTicks) / static_cast<double>(platform::PerfFrequency())), kMaxFadeStep) : 0.0f;
-    mLastTicks         = now;
-    const float fade   = gShadowSettings.fadeTime > 0.0f ? step / gShadowSettings.fadeTime : 1.0f;
-    const bool usable  = game && game->mRenderer && game->mIniParams && game->mGameModules && gFrameRenderer.InGBufferPhase() && !gFrameRenderer.InOffscreenView();
+void ShadowViews::Prepare(SceneElement* game) {
+    mDrawPending = false;
+    mViewCount   = 0;
+    // Переход идёт по времени кадра игры; кадр без расчёта завершает его сразу
+    const float step   = game ? std::min(static_cast<float>(game->mView.mGlobalRate), kMaxFadeStep) : 0.0f;
+    const float fade   = gShadowSettings.fadeTime > 0.0f && step > 0.0f ? step / gShadowSettings.fadeTime : 1.0f;
+    const bool usable  = game && game->mIniParams && game->mGameModules && gFrameRenderer.WillLightScene();
     const bool enabled = usable && gShadowUserSettings.enabled;
     if (usable) {
-        mCameraPos = *game->mRenderer->GetWorldCameraPos();
+        mCameraPos = game->mView.GetWorldCameraPos();
     }
 
     const scene3d::ViewBase& base = gScene3D.GetViewBase();
@@ -464,11 +459,10 @@ void ShadowViews::Render(SceneElement* game) {
         }
         any = any || source.mStrength > 0.0f;
     }
-    if (!any || !usable || !gShadowMaps.PrepareAtlas() || !PrepareRenderer(game)) {
+    if (!any || !usable || !gShadowMaps.PrepareAtlas() || !game->pGraphicsData) {
         return;
     }
-    const uint64 start            = platform::PerfCounter();
-    rhi::ShadowCounters& counters = rhi::gFrameCounters.mShadows;
+    const uint64 start = platform::PerfCounter();
     // Номера видов: фары игрока, держатели мест, гаснущие - при нехватке видов теряются последние
     for (uint32 pass = 0; pass < 3; ++pass) {
         for (ShadowSource& source : mSources) {
@@ -477,11 +471,27 @@ void ShadowViews::Render(SceneElement* game) {
             }
             const uint32 order = source.mKind == ShadowSourceKind::PlayerBeam ? 0 : (source.mHeld ? 1 : 2);
             if (order == pass) {
-                RenderSource(game, source);
+                AddSourceView(game, source);
             }
         }
     }
-    counters.mTicks += platform::PerfCounter() - start;
+    mPrepareTicks = platform::PerfCounter() - start;
+    mDrawPending  = true;
+}
+
+void ShadowViews::Draw() {
+    if (!mDrawPending) {
+        return;
+    }
+    mDrawPending                  = false;
+    const uint64 start            = platform::PerfCounter();
+    rhi::ShadowCounters& counters = rhi::gFrameCounters.mShadows;
+    for (uint32 i = 0; i < mViewCount; ++i) {
+        DrawView(mViews[i]);
+    }
+    // Виды источников идут в атлас одним проходом
+    gFrameRenderer.ClosePass(gShadowMaps.GetAtlasTarget());
+    counters.mTicks += mPrepareTicks + platform::PerfCounter() - start;
     counters.mSlots = std::max(counters.mSlots, gShadowMaps.GetViewCount());
     ++counters.mFrames;
 }
@@ -500,46 +510,63 @@ bool ShadowViews::CanReuse(const ShadowSource& source, const rhi::DeferredLightC
     return samePose && !VehicleInFrustum(source.mFrustum);
 }
 
-void ShadowViews::RenderSource(SceneElement* game, ShadowSource& source) {
+void ShadowViews::AddSourceView(SceneElement* game, ShadowSource& source) {
     // Видов кадра больше нет: обход сцены пропал бы впустую
-    if (gShadowMaps.GetViewCount() >= rhi::kShadowMaxViews) {
+    if (gShadowMaps.GetViewCount() + mViewCount >= rhi::kShadowMaxViews) {
         return;
     }
+    SourceView& view = mViews[mViewCount++];
+    view.mSource     = &source;
+    if (source.mKind == ShadowSourceKind::PlayerBeam) {
+        view.mRegion = gShadowMaps.PlayerBeamRegion(source.mSlot);
+    } else {
+        view.mRegion = gShadowMaps.SharedRegion(source.mStrip, !IsBeam(source.mKind));
+    }
+    const rhi::DeferredLightConstants& light = gDeferredRenderer.GetLight(static_cast<uint32>(source.mLightIndex));
+    view.mReuse                              = CanReuse(source, light);
+    if (view.mReuse) {
+        return;
+    }
+    view.mCollected.EditView().SetTarget(game->pGraphicsData);
+    const BeamShape shape  = gHeadlightSettings.Shape(source.mLight.mKind == VehicleLight::Kind::HighBeam);
+    view.mFrustum          = IsBeam(source.mKind) ? BeamFrustum(source.mLight, shape, view.mRegion) : SpotFrustum(light, view.mRegion);
+    const RenderView& main = game->mView;
+    const Matrix& mainProj = main.mProjection;
+    view.mLodEye           = main.GetWorldCameraPos();
+    view.mCapture          = {};
+    view.mDesc             = {};
+    SceneViewDesc& desc    = view.mDesc;
+    desc.mModules          = game->mGameModules;
+    desc.mCollected        = &view.mCollected;
+    desc.mParams           = game->mIniParams;
+    desc.mPass             = RenderPass::Shadow;
+    desc.mFlags            = BlockBase::kDrawSkipShapes | BlockBase::kDrawSkipSound | BlockBase::kDrawDepthOnly;
+    desc.mCamera           = view.mFrustum.mCamera;
+    desc.mViewScaleX       = 2.0f * view.mFrustum.mTanX;
+    desc.mViewScaleY       = 2.0f * view.mFrustum.mTanY;
+    desc.mNearPlane        = view.mFrustum.mNear;
+    desc.mFarPlane         = view.mFrustum.mFar;
+    desc.mLodEye           = &view.mLodEye;
+    desc.mLodProjScale     = std::max(mainProj.right.x, mainProj.front.y);
+    desc.mTimePassed       = main.mTimePassed;
+    desc.mCapture          = &view.mCapture;
+    gSceneViewCollection.Add(desc);
+}
+
+void ShadowViews::DrawView(SourceView& sourceView) {
+    ShadowSource& source                     = *sourceView.mSource;
+    const Rect& region                       = sourceView.mRegion;
     const rhi::DeferredLightConstants& light = gDeferredRenderer.GetLight(static_cast<uint32>(source.mLightIndex));
     const bool beam                          = IsBeam(source.mKind);
     const BeamShape shape                    = gHeadlightSettings.Shape(source.mLight.mKind == VehicleLight::Kind::HighBeam);
-    Rect region;
-    if (source.mKind == ShadowSourceKind::PlayerBeam) {
-        region = gShadowMaps.PlayerBeamRegion(source.mSlot);
-    } else {
-        region = gShadowMaps.SharedRegion(source.mStrip, !beam);
-    }
-    rhi::ShadowCounters& counters = rhi::gFrameCounters.mShadows;
-    int32 view                    = -1;
-    if (CanReuse(source, light)) {
+    rhi::ShadowCounters& counters            = rhi::gFrameCounters.mShadows;
+    int32 view                               = -1;
+    if (sourceView.mReuse) {
         view = gShadowMaps.AddView(source.mMap);
         ++counters.mReused;
     } else {
-        const ShadowFrustum frustum = beam ? BeamFrustum(source.mLight, shape, region) : SpotFrustum(light, region);
-        Renderer* const main        = game->mRenderer;
-        const Vector3 lodEye        = *main->GetWorldCameraPos();
-        const Matrix& mainProj      = main->mProjMatrixStack[1];
-        SceneViewCapture capture;
-        SceneViewDesc desc;
-        desc.mModules      = game->mGameModules;
-        desc.mRenderer     = mRenderer;
-        desc.mParams       = game->mIniParams;
-        desc.mPass         = Renderer::PassKind::Shadow;
-        desc.mFlags        = BlockBase::kDrawSkipShapes | BlockBase::kDrawSkipSound | BlockBase::kDrawDepthOnly;
-        desc.mCamera       = frustum.mCamera;
-        desc.mViewScaleX   = 2.0f * frustum.mTanX;
-        desc.mViewScaleY   = 2.0f * frustum.mTanY;
-        desc.mNearPlane    = frustum.mNear;
-        desc.mFarPlane     = frustum.mFar;
-        desc.mLodEye       = &lodEye;
-        desc.mLodProjScale = std::max(mainProj.right.x, mainProj.front.y);
-        desc.mTimePassed   = main->mTimePassed;
-        desc.mCapture      = &capture;
+        const ShadowFrustum& frustum    = sourceView.mFrustum;
+        const SceneViewCapture& capture = sourceView.mCapture;
 
         OffscreenView offscreen;
         offscreen.mTarget   = gShadowMaps.GetAtlasTarget();
@@ -547,12 +574,13 @@ void ShadowViews::RenderSource(SceneElement* game, ShadowSource& source) {
         offscreen.mHeight   = gShadowMaps.GetAtlasSize();
         offscreen.mRegion   = region;
         offscreen.mClear    = OffscreenView::Clear::Region;
+        offscreen.mKeepPass = true;
         const uint32 draws0 = rhi::gFrameCounters.mDraws3D;
-        gFrameRenderer.BeginOffscreenView(offscreen);
-        gScene3D.SetShadowRaster(gShadowSettings.depthBias, gShadowSettings.slopeBias, true, gShadowSettings.twoSided);
-        RenderSceneView(desc);
-        gScene3D.ResetShadowRaster();
-        gFrameRenderer.EndOffscreenView();
+        Renderer& renderer  = gViewRecorder.Begin(offscreen);
+        renderer.GetScene().SetShadowRaster(gShadowSettings.depthBias, gShadowSettings.slopeBias, true, gShadowSettings.twoSided);
+        DrawSceneView(sourceView.mDesc, &renderer);
+        renderer.GetScene().ResetShadowRaster();
+        gViewRecorder.End();
         source.mDraws      = rhi::gFrameCounters.mDraws3D - draws0;
         source.mRooms      = capture.mRooms;
         source.mRoomsTotal = capture.mRoomsTotal;
@@ -593,13 +621,15 @@ void ShadowViews::RenderSource(SceneElement* game, ShadowSource& source) {
 }
 
 void ShadowViews::Shutdown() {
-    delete mRenderer;
-    mRenderer = nullptr;
+    for (SourceView& view : mViews) {
+        view.mSource = nullptr;
+    }
+    mViewCount   = 0;
+    mDrawPending = false;
     for (ShadowSource& source : mSources) {
         if (source.mActive) {
             Release(source);
         }
     }
     mOffers.clear();
-    mLastTicks = 0;
 }

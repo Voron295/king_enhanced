@@ -17,13 +17,12 @@ const int32 kTwinCapacity = 100;
 } // namespace
 
 TaskTwinsCollector::TaskTwinsCollector(TheGame* game, ThatSortNode* sortNode)
-    : Task(1, "TwinsCollector0") {
+    : Task("TwinsCollector0", TaskPhase::kNone) {
     mSortNode       = sortNode;
     mItems          = new TwinNode[kTwinCapacity];
     mCount          = 0;
     gGlowPoolCursor = 0;
     game->mTaskManager.Add(this);
-    Task::Activate(1);
 }
 
 // 0x4C4DB0
@@ -39,12 +38,6 @@ void TaskTwinsCollector::Clear() {
     mSortNode->ClearViewBlocks();
     mCount          = 0;
     gGlowPoolCursor = 0;
-}
-
-// 0x4C4D40 - конец тика: освободить узлы двойников, обнулить счётчики и перевзвести задачу
-void TaskTwinsCollector::Process() {
-    Clear();
-    AddNodeToManager(1);
 }
 
 // 0x4C4AB0
@@ -85,13 +78,17 @@ void AEffectsGame_Clear() {
     gAEffectsGame = nullptr;
 }
 
-// 0x4C49D0 - callback ресурса "$$StaticGlow": свечение не рисует и mParams не читает,
-// а заводит для родителя блока двойника со снимком текущей мировой матрицы
 int StaticGlowResourceCallback(int renderFlags, Renderer* renderer, BlockGenerator* block) {
+    return 1;
+}
+
+// 0x4C49D0 - подготовка "$$StaticGlow": свечение не рисует и mParams не читает,
+// а заводит для родителя блока двойника со снимком текущей мировой матрицы
+int StaticGlowPrepareCallback(int renderFlags, Renderer* renderer, BlockGenerator* block) {
     (void)renderFlags;
 
     TaskTwinsCollector* collector = gTaskTwinsCollector;
-    if (!collector || renderer->IsSideEffectFree()) {
+    if (!collector || !renderer->GetView().Has(kViewWritesState)) {
         return 1;
     }
 
@@ -106,10 +103,10 @@ int StaticGlowResourceCallback(int renderFlags, Renderer* renderer, BlockGenerat
     TwinNode* twin    = &collector->mItems[index];
     twin->mModel      = parent;
     twin->mAnimSource = parent;
-    twin->mTransform  = renderer->mWorldMatrixStack[renderer->mWorldMatrixTop];
+    twin->mTransform  = renderer->GetWorldMatrix();
     twin->mPos        = parent->mPos;
 
-    collector->mSortNode->AddViewBlock(twin);
+    collector->mSortNode->AddViewBlock(twin, renderer->GetView().mFrameMarker);
     ++collector->mCount;
     return 1;
 }

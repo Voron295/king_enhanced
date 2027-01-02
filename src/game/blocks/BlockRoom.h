@@ -2,7 +2,6 @@
 #include "BlockContainer.h"
 
 struct RoadList; // game/world/RoomRoad.h
-class OvlRoom;   // game/ovl/OvlRoom.h
 
 // Класс комнаты; обслуживает два файловых типа блоков:
 // - 19 (Room): читается виртуальным ReadFromFile
@@ -11,13 +10,8 @@ class BlockRoom : public BlockContainer {
     friend class BlockContainer; // LoadChildren пишет mRoads напрямую
 
 private:
-    // Ovl-узел комнаты (её палитровая маска + кластер). Ставится загрузчиком
-    // OverlayModule; при рендере передаётся в Renderer::RenderOvlNode
-    OvlRoom* mOvlRoom {};
     RoadList* mRoads {}; // лениво создается при загрузке way-блоков
-    // Сфера статического содержимого: считается при первом запросе
     BoundSphere mContentBounds {};
-    bool mContentBoundsReady {};
 
 public:
     // Маркер кадра портального прохода - BlockRoomDesc::PreRender
@@ -32,6 +26,7 @@ public:
     int PushBlock(BlockBase* block) override;                                                            // 0x5FCA60
     int ReadFromFile(FILE* f, void* data1, void* data2) override;                                        // 0x5FC990 - файловый тип 19
     int Render(int renderFlags, Renderer* renderer) override;                                            // 0x5FCB10
+    void Collect(int renderFlags, RenderCollector& collector) override;
     int ProcessColPoint(int flags, ColPoint& point) override;                                            // 0x5FCC90
     int PreRender(int renderFlags, Matrix* nodeMatrix, Matrix* viewMatrix, Renderer* renderer) override; // 0x5FCBE0
 
@@ -42,9 +37,9 @@ public:
     // есть блоки на подвижных пространствах (Model6, ContainerStatic), комната
     // тогда рисуется всегда. Без машин и прочих объектов, попавших в комнату во
     // время игры, и без блоков на пространствах-аниматорах (BlockAnmObj): их сферы
-    // локальные
-    const BoundSphere& GetContentBounds();
-
-    void SetOvlRoom(OvlRoom* room) { mOvlRoom = room; }
-    OvlRoom* GetOvlRoom() const { return mOvlRoom; }
+    // локальные. Считается при загрузке модуля, до его связывания (в фоновой подгрузке - в
+    // потоке загрузки): подвижность блока узнаётся по имени пространства в файле. Сбор
+    // видов её только читает
+    void ComputeContentBounds();
+    const BoundSphere& GetContentBounds() const { return mContentBounds; }
 };

@@ -2,6 +2,7 @@
 #include "core/common.h"
 #include "game/vehicle/tech/TechDataAdd.h"
 #include "math/Matrix.h"
+#include "math/Plane.h"
 
 #include <stddef.h>
 
@@ -102,7 +103,7 @@ struct TechData {
     Vector3 mBoundMin;                      // 0x568 - минимум
     int mCornerMarkWCount;                  // 0x574 - число точек Corner_Mark_W
     Vector3 mCornerMarkW[4];                // 0x578 - tech "Corner_Mark_W1".."_W4"
-    float mCollisionPlane[20][4];           // 0x5A8 - плоскости столкновения (tech "CollisionPlane0".."19"; шаг 0x10, конструируется только xyz)
+    Plane mCollisionPlane[20];              // 0x5A8 - плоскости столкновения (tech "CollisionPlane0".."19")
     int mCollisionPlaneCount;               // 0x6E8 - сколько CollisionPlaneN задано
     float mMaxCornerDist;                   // 0x6EC - макс. расстояние Corner_Mark от mCollisionCenter
     float mMinPlaneDist;                    // 0x6F0 - мин. расстояние плоскости от mCollisionCenter

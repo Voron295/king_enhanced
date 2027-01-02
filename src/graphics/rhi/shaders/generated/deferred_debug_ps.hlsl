@@ -39,6 +39,7 @@ struct SLANG_ParameterGroup_DeferredDebug_0
     float4 gStretch_0;
     SsrSource_0 gSsr_0;
     float4 gSsrBlur_0;
+    float4 gTonemap_0;
 };
 
 cbuffer DeferredDebug_0 : register(b0)
@@ -585,24 +586,26 @@ float4 EnvSampleLayer_0(float3 dir_0, float level_0, bool farLayer_0)
     return tex10_0.SampleLevel(tex10Sampler_0, dir_0, level_0);
 }
 
-float3 CompressHighlights_0(float3 color_0)
+float3 CompressHighlights_0(float3 color_0, float start_0, float desaturation_0)
 {
     float peak_0 = max(color_0.x, max(color_0.y, color_0.z));
-    if(peak_0 <= 1.0)
+    if(peak_0 <= start_0)
     {
         return color_0;
     }
-    return lerp(color_0 / peak_0, float3(1.0, 1.0, 1.0), (float3)(1.0 - 1.0 / (0.5 * (peak_0 - 1.0) + 1.0)));
+    float range_0 = 1.0 - start_0;
+    float compressed_0 = 1.0 - range_0 * range_0 / max(peak_0 - start_0 + range_0, 9.99999997475242708e-07);
+    return lerp(color_0 * (compressed_0 / peak_0), float3(compressed_0, compressed_0, compressed_0), (float3)(1.0 - 1.0 / (desaturation_0 * (peak_0 - compressed_0) + 1.0)));
 }
 
-float3 ResolveLinear_0(float3 color_1, float exposure_0)
+float3 ResolveLinear_0(float3 color_1, float4 tonemap_0)
 {
-    return LinearToSrgb_0(CompressHighlights_0(max(color_1, (float3)0.0) * exposure_0));
+    return LinearToSrgb_0(CompressHighlights_0(max(color_1, (float3)0.0) * tonemap_0.x, tonemap_0.y, tonemap_0.z));
 }
 
 float3 EnvColor_0(float3 cubeDirection_0, float mip_0, bool farLayer_1)
 {
-    return ResolveLinear_0(EnvSampleLayer_0(cubeDirection_0, mip_0, farLayer_1).xyz, DeferredDebug_0.gGrid_0.w);
+    return ResolveLinear_0(EnvSampleLayer_0(cubeDirection_0, mip_0, farLayer_1).xyz, DeferredDebug_0.gTonemap_0);
 }
 
 float3 EnvCrossColor_0(float2 uv_4, bool farLayer_2)
@@ -1661,7 +1664,7 @@ float3 ScreenReflectionBlurColor_0(float2 uv_10, float4 g0_3, float4 g1_6, int e
     {
         ssr_0 = ssr_0 + SsrGather_0(floor(px_6) + 0.5, pos_3, normal_3, (encoded_5 & int(1024)) != int(0), surface_2.roughness_0, surface_2.stretch_0, jitter_5, DeferredDebug_0.gSsrBlur_0, DeferredDebug_0.gSsr_0) * share_1;
     }
-    return float3(0.30000001192092896, 0.0, 0.0) * (1.0 - ssr_0.w) + ResolveLinear_0(ssr_0.xyz, DeferredDebug_0.gGrid_0.w);
+    return float3(0.30000001192092896, 0.0, 0.0) * (1.0 - ssr_0.w) + ResolveLinear_0(ssr_0.xyz, DeferredDebug_0.gTonemap_0);
 }
 
 float3 ViewColor_0(int view_0, float2 uv_11)
@@ -1802,11 +1805,11 @@ float3 ViewColor_0(int view_0, float2 uv_11)
     {
         return EnvCrossColor_0(uv_11, true);
     }
-    float3 light_0 = max(tex4_0.Sample(tex4Sampler_0, uv_11).xyz, (float3)0.0) * DeferredDebug_0.gGrid_0.w;
     if(view_0 == int(9))
     {
-        return ResolveLinear_0(light_0, 1.0);
+        return ResolveLinear_0(tex4_0.Sample(tex4Sampler_0, uv_11).xyz, DeferredDebug_0.gTonemap_0);
     }
+    float3 light_0 = max(tex4_0.Sample(tex4Sampler_0, uv_11).xyz, (float3)0.0) * DeferredDebug_0.gTonemap_0.x;
     float peak_1 = max(light_0.x, max(light_0.y, light_0.z));
     if(peak_1 <= 1.0)
     {

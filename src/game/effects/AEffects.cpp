@@ -318,6 +318,8 @@ const char* AEffectsInit(TheGame* game) {
 
     gNamedResourceStorage.AddResource("$$StaticGlow", kStaticGlowCallback);
     gNamedResourceStorage.AddResource("$$DynamicGlow", kDynamicGlowCallback);
+    BlockGenerator::SetPrepareCallback(&StaticGlowResourceCallback, &StaticGlowPrepareCallback);
+    BlockGenerator::SetPrepareCallback(&DynamicGlowResourceCallback, &DynamicGlowPrepareCallback);
     gNamedResourceStorage.AddResource("$$WeldingSparkles", kWeldingSparklesCallback);
     gNamedResourceStorage.AddResource("$$People", kPeopleCallback);
     return gNamedResourceStorage.ProcessLink();
@@ -330,17 +332,23 @@ void AEffectsBeginFrame() {
     if (gBlockReflection) {
         gBlockReflection->BeginFrame();
     }
+}
+
+void AEffectsBeginRender() {
     GlowNode::PoolHideAll();
+    if (gAEffectsGame && gTaskTwinsCollector) {
+        gTaskTwinsCollector->Clear();
+    }
 }
 
 EffectViewCamera GetEffectViewCamera(const Renderer* renderer) {
     EffectViewCamera view;
-    if (gTheGamePtr && renderer == gTheGamePtr->mRenderer) {
+    if (gTheGamePtr && renderer->GetView().Has(kViewPrimary)) {
         view.mPos = gTheGamePtr->mViewPos.ToVector3();
         view.mYaw = gTheGamePtr->mYawCurrent;
         return view;
     }
-    const Matrix& toWorld = renderer->mProjMatrixStack[0];
+    const Matrix& toWorld = renderer->GetView().mCameraToWorld;
     const Vector3 front   = toWorld.TransformDir(gWorldFront);
     view.mPos             = toWorld.pos;
     view.mYaw             = std::atan2(-static_cast<double>(front.x), static_cast<double>(front.y));

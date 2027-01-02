@@ -1,6 +1,5 @@
 #pragma once
 
-#include "core/GameplayValues.h"
 #include "core/IntTypes.h"
 #include "math/Rect.h"
 #include "math/Size.h"
@@ -190,16 +189,6 @@ struct DisplayChoice {
     int32 reflectionLevel = 3;
     bool ssr              = true;
     bool paintReflections = true;
-    // Вкладка "Геймплей"
-    GameplayValues gameplay;
-    // Вкладка "Интерфейс"
-    double topBarScale  = 1.0;
-    double sideScale    = 1.0;
-    double bottomScale  = 1.0;
-    double mapLineScale = 1.0;
-    double mapIconScale = 1.0;
-    double mapSize      = 1.0;
-    double minimapSize  = 1.0;
 };
 
 enum class DisplayDialogResult : uint8 {

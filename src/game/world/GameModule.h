@@ -8,8 +8,8 @@
 
 class BlockBase;
 class BlockRoom;
+class GfxSurface;
 class BlockSpace;
-class Renderer;
 class Room;
 class RoomRenderParams;
 class Texture;
@@ -108,10 +108,8 @@ public:
     // 0x5EA930 - стыковка дорог всех комнат модуля с соседними
     void LinkRoadsInAllRooms();
 
-    // 0x5EB220 - рендер комнаты: ApplyIniParams её root-блока и отрисовка ovl-слоя модуля (если есть)
-    Room* RenderRoom(Room* room, RoomRenderParams* ini, int32 pass, Renderer* renderer);
     // 0x5EAEE0 - слой фонового террейна (back-file) с развёрткой по углам обзора комнаты
-    void RenderTerrainLayer(Room* room, float yaw, float pitch, float fov, Renderer* renderer, RoomRenderParams* ini);
+    void RenderTerrainLayer(Room* room, float yaw, float pitch, float fov, GfxSurface* surface, RoomRenderParams* ini);
 
     // nullptr при успехе или строка ошибки: имя проблемного ресурса / "num materials" /
     // resBuff "illegal keyword %s"

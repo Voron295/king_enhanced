@@ -13,10 +13,10 @@
 
 // 0x5A4440. container и pose приходят по значению: в режиме mode == 1 тело их
 // перезаписывает.
-ItemNode::ItemNode(TheGame* game, BlockBase* container, BlockBase* anmObj, int32 taskId, float nodeRadius, int32 a7, Matrix pose, int32 mode)
+ItemNode::ItemNode(TheGame* game, BlockBase* container, BlockBase* anmObj, uint32 phases, float nodeRadius, int32 a7, Matrix pose, int32 mode)
     // Задача-предмет строится без привязанного блока: AttachBlock и Init внутри
     // ItemBase ничего не делают, привязка делается ниже, к собственному блоку.
-    : ItemBase(game, taskId, nullptr, nodeRadius, a7)
+    : ItemBase(game, phases, nullptr, nodeRadius, a7)
       // Модель второй базы при mode == 0 - переданный узел, иначе - модель этого узла.
       ,
       BlockAnmObj("", mode == 0 ? anmObj : static_cast<BlockAnmObj*>(anmObj)->mModel) {
@@ -74,7 +74,7 @@ void ItemNode::AttachToContainer(void* a1, const char* moduleName) {
     if (rec) {
         if (!container) {
             registry.BindAndSyncObj(const_cast<char*>(moduleName), rec, 0);
-            CreateNode(0);
+            DestroyNow();
             return;
         }
         char* const containerModule = container->mModule->mModuleName;

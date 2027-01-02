@@ -31,7 +31,7 @@ float RandomScale() {
 } // namespace
 
 TaskFire::TaskFire(TheGame* game, const Vector3* pos, const Vector3* velocity, float lifetime)
-    : Task(0, "mnFire") {
+    : Task("mnFire", TaskPhase::kView) {
     mHeavy           = 0;
     mGame            = game;
     mPos             = *pos;
@@ -80,12 +80,12 @@ void TaskFire::EnsureLamp() {
     }
 }
 
-void TaskFire::Process() {
+void TaskFire::OnView() {
     // Ниже 7 кадров/с огонь у самой камеры гаснет без дыма
     if (!(1.0 / mGame->mGlobalRate >= 7.0f)) {
         const Vector3 toCamera = mGame->mViewPos.ToVector3() - mPos;
         if (!(toCamera.Length() >= 2.0f)) {
-            CreateNode(1);
+            Destroy();
             return;
         }
     }
@@ -151,8 +151,6 @@ void TaskFire::Process() {
     }
 
     if (mAge > mLifetime) {
-        CreateNode(1);
-    } else {
-        AddNodeToManager(1);
+        Destroy();
     }
 }

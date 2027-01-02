@@ -407,6 +407,7 @@ public:
     Vector3 mEngineSoundEmitterA;   // мировая позиция эмиттера звука двигателя A (mMatrix*(mWheelLocalPos[0]+gWorldUp*mSuspRefHeight[0]))
     Vector3 mEngineSoundEmitterB;   // мировая позиция эмиттера звука двигателя B (колесо 1)
     int mCurrentShiftDir;           // HUD: коммит переключения (= mShiftPending при завершении сдвига)
+    bool mAbsActive {};             // ABS держит колёса на последнем шаге
     float mCurrentThrottle;         // снимок mThrottle; уходит в сеть и в звук нагрузки двигателя
     float mCurrentEngineRpmRaw;     // снимок mEngineRpm без клампа
     float mCurrentEngineRpm;        // обороты, клампленные к TachScale.x
@@ -982,7 +983,7 @@ public:
     // базис по mPlanarVelocity(linVel)/угл.вектору и клампит, чтобы не развернуть скорость/угл.
     // скорость за dt; при |linVel|=0 и mass²*0.1 > |mDriveForceSum|² - зануляет движение (near-stop).
     // Гейт mAirborneFlags. Возврат игнор.
-    void ClampAeroDragForces(Vector3* dragForce, Vector3* dragTorque, Vector3* linVel, float* angVel, float dt);
+    void ClampAeroDragForces(Vector3* dragForce, Vector3* dragTorque, Vector3* linVel, const Vector3& angVel, float dt);
 
     // Движок/КПП: final-drive геттеры.
     // 0x4FF1E0 - предсказанный RPM двигателя для передачи gear (гейт нейтрали gear==1 и

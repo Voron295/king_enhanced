@@ -1,6 +1,5 @@
 #include "game/marine/MarineFoam.h"
 
-#include "core/GameClock.h"
 #include "core/KingRand.h"
 #include "game/marine/MarineGlobals.h"
 #include "game/marine/MarineSurface.h"
@@ -10,7 +9,6 @@
 #include "ui/menu/MenuControls.h" // гейт реплея в CanSpawn
 
 #include <cmath>
-#include <cstdlib>
 #include <cstring>
 
 // rand пены - из потока VisualRand
@@ -89,10 +87,9 @@ void MarineFoam::InitPointCloud(int numPoints, uint32 color) {
 
 // 0x612DF0. mMinSize = 0 и mLifetime = 6000 переопределяет Init (-0.5 и 8000)
 MarineFoam::MarineFoam(int capacity, int drawCount, uint32 color, MarineSurface* parent) {
-    mParent    = parent;
-    mCapacity  = static_cast<uint32>(capacity);
-    mParticles = static_cast<MarineFoamParticle*>(malloc(sizeof(MarineFoamParticle) * static_cast<uint32>(capacity)));
-    std::memset(mParticles, 0, sizeof(MarineFoamParticle) * static_cast<uint32>(capacity)); // результат malloc не проверяется
+    mParent   = parent;
+    mCapacity = static_cast<uint32>(capacity);
+    mParticles.resize(mCapacity);
     InitPointCloud(drawCount, color);
     mLifetime = 6000;
     mCount    = 0;
@@ -100,25 +97,12 @@ MarineFoam::MarineFoam(int capacity, int drawCount, uint32 color, MarineSurface*
     mEnabled  = 1;
 }
 
-MarineFoam::~MarineFoam() {
-    if (mParticles) {
-        free(mParticles);
-        mParticles = nullptr;
-    }
-}
-
 // 0x612CB0. 2 rand: угол и приращение
 void MarineFoam::InitParticle(MarineFoamParticle* p, const Vector3* pos, const Vector3* dir) {
-    const uint32 time = MmTimeGetTime();
-    p->mX             = pos->x;
-    p->mY             = pos->y;
-    p->mZ             = pos->z;
-    p->mOriginX       = pos->x;
-    p->mOriginY       = pos->y;
-    p->mOriginZ       = pos->z;
-    p->mVelX          = dir->x;
-    p->mVelY          = dir->y;
-    p->mVelZ          = dir->z;
+    const uint32 time = mTime;
+    p->mPos           = *pos;
+    p->mOrigin        = *pos;
+    p->mVelocity      = *dir;
     p->mSpawnTime     = time;
     p->mAngle         = static_cast<float>(static_cast<double>(VisualRand()) * gMarineFoamTwoPi * 0.000030518509);
     const int rv      = VisualRand();
@@ -151,7 +135,7 @@ int MarineFoam::RemoveParticle(uint32 index) {
     const uint32 last = count - 1;
     mCount            = last;
     if (index != last) {
-        std::memcpy(&mParticles[index], &mParticles[last], sizeof(MarineFoamParticle));
+        mParticles[index] = mParticles[last];
     }
     return 1;
 }
@@ -159,9 +143,9 @@ int MarineFoam::RemoveParticle(uint32 index) {
 // 0x612D70. pos = origin + vel * t (t в секундах), угол += приращение
 void MarineFoamParticle::Advance(uint32 time) {
     const double t = static_cast<double>(time - mSpawnTime) * 0.001;
-    mX             = static_cast<float>(t * mVelX + mOriginX);
-    mY             = static_cast<float>(t * mVelY + mOriginY);
-    mZ             = static_cast<float>(t * mVelZ + mOriginZ);
+    mPos.x         = static_cast<float>(t * mVelocity.x + mOrigin.x);
+    mPos.y         = static_cast<float>(t * mVelocity.y + mOrigin.y);
+    mPos.z         = static_cast<float>(t * mVelocity.z + mOrigin.z);
     mAngle += mAngleVel;
 }
 
@@ -189,41 +173,42 @@ void MarineFoam::Draw(Renderer* renderer, Material* material) {
     if (!gMarineFoamEnabled) {
         return;
     }
+    Scene3D& scene = renderer->GetScene();
     scene3d::MaterialDesc desc;
     const uint32 count = mCount != 0 && material && renderer->DescribeMaterial(material, 0, &desc) ? mCount : 0;
     for (uint32 i = 0; i < count; ++i) {
         MarineFoamParticle* p = &mParticles[i];
-        // Первые три поля частицы - её позиция, поэтому в SampleWaveHeight идёт сама частица
-        float z = static_cast<float>(mParent->SampleWaveHeight(reinterpret_cast<const Vector3*>(p)));
+        float z               = static_cast<float>(mParent->SampleWaveHeight(&p->mPos));
 
         // WORLD = rotZ(angle) * translate(x, y, z)
         RenderMatrix translate, rot, world;
-        FoamMatrixTranslate(translate, p->mX, p->mY, z);
+        FoamMatrixTranslate(translate, p->mPos.x, p->mPos.y, z);
         FoamMatrixRotZ(rot, p->mAngle);
         FoamMatrixMul(world, translate, rot);
 
-        gScene3D.SetWorld(world);
+        scene.SetWorld(world);
         scene3d::DynamicDraw draw;
         draw.mTopology    = rhi::Topology::Points;
         draw.mVertices    = mPoints.data();
         draw.mVertexCount = static_cast<uint32>(mPoints.size());
         draw.mSource      = &mFrameVertices;
-        rhi::CountEffectDraw(rhi::kEffectFoam, gScene3D.IsFrameCurrent(mFrameVertices) ? 0 : draw.mVertexCount);
-        gScene3D.DrawDynamic(desc, draw);
+        rhi::CountEffectDraw(rhi::kEffectFoam, scene.IsFrameCurrent(mFrameVertices) ? 0 : draw.mVertexCount);
+        scene.DrawDynamic(desc, draw);
     }
-    gScene3D.SetWorld(renderer->mWorldMatrixStack[renderer->mWorldMatrixTop]);
+    scene.SetWorld(renderer->GetWorldMatrix());
 }
 
 // Хвост 0x6130E0: swap-remove истёкших и утонувших, затем advance. На место удалённой
 // встаёт последняя частица - её индекс проверяется заново
-void MarineFoam::StepParticles(uint32 time) {
+void MarineFoam::StepParticles() {
     if (!gMarineFoamEnabled) {
         return;
     }
-    uint32 i = 0;
+    const uint32 time = mTime;
+    uint32 i          = 0;
     while (i < mCount) {
         MarineFoamParticle* const p = &mParticles[i];
-        if (time > p->mExpiryTime || p->mZ < mMinSize) {
+        if (time > p->mExpiryTime || p->mPos.z < mMinSize) {
             RemoveParticle(i);
             continue;
         }

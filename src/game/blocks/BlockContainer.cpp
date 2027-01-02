@@ -9,6 +9,7 @@
 #include "game/world/NamedResourceStorage.h"
 #include "game/world/RoomRoad.h"
 #include "graphics/RenderStats.h"
+#include "graphics/Renderer.h"
 #include "io/GameFile.h"
 #include "math/Matrix.h"
 #include "platform/Platform.h"
@@ -174,28 +175,11 @@ void BlockContainer::UpdateBoundingSphere() {
 
 // 0x5F2040
 void BlockContainer::RenderChildList(int id, int renderFlags, Renderer* data) {
-    if (id >= mChildrenCount || id < 0) {
-        return;
-    }
+    VisitChildren(id, renderFlags, [&](BlockBase* block) { block->Render(renderFlags, data); });
+}
 
-    BlockBase* child = mChildren[id];
-    if (!child) {
-        return;
-    }
-
-    if (renderFlags & kDrawReverse) {
-        // Обратный порядок: от хвоста к голове
-        while (child->mNext) {
-            child = static_cast<BlockBase*>(child->mNext);
-        }
-        for (; child; child = static_cast<BlockBase*>(child->mPrev)) {
-            child->Render(renderFlags, data);
-        }
-    } else {
-        for (; child; child = static_cast<BlockBase*>(child->mNext)) {
-            child->Render(renderFlags, data);
-        }
-    }
+void BlockContainer::CollectChildList(int id, int renderFlags, RenderCollector& collector) {
+    VisitChildren(id, renderFlags, [&](BlockBase* block) { block->Collect(renderFlags, collector); });
 }
 
 // 0x5F21A0 - обход списка детей id виртуальным ProcessColPoint. При kColQueryNearest обходятся все дети

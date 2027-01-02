@@ -13,8 +13,3 @@ void InitInputData();
 int32 SelectInputDevice(int32 id);
 // Запись устройства ввода - геймпад
 bool IsGamepadRecord(const InputDeviceRecord& record);
-// Запись устройства ввода - экранное управление
-bool IsTouchControlsRecord(const InputDeviceRecord& record);
-// Устройство ввода для выбора id: при включённом экранном управлении вместо
-// клавиатуры (0) - оно, клавиатура при этом продолжает работать
-int32 ResolveInputDeviceId(int32 id);

@@ -5,9 +5,12 @@
 
 // Контекст отрисовки системы частиц: живёт внутри TaskParticleSystem,
 // матрицу не читает никто, материал задача описывает перед отрисовкой.
+class Scene3D;
+
 struct ParticleRenderContext {
     Matrix mMatrix;
     scene3d::MaterialDesc mMaterial;
+    Scene3D* mScene {};
 };
 
 // База элементов системы частиц: узел списка и остаток жизни;
@@ -26,5 +29,5 @@ protected:
     double mLife;
 };
 
-// 0x67FA60 - яркость частиц; каждый кадр пишет TaskTvCameraMonitor::Process
+// 0x67FA60 - яркость частиц; каждый кадр пишет TaskTvCameraMonitor::OnService
 inline double gParticleBrightness = 1.0;

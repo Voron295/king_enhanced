@@ -7,9 +7,12 @@ namespace rhi {
 // выровненный участок, привязка - SetConstantBuffer с его смещением
 class ConstantStream {
 public:
-    // capacity - байт на кадр; постоянно отображённое кольцо вмещает три кадра
-    bool Init(Device* device, uint32 capacity);
+    // capacity - байт на кадр; постоянно отображённое кольцо вмещает три кадра.
+    // commands - куда идут записи: device или список команд
+    bool Init(Device* device, CommandContext* commands, uint32 capacity);
     void Shutdown();
+    // Буфер остаётся у вызывающего, кольцо пусто до Init
+    Buffer Detach();
 
     // Участок под size байт, открытый для записи до Unmap; *offset - его начало.
     // nullptr - бэкенд отказал
@@ -23,6 +26,7 @@ public:
 
 private:
     Device* mDevice {};
+    CommandContext* mCommands {};
     Buffer mBuffer;
     uint32 mCapacity {};
     uint32 mAlignment {256};

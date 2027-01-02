@@ -52,18 +52,11 @@ public:
 
     // Биты mBoxFlags
     enum : int32 {
-        kBoxAutoDetail    = 1,    // детализация столкновений выбирается по дистанции до камеры
+        kBoxAutoDetail    = 1,    // детализация столкновений выбирается по дистанции до машины игрока
         kBoxSettleAtRest  = 2,    // остановившийся предмет сажается на опору и засыпает
         kBoxGuestCollides = 4,    // гость считает столкновения сам рядом с машинами зрителя
         kBoxRestHandling  = 8,    // обработка покоя и затухание скоростей в конце шага
         kBoxKeepTilt      = 0x100 // поза на опоре не выпрямляется
-    };
-
-    // Значения mStepPhase
-    enum : int32 {
-        kStepIdle    = 0,
-        kStepPlacing = 1,
-        kStepRunning = 2
     };
 
     // Биты mStepFlags (флаги шага, которые RunSubSteps раздаёт слотам под-шага)
@@ -276,7 +269,6 @@ public:
     // вычищает ссылки на себя из этих слотов у всего реестра.
     MovingItem* mNeighbours[6] {}; // 0xDB4
     float mNeighbourDistSq[6] {};  // 0xDCC
-    int32 mStepPhase {};           // 0xDE4 - init0 обнуляет
 
     // Занулить окно якоря 0x4BC..0x583 целиком (init0 и оба слота 27).
     void ClearAnchorWindow() {
@@ -302,6 +294,9 @@ public:
 private:
     // Блок член-инициализации 0x194..0xCC4, общий для обоих конструкторов.
     void InitMembers();
+
+    // Номер из AllocMovingPriority, деструктор возвращает его в пул
+    int32 mMovingPriority {};
 
 protected:
     // 0x58E790 ("testAM") - ассерт ортонормальности: каждая ось мирового базиса
@@ -379,6 +374,14 @@ public:
     // mContactFlags |= bits; mLastContactTime = GetGameTickCount().
     void SetEventFlags(int32 bits);
 
+    // Контактная тень предмета в список теней кадра
+    virtual void BuildContactShadow(const Vector3& cameraPos) { (void)cameraPos; }
+    // Тени всех предметов реестра, стоящих в сцене
+    static void BuildContactShadows(const Vector3& cameraPos);
+    // Состояние экземпляра модели по состоянию предмета; раз на кадр, до обходов отрисовки
+    virtual void UpdateModelState() {}
+    static void UpdateModelStates();
+
     // Статика реестра движущихся предметов; тела в MovingBox.cpp.
 
     // 0x57C930 - найти предмет в реестре gMovingBoxRegistry. Возврат - тот же указатель,
@@ -422,20 +425,28 @@ public:
     // [9 ItemBase] [10,11 ItemNode] [12..55 здесь].
 
     // Слот 5, 0x580D50. Пер-кадровый тик предмета: при взведённой паре
-    // mSleepRequested/mContactFlags только объявляет о себе слотом 51 и уходит, иначе
+    // mSleepRequested/mContactFlags объявляет о себе слотом 51 и засыпает, иначе
     // зануляет mDeltaVelocity/mDeltaAngularVelocity/mContactFlags, дёргает слот 19 и
-    // перепланирует задачу. Хвост под gPrintSlave - диагностика "run" + две матрицы в
+    // держит задачу активной. Хвост под gPrintSlave - диагностика "run" + две матрицы в
     // warn-лог.
-    void Process() override;
+    void OnPhysics() override;
 
     // Блочный слот 12, 0x57D500. Хвост под gConfBolvanShow > 1 - отладочный прицел (ini
     // "bolvan_show" даёт 0/1, значения 2/3 ставит Viewer::ProcessPlayerInput с клавиатуры).
     int Render(int renderFlags, Renderer* renderer) override;
+    void Collect(int renderFlags, RenderCollector& collector) override;
+    void RenderOverlay(Renderer* renderer) override;
+    // Отладочный оверлей включён: метки gConfBolvanShow, журнал gPrintSlave
+    virtual bool HasDebugOverlay() const;
+    // Отладочные метки gConfBolvanShow поверх кадра
+    virtual void DrawDebugMarkers(Renderer* renderer);
+    // Позиция модели в warn-лог при отрисовке (gPrintSlave)
+    void LogShow();
 
     // Слот 12, 0x57E0C0. Запрос коллизии отрезком "поза прошлого кадра -> поза текущая"
     // по блоку прошлого кадра (mPrevBlock): ColPoint с радиусом mRadius и обратной
     // ссылкой на себя, слот 13 блока с colFlags = kColQueryGeometry | kColQuerySweep; по
-    // битам результата либо переактивирует задачу (слот 7), либо возвращает точку и
+    // битам результата либо ставит задачу на удаление, либо возвращает точку и
     // нормаль из системы попавшего блока в систему запроса.
     virtual int TraceMoveSegment(ColPoint* ctx);
     // Слот 13, 0x57DF30. Снимок "предыдущего" состояния кадра: mPosMatrixA,
@@ -446,7 +457,7 @@ public:
     // Check_V_len(&mVelocity, ..., 150.0f). Возврат не используется.
     virtual int MakeNewPos();
     // Слот 15, 0x580F70. Досадить предмет в комнату по отрезку: mBodyMatrixInv *
-    // mPosMatrixA -> FindRoomForSegment, при промахе слот 7, затем слот 16. Возврат
+    // mPosMatrixA -> FindRoomForSegment, при промахе Destroy, затем слот 16. Возврат
     // пробрасывает SetPoseSafe.
     virtual int PlaceInRoom();
     // Слот 16, 0x580F00 ("set_place#1"). Принять новую матрицу места: TestAM, дальше
@@ -518,7 +529,7 @@ public:
     virtual int StepContinues();
     // Слот 33, 0x583FE0. Завершение шага: при исчерпанном бюджете под-шагов поза
     // откатывается на mPrevPosMatrix и *out = 1; иначе FindRoomForSegment -> mBlockA
-    // (при промахе слот 7), mSpeed = |V| и поза = mStepPose. Далее mPosMatrixInv =
+    // (при промахе Destroy), mSpeed = |V| и поза = mStepPose. Далее mPosMatrixInv =
     // обратная, mAngularVelocity = (mPosMatrixInv * mAngularMomentum) / mInertia с двумя
     // клампами длины (> 35 -> ровно 20; > 5 -> 5 + половина избытка), при сработавшем
     // клампе - пересбор mAngularMomentum, затем слот 38, зануление

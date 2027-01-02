@@ -32,7 +32,7 @@ private:
     Sprite* mCheckbox; // чекбокс "agear"
     int16 mSens;       // слайдер "sensl" id175; config sens
     int16 mPower;      // слайдер "centerl" id176; config power
-    int16 mForce;      // слайдер "forcel" id177; config force
+    int16 mForce;      // слайдер "forcel" id177; FeedbackSettings::strength, %
     int16 mAutGb;      // чекбокс id178/179; config autgb; Car_V::SetAutoGearbox
     int16 mMhor;       // config mhor; Viewer.mFlags бит 0x100
 

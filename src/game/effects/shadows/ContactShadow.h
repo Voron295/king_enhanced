@@ -8,10 +8,13 @@ class Vector3;
 // на опоры contacts[count] блоком gBlockShadowObj. extentZ - высота кузова,
 // treeMaterial != 0 - материал тени дерева вместо обычного.
 
-// 0x4BB3D0 - качество сетки по gShadowDetail (0..3, грубее при меньшей настройке)
-// и дальности от cameraPos, BlockShadowObj::RenderShadow и запись опор в статическую зону брызг
-void RenderContactShadow(ColPoint* contacts, int32 count, Vector3* corners, float extentZ, int32 treeMaterial, const Vector3& cameraPos);
+// 0x4BB3D0 - тень в список кадра; качество сетки по gShadowDetail (0..3, грубее при меньшей
+// настройке) и дальности от cameraPos
+void AddContactShadow(ColPoint* contacts, int32 count, Vector3* corners, float extentZ, int32 treeMaterial, const Vector3& cameraPos);
 
-// 0x4BB4B0 - BlockShadowObj::RenderMeshShadow: сетка без выбора качества
+// Опоры объекта - в статическую зону брызг дождя
+void RecordSplashContacts(const ColPoint* contacts, int32 count);
+
+// 0x4BB4B0 - BlockShadowObj::AddMeshShadow: сетка без выбора качества
 // (машина, чьё состояние приходит по сети)
-void RenderRemoteContactShadow(ColPoint* contacts, int32 count, Vector3* corners, float extentZ, int32 treeMaterial);
+void AddRemoteContactShadow(ColPoint* contacts, int32 count, Vector3* corners, float extentZ, int32 treeMaterial);

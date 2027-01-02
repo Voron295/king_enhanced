@@ -15,6 +15,7 @@ public:
     ~ScreenSprite() override;
 
     void InitGraphicsData(int width, int height, int depth, int flags) override;
-    void ProcessRender() override;
+    void Update() override;
+    void Render() override;
     int ProcessEvents(void* controllerData) override;
 };

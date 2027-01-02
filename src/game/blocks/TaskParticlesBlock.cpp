@@ -79,7 +79,7 @@ int TaskParticlesBlock::Render(int renderFlags, Renderer* renderer) {
         draw.mVertices    = verts;
         draw.mVertexCount = static_cast<uint32>(vertCount);
         rhi::CountEffectDraw(rhi::kEffectSparks, draw.mVertexCount);
-        gScene3D.DrawDynamic(material, draw);
+        renderer->GetScene().DrawDynamic(material, draw);
     }
     return 1;
 }

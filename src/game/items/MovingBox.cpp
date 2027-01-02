@@ -42,8 +42,12 @@ const float kColMissDepth = -1000.0f;
 const float kWheelPointSupportCos = 0.7f;
 
 // Реестр движущихся объектов: счётчик приоритета и битовая карта занятых слотов.
-int32 gMovingPriority      = 100; // 0x67D10C
-uint8 gMovingSlotUsed[308] = {};  // 0x6F6404
+const int32 kMovingPriorityFirst = 100;
+const int32 kMovingSlotCount     = 300;
+// Номер приоритета, до которого счётчик не должен дорасти
+const int32 kMovingPriorityLimit = 400;
+int32 gMovingPriority            = kMovingPriorityFirst; // 0x67D10C
+uint8 gMovingSlotUsed[308]       = {};                   // 0x6F6404
 // 0x6F6640 - флаг отладки: обнуляется в InitNetIds и нигде не взводится, поэтому
 // гейтимая им диагностика слота 17 не исполняется.
 int32 gMovingNetMsgCounter = 0;
@@ -51,23 +55,23 @@ int32 gMovingNetMsgCounter = 0;
 int32 gDword6F6588 = 0;
 
 // 0x57C9B0 - выдать идентификатор движущегося объекта: инкремент счётчика, затем
-// поиск первого свободного слота из 0x12C; нашёлся - пометить и вернуть idx + 0x64,
+// поиск первого свободного слота; нашёлся - пометить и вернуть его номер,
 // иначе вернуть текущий счётчик.
 int32 AllocMovingPriority() {
     gMovingPriority = gMovingPriority + 1;
-    for (int32 i = 0; i < 0x12C; ++i) {
+    for (int32 i = 0; i < kMovingSlotCount; ++i) {
         if (gMovingSlotUsed[i] == 0) {
             gMovingSlotUsed[i] = 1;
-            gMovingPriority    = i + 0x64;
+            gMovingPriority    = i + kMovingPriorityFirst;
             return gMovingPriority;
         }
     }
     return gMovingPriority;
 }
 
-// 0x57C9F0 - освободить слот приоритета по идентификатору (id = idx + 0x64).
+// 0x57C9F0 - освободить слот приоритета по идентификатору.
 void ReleaseMovingPriority(int32 id) {
-    gMovingSlotUsed[id - 0x64] = 0;
+    gMovingSlotUsed[id - kMovingPriorityFirst] = 0;
 }
 
 } // namespace
@@ -137,8 +141,8 @@ int32 CollectBoxPointContactsAll(MovingItem* self, Matrix* stepMatrix, ContactCo
             room   = ResolveRoomForBoxSegment(static_cast<BlockContainer*>(root), &pose.pos, &top);
         }
         if (room == nullptr) {
-            room = static_cast<BlockContainer*>(root); // читается до CreateNode
-            box->CreateNode(1);                        // слот 7
+            room = static_cast<BlockContainer*>(root); // читается до Destroy
+            box->Destroy();
         }
 
         // Колёсная точка машины на подвеске не опирается на поверхность под шиной:
@@ -477,11 +481,30 @@ void MovingItem::InitNetIds(int16 netIdBase) {
 
 // 0x57CA00
 void MovingItem::ResetRegistry() {
-    for (int32 i = 0; i < 0x12C; ++i) {
+    for (int32 i = 0; i < kMovingSlotCount; ++i) {
         gMovingSlotUsed[i] = 0;
     }
     gMovingBoxRegistry = nullptr;
-    gMovingPriority    = 0x64;
+    gMovingPriority    = kMovingPriorityFirst;
+}
+
+void MovingItem::UpdateModelStates() {
+    for (ListItem* link = gMovingBoxRegistry; link;) {
+        SelfListItem* const node = static_cast<SelfListItem*>(link);
+        link                     = node->mNext;
+        static_cast<MovingItem*>(node)->UpdateModelState();
+    }
+}
+
+void MovingItem::BuildContactShadows(const Vector3& cameraPos) {
+    for (ListItem* link = gMovingBoxRegistry; link;) {
+        SelfListItem* const node = static_cast<SelfListItem*>(link);
+        MovingItem* const item   = static_cast<MovingItem*>(node);
+        link                     = node->mNext;
+        if (item->mRootBlock != nullptr) {
+            item->BuildContactShadow(cameraPos);
+        }
+    }
 }
 
 // Блок предмета переходит в комнату нового модуля при размещении, а комнаты физики догоняют
@@ -545,6 +568,7 @@ MovingItem::MovingItem(TheGame* game, BlockBase* poseRoot, BlockContainer* carNo
               &pose.pos,
               &boxMatrix.pos),
           carNode,
+          TaskPhase::kPhysics,
           AllocMovingPriority(),
           nodeRadius,
           unusedArg,
@@ -552,6 +576,9 @@ MovingItem::MovingItem(TheGame* game, BlockBase* poseRoot, BlockContainer* carNo
           name,
           mode),
       SelfListItem(&gMovingBoxRegistry) {
+    // AllocMovingPriority оставляет выданный номер в счётчике
+    mMovingPriority = gMovingPriority;
+    SetOrder(mMovingPriority);
     InitMembers();
 
     // InitPhysics зовёт виртуалы (слоты 55, 13, 19), и к этому моменту в объекте должна
@@ -584,6 +611,7 @@ MovingItem::MovingItem(TheGame* game, BlockBase* poseRoot, BlockContainer* carNo
               &pose.pos,
               &boxMatrix.pos),
           carNode,
+          TaskPhase::kPhysics,
           AllocMovingPriority(),
           nodeRadius,
           unusedArg,
@@ -591,6 +619,8 @@ MovingItem::MovingItem(TheGame* game, BlockBase* poseRoot, BlockContainer* carNo
           netId,
           mode),
       SelfListItem(&gMovingBoxRegistry) {
+    mMovingPriority = gMovingPriority;
+    SetOrder(mMovingPriority);
     InitMembers();
 
     // InitPhysics по-прежнему видит таблицу уровня MovingItem.
@@ -761,8 +791,7 @@ MovingBox::~MovingBox() {
 
 // 0x57D410
 MovingItem::~MovingItem() {
-    // Идентификатор движущегося объекта хранится в Task::mTaskId.
-    ReleaseMovingPriority(mTaskId);
+    ReleaseMovingPriority(mMovingPriority);
 
     // Снос зарегистрированных узлов: сперва расцепить, потом виртуальный deleting dtor.
     for (int32 i = 0; i < mRegNodeCount; ++i) {
@@ -911,12 +940,11 @@ void MovingItem::SetMassAndInertia(float mass, float ix, float iy, float iz) {
 // идёт последним делом обоих конструкторов MovingItem. Точка "позиция позы + 1000
 // вдоль gWorldUp" считается дважды, в две разные тройки полей.
 void MovingItem::InitPhysics(float nodeRadius, const Matrix* boxMatrix, const Matrix* pose, BlockBase* poseRoot) {
-    if (gMovingPriority >= 400) { // BEGIN_PRIOR
+    if (gMovingPriority >= kMovingPriorityLimit) {
         WriteLogError("Moving_Priority>=BEGIN_PRIOR");
     }
 
     mNetMessageId         = mNextSyncId;
-    mStepPhase            = kStepIdle;
     mBoxFlags             = kBoxGuestCollides;
     mNetTargetTime        = (float)GetGameTickCount();
     mRadius               = nodeRadius;
@@ -1488,9 +1516,8 @@ int MovingBox::PrepareStep(int32 dtBits, int32* flags) {
         mRoomTransitionName);
     mBlockA               = room;
     if (room == nullptr) {
-        // mBlockA пишется до вызова слота 7.
         mBlockA = mPrevBlock;
-        CreateNode(1); // слот 7
+        Destroy();
     }
 
     MakeOut1();
@@ -1738,43 +1765,41 @@ Vector3 MovingBox::ProbeGroundBelow() {
 
 // Отладочная метка точки бокса: косой крест 4x4 цветом color и прямой 6x6
 // цветом 0. Точка - в системе полной матрицы рендерера, глубина по y.
-static void DrawBoxDebugMarker(const Vector3& v, int32 color) {
+static void DrawBoxDebugMarker(GfxSurface* surface, const Vector3& v, int32 color) {
     // NaN и v.y <= 1 - мимо
     if (!(v.y > 1.0f)) {
         return;
     }
-    GfxSurface* const surface = gViewProvider->mRenderer->mSurface;
-    const int32 width         = surface->mWidth;
-    const int32 height        = surface->mHeight;
-    const int32 sx            = static_cast<int32>((double)v.x / v.y * width * 0.5f + width / 2);
-    const int32 sy            = static_cast<int32>(height / 2 - (double)v.z / v.y * height * 0.5f);
+    const int32 width  = surface->mWidth;
+    const int32 height = surface->mHeight;
+    const int32 sx     = static_cast<int32>((double)v.x / v.y * width * 0.5f + width / 2);
+    const int32 sy     = static_cast<int32>(height / 2 - (double)v.z / v.y * height * 0.5f);
     DrawLine(surface, sx - 2, sy - 2, sx + 2, sy + 2, SurfaceColor::Index(static_cast<uint8>(color)));
-    DrawLine(gViewProvider->mRenderer->mSurface, sx + 2, sy - 2, sx - 2, sy + 2, SurfaceColor::Index(static_cast<uint8>(color)));
-    DrawLine(gViewProvider->mRenderer->mSurface, sx, sy - 3, sx, sy + 3, SurfaceColor::Index(0));
-    DrawLine(gViewProvider->mRenderer->mSurface, sx - 3, sy, sx + 3, sy, SurfaceColor::Index(0));
+    DrawLine(surface, sx + 2, sy - 2, sx - 2, sy + 2, SurfaceColor::Index(static_cast<uint8>(color)));
+    DrawLine(surface, sx, sy - 3, sx, sy + 3, SurfaceColor::Index(0));
+    DrawLine(surface, sx - 3, sy, sx + 3, sy, SurfaceColor::Index(0));
 }
 
 // 0x590CC0 (блочный слот 12).
 // Износ (слот 58), MovingItem::Render, затем при gConfBolvanShow == 2 -
 // отладочные метки: точки бокса (детализация 3) либо сфера столкновения
 // (детализация 2, число меридианов от дистанции до камеры, не больше 20).
-int MovingBox::Render(int renderFlags, Renderer* renderer) {
-    ApplyWearRecords();
-    const int result = MovingItem::Render(renderFlags, renderer);
+void MovingBox::DrawDebugMarkers(Renderer* renderer) {
+    MovingItem::DrawDebugMarkers(renderer);
     if (gConfBolvanShow != 2) {
-        return result;
+        return;
     }
 
-    Renderer* const view = gViewProvider->mRenderer;
-    const Matrix m       = view->mFullMatrixStack[view->mFullMatrixTop];
+    const Matrix m            = renderer->GetFullMatrix();
+    GfxSurface* const surface = renderer->GetOverlaySurface();
     Vector3 point;
     if (mBoxCollisionDetail == kBoxDetailBox) {
         while (NextBoxPoint(&point)) {
-            DrawBoxDebugMarker(m.TransformPoint(mPosMatrixA.TransformPoint(point)), 5);
+            DrawBoxDebugMarker(surface, m.TransformPoint(mPosMatrixA.TransformPoint(point)), 5);
         }
     }
     if (mBoxCollisionDetail != kBoxDetailBall) {
-        return result;
+        return;
     }
 
     const Matrix viewMatrix = gViewProvider->GetViewMatrix();
@@ -1794,17 +1819,16 @@ int MovingBox::Render(int renderFlags, Renderer* renderer) {
                 p                 = rot.TransformPoint(gWorldUp) * mBoxRadius + center;
                 color             = 5;
             }
-            DrawBoxDebugMarker(m.TransformPoint(p), color);
+            DrawBoxDebugMarker(surface, m.TransformPoint(p), color);
         }
     }
-    return result;
 }
 
 // 0x5907B0 (слот 56). Посадить бокс в точку pos с нормалью dir: поза сдвигается
 // вдоль dir так, чтобы её центр лежал на плоскости контакта; при flag != 0
 // ориентация перестраивается - "вперёд" мира в системе позы, ось dir x W, углы через
 // asin. Дальше слот 18 по контакту, комната по отрезку "прежняя позиция -> новая"
-// (промах - слот 7) и слот 35.
+// (промах - Destroy) и слот 35.
 void MovingBox::PlaceOnContact(Vector3* pos, Vector3* dir, int32 flag) {
     if (mColPlaneCount == 0) {
         return;
@@ -1843,8 +1867,8 @@ void MovingBox::PlaceOnContact(Vector3* pos, Vector3* dir, int32 flag) {
         &fitted.pos,
         mRoomTransitionName);
     if (room == nullptr) {
-        room = mBlockA;         // читается до вызова слота 7
-        CreateNode(1);          // слот 7
+        room = mBlockA;
+        Destroy();
     }
     SetPoseSafe(room, &fitted); // слот 35
 }
@@ -1855,13 +1879,12 @@ void MovingBox::ClearWearRecords() {
     mWearRecordCount = 0;
 }
 
-// 0x590C80 (слот 58) - применить записи износа: каждому блоку "Damage<зона>Key"
-// выставляется номер активного списка, равный уровню повреждения зоны. Указатель и
-// счётчик перечитываются на каждой итерации.
+// 0x590C80 (слот 58) - записи износа в состояние экземпляра: каждому блоку "Damage<зона>Key"
+// номер списка, равный уровню повреждения зоны
 void MovingBox::ApplyWearRecords() {
     for (int32 i = 0; i < mWearRecordCount; ++i) {
-        VehicleWearRecord& rec = mWearRecords[i];
-        BlockRef::SetActiveList(rec.mDamageKeyBlock, rec.mValue);
+        const VehicleWearRecord& rec = mWearRecords[i];
+        mModelState.SetList(rec.mDamageKeyBlock, rec.mValue);
     }
 }
 
@@ -1957,12 +1980,10 @@ int32 MovingBox::MarkAllRayCorners() {
 }
 
 // 0x58B4F0
-void MovingBox::SetColPlane(ColPlane& slot, const float* plane) {
-    slot.mNormal.x = plane[0];
-    slot.mNormal.y = plane[1];
-    slot.mNormal.z = plane[2];
-    slot.mDist     = plane[3];
-    slot.mPoint    = slot.mNormal * -slot.mDist;
+void MovingBox::SetColPlane(ColPlane& slot, const Plane& plane) {
+    slot.mNormal = plane.normal;
+    slot.mDist   = plane.dist;
+    slot.mPoint  = slot.mNormal * -slot.mDist;
 }
 
 // 0x58F270
@@ -1985,15 +2006,14 @@ void MovingBox::CheckBoxModes() {
     if ((mBoxFlags & kBoxAutoDetail) != 0) {
         const int32 detail = mBoxCollisionDetail;
         if (detail == kBoxDetailNone || detail == 1 || detail == kBoxDetailBall) {
-            const Vector3 local = gCameraMatrixInv.TransformPoint(mPosMatrixA.pos);
-            const double distSq = dVector3(local).LengthSq();
-            // NaN проходит каждую проверку
-            const bool inView = !(std::fabs(local.x) >= local.y) || !(std::fabs(local.z) >= local.y);
+            constexpr float kBallToBoxDistance = 30.0f;
+            constexpr float kNoneToBoxDistance = 100.0f;
+            const double distance              = (GetPlayerReferencePos() - mPosMatrixA.pos).Length();
             if (detail == kBoxDetailBall) {
-                if (!(distSq >= 49.0f) || (!(distSq >= 900.0f) && inView)) {
+                if (distance < kBallToBoxDistance) {
                     mBoxCollisionDetail = kBoxDetailBox;
                 }
-            } else if (!(distSq >= 225.0f) || (!(distSq >= 10000.0f) && inView)) {
+            } else if (distance < kNoneToBoxDistance) {
                 mBoxDetailRequest = kBoxDetailBox;
             }
         }
@@ -2243,7 +2263,7 @@ void MovingBox::TrySetPointWalkMode(int32 mode) {
             &pose.pos);
         if (room == nullptr) {
             room = mBlockA;
-            CreateNode(1);
+            Destroy();
         }
         SetPoseSafe(room, &pose);
     }

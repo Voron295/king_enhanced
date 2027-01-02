@@ -162,7 +162,7 @@ void TrashBox::InitFromTechData(int32 techId, int32 subNum) {
     MakeOut1();
 }
 
-void TrashBox::Process() {
+void TrashBox::OnPhysics() {
     RunBoxStep("_TrashBox::run#1", "_TrashBox::run#2", "_TrashBox::run#3");
 }
 
@@ -190,7 +190,7 @@ void TrashBox::RunBoxStep(const char* tagEnter, const char* tagStep, const char*
     mHadContact         = (mHadContact != 0 || mContactFlags != 0) ? 1 : 0;
     mSyncedContactFlags = mContactFlags;
     TestAM(&mPosMatrixA, tagStep, 0);
-    MovingItem::Process();
+    MovingItem::OnPhysics();
     TestAM(&mPosMatrixA, tagExit, 0);
 }
 
@@ -281,13 +281,12 @@ int32 QuerySegmentContact(MovingItem* owner, BlockBase* room, const Vector3* fro
 
 } // namespace
 
-// 0x52C0A0 - модель, а вблизи камеры ещё и тень по точкам контакта бокса.
-int TrashBox::Render(int renderFlags, Renderer* renderer) {
-    const int result   = MovingBox::Render(renderFlags, renderer);
+// 0x52C0A0 - тень по точкам контакта бокса, только вблизи камеры
+void TrashBox::BuildContactShadow(const Vector3& cameraPos) {
     const Matrix& pose = mPosMatrixA;
     // NaN проходит
-    if ((gCameraPos - pose.pos).LengthSq() > 1000.0f) {
-        return result;
+    if ((cameraPos - pose.pos).LengthSq() > 1000.0f) {
+        return;
     }
 
     ColPoint contacts[20];
@@ -377,8 +376,6 @@ int TrashBox::Render(int renderFlags, Renderer* renderer) {
             contacts[0] = hit;
         }
     }
-    if (!renderer->IsSideEffectFree()) {
-        RenderContactShadow(contacts, count, corners, tech.mBodySize.z, treeShadow != 0 ? 1 : 0, *renderer->GetWorldCameraPos());
-    }
-    return result;
+    AddContactShadow(contacts, count, corners, tech.mBodySize.z, treeShadow != 0 ? 1 : 0, cameraPos);
+    RecordSplashContacts(contacts, count);
 }

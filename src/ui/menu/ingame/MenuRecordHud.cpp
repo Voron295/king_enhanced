@@ -242,9 +242,9 @@ MenuRecordHud::MenuRecordHud()
     }
 }
 
-void MenuRecordHud::ProcessRender() {
+void MenuRecordHud::Render() {
     PlacePanel(mParent->GetChildren());
-    ScreenSprite::ProcessRender();
+    ScreenSprite::Render();
 
     const HudSpace space = GetSideHudSpace();
     const DrawTransformScope transform(space.mScale, space.mOriginX, space.mOriginY, space.mClipTop);
@@ -312,7 +312,7 @@ void MenuRecordHud::SpriteClicked(int spriteId) {
             }
             break;
         case kBtnRestart:
-            gTheGame->mSessionEndPending = 1;
+            gTheGame->RequestSessionRestart();
             break;
         case kBtnJumpLeft: // медленнее
             if (!(speed >= -2.0)) {

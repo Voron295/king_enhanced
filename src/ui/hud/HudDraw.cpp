@@ -36,7 +36,7 @@
 #include "ui/menu/MenuDriver.h"          // gMenuDriver
 #include "ui/menu/MenuHost.h"            // gMenuHost->GetRaceType() - формат строки F2 MP
 #include "ui/menu/MenuRecord.h"          // gMenuRecord
-#include "ui/menu/ingame/InGameMenu.h"   // gPauseScreenshot
+#include "ui/menu/ingame/InGameMenu.h"
 #include "ui/menu/ingame/MenuInGameMy.h" // gMenuInGameMy
 #include "ui/sprite/Sprite.h"            // Sprite::GetSpriteId
 #include "ui/sprite/SpriteContainer.h"   // SpriteContainer::GetChildren
@@ -284,16 +284,14 @@ void DrawMapAndEtc() {
     const HudSpace space = GetSideHudSpaceForSurface(surface->GetWindowRect().top);
     const DrawTransformScope transform(space.mScale, space.mOriginX, space.mOriginY, space.mClipTop);
 
-    // --- правая инфопанель под открытой панелью F1-F3 ---
-    // В кадр открытия панели заявка последнего тика ещё жива, и снимок под панелью
-    // должен её закрыть. Без панелей инфопанель рисует DrawHudAfterInput
-    if (gTaskInfo != nullptr && gMenuControls->IsAnyHudPanelOpen()) {
+    // --- правая инфопанель под открытой панелью F1-F3; без панелей её рисует DrawHudAfterInput ---
+    // Под стоящим миром заявку на панель никто не обновляет
+    if (gTaskInfo != nullptr && gMenuControls->IsAnyHudPanelOpen() && !gTheGame->IsWorldStopped()) {
         gTaskInfo->DrawRightSideHud();
     }
 
     // --- панель F1: таблица управления ---
     if (gMenuControls->IsHudControlsPanelOpen()) {
-        DrawPauseScreenshot();
         DrawTexture2(surface, gBackF2PosX, gBackF2PosY, gBackF1Txr);
 
         const int32 helpX = gBackF2PosX + 0x19;
@@ -338,7 +336,6 @@ void DrawMapAndEtc() {
 
     // --- панель F2: рейтинг водителя или результаты сетевой игры ---
     if (gMenuControls->IsHudRatingPanelOpen()) {
-        DrawPauseScreenshot();
         if (gMenuControls->GetMultiplayerMode() == 0) {
             DrawTexture2(surface, gBackF2PosX, gBackF2PosY, gBackF2Txr);
             DrawHudF2(surface, gBackF2PosX + 0x11, gBackF2PosY + 0x1D7, 10);
@@ -350,7 +347,6 @@ void DrawMapAndEtc() {
 
     // --- панель F3: состояние игрока и его машины ---
     if (gMenuControls->IsHudStatusPanelOpen()) {
-        DrawPauseScreenshot();
 
         // Общий прямоугольник всех полос панели: между заливками переписываются лишь те кромки,
         // которые меняются.
@@ -464,8 +460,7 @@ void DrawMapAndEtc() {
             volumeBar = static_cast<int32>(
                 merch.mUnitVolume * order.mCount * 76.0 / playerData.mVolume + volumeBar);
 
-            // Блок ниже исполняется только на первой итерации: если заказов нет, звук пустого бака в
-            // панели F3 не звучит никогда.
+            // Блок ниже исполняется только на первой итерации
             if (firstDone == 0) {
                 VehCoeff systems[19];
                 for (int32 i = 0; i < 19; ++i) {
@@ -476,7 +471,6 @@ void DrawMapAndEtc() {
                 GetVehicleSystemsState(self, systems);
 
                 if (systems[kSystemCargoScanner].mId != 0 && order.mMerchName2Text != nullptr) {
-                    gTaskPager->mEmptyTankSound->UpdateSoundVoice(1.0f, 1.0f, 1);
                     // Чередование раз в секунду: чётная секунда - имя первого
                     // груза шрифтом matrix1, нечётная - второго шрифтом matrix2.
                     const int32 second = static_cast<int32>(GameTimeMs() * 0.001);
@@ -557,9 +551,30 @@ void DrawMapAndEtc() {
 static bool sRightPanelDue = false;
 static bool sMessagesDue   = false;
 
-// Панели и карта рисуются, только когда активный экранный элемент - сама игра и пауза снята
+// Панели и карта рисуются, только когда активный экранный элемент - сама игра
 static bool IsGameHudScreen() {
-    return gGameApp.mInputScreen == gTheGame && gGameApp.mGamePause == 0;
+    return gGameApp.mInputScreen == gTheGame;
+}
+
+// Сканер груза пищит, пока панель F3 показывает первый заказ со вторым грузом
+void UpdateStatusPanelSound() {
+    if (!IsGameHudScreen() || !gMenuControls->IsHudStatusPanelOpen()) {
+        return;
+    }
+    const PlayerId self = GetCurrentPlayerId();
+    OrderInfo order;
+    if (GetOrderInfo(self, 0, &order) != 0 || order.mMerchName2Text == nullptr) {
+        return;
+    }
+    VehCoeff systems[19];
+    for (int32 i = 0; i < 19; ++i) {
+        systems[i].mCoeff = 1.0;
+        systems[i].mId    = 0;
+    }
+    GetVehicleSystemsState(self, systems);
+    if (systems[kSystemCargoScanner].mId != 0) {
+        gTaskPager->mEmptyTankSound->UpdateSoundVoice(1.0f, 1.0f, 1);
+    }
 }
 
 // 0x56CDD0 - верхний композитор 2D-слоя HUD.
@@ -574,7 +589,7 @@ void DrawTheHud() {
         game = gTheGame;
     }
 
-    // Пейджер. kScreenVisible - экран игры активен и не перекрыт меню
+    // Пейджер с верхней строкой приборов рисуется и под меню заезда
     TaskPager* pager = gTaskPager;
     if (pager != nullptr && (game->bFlags & ScreenElement::kScreenVisible) != 0 && gPendingMovieRequest == 0 && game->mSessionEndPending == 0) {
         pager->Draw();
@@ -584,7 +599,7 @@ void DrawTheHud() {
     sMessagesDue = gTaskMess != nullptr && (game->bFlags & ScreenElement::kScreenVisible) != 0;
 
     // На третьем тике сессии в режиме записи сбросить превью реплея.
-    if (gMenuControls->GetRecordPlayState() == kRecordOn && game->mTaskManager.mTickCount == 3) {
+    if (gMenuControls->GetRecordPlayState() == kRecordOn && game->mTaskManager.mTickCount == 3 && !game->IsRedrawFrame()) {
         WriteReplayPreviewMvp(gMenuRecord->GetRecordName());
     }
 
@@ -687,7 +702,6 @@ void DrawTheHud() {
 }
 
 void DrawHudAfterInput() {
-    // При клавишной паузе панель остаётся: фон паузы следующий кадр снимает с этого
     const bool rightPanel = sRightPanelDue && gGameApp.mInputScreen == gTheGame;
     const bool messages   = sMessagesDue && (gTheGame->bFlags & ScreenElement::kScreenVisible) != 0;
     sRightPanelDue        = false;
@@ -696,16 +710,12 @@ void DrawHudAfterInput() {
         gGameApp.mRootScreen->SetupViewport();
     }
 
-    // Подсказку инфопанели строка сообщений показывает в том же кадре
-    if (gTaskInfo != nullptr) {
-        if (rightPanel) {
-            GfxSurface* const surface = gTheGame->pGraphicsData;
-            const HudSpace space      = GetSideHudSpaceForSurface(surface->GetWindowRect().top);
-            const DrawTransformScope transform(space.mScale, space.mOriginX, space.mOriginY, space.mClipTop);
-            gTaskInfo->DrawRightSideHud();
-        } else {
-            gTaskInfo->mPanelEvent = TaskInfo::kPanelNone;
-        }
+    // Под стоящим миром заявку на панель никто не обновляет
+    if (gTaskInfo != nullptr && rightPanel && !gTheGame->IsWorldStopped()) {
+        GfxSurface* const surface = gTheGame->pGraphicsData;
+        const HudSpace space      = GetSideHudSpaceForSurface(surface->GetWindowRect().top);
+        const DrawTransformScope transform(space.mScale, space.mOriginX, space.mOriginY, space.mClipTop);
+        gTaskInfo->DrawRightSideHud();
     }
     if (messages && gTaskMess != nullptr) {
         gTaskMess->DrawHudLine();

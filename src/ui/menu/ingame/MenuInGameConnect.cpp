@@ -86,7 +86,7 @@ void MenuInGameConnect::SpriteClicked(int spriteId) {
     if (spriteId == kBtnStart) {
         SetActive();
         gTheGame->Preload();
-        gViewerInstance->mTaskTrafficLight->Start();
+        gViewerInstance->mTaskTrafficLight->StartSequence();
         gMouseX_320 = gGameApp.mWidth / 2;
         gMouseY_240 = gGameApp.mHeight / 2;
         PutMouseAt320x240();

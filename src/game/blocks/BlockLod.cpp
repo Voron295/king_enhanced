@@ -84,19 +84,19 @@ uint32 BlockLod::CountFaces(BlockBase* block) {
     return faces;
 }
 
-int32 BlockLod::SelectList(Vector3 eye, bool sideEffectFree) {
+int32 BlockLod::SelectList(Vector3 eye, bool forceNearOnly) {
     const int32 list = mShape.ContainsPoint(eye) ? 0 : 1;
-    if (!gDisplaySettings.noLod || mDetailedList == kNoDetailedList || list == mDetailedList || (mNearOnly && sideEffectFree)) {
+    if (!gDisplaySettings.noLod || mDetailedList == kNoDetailedList || list == mDetailedList || (mNearOnly && !forceNearOnly)) {
         return list;
     }
     // Вложенный узел, который ничего не рисует, - намеренно пустой список; отсутствующий - расстояние без детали
-    if (GetSubBlockAt(list) && !DrawsSomething(list, eye, sideEffectFree)) {
+    if (GetSubBlockAt(list) && !DrawsSomething(list, eye, forceNearOnly)) {
         return list;
     }
     return mDetailedList;
 }
 
-bool BlockLod::DrawsSomething(int32 list, Vector3& eye, bool sideEffectFree) {
+bool BlockLod::DrawsSomething(int32 list, Vector3& eye, bool forceNearOnly) {
     BlockBase* const head = GetSubBlockAt(list);
     if (!head) {
         return false;
@@ -106,7 +106,7 @@ bool BlockLod::DrawsSomething(int32 list, Vector3& eye, bool sideEffectFree) {
     }
     // Вложенный узел сам выбирает список по тому же правилу, что при отрисовке
     BlockLod* const next = static_cast<BlockLod*>(head);
-    return next->DrawsSomething(next->SelectList(eye, sideEffectFree), eye, sideEffectFree);
+    return next->DrawsSomething(next->SelectList(eye, forceNearOnly), eye, forceNearOnly);
 }
 
 // 0x5F8EA0
@@ -114,8 +114,14 @@ int BlockLod::Render(int renderFlags, Renderer* renderer) {
     if (!BlockBase::Render(renderFlags, renderer)) {
         return 0;
     }
-    RenderChildList(SelectList(renderer->GetLodLocalPos(), renderer->IsSideEffectFree()), renderFlags, renderer);
+    RenderChildList(SelectList(renderer->GetLodLocalPos(), renderer->GetView().Has(kViewLodForcedDetail)), renderFlags, renderer);
     return 1;
+}
+
+void BlockLod::Collect(int renderFlags, RenderCollector& collector) {
+    if (BeginCollect(collector)) {
+        CollectChildList(SelectList(collector.GetLodLocalPos(), collector.GetView().Has(kViewLodForcedDetail)), renderFlags, collector);
+    }
 }
 
 // 0x5F8F80 - порядок обхода списков по положению сегмента запроса относительно

@@ -7,16 +7,13 @@
 class ScreenElement;
 struct MenuMouse;
 class Sprite;
-class SpriteContainerMenu;
-class GfxSurface;
 class Mask;
 class SpriteScroll;
 class Texture;
 
-// 0x6CE514 - замороженный скриншот паузы (текстура фона внутриигровых меню):
-// пишет его MenuInGamePause::Preload (DoScreenshot), читают фоновые RenderMenu,
-// снимает CloseFrozenPause.
-extern Texture* gPauseScreenshot;
+// 0x6CE514 - кадр на момент открытия меню паузы: из него делается миниатюра
+// сохранения. Живёт, пока открыты меню паузы и вложенные в него
+extern Texture* gSaveThumbnailShot;
 
 // 0x6CED2C / 0x6CED30 - экранная позиция подложки панели F2. Значение всегда 0,
 // но читают их и внутриигровые меню, и HUD заезда.
@@ -53,16 +50,6 @@ MenuMouse* GetCursorMask();
 // "<m_15|m_16>\\<texture>_a/_p/_ap/_f.txr", SpriteText с флагами 4 и данным id
 Sprite* CreateInGameMenuBtn(const char* texture, int id);
 
-// Снимок кадра на весь кадр без масштаба панелей; снимок другого размера (кадр
-// сменил размер после съёмки) растягивается с обрезкой краёв
-void DrawFrameSnapshot(Texture* snapshot);
-// Замороженный снимок кадра под панелями и меню заезда
-void DrawPauseScreenshot();
-
-// 0x51EC80 - общий RenderMenu меню, у которых фон - замороженный скриншот паузы
-// (Exit/Load/Save/Sound/Ctrl): блит gPauseScreenshot (если есть) + контейнер.
-int InGameMenuRenderBackdrop(SpriteContainerMenu* self, GfxSurface* data);
-
 // 0x50BDE0 - вернуть курсор в (gMouseX_320, gMouseY_240) = центр 640x480.
 void PutMouseAt320x240();
 
@@ -94,9 +81,8 @@ void SaveMousePosForPause();
 // внутриигрового меню.
 void ResetInGameKeyStates();
 
-// 0x50C090 - захватить текущий кадр back-буфера в текстуру
-// *slot (удалив прежнюю): замороженный фон внутриигровых меню. Возврат -
-// результат Texture::AllocSurface.
+// 0x50C090 - захватить последний собранный кадр в текстуру *slot (удалив прежнюю).
+// Возврат - результат Texture::AllocSurface.
 int DoScreenshot(Texture** slot);
 
 // 0x56ADF0 - показать строку в пейджере игрока (сообщение поверх игры).
@@ -107,8 +93,13 @@ void ShowSomeMessageToPlayer(const char* text);
 // отпускает управление обратно в игру.
 void ResetPagerFlag();
 
-// Пролог "меню отпускает управление": снять замороженный скриншот паузы, вернуть
-// игре флаги отрисовки (bFlags |= kScreenShown) и сбросить пейджер.
+// Меню или панель открыты поверх игры: мир стоит, пока его не отпустит
+// CloseFrozenPause. В сетевой игре мир под меню идёт дальше: остановка одной
+// станции заморозила бы её машины у всех игроков
+void StopWorldForMenu();
+
+// Меню отпускает управление: мир идёт дальше, кадр для миниатюры сохранения
+// удаляется, пейджер сбрасывается.
 void CloseFrozenPause();
 
 // 0x511780 - глубокий teardown при выходе в главное меню (MirrorObj::Init,

@@ -1,5 +1,6 @@
 #pragma once
 #include "game/items/MovingItem.h"
+#include "math/Plane.h"
 
 #include <stddef.h>
 
@@ -34,9 +35,8 @@ struct ColPlane {
 // Vehicle переопределяет слоты 0, 5, 12, 14, 35, 36, 37, 38, 39, 41, 49, 58,
 // придорожный бокс - 0, 5, 41, 49: там виртуальный и квалифицированный вызовы дают
 // разные тела.
-// DoubleLinkedNode наследуется дважды - по Task-ветке (+0x00) и по блочной
-// (+0x100), поэтому обращение к mPrev/mNext/Remove/mName и приведение к
-// DoubleLinkedNode* без указания ветви неоднозначны. Третье звено - ListItem
+// Поле mName есть и у Task-ветки (+0x00), и у блочной (+0x100), поэтому обращение к нему
+// без указания ветви неоднозначно. Третье звено - ListItem
 // (+0x17C) реестра движущихся предметов: к нему через static_cast<SelfListItem*>(this).
 class MovingBox : public MovingItem {
 public:
@@ -270,9 +270,9 @@ public:
     // 0x58D230 - пустая.
     void Sub58D230() {}
 
-    // 0x58B4F0 - заполнить запись mColPlanes[i] из четвёрки {nx, ny, nz, d} техданных:
+    // 0x58B4F0 - заполнить запись mColPlanes[i] из плоскости техданных:
     // нормаль, дистанция и точка -d*нормаль.
-    static void SetColPlane(ColPlane& slot, const float* plane);
+    static void SetColPlane(ColPlane& slot, const Plane& plane);
 
     // Виртуалы: слоты 0..55 приходят от MovingItem, здесь собственные слоты 56..58 и
     // переопределения. Порядок объявления новых виртуалов = порядок слотов.
@@ -309,18 +309,19 @@ public:
     void SendHit(MovingItem* target, ColPoint* col, float force) override;
     // Слот 55, 0x58FB20 - форвардер в базу.
     Vector3 ProbeGroundBelow() override;
-    // Блочный слот 12, 0x590CC0. Хвост под gConfBolvanShow == 2 - отладочные метки бокса.
-    int Render(int renderFlags, Renderer* renderer) override;
+    // Блочный слот 12, 0x590CC0: при gConfBolvanShow == 2 - отладочные метки бокса
+    void DrawDebugMarkers(Renderer* renderer) override;
 
     // --- собственные слоты MovingBox ---
 
     // Слот 56, 0x5907B0. Посадка бокса в точку контакта: гейт по mColPlaneCount, при
     // flag != 0 строит ориентацию (cross + asin + InitMatrix), затем слот 18, поиск
-    // комнаты по отрезку (при промахе слот 7) и слот 35.
+    // комнаты по отрезку (при промахе Destroy) и слот 35.
     virtual void PlaceOnContact(Vector3* pos, Vector3* dir, int32 flag);
     // Слот 57, 0x58BA30 - обнулить пару массива износа.
     virtual void ClearWearRecords();
-    // Слот 58, 0x590C80 - применить записи износа: блоку "Damage<зона>Key" выставляется
-    // номер активного списка, равный текущему уровню повреждения зоны.
+    // Слот 58, 0x590C80 - записи износа в состояние экземпляра: блоку "Damage<зона>Key" - номер
+    // списка, равный текущему уровню повреждения зоны.
     virtual void ApplyWearRecords();
+    void UpdateModelState() override { ApplyWearRecords(); }
 };

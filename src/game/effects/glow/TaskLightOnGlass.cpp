@@ -35,7 +35,7 @@ static double ClampAndPow32(double value) {
 
 // 0x5A6810
 TaskLightOnGlass::TaskLightOnGlass(TheGame* game, double sunYaw, double sunPitch, const char* prefix, int32 count, int32 flags)
-    : Task(31, "lightonglass2") {
+    : Task("lightonglass2", TaskPhase::kEffects) {
     char name[64];
 
     mSunYaw      = sunYaw;
@@ -51,6 +51,7 @@ TaskLightOnGlass::TaskLightOnGlass(TheGame* game, double sunYaw, double sunPitch
         LogError(name, nullptr);
     }
     mGlareBlock0->SetFlag(BlockFlag::Hidden);
+    mGlareBlock0->SetFlag(BlockFlag::SunGlare);
 
     sprintf(name, "%sg1", prefix);
     mGlareBlock1 = BlockContainer::FindBlockByName(nullptr, name);
@@ -58,6 +59,7 @@ TaskLightOnGlass::TaskLightOnGlass(TheGame* game, double sunYaw, double sunPitch
         LogError(name, nullptr);
     }
     mGlareBlock1->SetFlag(BlockFlag::Hidden);
+    mGlareBlock1->SetFlag(BlockFlag::SunGlare);
 
     sprintf(name, "%ss0", prefix);
     mSunSpaces[0] = BlockContainer::FindBlockByName<BlockSpace>(nullptr, name);
@@ -95,28 +97,11 @@ void TaskLightOnGlass::SetAngles(double sunYaw, double sunPitch, uint8 lockMask)
     }
 }
 
-void TaskLightOnGlass::HideForEnvFace() {
-    mEnvSavedHidden0 = mGlareBlock0->IsFlagSet(BlockFlag::Hidden);
-    mEnvSavedHidden1 = mGlareBlock1->IsFlagSet(BlockFlag::Hidden);
-    mGlareBlock0->SetFlag(BlockFlag::Hidden);
-    mGlareBlock1->SetFlag(BlockFlag::Hidden);
-}
-
-void TaskLightOnGlass::RestoreAfterEnvFace() {
-    if (!mEnvSavedHidden0) {
-        mGlareBlock0->ClearFlag(BlockFlag::Hidden);
-    }
-    if (!mEnvSavedHidden1) {
-        mGlareBlock1->ClearFlag(BlockFlag::Hidden);
-    }
-}
-
 // 0x5A6A50
-void TaskLightOnGlass::Process() {
+void TaskLightOnGlass::OnEffects() {
     if ((mFlags & kFlagForceHidden) != 0) {
         mGlareBlock0->SetFlag(BlockFlag::Hidden);
         mGlareBlock1->SetFlag(BlockFlag::Hidden);
-        AddNodeToManager(1);
         return;
     }
     mGlareBlock0->ClearFlag(BlockFlag::Hidden);
@@ -238,5 +223,4 @@ void TaskLightOnGlass::Process() {
 
     // Яркость пересчитывается из неклампованного значения второй раз
     mIntensity = ClampAndPow32(lit);
-    AddNodeToManager(1);
 }

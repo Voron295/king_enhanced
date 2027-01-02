@@ -5,6 +5,7 @@
 #include "graphics/frame/BeamAxes.h"
 #include "graphics/frame/EnvProbe.h"
 #include "graphics/frame/HeadlightSettings.h"
+#include "graphics/frame/LightPatterns.h"
 #include "graphics/frame/Puddles.h"
 #include "graphics/frame/ReflectionSettings.h"
 #include "graphics/frame/ShadowMaps.h"
@@ -63,12 +64,7 @@ constexpr float kSsrBlurRoughness = 0.06f;
 // Шаг резкого прохода SSR в половинном разрешении: пикселей сцены на тексель
 constexpr uint32 kSsrHalfStep = 2;
 
-float SmoothStep(float edge0, float edge1, float x) {
-    const float t = std::clamp((x - edge0) / (edge1 - edge0), 0.0f, 1.0f);
-    return t * t * (3.0f - 2.0f * t);
-}
-
-// Профиль луча фары (BeamProfile шейдера) по смещению точки от вершины луча
+// Конус и срез луча фары по смещению точки от вершины луча
 float BeamProfileAt(const rhi::DeferredLightConstants& light, const float* offset) {
     const float* const dir = light.direction;
     const float* const up  = light.up;
@@ -79,12 +75,9 @@ float BeamProfileAt(const rhi::DeferredLightConstants& light, const float* offse
     const float right[3] = {(dir[1] * up[2] - dir[2] * up[1]) * up[3], (dir[2] * up[0] - dir[0] * up[2]) * up[3], (dir[0] * up[1] - dir[1] * up[0]) * up[3]};
     const float h        = (offset[0] * right[0] + offset[1] * right[1] + offset[2] * right[2]) / along;
     const float v        = (offset[0] * up[0] + offset[1] * up[1] + offset[2] * up[2]) / along;
-    const float side     = 1.0f - SmoothStep(light.shape[0], light.beam[0], std::fabs(h));
-    const float cutoff   = light.beam[1] + light.beam[3] * std::clamp(h / light.shape[2], 0.0f, 1.0f);
-    const float top      = 1.0f - SmoothStep(cutoff - light.spot[3], cutoff + light.spot[3], v);
-    const float bottom   = 1.0f - SmoothStep(light.shape[1], light.beam[2], -v);
-    const float hot      = light.spot[1] / std::max(std::fabs(v - light.spot[0]), light.spot[1]);
-    return side * top * bottom * (light.shape[3] + (1.0f - light.shape[3]) * hot * hot);
+    const float height   = along * (v * light.beam[3] - light.beam[2]);
+    const float cut      = std::clamp((light.spot[0] - height) / light.spot[1], 0.0f, 1.0f);
+    return BeamShape::Profile(static_cast<int32>(light.beam[1]), sqrtf(h * h + v * v) * light.beam[0]) * cut * cut * (3.0f - 2.0f * cut);
 }
 
 // Строки матрицы вида: точка умножается слева
@@ -94,13 +87,27 @@ void TransformPoint(const RenderMatrix& m, const float* in, float* out) {
     out[2] = in[0] * m._13 + in[1] * m._23 + in[2] * m._33 + m._43;
 }
 
-// Вклад источника в точке на расстоянии dist: яркость цвета, затухание и окно спада
+// Доля силы источника на расстоянии dist: затухание и окно спада
+float LightFalloff(const rhi::DeferredLightConstants& light, float dist) {
+    const float ratio   = dist / light.position[3];
+    const float window  = std::clamp(1.0f - ratio * ratio * ratio * ratio, 0.0f, 1.0f);
+    const float falloff = light.attenuation[0] + light.attenuation[1] * dist + light.attenuation[2] * dist * dist;
+    return window * window / std::max(falloff, 0.000001f);
+}
+
+// Вклад источника в точке на расстоянии dist
 float LightWeight(const rhi::DeferredLightConstants& light, float dist) {
     const float luminance = 0.2126f * light.color[0] + 0.7152f * light.color[1] + 0.0722f * light.color[2];
-    const float ratio     = dist / light.position[3];
-    const float window    = std::clamp(1.0f - ratio * ratio * ratio * ratio, 0.0f, 1.0f);
-    const float falloff   = light.attenuation[0] + light.attenuation[1] * dist + light.attenuation[2] * dist * dist;
-    return luminance * window * window / std::max(falloff, 0.000001f);
+    return luminance * LightFalloff(light, dist);
+}
+
+// Конус D3D7 в точке, offset - от источника к ней, dist - его длина
+float SpotProfileAt(const rhi::DeferredLightConstants& light, const float* offset, float dist) {
+    const float rho = (offset[0] * light.direction[0] + offset[1] * light.direction[1] + offset[2] * light.direction[2]) / std::max(dist, 0.000001f);
+    if (rho <= light.spot[1]) {
+        return 0.0f;
+    }
+    return rho < light.spot[0] ? std::pow((rho - light.spot[1]) / std::max(light.spot[0] - light.spot[1], 0.000001f), light.direction[3]) : 1.0f;
 }
 
 void TransformDirection(const RenderMatrix& m, const float* in, float* out) {
@@ -144,6 +151,12 @@ bool SameView(const RenderMatrix& a, const RenderMatrix& b) {
         }
     }
     return true;
+}
+
+void SetTonemap(float* out) {
+    out[0] = gDeferredExposure;
+    out[1] = gTonemapStart;
+    out[2] = gTonemapDesaturation;
 }
 
 void SetVector(float* out, const Vector3& v) {
@@ -270,10 +283,26 @@ bool DeferredRenderer::Init(rhi::Device* device) {
     data.mFormat        = rhi::Format::R32UI;
     mLightSetTexture    = device->CreateTexture(data);
     const bool clusters = mClusters.Init(device);
+    const bool patterns = gLightPatterns.Init(device);
+
+    mInteriorShadowPipeline  = CreateBlendPipeline(rhi::ProgramId::DeferredInteriorShadow);
+    buffer.mSize             = sizeof(rhi::InteriorShadowConstants);
+    mInteriorShadowConstants = device->CreateBuffer(buffer, nullptr);
+    data.mWidth              = 1;
+    data.mHeight             = 1;
+    data.mFormat             = rhi::Format::RGBA16F;
+    data.mFlags              = rhi::kTextureSampled | rhi::kTextureRenderTarget;
+    mInteriorShadow          = device->CreateTexture(data);
+    if (mInteriorShadow.IsValid()) {
+        rhi::RenderTargetDesc target;
+        target.mColor[0]      = mInteriorShadow;
+        mInteriorShadowTarget = device->CreateRenderTarget(target);
+    }
+    const bool interior = mInteriorShadowPipeline.IsValid() && mInteriorShadowConstants.IsValid() && mInteriorShadowTarget.IsValid();
     if (!gShadowMaps.Init(device)) {
         DebugLog("Shadows: compare sampler or constants were not created, shadows are off");
     }
-    if (!mImportPipeline.IsValid() || !mLightPipeline.IsValid() || !mResolvePipeline.IsValid() || !mSampler.IsValid() || !mConstants.IsValid() || !mLightTexture.IsValid() || !mLightSetTexture.IsValid() || !clusters) {
+    if (!mImportPipeline.IsValid() || !mLightPipeline.IsValid() || !mResolvePipeline.IsValid() || !mSampler.IsValid() || !mConstants.IsValid() || !mLightTexture.IsValid() || !mLightSetTexture.IsValid() || !clusters || !patterns || !interior) {
         Shutdown();
         DebugLog("Lighting: deferred programs are unavailable, the frame is drawn by the forward path");
         return false;
@@ -298,9 +327,19 @@ void DeferredRenderer::Shutdown() {
     if (mDevice && mPuddleConstants.IsValid()) {
         mDevice->DestroyBuffer(mPuddleConstants);
     }
+    if (mDevice && mInteriorShadowConstants.IsValid()) {
+        mDevice->DestroyBuffer(mInteriorShadowConstants);
+    }
+    if (mDevice && mInteriorShadowTarget.IsValid()) {
+        mDevice->DestroyRenderTarget(mInteriorShadowTarget);
+    }
+    mInteriorShadowConstants = {};
+    mInteriorShadowTarget    = {};
+    mInteriorShadowPipeline  = {};
+    mInteriorShadowReady     = false;
     gEnvProbe.Shutdown();
     if (mDevice) {
-        for (rhi::Texture* texture : {&mLightTexture, &mLightSetTexture}) {
+        for (rhi::Texture* texture : {&mLightTexture, &mLightSetTexture, &mInteriorShadow}) {
             if (texture->IsValid()) {
                 mDevice->DestroyTexture(*texture);
             }
@@ -308,6 +347,7 @@ void DeferredRenderer::Shutdown() {
         }
     }
     mClusters.Shutdown();
+    gLightPatterns.Shutdown();
     gShadowMaps.Shutdown();
     mDevice           = nullptr;
     mImportPipeline   = {};
@@ -347,6 +387,22 @@ rhi::Pipeline DeferredRenderer::CreatePipeline(rhi::ProgramId id, bool additive)
         desc.mBlend.mDstAlpha  = rhi::BlendFactor::One;
         desc.mBlend.mWriteMask = rhi::kWriteRgb;
     }
+    return mDevice->CreatePipeline(desc);
+}
+
+rhi::Pipeline DeferredRenderer::CreateBlendPipeline(rhi::ProgramId id) {
+    const rhi::Program program = mDevice->CreateProgram(id);
+    if (!program.IsValid()) {
+        return {};
+    }
+    rhi::PipelineDesc desc;
+    desc.mProgram          = program;
+    desc.mBlend.mEnable    = true;
+    desc.mBlend.mSrcColor  = rhi::BlendFactor::SrcAlpha;
+    desc.mBlend.mDstColor  = rhi::BlendFactor::InvSrcAlpha;
+    desc.mBlend.mSrcAlpha  = rhi::BlendFactor::Zero;
+    desc.mBlend.mDstAlpha  = rhi::BlendFactor::One;
+    desc.mBlend.mWriteMask = rhi::kWriteRgb;
     return mDevice->CreatePipeline(desc);
 }
 
@@ -506,21 +562,16 @@ int32 DeferredRenderer::AddVehicleLight(const VehicleLight& light) {
         out.color[3]       = static_cast<float>(rhi::kDeferredLightBeam);
         out.position[3]    = s.mRange;
         out.direction[3]   = s.mWrap;
-        out.attenuation[0] = kBeamAttenuation0;
-        out.attenuation[2] = kBeamAttenuation2;
+        out.attenuation[0] = 1.0f;
+        out.attenuation[2] = s.mAttenuation;
         out.attenuation[3] = s.mStart;
-        out.spot[0]        = s.mHotPosition;
-        out.spot[1]        = s.mHotWidth;
-        out.spot[3]        = s.mCutoffSoftness;
         out.up[3]          = axes.mSide;
-        out.beam[0]        = s.mOuterWidth;
-        out.beam[1]        = s.mCutoff;
-        out.beam[2]        = s.mBottomOuter;
-        out.beam[3]        = s.mRightRaise;
-        out.shape[0]       = s.mInnerWidth;
-        out.shape[1]       = s.mBottomInner;
-        out.shape[2]       = s.mRightRaiseWidth;
-        out.shape[3]       = s.mOutsideHot;
+        out.beam[0]        = 1.0f / s.mTangent;
+        out.beam[1]        = static_cast<float>(s.mPattern);
+        out.beam[2]        = sinf(s.mTilt);
+        out.beam[3]        = cosf(s.mTilt);
+        out.spot[0]        = s.mCutHeight;
+        out.spot[1]        = s.mCutFade;
     } else {
         // Широкий конус назад от фонаря
         const TailLightSettings& s = light.mKind == VehicleLight::Kind::Stop ? setup.stop : setup.reverse;
@@ -580,8 +631,9 @@ uint32 DeferredRenderer::FindLightSet(const uint32* mask) {
     return rhi::kDeferredMaxLightSets - 1;
 }
 
-bool DeferredRenderer::SelectObjectLights(const float* sphere, uint32 set, const RenderMatrix& view, rhi::SceneLightsConstants& out) {
-    const float radius            = std::max(sphere[3], 0.0f);
+bool DeferredRenderer::SelectObjectLights(const BoundSphere& sphere, uint32 set, const RenderMatrix& view, rhi::SceneLightsConstants& out) {
+    const float radius            = std::max(sphere.radius, 0.0f);
+    const float center[3]         = {sphere.center.x, sphere.center.y, sphere.center.z};
     const uint32* const mask      = set < mLightSets.size() ? mLightSets[set].data() : nullptr;
     const float handedness        = Handedness(view);
     const scene3d::ViewBase& base = gScene3D.GetViewBase();
@@ -612,9 +664,9 @@ bool DeferredRenderer::SelectObjectLights(const float* sphere, uint32 set, const
             }
             continue;
         }
-        const float dx   = light.position[0] - sphere[0];
-        const float dy   = light.position[1] - sphere[1];
-        const float dz   = light.position[2] - sphere[2];
+        const float dx   = light.position[0] - center[0];
+        const float dy   = light.position[1] - center[1];
+        const float dz   = light.position[2] - center[2];
         const float dist = sqrtf(dx * dx + dy * dy + dz * dz);
         const float near = std::max(dist - radius, 0.0f);
         if (near >= light.position[3]) {
@@ -622,7 +674,7 @@ bool DeferredRenderer::SelectObjectLights(const float* sphere, uint32 set, const
         }
         // Конус и луч - только объектам, чью сферу задевает их конус
         if (type == rhi::kDeferredLightSpot || type == rhi::kDeferredLightBeam) {
-            if (!LightClusters::TouchesSphere(LightClusters::BoundsOf(light), sphere, radius)) {
+            if (!LightClusters::TouchesSphere(LightClusters::BoundsOf(light), center, radius)) {
                 continue;
             }
         }
@@ -646,6 +698,29 @@ bool DeferredRenderer::SelectObjectLights(const float* sphere, uint32 set, const
     }
     out.lightCount[0] = static_cast<int32>(count);
     return fits;
+}
+
+void DeferredRenderer::SumLightsAt(const Vector3& point, float* color) const {
+    for (const rhi::DeferredLightConstants& light : mLights) {
+        const uint32 type = static_cast<uint32>(light.color[3]);
+        if (type == rhi::kDeferredLightDirectional || light.spot[2] != 0.0f) {
+            continue;
+        }
+        const float offset[3] = {point.x - light.position[0], point.y - light.position[1], point.z - light.position[2]};
+        const float dist      = std::sqrt(offset[0] * offset[0] + offset[1] * offset[1] + offset[2] * offset[2]);
+        if (dist >= light.position[3]) {
+            continue;
+        }
+        float strength = LightFalloff(light, dist);
+        if (type == rhi::kDeferredLightSpot) {
+            strength *= SpotProfileAt(light, offset, dist);
+        } else if (type == rhi::kDeferredLightBeam) {
+            strength *= BeamProfileAt(light, offset);
+        }
+        for (uint32 channel = 0; channel < 3; ++channel) {
+            color[channel] += light.color[channel] * strength;
+        }
+    }
 }
 
 void DeferredRenderer::DrawFullscreen(rhi::Pipeline pipeline, const rhi::Texture* textures, uint32 count, const rhi::Sampler* samplers) {
@@ -699,11 +774,11 @@ void DeferredRenderer::DrawLighting(float scaleX, float scaleY) {
     const scene3d::ViewBase& base = gScene3D.GetViewBase();
     c.targetSize[0]               = static_cast<float>(mWidth);
     c.targetSize[1]               = static_cast<float>(mHeight);
-    c.tonemap[0]                  = gDeferredExposure;
-    float x                       = 0.0f;
-    float y                       = 0.0f;
-    float width                   = static_cast<float>(mWidth);
-    float height                  = static_cast<float>(mHeight);
+    SetTonemap(c.tonemap);
+    float x      = 0.0f;
+    float y      = 0.0f;
+    float width  = static_cast<float>(mWidth);
+    float height = static_cast<float>(mHeight);
     if (base.mValid && base.mViewport.right > base.mViewport.left && base.mViewport.bottom > base.mViewport.top) {
         x      = static_cast<float>(base.mViewport.left) * scaleX;
         y      = static_cast<float>(base.mViewport.top) * scaleY;
@@ -768,6 +843,7 @@ void DeferredRenderer::DrawLighting(float scaleX, float scaleY) {
     }
     samplers[rhi::kShadowAtlasSlot]   = gShadowMaps.GetCompareSampler();
     samplers[rhi::kShadowCascadeSlot] = gShadowMaps.GetCompareSampler();
+    gLightPatterns.Bind();
     DrawFullscreen(mLightPipeline, textures, kFullscreenTextures, samplers);
     ++rhi::gFrameCounters.mDeferred.mFrames;
 }
@@ -793,7 +869,7 @@ void DeferredRenderer::FillScreenReflectionBlur(float* out) const {
     out[0] = gReflectionSettings.Active().ssrBlurMax;
     out[1] = mSsrTraceLevels > 0 ? static_cast<float>(mSsrTraceLevels - 1) : 0.0f;
     out[2] = static_cast<float>(std::max(mSsrTraceStep, 1u));
-    out[3] = SsrTraceOf(gScene3D.GetFrameSerial()) ? 1.0f : 0.0f;
+    out[3] = SsrTraceOf(gSceneResources.GetFrameSerial()) ? 1.0f : 0.0f;
 }
 
 void DeferredRenderer::BindReflectionSources(bool bind, bool screen, bool blur) {
@@ -905,7 +981,7 @@ bool DeferredRenderer::PrepareScreenReflectionTrace() {
         ReleaseScreenReflectionTrace();
         return false;
     }
-    if (!mSsrTracePipeline.IsValid() || mSsrTraceFailed || !SsrCopyOf(gScene3D.GetFrameSerial())) {
+    if (!mSsrTracePipeline.IsValid() || mSsrTraceFailed || !SsrCopyOf(gSceneResources.GetFrameSerial())) {
         return false;
     }
     const uint32 step = s.Active().ssrHalfRes ? kSsrHalfStep : 1;
@@ -973,7 +1049,7 @@ void DeferredRenderer::FinishScreenReflectionTrace() {
     const uint64 start = platform::PerfCounter();
     mDevice->GenerateMips(mSsrTrace);
     mDevice->GenerateMips(mSsrTraceInfo);
-    mSsrTraceFrame = gScene3D.GetFrameSerial();
+    mSsrTraceFrame = gSceneResources.GetFrameSerial();
     ++rhi::gFrameCounters.mEnv.mSsrTraces;
     rhi::gFrameCounters.mEnv.mReflectTicks += platform::PerfCounter() - start;
 }
@@ -990,7 +1066,7 @@ void DeferredRenderer::FinishScreenReflectionSource() {
     mSsrView.target[0] = static_cast<float>(mWidth);
     mSsrView.target[1] = static_cast<float>(mHeight);
     mSsrView.target[2] = static_cast<float>(mSsrLevels - 1);
-    mSsrFrame          = gScene3D.GetFrameSerial();
+    mSsrFrame          = gSceneResources.GetFrameSerial();
     // Отложенное прозрачное берёт копию этого кадра
     mWaterUploaded = false;
     ++rhi::gFrameCounters.mEnv.mSsrCopies;
@@ -1019,7 +1095,7 @@ bool DeferredRenderer::UploadReflectConstants() {
     c->boxMax[3] = capture.mRadius;
     SetFarProbe(c->farProbe);
     SetReflectionParams(c->paint, c->wet, c->puddle, c->stretch);
-    FillScreenReflection(c->ssr, SsrCopyOf(gScene3D.GetFrameSerial()));
+    FillScreenReflection(c->ssr, SsrCopyOf(gSceneResources.GetFrameSerial()));
     FillScreenReflectionBlur(c->ssrBlur);
     mDevice->UnmapBuffer(mReflectConstants);
     mDevice->SetConstantBuffer(rhi::kStagePixel, 0, mReflectConstants, 0, 0);
@@ -1032,7 +1108,7 @@ void DeferredRenderer::DrawReflections() {
     }
     const uint64 start = platform::PerfCounter();
     if (UploadReflectConstants()) {
-        const uint32 serial = gScene3D.GetFrameSerial();
+        const uint32 serial = gSceneResources.GetFrameSerial();
         BindReflectionSources(true, SsrCopyOf(serial), SsrTraceOf(serial));
         mDevice->SetConstantBuffer(rhi::kStagePixel, rhi::kEnvReflectLightSlot, gEnvProbe.GetReflectLights(), 0, 0);
         const rhi::Texture textures[kReflectTextures] = {mAlbedo, mNormal, mFog, mDepth};
@@ -1057,7 +1133,7 @@ void DeferredRenderer::BindWaterReflections() {
     const bool cube             = gEnvProbe.IsReadable();
     // G-проход берёт копию только прошлого кадра: копия многокадровой давности (были
     // кадры без deferred) уже чужая
-    const uint32 serial = gScene3D.GetFrameSerial();
+    const uint32 serial = gSceneResources.GetFrameSerial();
     const bool screen   = cube && s.Active().ssrWater && s.SsrActive() && SsrCopyOf(late ? serial : serial - 1);
     if (!mWaterUploaded || mWaterUploadedLate != late || mWaterUploadedCube != cube) {
         rhi::SceneWaterConstants* const c = static_cast<rhi::SceneWaterConstants*>(mDevice->MapBuffer(mWaterConstants, 0, sizeof(rhi::SceneWaterConstants), rhi::MapMode::Discard));
@@ -1132,7 +1208,34 @@ void DeferredRenderer::BindLateShadows(bool bind) {
     mDevice->SetTextures(rhi::kShadowAtlasSlot, 2, maps);
     if (bind) {
         mDevice->SetSamplers(rhi::kShadowAtlasSlot, 2, samplers);
+        gLightPatterns.Bind();
         mDevice->SetConstantBuffer(rhi::kStagePixel, rhi::kShadowConstantSlot, gShadowMaps.GetConstants(), 0, 0);
+    }
+}
+
+void DeferredRenderer::DrawInteriorShadow(rhi::InteriorShadowConstants constants, float blend) {
+    constants.point[3] = mInteriorShadowReady ? blend : 1.0f;
+    void* const mapped = mDevice->MapBuffer(mInteriorShadowConstants, 0, sizeof(constants), rhi::MapMode::Discard);
+    if (!mapped) {
+        return;
+    }
+    memcpy(mapped, &constants, sizeof(constants));
+    mDevice->UnmapBuffer(mInteriorShadowConstants);
+    rhi::Viewport viewport;
+    viewport.mWidth  = 1.0f;
+    viewport.mHeight = 1.0f;
+    mDevice->SetViewport(viewport);
+    mDevice->SetConstantBuffer(rhi::kStagePixel, rhi::kInteriorShadowConstantSlot, mInteriorShadowConstants, 0, 0);
+    BindLateShadows(true);
+    DrawFullscreen(mInteriorShadowPipeline, nullptr, 0);
+    mInteriorShadowReady = true;
+}
+
+void DeferredRenderer::BindInteriorShadow(bool bind) {
+    const rhi::Texture texture = bind ? mInteriorShadow : rhi::Texture {};
+    mDevice->SetTextures(rhi::kInteriorShadowSlot, 1, &texture);
+    if (bind) {
+        mDevice->SetSamplers(rhi::kInteriorShadowSlot, 1, &mSampler);
     }
 }
 
@@ -1176,10 +1279,10 @@ bool DeferredRenderer::DrawDebugView(const GBufferViewLayout& layout) {
         return false;
     }
     memset(c, 0, sizeof(*c));
-    c->grid[0]     = layout.mX;
-    c->grid[1]     = layout.mY;
-    c->grid[2]     = layout.mTile;
-    c->grid[3]     = gDeferredExposure;
+    c->grid[0] = layout.mX;
+    c->grid[1] = layout.mY;
+    c->grid[2] = layout.mTile;
+    SetTonemap(c->tonemap);
     c->gridSize[0] = static_cast<int32>(layout.mColumns);
     c->gridSize[1] = static_cast<int32>(layout.mCount);
     c->depth[0]    = mDepthParams[0];
@@ -1205,7 +1308,7 @@ bool DeferredRenderer::DrawDebugView(const GBufferViewLayout& layout) {
     c->envParams[2]   = level;
     c->envParams[3]   = env && gEnvProbe.IsFarReadable() ? 1.0f : 0.0f;
     SetReflectionParams(c->paint, c->wet, c->puddle, c->stretch);
-    const uint32 serial = gScene3D.GetFrameSerial();
+    const uint32 serial = gSceneResources.GetFrameSerial();
     const bool screen   = SsrCopyOf(serial);
     FillScreenReflection(c->ssr, screen);
     FillScreenReflectionBlur(c->ssrBlur);

@@ -23,16 +23,21 @@ const char* ExecutablePath();
 uint32 ProcessId();
 // Код последней ошибки ОС (GetLastError / errno)
 uint32 LastSystemError();
-// Модальное окно с текстом и кнопкой OK, без владельца
+// Модальное окно с текстом и кнопкой OK, без владельца. На Windows - из любого потока,
+// на остальных - только из главного, из других не показывается
 void ShowErrorBox(const char* title, const char* text);
 // Именованный объект "игра запущена" до конца процесса; второй экземпляр не
 // блокируется
 void AnnounceRunningInstance(const char* name);
 // Строка в отладочный вывод (отладчик / stderr)
 void DebugOutput(const char* text);
-// handler зовётся при падении процесса (необработанное исключение, abort),
-// дальше падение идёт обычным путём. Установка одна на процесс
-void SetCrashHandler(void (*handler)());
+// handler зовётся один раз при падении процесса (необработанное исключение, abort) с описанием
+// места, дальше падение идёт обычным путём. На Windows - в своём потоке, поэтому может
+// показывать окна; на остальных - в обработчике сигнала
+void SetCrashHandler(void (*handler)(const char* what));
+// Минидамп процесса: упавший поток, а вне падения - текущий. false - не записан или ОС
+// этого не умеет
+bool WriteCrashDump(const char* path);
 // Текущий каталог процесса в out (с нулём); не влез или ошибка - пустая строка
 void CurrentDirectory(char* out, uint32 size);
 

@@ -121,7 +121,7 @@ int32 SelectInputDevice(int32 id) {
 
     joySetAutoCenter(0);
     AcquireJoystick(0);
-    ReselectJoystick(gCurrentInputDevice.mJoyIndex);
+    SetCurrentJoystick(gCurrentInputDevice.mJoyIndex);
     if (gPrintJoy) {
         gInputDevicesReady = 1;
         gJoystickFFBReady  = 1;
@@ -131,22 +131,6 @@ int32 SelectInputDevice(int32 id) {
     }
     joySetAutoCenter(1);
     return 0;
-}
-
-bool IsTouchControlsRecord(const InputDeviceRecord& record) {
-    return platform::JoystickIsVirtual(record.mJoyIndex);
-}
-
-int32 ResolveInputDeviceId(int32 id) {
-    if (id != 0) {
-        return id;
-    }
-    for (int32 i = 1; i < gInputDeviceCount; ++i) {
-        if (IsTouchControlsRecord(gInputDeviceRecords[i])) {
-            return i;
-        }
-    }
-    return id;
 }
 
 bool IsGamepadRecord(const InputDeviceRecord& record) {

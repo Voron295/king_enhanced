@@ -15,12 +15,12 @@
 
 #include <new>
 
-// 0x4BE9E0. taskId 0x62 - тот же, что у TaskRain
+// 0x4BE9E0
 TaskSnow::TaskSnow(TheGame* game, Material* material)
-    : Task(0x62, "CSnow") {
+    : Task("CSnow", TaskPhase::kEffects) {
     mTheGame = game;
     game->mTaskManager.Add(this);
-    Task::Activate(1);
+    Task::Start();
 
     if (!material) {
         LogError("Snow material not found.");
@@ -62,7 +62,10 @@ TaskSnow::~TaskSnow() {
 }
 
 // 0x4BEB70. Гейта "выключено" у снега нет: задача работает всегда
-void TaskSnow::Process() {
+void TaskSnow::OnEffects() {
+    if (!gViewerInstance->mAttachedVehicle) {
+        return;
+    }
     MovingBox* veh = gViewerInstance->mAttachedVehicle->GetTask();
 
     Matrix m    = Matrix::RotationZ((float)mTheGame->mYawCurrent);
@@ -111,9 +114,6 @@ void TaskSnow::Process() {
     mEmitter->Tick(dt);
     mEmitter->BuildSnowGeometry(mBlock);
 
-    // Первый из двух вызовов за тик: снег ставит в расписание два узла на кадр.
-    AddNodeToManager(1);
-
     const float fps = 1.0f / dt;
     if (fps <= 5.0f) {
         mEmitter->mBudget = 50;
@@ -125,6 +125,4 @@ void TaskSnow::Process() {
     } else if (mEmitter->mBudget > 2000) {
         mEmitter->mBudget = 2000;
     }
-    // Второй вызов - есть на обеих ветках клампа
-    AddNodeToManager(1);
 }

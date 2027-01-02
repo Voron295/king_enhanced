@@ -9,7 +9,7 @@
 | Файл | Функция | Что не так | Последствие |
 |---|---|---|---|
 | `game/vehicle/PassCar.cpp` | PassCar::AttachToContainer | на последней ветке a1 разыменовывается без проверки (базовое тело nullptr обрабатывает) | падение при привязке без контейнера |
-| `game/vehicle/PassCar.cpp` | PassCar::Process | машина камеры gViewerInstance->mAttachedVehicle разыменовывается без проверки | падение без привязанной машины |
+| `game/vehicle/PassCar.cpp` | PassCar::OnPhysics | машина камеры gViewerInstance->mAttachedVehicle разыменовывается без проверки | падение без привязанной машины |
 | `game/vehicle/Pursuit.cpp` | FireBullet (hotHit) | Условие local.y > fabs(local.y) всегда ложно | Ветка поджога с шансом 0.2 мертва, поджог решает только шанс 0.03 |
 | `game/vehicle/Tractor.cpp` | ApplySaddleAxleLoad | mCarData тягача и полуприцепа разыменовываются без проверки | падение у машины без физики |
 | `game/vehicle/Tractor.cpp` | Tractor::CoupleSemiTrailer | asin(front.z) без клампа аргумента | NaN тангажа при \ |
@@ -47,8 +47,7 @@
 | `game/vehicle/VehicleNodes.cpp` | GetBlockSpaceMatrix | для блока не типа 6 out не трогается, space на null не проверяется | неинициализированная матрица у вызывающего; разыменование нуля при пустом space |
 | `game/vehicle/VehicleNodes.cpp` | InitVehicleNodes | имя "%sHLRSpaceL" собирается и сразу затирается следующим sprintf в тот же буфер | скопированный блок: вероятно, задумывалось другое имя (зеркальные отражения света) |
 | `game/vehicle/VehicleNodes.cpp` | ShutdownGameSessionVehicles | gCabChan разыменовывается без проверки | падение, если кабина не создана |
-| `game/vehicle/VehicleRender.cpp` | SetHeadlightLamps | При lamp == nullptr и непустой lamp1 запись идёт по нулевому указателю | Краш |
-| `game/vehicle/VehicleRender.cpp` | Vehicle::DrawShadowAndLightFlares | Контакт опоры i пишется в слот i, а передаётся только число опор | При дырявой маске в счёт попадают пустые слоты |
+| `game/vehicle/VehicleRender.cpp` | Vehicle::BuildShadowAndLightFlares | Контакт опоры i пишется в слот i, а передаётся только число опор | При дырявой маске в счёт попадают пустые слоты |
 | `game/vehicle/VehicleRender.cpp` | Vehicle::Render | У полуприцепа без Car_V иконка не сбрасывается | Остаётся прежняя иконка |
 | `game/vehicle/VehicleRender.cpp` | Vehicle::UpdateLampKeys | Левый стоп-сигнал выставляется дважды (по зонам 7 и 6), правый по зоне 6 | Первый вызов теряется, левый стоп зависит от износа правой зоны |
 | `game/vehicle/VehicleSpawn.cpp` | SpawnSemiTrailerRecord | Полуприцеп возвращает 0 даже при успешном создании (тягач - 1) | Реестр считает запись необработанной |
@@ -185,9 +184,9 @@
 | `game/effects/EffectMaterials.cpp` | InitEffectShadowMaterials | После логирования ошибки оба материала тени разыменовываются безусловно | нет "effect_Shadow" или "shadtree0" - разыменование NULL, падение |
 | `game/effects/EffectMaterials.cpp` | InitMsmokeMaterials и др. наполнители | Ёмкость таблицы материалов (25) не проверяется, цикл идёт до первого ненайденного имени | 25+ подряд идущих материалов в .res пишут за границу таблицы (соседние глобалы) |
 | `game/effects/EffectMaterials.cpp` | InitNoiseMaterial | После ветки ошибки (только лог) материал разыменовывается безусловно | ненайденный материал огней тягача - разыменование NULL, падение |
-| `game/effects/TaskMotion.cpp` | TaskMotion::Process | При NaN в mElapsed/mLifeTime задача никогда не снимается | бессмертная задача анимации |
+| `game/effects/TaskMotion.cpp` | TaskMotion::OnEffects | При NaN в mElapsed/mLifeTime задача никогда не снимается | бессмертная задача анимации |
 | `game/effects/WeldingSparkles.cpp` | EmitSparks (SparksPacket) | Байты выравнивания сетевого пакета искр не инициализируются | в сеть уходит мусор стека (утечка содержимого памяти, недетерминированные пакеты) |
-| `game/effects/blasts/TaskBlowProcessTank.cpp` | TaskBlowProcessTank::Process | Скорость очагов огня берётся в осях цистерны без поворота в мировые оси | дым пожара цистерны летит в направлении, не зависящем от поворота машины |
+| `game/effects/blasts/TaskBlowProcessTank.cpp` | TaskBlowProcessTank::OnLate | Скорость очагов огня берётся в осях цистерны без поворота в мировые оси | дым пожара цистерны летит в направлении, не зависящем от поворота машины |
 | `game/effects/drops/DropEmitter.cpp` | DropEmitter::Update | Нулевой период спавна не проверяется | бесконечный цикл (в текущих данных периоды ненулевые) |
 | `game/effects/drops/DropEmitter.cpp` | DropEmitter::Update | При исчерпанном пуле частиц цикл спавна продолжает прокручивать остаток времени вхолостую | лишняя работа CPU при полном пуле |
 | `game/effects/drops/DropEmitter.cpp` | DropEmitter::UpdateColorFromPalette | Каналы ARGB упаковываются без маскирования | при выходе HslToRgb за [0,1] биты одного канала портят соседний |
@@ -199,8 +198,8 @@
 | `game/effects/glow/GlowNode.cpp` | GlowNode::PoolAdd / PoolAddEx | Материал свечения не проверяется на null, Render разыменовывает его без проверки | свечение без найденного материала - разыменование NULL при отрисовке |
 | `game/effects/glow/GlowNode.cpp` | ResolveGlowMaterial | После сообщения об отсутствии материала указатель разыменовывается | ненайденный материал $$DynamicGlow - разыменование NULL, падение |
 | `game/effects/glow/GlowNode.h` | GlowNode::Render | При mKind >= 2 расчёт квада пропускается | рисуется вырожденный квад (наполнители шлют только 0 и 1) |
-| `game/effects/glow/TaskLightOnGlass.cpp` | TaskLightOnGlass::Process | Доля i-го спрайта шлейфа считается как (i+1)/count при i от 1 | шлейф смещён: последний спрайт выходит за конец вектора к центру экрана |
-| `game/effects/glow/TaskLightOnGlass.cpp` | TaskLightOnGlass::Process | Цикл приведения угла в (-PI, PI] не завершается на NaN | зависание при NaN в углах камеры или солнца |
+| `game/effects/glow/TaskLightOnGlass.cpp` | TaskLightOnGlass::OnEffects | Доля i-го спрайта шлейфа считается как (i+1)/count при i от 1 | шлейф смещён: последний спрайт выходит за конец вектора к центру экрана |
+| `game/effects/glow/TaskLightOnGlass.cpp` | TaskLightOnGlass::OnEffects | Цикл приведения угла в (-PI, PI] не завершается на NaN | зависание при NaN в углах камеры или солнца |
 | `game/effects/glow/TaskLightOnGlass.cpp` | TaskLightOnGlass::TaskLightOnGlass | Отсутствие блоков "<p>g0"/"<p>g1" только логируется, указатель разыменовывается | нет блока блика в данных - разыменование NULL, падение |
 | `game/effects/glow/TaskTwinsCollector.h` | AEffectsGame_Clear | gTaskTwinsCollector не зануляется при teardown, задача не удаляется этой функцией | висячий указатель на задачу двойников после выгрузки |
 | `game/effects/particles/BlastDebrisParticle.cpp` | BlastDebrisParticle::EmitTrail | При шлейфе из одного звена размер считается как 0 / 0 | NaN-размер звена дымового шлейфа |
@@ -215,15 +214,15 @@
 | `game/effects/particles/NodePool.cpp` | PoolFree | node не проверяется на NULL до разыменования node->mPool | падение на NULL |
 | `game/effects/particles/ParticleCloud.cpp` | ParticleCloud::ApplyPalette | Канал цвета, умноженный на яркость, не клампится | при brightness > 1 канал переливается в соседний, цвет комьев искажается |
 | `game/effects/particles/ParticlePools.cpp` | ParticlePool::Preallocate | При неудачном выделении буфера ошибка только логируется, затем цепочки строятся по NULL | падение (с бросающим new практически недостижимо) |
-| `game/effects/particles/TaskParticles.cpp` | TaskParticles::Process | После удаления умершего узла следующий узел становится prev и пропускается в этом кадре | узел, идущий за умершим, не обновляется один кадр (дёрганье искр) |
+| `game/effects/particles/TaskParticles.cpp` | TaskParticles::OnEffects | После удаления умершего узла следующий узел становится prev и пропускается в этом кадре | узел, идущий за умершим, не обновляется один кадр (дёрганье искр) |
 | `game/effects/particles/WheelSprayParticle.cpp` | EmitWheelSpray | Индекс кадра gMvaporMaterialsCount - 1 не проверяется на пустую таблицу | при отсутствии материалов mvapor читается память перед таблицей (чужой глобал как материал) |
 | `game/effects/particles/WindLeafParticle.cpp` | EmitWindDebris | Индекс кадра пыли count - 2 не проверяется | при менее чем двух материалах dust читается память перед таблицей |
 | `game/effects/particles/WindLeafParticle.cpp` | WindLeafParticle::Update | Смещение спирали прибавляется к позиции целиком каждый кадр вместо приращения | траектория листа уползает, амплитуда порхания зависит от частоты кадров |
 | `game/effects/shadows/BlockReflection.cpp` | BlockReflection::AddReflection | Уровень тесселяции по дистанции немонотонен: дальше 90 м снова самая подробная сетка | лишняя геометрия для далёких бликов |
 | `game/effects/shadows/BlockReflection.cpp` | BlockReflection::BlockReflection | После лога об отсутствии материалов отражения флаги правятся безусловно | нет "effect_Refl3"/"effect_Refl32"/"effect_ReflNoise" в trucks - разыменование NULL, падение |
 | `game/effects/shadows/BlockReflection.cpp` | DrawWetRoadLightReflection | Привязка hint разыменовывается без проверки на null | при записи очереди без привязки - чтение по адресу около нуля, падение |
-| `game/effects/shadows/BlockShadowObj.cpp` | BlockShadowObj::RenderShadow | Качество сетки тени по дальности немонотонно: дальше 150 снова kShadowCoarse | лишняя геометрия для далёких теней |
-| `game/effects/shadows/ContactShadow.cpp` | RecordShadowContacts | Комната вида не проверяется на null перед чтением mModule | падение при отсутствии комнаты вида |
+| `game/effects/shadows/BlockShadowObj.cpp` | BlockShadowObj::AddShadow | Качество сетки тени по дальности немонотонно: дальше 150 снова kShadowCoarse | лишняя геометрия для далёких теней |
+| `game/effects/shadows/ContactShadow.cpp` | RecordSplashContacts | Комната вида не проверяется на null перед чтением mModule | падение при отсутствии комнаты вида |
 | `game/effects/shadows/ShadowHeightSampling.cpp` | ReflNearestColPointHeight | При пустом массиве ColPoint читается records[0] | чтение неинициализированной или чужой записи |
 | `game/effects/shadows/ShadowHeightSampling.cpp` | ReflPlaneHeight | В формуле высоты плоскости прибавляется n.y вместо n.y*y | высота отражений и теней на наклонной плоскости считается неверно |
 | `game/effects/traces/TraceGround.cpp` | PointInTriangle2D | Тест точки в треугольнике принимает NaN, только одну намотку и вырожденные проекции | грань с обратной намоткой никогда не даёт высоту следа; при вырожденной проекции берётся первый треугольник веера |
@@ -261,7 +260,7 @@
 | `game/items/MovingItem.cpp` | MovingItem::MoveItem23 | кольца mSubStepAngularVelocities[5] / mSubStepContacts[5] индексируются mSubStepIndex без проверки | при бюджете под-шагов больше 4 затираются соседние поля |
 | `game/items/MovingItem.cpp` | MovingItem::ProbeGroundBelow | квадрат расстояния до кэшированной точки сравнивается с 1.5 * mRadius, а не с его квадратом | кэш пробы земли живёт на неверной дистанции |
 | `game/items/MovingItem.cpp` | MovingItem::SetV и соседи | при context == nullptr разделителем передаётся gPoolFreeLists вместо строки | печатается мусор, если голова freelist класса 0 станет ненулевой |
-| `game/items/MovingItem.cpp` | MovingItem::TestAM, MovingItem::Process | mAttachBlock и его mSpace разыменовываются без проверки на nullptr | падение, если привязка блока отменена (блок неизвестного типа) |
+| `game/items/MovingItem.cpp` | MovingItem::TestAM, MovingItem::OnPhysics | mAttachBlock и его mSpace разыменовываются без проверки на nullptr | падение, если привязка блока отменена (блок неизвестного типа) |
 | `game/items/MovingItem.cpp` | ProcessMovingItemNetMessage | data разыменовывается без проверки | падение на пустом payload |
 | `game/items/MovingItem.cpp` | QueryItemSegmentContact | room не проверяется на nullptr (у QuerySegmentOnBlock проверка есть) | падение при пустой комнате |
 | `game/items/MovingItem.cpp` | ResetDrawStats | перенос "прошлого кадра" выполняется до memset обеих ячеек | gFrameDrawTimePrev всегда 0, порог под-шагов по прошлому кадру не работает |
@@ -302,16 +301,14 @@
 | `ui/menu/MainMenu.cpp` | StopFrameFromForeignThread | при вызове не из потока кадра, когда поток кадра не в простое, цикл ожидания пустой и флаг не перечитывается | вечное зависание вызывающего потока |
 | `ui/menu/MenuControls.cpp` | MenuControls::RenderMenu | имя устройства длиннее 29 символов обрезается до 27 + "...", затем name[28] = 0 отрезает две точки из трёх | в имени длинного устройства вместо многоточия одна точка (косметика) |
 | `ui/menu/MenuGameStart.cpp` | InitLoadingBar | при глубине ресурсов не 15 и не 16 бит текстуры полосы загрузки не грузятся, но loadpixTxr/loadrunnerTxr разыменовываются | при первом входе - разыменование nullptr, позже - текстуры прошлой сессии |
-| `ui/menu/MenuNode.cpp` | MenuNode::RenderMenu | ширина колонки ников 300 / ((mCount + 1) / 2) считается до проверки mCount > 0 | при пустом списке игроков (mCount == 0) - целочисленное деление на ноль |
 | `ui/menu/PlayerProfile.cpp` | SyncVehiclesToStateObjects | результат registry.GetById(mVrIndex) для машин классов 100/101 не проверяется на nullptr | если у машины нет записи в реестре - разыменование nullptr при сохранении/удалении сохранёнки |
 | `ui/menu/ingame/InGameMenu.cpp` | ResetPagerFlag | gTaskPager разыменовывается без проверки на nullptr | падение, если меню отпускает управление, когда задачи-пейджера нет |
 | `ui/menu/ingame/MenuInGameGas.cpp` | DrawGaugeNumber | "%04d.%01d" пишется sprintf в char[8] | при значении >= 10000 (дорогая заправка, большой бак) - переполнение стекового буфера |
 | `ui/menu/ingame/MenuInGameLoad.cpp` | MenuInGameLoad::SpriteClicked | при пустом списке GetActiveRowText() == nullptr уходит в strcpy | падение при нажатии load без выбранной строки (кнопка обычно погашена) |
-| `ui/menu/ingame/MenuInGameMy.cpp` | MenuInGameMy::RenderMenu | активный текст списка не проверяется на nullptr перед strcmp | падение при пустой активной строке и непустой бригаде |
 | `ui/menu/ingame/MenuInGameMy.cpp` | MenuInGameMy::SpriteClicked | veh не проверяется на nullptr перед AttachVehicle | падение, если машина выбранного водителя не нашлась |
 | `ui/menu/ingame/MenuInGameMy.cpp` | MenuInGameMy::SpriteClicked | контекст фонового загрузчика в CompletePending не проверяется на пустоту | возможное разыменование пустого контекста при смене машины |
 | `ui/menu/ingame/MenuInGameMy.h` | MenuInGameMy::GetEscPhotoByPhotoId | индекс фото однобазовый и не проверяется: mEscPhoto[photoId - 1] | photoId -1 ("фото нет") и 0 читают за пределами массива - в блит уходит mBtnChan или чужой элемент |
-| `ui/menu/ingame/MenuInGameRadio.cpp` | MenuInGameRadio::RenderMenu | mCurrentVoice и mVoice[] разыменовываются без проверки | падение, если звук реплики не загрузился |
+| `ui/menu/ingame/MenuInGameRadio.cpp` | MenuInGameRadio::UpdateMenu | mCurrentVoice и mVoice[] разыменовываются без проверки | падение, если звук реплики не загрузился |
 | `ui/menu/ingame/MenuInGameRadio.cpp` | SetBackdrop / MenuInGameRadio::MenuInGameRadio | корень центрируется по последней маске в gDefaultStateDataTmp4, у mode 1/3 это маска экрана выбора грузовика, а не подложки | меню мафии и соседа центрируется по размеру не той маски (смещение на экране) |
 | `ui/menu/ingame/MenuInGameSave.cpp` | SaveGameMetadata | машина игрока не проверяется на nullptr | падение при сохранении без машины игрока |
 | `ui/menu/ingame/MenuInGameService.cpp` | MenuInGameService::Preload | бит kStateActive снимается только у доступной строки расходника | у недоступной строки может остаться отметка с прошлого открытия |
@@ -330,8 +327,6 @@
 | `game/core/CabChan.cpp` | CabChan::InitCabSpaces | Cab->mModule читается без проверки на null | падение, если блок кабины не найден ни по имени, ни фолбэком |
 | `game/core/CabChan.cpp` | CabChan::InitCabSpaces | gRootRoom->SetRoom получает BlockAnmObj*, приведённый к BlockRoom* | нарушение типов: любое обращение к полям BlockRoom через это поле читает чужую память |
 | `game/core/CabChan.cpp` | CabChan::InitCabSpaces | в той же ветке, где снимается матрица RuleSpace, вызывается WriteLogError с адресами блоков (требует проверки: WriteLogError не возвращается) | если ветка достижима, первый вход в кабину завершает игру фатальной ошибкой |
-| `game/core/CabChan.cpp` | CabChan::ReinitCabCluster | имя кластера строится по m_dwTechId, аргумент cabClassSlot влияет только на ключ кэша | при смене класса кабины перезагружается тот же кластер |
-| `game/core/CabChan.cpp` | CabChan::UpdateCabState | ветки "нет наблюдателя" и "нет машины" проваливаются в общий путь, который разыменовывает viewer | падение при пустом gViewerInstance или без привязанной машины |
 | `game/core/CabChan.cpp` | CabChan::UpdateCabView | в поле отметки времени и в разность уходят два разных снимка GetGameTickCount | небольшой рассинхрон времени переключения бокового обзора |
 | `game/core/CabChan.cpp` | CabChan::UpdateCabView | кламп крена: верх +0.08 (double), низ -0.1309 (float) | крен камеры в одну сторону ограничен сильнее |
 | `game/core/CabChan.cpp` | CabChan::UpdateCabView | множители k1/k2 несимметричны (большой минус: k1 -0.8, k2 +0.5) | асимметричная реакция камеры на тангаж/крен |
@@ -344,7 +339,6 @@
 | `game/core/Ran3.h` | Ran3State::SeedCommon | посев не пишет слот 34 таблицы, а мировой экземпляр предзануляет только mTable[0] | последовательность мирового ran3 зависит от содержимого прошлой сессии |
 | `game/core/SceneElement.cpp` | OpenAndLoadModuleRes | если ни один файл ресурса не найден, LoadRes и fclose вызываются с f == nullptr | fclose(nullptr) - неопределённое поведение (в MSVC CRT - invalid parameter) |
 | `game/core/SceneElement.cpp` | SceneElement::LoadModuleAndSetRoom | после неудачной загрузки модуля nullptr разыменовывается | падение при отсутствующем модуле |
-| `game/core/SceneElement.cpp` | SceneElement::PushEvent | при переполнении кольца событие выбрасывается без диагностики | потеря событий рендера |
 | `game/core/ScreenElement.cpp` | ScreenElement::InitGraphicsRect | pGraphicsData->mFlags читается до проверки pGraphicsData на nullptr | разыменование нуля у элемента без поверхности |
 | `game/core/SyncGame.cpp` | BlendReplayAngle | при переносе разности углов через +-pi меняется её знак, результат строится от target | рывки угла позы при смешивании через границу +-pi (реплей, сеть) |
 | `game/core/SyncGame.cpp` | SyncGame::LoadGameModuleFromCurrentDir | результат GetFullPath передаётся в слот 47, который снова пишет в тот же статический буфер GetFullPath | аргумент и результат перекрываются: путь может испортиться |
@@ -372,15 +366,13 @@
 
 | Файл | Функция | Что не так | Последствие |
 |---|---|---|---|
-| `game/marine/MarineFoam.cpp` | MarineFoam::MarineFoam | результат malloc не проверяется перед memset | падение при нехватке памяти |
 | `game/marine/MarineFoam.h` | MarineFoam::InitParticle / SpawnParticle | mExpiryTime считается из mLifespan до того, как SpawnParticle запишет новый mLifespan | первый спавн слота получает прежний срок (0 у нового пула - частица гаснет сразу), mLifetime действует со следующего спавна |
 | `game/marine/MarineGlobals.h` | MarineRoam::SplitCell, стек gSplitStack | вершина gSplitStackTop не сверяется с размером gSplitStack[57] | длинная цепочка mBaseNeighbor при засеве пишет за массив (затирание соседних глобалов) |
 | `game/marine/MarineLut.h` | MarineCosLut / MarineSinLut | обработка знака аргумента перепутана: cos получает sign(x)*cos( | x |
 | `game/marine/MarineNode.cpp` | MarineNode::ArmWaterDraw | mMesh не проверяется | падение при вызове после teardown меша |
 | `game/marine/MarineNode.cpp` | MarineNode::GetSeaView | нормировка уплощённого взгляда без проверки нулевой длины | при взгляде строго вертикально в горизонт и меш уходят inf/NaN |
 | `game/marine/MarineNode.cpp` | MarineNode::MarineNode | при отсутствии "rain_node" после ассерта rainNode разыменовывается | падение на уровне без "rain_node" в модуле common |
-| `game/marine/MarineNode.cpp` | MarineNode::Process | после прогрева задача не останавливается и перепланирует себя каждый тик | лишняя нагрузка на планировщик; влияет на порядок TaskNode |
-| `game/marine/MarineNode.cpp` | TaskTvCameraMonitor::Process (морская фаза) -> ArmHorizonDraw | ячейка поиска "mat_horizon" не обнуляется после поиска "mat_sea0" | без материала горизонта полоса горизонта рисуется материалом воды |
+| `game/marine/MarineNode.cpp` | TaskTvCameraMonitor::OnView (морская фаза) -> ArmHorizonDraw | ячейка поиска "mat_horizon" не обнуляется после поиска "mat_sea0" | без материала горизонта полоса горизонта рисуется материалом воды |
 | `game/marine/MarineRoam.cpp` | MarineRoam::Build | при отказе new корневой ячейки выход без освобождения surface и созданных ячеек; отказ malloc временных массивов только логируется | утечка; при отказе malloc - падение |
 | `game/marine/MarineRoam.cpp` | MarineRoam::DestroyCarvedTriangle | непрошедшая проверка взаимности соседей только логируется, поле зануляется всё равно; корневая ячейка не удаляется | возможная порча связей соседей; утечка корневой ячейки |
 | `game/marine/MarineRoam.cpp` | MarineRoam::DestroyCarvedTriangle | после RemoveEdge поле tri->mEdge перечитывается (уже null), delete ребра не выполняется | утечка ребра при каждом вырезании треугольника с ребром |
@@ -412,7 +404,6 @@
 | `game/blocks/BlockPeople.cpp` | BlockPeople::Create | при parent == nullptr блок создаётся и parent разыменовывается | падение; вызыватель всегда передаёт живой контейнер |
 | `game/blocks/BlockRef.h` | BlockRef::GetEffectiveList | номер списка клампится до числа списков, а не до последнего индекса | индекс == mChildrenCount выходит за массив списков |
 | `game/blocks/BlockRoom.cpp` | BlockRoom::~BlockRoom | удаляется только RoadList, сами RoomRoad и их массивы - нигде | утечка дорог комнаты при выгрузке |
-| `game/blocks/BlockSortedContainer.cpp` | BlockSortedContainer::Render | при переносе головы списка 0 mChildren[0] не обновляется | слот указывает не на голову списка: часть детей выпадает из обхода |
 | `game/blocks/BlockSpace.cpp` | BlockSpace::GetMatrix | mParentBlock без проверки типа приводится к BlockSpace | неверная матрица или чтение чужого объекта, если родитель не пространство |
 | `game/blocks/BlockStaticContainer.cpp` | BlockStaticContainer::GetPos | mAttachSpace не проверяется на null | разыменование нуля у контейнера без пространства |
 | `game/blocks/BlockStaticContainer.cpp` | BlockStaticContainer::ProcessColPoint | матрица пространства стартует нулевой, при режиме >= 3 такой и остаётся | вырожденная матрица запроса коллизии |
@@ -420,8 +411,6 @@
 | `game/blocks/collision/ShapeData.cpp` | TestFaceEdgesVerts | нормаль ребра считается как normalize(hit - edgeDir*s) без вычитания опорной вершины | неверная нормаль контакта при sweep по ребру выпуклой грани |
 | `game/blocks/collision/ShapeData.cpp` | TestPolylineSegment | смещение плоскости считается по исходному P.z, а edge-fallback возвращает точку с z = 0 | z точки контакта у торцов стены-полилинии равен 0 |
 | `game/blocks/model/BlockModel6.cpp` | BlockModel6::GetPos | mSpace не проверяется на null | разыменование нуля у меша без пространства |
-| `game/blocks/model/BlockModel6.cpp` | BlockModel6::Render | при раннем выходе gCurrentRenderingBlockContainer не сбрасывается | висящий глобал контекста меша до следующего Render |
-| `game/blocks/model/BlockModel7.cpp` | BlockModel7::Render | при ранних выходах gCurrentRenderingBlockContainer не сбрасывается | висящий глобал контекста меша до следующего Render |
 | `game/blocks/model/MeshData.h` | PackD3DColor | компоненты не клампятся и байты не маскируются | компонента вне [0..1] портит соседние каналы цвета |
 
 ## Экономика
@@ -456,14 +445,14 @@
 
 | Файл | Функция | Что не так | Последствие |
 |---|---|---|---|
-| `game/tasks/TaskDrop.cpp` | TaskDrop::Process | При смерти капли `--mCounterPtr` уменьшает указатель, а не значение `*mCounterPtr` | owner.mActiveDropCount только растёт; условие `kWipersDeactivate && mActiveDropCount == 0` в TaskWipersBase после первой капли не выполняется |
+| `game/tasks/TaskDrop.cpp` | TaskDrop::OnEffects | При смерти капли `--mCounterPtr` уменьшает указатель, а не значение `*mCounterPtr` | owner.mActiveDropCount только растёт; условие `kWipersDeactivate && mActiveDropCount == 0` в TaskWipersBase после первой капли не выполняется; исправлять вместе с переносом проверки снятия дворников из расчёта: иначе фаза эффектов начнёт менять то, что читает расчёт |
 | `game/tasks/TaskMess.cpp` | TaskMess::ShowMessage | Текст сообщения пишется через глобал gTaskMess, а состояние и время - через this; gTaskMess не проверяется на ноль | На экземпляре, отличном от gTaskMess, текст уходит не в тот объект; при gTaskMess == nullptr - разыменование нуля |
 | `game/tasks/TaskMessDraw.cpp` | TaskMess::DrawHudLine | Баннер с kind > kBannerMafiaDebtPaid: строка текста не рисуется | Неизвестный вид баннера показывается без текста |
 | `game/tasks/TaskPagerDraw.cpp` | PickNavGlyph | `target.z = pose.pos.z - pose.pos.z` (дважды): z цели вычитается из самого себя | Вектор до путевой точки всегда плоский по Z; стрелка не учитывает перепад высот |
 | `game/tasks/TaskPagerDraw.cpp` | TaskPager::Draw | Копирование напечатанной части строки в textBuf без верхней границы | Безопасно, пока mCurrentMessage NUL-терминирована в своих 0x80 байтах |
 | `game/tasks/TaskPagerDraw.cpp` | TaskPager::UpdateInstruments | `gHudRoadSign = veh->mPlayerId->mNavSign` читается и у машины без игрока (mPlayerId == end()) | Чтение поля sentinel-головы списка игроков, значение мусорное |
 | `game/tasks/TaskPagerDraw.cpp` | TaskPager::UpdateInstruments | При пустом списке дедлайнов gHudTimeToLastDeadline не обновляется | HUD держит устаревшее значение времени до последнего дедлайна |
-| `game/tasks/TaskTrafficLight.cpp` | TaskTrafficLight::LoadBlockKeys | Оба зелёных слота mLightBlocks[1] и [2] получают один блок "GreenSvetKey", жёлтой лампы нет | SetLightState(kLightYellow) зажигает и тут же гасит зелёный: жёлтая фаза без света, только зуммер |
+| `game/tasks/TaskTrafficLight.cpp` | TaskTrafficLight::LoadBlockKeys | Оба зелёных слота mLightBlocks[1] и [2] получают один блок "GreenSvetKey", жёлтой лампы нет | kLightYellow зажигает и тут же гасит зелёный: жёлтая фаза без света, только зуммер |
 | `game/tasks/TaskTvCameraMonitor.cpp` | ProcessLightKeys | Машина камеры не проверяется на null | Падение при нажатии клавиши фар без привязанной машины |
 | `game/tasks/TaskTvCameraMonitor.cpp` | ProcessMessageKeys | gTaskPager не проверяется на null перед RecallLastMessage | Разыменование нуля, если пейджер не создан |
 | `game/tasks/TaskTvCameraMonitor.cpp` | ProcessSeaSegment | Не нашёлся "mat_sea0" - вода армится массивом из одного нулевого указателя | ArmWaterDraw получает nullptr-материал |
@@ -472,8 +461,7 @@
 | `game/tasks/TaskTvCameraMonitor.cpp` | RoomModuleName | При room == nullptr блок берётся нулевым и разыменовывается | Разыменование нуля |
 | `game/tasks/viewer/OrbitCamera.cpp` | OrbitCamera (нормализация mYaw) | `while (!(mYaw >= -pi))` с NaN-углом не завершается | Зависание при NaN в mYaw |
 | `game/tasks/viewer/Viewer.cpp` | Viewer::GetCabCameraLocal | Матрица только с yaw и её обратная считаются, но не читаются; наружу всегда mCabViewBasis | Лишние вычисления; задуманная поправка камеры кабины по углам не применяется |
-| `game/tasks/viewer/Viewer.cpp` | Viewer::Process (фаза B) | Трёхступенчатый каскад порога автоповтора: вторая и третья ступени в обоих исходах дают 0 | Порог фактически `dt < 0.06 ? 1 : 0`, промежуточные значения не работают |
-| `game/tasks/viewer/Viewer.cpp` | Viewer::UpdateDeadUpVector | Путь P3 считает и нормирует ускорение машины в системе кузова, но результат выбрасывается | "Up"-вектор не учитывает ускорение (сам gDeadUpVector никто не читает) |
+| `game/tasks/viewer/Viewer.cpp` | Viewer::UpdateSideView | Трёхступенчатый каскад порога автоповтора: вторая и третья ступени в обоих исходах дают 0 | Порог фактически `dt < 0.06 ? 1 : 0`, промежуточные значения не работают |
 | `game/tasks/viewer/ViewerSounds.cpp` | ViewerSounds::Init | Фолбэк mPss1 перевёрнут: подмена на "pss2Sound" при удачном поиске "pssSound" | mPss1 = pss2Sound, когда pssSound есть, и nullptr, когда его нет |
 
 ## Ядро приложения
@@ -500,15 +488,13 @@
 |---|---|---|---|
 | `game/weather/BlockParticleBatch.h` | BlockParticleBatch::PushVertex | При mVertexCount == mMaxVertices вершина молча отбрасывается | Последний треугольник кадра может остаться недоделанным (мусор в отрисовке) |
 | `game/weather/TaskRain.cpp` | TaskRain::TaskRain | Материал дождя не проверяется на null | Падение при отсутствии материала |
-| `game/weather/TaskSnow.cpp` | TaskSnow::Process | AddNodeToManager(1) зовётся дважды за тик | В расписание ставятся два узла на кадр (лишняя работа планировщика; узлы дедуплицируются по task+tick+mode) |
 | `game/weather/TaskSnow.cpp` | TaskSnow::TaskSnow | mColumnHeight меняется 15 -> 30 после того, как эмиттер посчитал базисы, без пересчёта | Базисы снегопада от прежнего масштаба колонны |
 | `game/weather/TaskSnow.cpp` | TaskSnow::TaskSnow | Материал на null проверяется только логом, затем всё равно разыменовывается | Падение при отсутствии материала |
 | `game/weather/TaskSnow.h` | TaskSnow::mEnabled | Поле пишется конструктором и никем не читается | Выключатель снегопада не работает |
 | `game/weather/TaskWeatherAndTime.cpp` | FindKeyBlock (составное имя) | Имя "<префикс><суффикс>" собирается в буфер 32 байта без проверки длины | Длинный префикс переполняет стековый буфер |
 | `game/weather/TaskWeatherAndTime.cpp` | SetIllumColorAndWind | Старшие биты gray не маскируются | При яркости > 1 серый перетекает в соседние каналы ARGB |
-| `game/weather/TaskWeatherAndTime.cpp` | TaskWeatherAndTime::Process | Включение дождя без проверки mRainKey на null (выключение - с проверкой) | Падение, если ключа дождя нет в модуле |
 | `game/weather/TaskWeatherAndTime.cpp` | TaskWeatherAndTime::SetEnv | mThunders разыменовывается без проверки | Падение без задачи грозы |
-| `game/weather/TaskWeatherAndTime.cpp` | TaskWeatherAndTime::SetEnv | Лампы солнца и луны разыменовываются без проверки | Падение, если в модуле нет ламп |
+| `graphics/TreeRender.cpp` | SetTreeTone, UpdateTreeColors | Лампы солнца и луны погоды разыменовываются без проверки | Падение, если в модуле нет ламп |
 | `game/weather/TaskWeatherAndTime.cpp` | TaskWeatherAndTime::TaskWeatherAndTime | Аргумент fon не читается | Фон из аргумента игнорируется |
 | `game/weather/TaskWeatherAndTime.cpp` | TaskWeatherAndTime::TaskWeatherAndTime | Имя звука дождя собирается вторым strcpy в смещение 4 вместо strcat | При префиксе дождя не из четырёх букв имя звука неверное |
 | `game/weather/WeatherGlobals.h` | TheGame::PreLoadGame | ini EFFECTS/wstart и EFFECTS/timetemp читаются и тут же затираются вычисленными значениями | Ключи wstart и timetemp в ini не действуют |
@@ -544,7 +530,6 @@
 | `graphics/Renderer.cpp` | Renderer::BlitMask | Маска по id разыменовывается сразу после LogError о неверном id | Падение при неверном id маски |
 | `graphics/Screenshot.cpp` | WriteReplayPreviewMvp | Результат CompoundFile::Create не проверяется | Падение, если файл превью не создался |
 | `graphics/Texture.cpp` | AdjustBrightness | В ветке brightness >= 0 результат маскируется 0xF000 без сдвига на 12 | Старший ниббл (альфа) 4444-пикселя обнуляется при 0 <= brightness <= 0.99 |
-| `graphics/TreeRender.cpp` | DrawGeneratedTree | Для типов дерева 7..15 масштаб и база кроны берутся из шага спайна ствола (остаток стековых слотов оригинала) | Типы 7..15 в данных не встречаются; при появлении крона будет случайного размера |
 
 ## Сеть
 

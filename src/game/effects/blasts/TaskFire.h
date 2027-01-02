@@ -33,7 +33,7 @@ public:
     ~TaskFire() override;
 
     // 0x4D9FC0
-    void Process() override;
+    void OnView() override;
 
 private:
     // 0x4D9D50 - создать общую лампу, если её нет и дым пожара включён

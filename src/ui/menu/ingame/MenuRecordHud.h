@@ -33,7 +33,7 @@ private:
 public:
     MenuRecordHud();                                  // 0x50F900
 
-    void ProcessRender() override;                    // 0x50FF70
+    void Render() override;                           // 0x50FF70
     int ProcessEvents(void* controllerData) override; // 0x50FEF0
     void SpriteClicked(int spriteId) override;        // 0x510120
 };

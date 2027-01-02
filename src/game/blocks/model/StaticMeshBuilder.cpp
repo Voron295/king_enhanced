@@ -5,8 +5,9 @@
 #include "game/blocks/model/BlockModel7.h"
 #include "game/blocks/model/ModelElement.h"
 #include "game/world/GameModule.h"
+#include "graphics/Material.h"
 #include "graphics/RenderStats.h"
-#include "graphics/scene3d/Scene3D.h"
+#include "graphics/scene3d/SceneResources.h"
 
 #include <algorithm>
 #include <cstring>
@@ -75,8 +76,8 @@ scene3d::MeshLayout StaticMeshLayout(bool lit, uint32 uvStreams) {
     return uvStreams > 2 ? scene3d::MeshLayout::Color4 : scene3d::MeshLayout::Color2;
 }
 
-StaticMeshBuilder::StaticMeshBuilder(StaticMeshArena* arena)
-    : mArena(arena) {
+StaticMeshBuilder::StaticMeshBuilder(StaticMeshArena* arena, Material* materials)
+    : mArena(arena), mMaterials(materials) {
 }
 
 int StaticMeshBuilder::Visit(BlockBase* block, void* context) {
@@ -151,7 +152,14 @@ void StaticMeshBuilder::AddMesh(MeshVertex* vertices, MeshPrimitiveData* prim) {
     mMeshes[vertices] = prim;
 }
 
+void StaticMeshBuilder::RankMaterial(int32 materialId) {
+    mMaterials[materialId].mDrawRank = ++mRank;
+}
+
 void StaticMeshBuilder::AddElement(ModelElement* element) {
+    if (element->mRenderFlag != ModelElement::kElementFaces) {
+        RankMaterial(element->mMaterialId);
+    }
     switch (element->mRenderFlag) {
         case ModelElement::kElementIndexed:
             AddIndexedElement(element);
@@ -206,7 +214,7 @@ void StaticMeshBuilder::AddFaceRuns(ModelElement* element) {
             return;
         }
     }
-    std::vector<ModelElement::FaceRun> runs;
+    std::vector<ModelFaceRun> runs;
     std::vector<uint8> faceVertices;
     for (uint32 first = 0; first < faceCount;) {
         const Face& head = element->mFaces[first];
@@ -226,7 +234,7 @@ void StaticMeshBuilder::AddFaceRuns(ModelElement* element) {
         }
         const scene3d::MeshLayout layout = StaticMeshLayout(head.mPrimData.mProcessedA != nullptr, uvStreams);
         const uint32 stride              = scene3d::MeshLayoutStride(layout);
-        ModelElement::FaceRun run;
+        ModelFaceRun run;
         run.mFaceCount       = end - first;
         run.mFormat          = head.mFormat;
         run.mMaterialId      = head.mMaterialId;
@@ -262,6 +270,7 @@ void StaticMeshBuilder::AddFaceRuns(ModelElement* element) {
             run.mReverseFirstIndex = run.mRange.mFirstIndex + forwardCount;
         }
         runs.push_back(run);
+        RankMaterial(run.mMaterialId);
         first = end;
     }
     element->mFaceRuns = std::move(runs);
@@ -351,7 +360,7 @@ static int ReleaseRenderCopies(BlockBase* block, void* context) {
 
 void BuildModuleStaticMeshes(GameModule* module) {
     StaticMeshArena* const arena = new StaticMeshArena;
-    StaticMeshBuilder builder(arena);
+    StaticMeshBuilder builder(arena, module->mMaterials);
     module->TraverseTree(StaticMeshBuilder::Visit, &builder);
     arena->MarkBuilt();
     arena->SetCopiesRelease([module] {
@@ -364,7 +373,7 @@ void BuildModuleStaticMeshes(GameModule* module) {
 }
 
 void UploadModuleStaticMeshes(GameModule* module) {
-    if (!module || !module->mStaticMeshes || !gScene3D.IsDeviceThread() || module->mStaticMeshes->IsUploaded()) {
+    if (!module || !module->mStaticMeshes || !gSceneResources.IsDeviceThread() || module->mStaticMeshes->IsUploaded()) {
         return;
     }
     StaticMeshArena* const arena = module->mStaticMeshes;
@@ -377,5 +386,5 @@ void UploadModuleStaticMeshes(GameModule* module) {
 }
 
 void ReleaseDrawUploadedCopies() {
-    gScene3D.VisitArenasWithPendingCopies([](StaticMeshArena& arena) { arena.ReleaseCopies(); });
+    gSceneResources.VisitArenasWithPendingCopies([](StaticMeshArena& arena) { arena.ReleaseCopies(); });
 }

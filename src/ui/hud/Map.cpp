@@ -511,8 +511,10 @@ void Map::Draw(GfxSurface* surface, int32 minimap) {
     }
 
     // Наёмники своей фирмы; выбранный в списке меню мигает
-    for (PlayerId member = FirstCrewMember(GetCurrentPlayerId()); member != gPlayersPool.end(); member = NextCrewMember(GetCurrentPlayerId())) {
-        pos = GetCoordinatesByPosId(GetPlayerPositionId(member));
+    // Общий курсор найма не трогается: им ходят меню и фирма
+    for (const CompanyMember& crew : GetCurrentPlayerId()->mCrew) {
+        const PlayerId member = crew.mPlayer;
+        pos                   = GetCoordinatesByPosId(GetPlayerPositionId(member));
         GetPlayerData(member, &playerData);
         pos.y         = -pos.y;
         const int32 x = static_cast<int32>(pos.x * scale + offsetX);

@@ -32,6 +32,8 @@ enum class ProgramId : uint8 {
     Scene3DHMeshColor,
     Scene3DHMeshAnimated,
     Scene3DHMeshColorAnimated,
+    // Глубина сплошной геометрии без материала: блоки SceneView и SceneObject, без текстур
+    Scene3DDepth,
     // Полноэкранный треугольник по номеру вершины, текстура 0, альфа = 1
     Frame,
     // То же, увеличенный тексель остаётся одноцветным (линейный сэмплер)
@@ -42,9 +44,12 @@ enum class ProgramId : uint8 {
     Color2D,
     // 2D: отрезок с круглыми концами и сглаженным краем
     Line2D,
-    // Копия кадра (текстура 0, выборка по пикселю без сэмплера) в текстуру стекла;
-    // константы CaptureConstants в слоте 0 пиксельной стадии
-    Capture2D,
+    // 2D в цель света: цвет в гамме пишется линейным. У картинок с цветом,
+    // умноженным на альфу, программа своя
+    Sprite2DLinear,
+    Sprite2DPremultipliedLinear,
+    Color2DLinear,
+    Line2DLinear,
     // Самотест RHI: полноэкранный треугольник на глубине 0.25 с постоянными
     // значениями в четырёх целях
     RhiTestWrite,
@@ -66,8 +71,6 @@ enum class ProgramId : uint8 {
     DeferredLight,
     // Цель света (текстура 0) в кадр: экспозиция, тонмаппинг, sRGB
     DeferredResolve,
-    // Capture2D из цели света: экспозиция и тонмаппинг как у DeferredResolve
-    DeferredCapture,
     // Просмотр G-буфера плитками: текстуры 0..2 и глубина 3 - G-буфер, 4 - цель
     // света, 5 - заголовки кластеров, 6 - атлас теней, 7 - каскады, kEnvCubeSlot -
     // куб окружения, kSsrSourceSlot - копия цели света, kSsrTraceSlot и
@@ -105,9 +108,12 @@ enum class ProgramId : uint8 {
     // Заполнение дыр дальнего куба: мипы разделения (текстура 1) от уровня 0 к
     // грубым, остаток - куб граней (текстура 3); константы EnvFilterConstants
     EnvProbeFarFill,
+    // Доля солнца над крышей кабины по каскадам теней: альфа - доля нового значения в
+    // смешивании с прошлым кадром. Константы InteriorShadowConstants в kInteriorShadowConstantSlot
+    DeferredInteriorShadow,
 };
 
-// Программы Scene3D* (прямые, G-прохода, отложенного прозрачного) идут в ProgramId первыми
+// Программы с вариантами SceneShaderKey (прямые, G-прохода, отложенного прозрачного) идут в ProgramId первыми
 constexpr uint32 kSceneProgramCount = 15;
 constexpr uint32 kSceneStages       = 4;
 constexpr uint32 kSceneMaxLights    = 8;
@@ -160,7 +166,7 @@ struct SceneMaterialConstants {
     float params[4];  // степень блика, туман включён, 1 - прозрачность материала (статический меш)
     int32 sources[4]; // источники цвета: рассеянного, фонового, собственного, блика
     // Освещение включено, блик включён, альфа-тест, стадии с bump-матрицей от времени
-    // (бит на стадию: в stageBump амплитуда и частота поворота)
+    // (бит на стадию: в stageBump амплитуда и частота поворота) и kSceneBackdropStage
     int32 flags[4];
     // Анимация наборов UV статического меша: режим (scene3d::UvAnimation), сдвиг
     // по u и v и скорость поворота, точка поворота и масштабы развёртки
@@ -168,6 +174,10 @@ struct SceneMaterialConstants {
     float uvMove[4][4];
     float uvParams[4][4];
 };
+
+// Бит SceneMaterialConstants::flags[3]: стадия 1 читает копию сцены под стеклом
+// кабины по точке экрана, капли стадии 0 её преломляют
+constexpr int32 kSceneBackdropStage = 0x100;
 
 struct SceneObjectConstants {
     float world[16];
@@ -182,7 +192,9 @@ struct SceneObjectConstants {
 };
 
 struct SceneFrameConstants {
-    float time[4]; // время игры, с
+    float time[4];     // время игры, с
+    float backdrop[4]; // 1 / размер копии сцены для стадии с подложкой
+    float refract[4];  // капли на стекле: сдвиг и размытие в долях высоты кадра, затемнение края
 };
 
 // Источники вида отложенного освещения лежат в текстуре RGBA32F (строка на
@@ -209,10 +221,9 @@ struct DeferredLightConstants {
     float color[4];       // линейный, w - DeferredLightType
     float direction[4];   // направление луча в пространстве вида, w - показатель спада конуса; у луча фары - обёртка Ламберта
     float attenuation[4]; // a0, a1, a2; w - у луча фары начало света вдоль оси
-    float spot[4];        // косинусы половин внутреннего и внешнего углов конуса, z - 1 у лампы поддерева; у луча фары тангенсы: x - горячая полоса, y - её полуширина, w - мягкость края отсечки
+    float spot[4];        // косинусы половин внутреннего и внешнего углов конуса, z - 1 у лампы поддерева; луч фары: высота среза над фарой и мягкость среза, м
     float up[4];          // луч фары: "вверх" поперёк оси, w - знак правой стороны: right = cross(direction, up) * w
-    float beam[4];        // луч фары, тангенсы: внешняя полуширина, отсечка над осью, внешний нижний край под осью, подъём отсечки справа
-    float shape[4];       // луч фары: тангенсы внутренней полуширины, внутреннего нижнего края и ширины подъёма справа; w - доля силы вне горячей полосы
+    float beam[4];        // луч фары: 1 / тангенс половины угла конуса, номер рисунка (LightPatterns::Pattern, меньше нуля - ровный конус), синус и косинус наклона оси вниз
     float shadow[4];      // номер вида тени + 1 (0 - без тени), сила тени 0..1, сдвиг точки по нормали на метр расстояния до источника, начало света луча без тени
 };
 
@@ -264,7 +275,7 @@ struct DeferredConstants {
     float depthParams[4]; // _33, _43
     float viewport[4];    // вьюпорт вида в пикселях цели: x, y, 1 / ширина, 1 / высота
     float targetSize[4];  // ширина и высота цели
-    float tonemap[4];     // экспозиция
+    float tonemap[4];     // экспозиция, начало сжатия, обесцвечивание
     int32 lightCount[4];  // x - направленных
     float clusters[4];    // срезов на единицу log(z / near), near первого среза
     int32 directional[kDeferredMaxDirectional];
@@ -280,6 +291,9 @@ constexpr uint32 kSsrSourceSlot    = 11;
 constexpr uint32 kSsrTraceSlot     = 12;
 constexpr uint32 kSsrTraceInfoSlot = 13;
 constexpr uint32 kEnvFarCubeSlot   = 14;
+// Рисунки пятна фар подряд по u: проход света и отложенное прозрачное
+constexpr uint32 kLightPatternSlot  = 15;
+constexpr uint32 kLightPatternCount = 2;
 
 // Посредник параллакса отражений: выборка куба по точке, где отражённый луч
 // пикселя выходит из бокса или сферы вокруг точки съёмки, либо где он уходит за
@@ -369,8 +383,21 @@ constexpr uint32 kLateMaxDirectional = 2;
 
 struct SceneLightsConstants {
     int32 lightCount[4]; // [0]
-    float params[4];     // [0] - множитель эмиссии, [1] - доля тени солнца на отражении воды
+    float params[4];     // [0] - множитель эмиссии, [1] - доля тени солнца на отражении воды, [2] - масштаб позиции к глазу для света, [3] - её сдвиг по нормали, м
     DeferredLightConstants lights[kLateMaxLights + kLateMaxDirectional];
+    // Салон кабины (kGObjectInterior) освещён целиком одинаково
+    float interior[4];    // свет без тени в линейном, [3] - доля фонового света
+    float interiorSun[4]; // солнце или луна, умножается на тексель kInteriorShadowSlot
+};
+
+// Доля солнца в салоне: текстура 1x1, сглаженная по времени
+constexpr uint32 kInteriorShadowSlot         = 4;
+constexpr uint32 kInteriorShadowConstantSlot = 1;
+
+struct InteriorShadowConstants {
+    float point[4];  // точка над крышей в виде главной камеры, [3] - доля нового значения
+    float toSun[4];  // направление на источник в том же виде
+    float shadow[4]; // DeferredLightConstants::shadow источника
 };
 
 // Буфер плитки просмотра G-буфера: номер ветки PSDebugView
@@ -403,7 +430,7 @@ constexpr uint32 kGBufferViewCount = static_cast<uint32>(GBufferView::Count);
 constexpr uint32 kGBufferMaxTiles  = 21;
 
 struct DeferredDebugConstants {
-    float grid[4];                         // угол сетки x, y и сторона плитки в долях цели, экспозиция
+    float grid[4];                         // угол сетки x, y и сторона плитки в долях цели
     int32 gridSize[4];                     // столбцов, плиток
     float depth[4];                        // _33, _43 проекции, дальняя граница
     float viewport[4];                     // как DeferredConstants::viewport последнего прохода света
@@ -421,6 +448,7 @@ struct DeferredDebugConstants {
     float stretch[4];
     SsrConstants ssr;
     float ssrBlur[4];
+    float tonemap[4]; // как DeferredConstants::tonemap
 };
 
 static_assert(kGBufferViewCount <= kGBufferMaxTiles);
@@ -432,11 +460,6 @@ constexpr uint32 kRhiTestShadowSlot   = 10;
 
 struct RhiTestSlotConstants {
     float value[4];
-};
-
-struct CaptureConstants {
-    float params[4]; // x - номер такта, y - экспозиция (DeferredCapture)
-    float wobble[256];
 };
 
 } // namespace rhi

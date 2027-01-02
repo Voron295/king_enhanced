@@ -7,6 +7,7 @@
 #include "graphics/rhi/PersistentAccess.h"
 #include "graphics/rhi/PersistentRing.h"
 #include "graphics/rhi/RenderThread.h"
+#include "graphics/rhi/StateCommands.h"
 
 #include <cstdio>
 #include <memory>
@@ -25,7 +26,7 @@ namespace rhi {
 // CreateProgram, MapReadback, создание Dynamic-буферов, смена размера заднего
 // буфера. Запись в постоянно отображённые буферы бэкенда идёт прямо в их память,
 // учёт колец - здесь
-class ThreadedDevice final : public Device {
+class ThreadedDevice final : public StateCommands<ThreadedDevice, Device> {
 public:
     // Владеет backend; persistent - его доступ к кольцам либо nullptr; threaded -
     // команды исполняет отдельный поток
@@ -70,23 +71,15 @@ public:
     void SetPassStore(StoreAction colorStore, StoreAction depthStore) override;
     void ClearColor(const float* rgba) override;
     void ClearColorTarget(uint32 index, const float* rgba) override;
-    void ClearDepth(float z) override;
-    void SetViewport(const Viewport& viewport) override;
-
-    void SetPipeline(Pipeline pipeline) override;
-    void SetVertexBuffer(Buffer buffer, uint32 stride) override;
-    void SetIndexBuffer(Buffer buffer) override;
-    void SetConstantBuffer(uint32 stages, uint32 slot, Buffer buffer, uint32 offset, uint32 size) override;
-    void SetTextures(uint32 first, uint32 count, const Texture* textures) override;
-    void SetSamplers(uint32 first, uint32 count, const Sampler* samplers) override;
-    void Draw(uint32 vertexCount, uint32 firstVertex) override;
-    void DrawIndexed(uint32 indexCount, uint32 firstIndex, int32 baseVertex, uint32 vertexCount) override;
+    void InsertCommands(CommandList& list) override;
 
     void Present(bool vsync) override;
     void InvalidateState() override;
     void RunNative(NativeCallback callback, void* context, bool wait) override;
 
 private:
+    friend class StateCommands<ThreadedDevice, Device>;
+
     // Участок кольца, пройденный записью за одну эпоху: эпоха - кадр либо его
     // часть после ожидания всей работы видеокарты
     struct RingSegment {
@@ -140,8 +133,11 @@ private:
     uint8* AllocUpload(size_t size);
     // Отдать накопленное бэкенду и перейти к другому буферу команд
     void Flush();
-    // Отдать потоку рендера записанное, но ещё не отданное
+    // Отдать бэкенду записанное, но ещё не отданное: потоку рендера или проигрыванием
     void SendCommands();
+    void SendCommands(CommandBuffer& buffer);
+    // Буфер команд исполнен: он и вставленные в него списки свободны
+    void ReleaseCommands(uint32 index);
     // Исполнить накопленное и work на стороне бэкенда; её время - время бэкенда, а
     // не записи
     template <typename F>
@@ -202,6 +198,9 @@ private:
 
     // Пока один буфер исполняется, в другой идёт запись
     CommandBuffer mCommands[2];
+    // Вставленные списки: живут, пока исполняется буфер, при записи которого вставлены
+    std::vector<std::unique_ptr<CommandBuffer>> mInserted[2];
+    std::vector<std::unique_ptr<CommandBuffer>> mFreeLists;
     uint32 mRecording {};
     // Номер работы потока рендера, с исполнением которой буфер свободен
     uint64 mBufferDone[2] {};

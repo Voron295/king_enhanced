@@ -131,9 +131,9 @@ int LightGlowParticle::Render(int renderFlags, Renderer* renderer) {
     // Прочие variant квад не заполняют; эмиттер даёт только 0 и 1
 
     const double dist     = (cam - mEmitPos).Length();
-    const double fogStart = renderer->mFogStartNorm * 0.5f;
+    const double fogStart = renderer->GetView().mFogStartNorm * 0.5f;
     EffectMaterialOverride effect;
-    effect.SetTransparency(static_cast<float>(ClampUnit((dist - fogStart) / (renderer->mFogEndNorm - fogStart))));
+    effect.SetTransparency(static_cast<float>(ClampUnit((dist - fogStart) / (renderer->GetView().mFogEndNorm - fogStart))));
     effect.mEmissive = true;
 
     return RenderParticle(renderFlags, renderer, &effect);

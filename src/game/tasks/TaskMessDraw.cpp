@@ -2,21 +2,19 @@
 // заезда (kMessRaceResult) и панель бонуса (kMessBanner).
 #include "game/tasks/TaskMess.h"
 
-#include "audio/Sound.h"  // Sound::Play
 #include "core/GameApp.h" // gGameApp
 #include "core/StringHelpers.h"
 #include "core/TruckConfig.h"
 #include "game/ai/Player.h"                  // GetCurrentPlayerId / GetPlayerFlags
 #include "game/core/SceneElement.h"          // GetDepthModeForRes
 #include "game/core/ScreenElement.h"         // pGraphicsData
+#include "game/core/TheGame.h"
 #include "game/tasks/TaskPager.h"            // gTaskPager->mMatrixFont
 #include "game/vehicle/PassCar.h"
-#include "game/world/NamedResourceStorage.h" // GetByName<Mask>/<Sound>
+#include "game/world/NamedResourceStorage.h" // GetByName<Mask>
 #include "graphics/GfxSurface.h"             // DrawTexture2 / DrawMask2
 #include "graphics/Mask.h"
 #include "graphics/Texture.h"
-#include "net/InetMessage.h"
-#include "net/NetSession.h"
 #include "ui/Font.h"            // DrawMenuText / DrawMenuTextClipped
 #include "ui/Locale.h"          // GetLocaleString
 #include "ui/hud/HudLayout.h"
@@ -38,8 +36,12 @@ inline double BonusScale() {
 } // namespace
 
 // 0x56B030
-void TaskMess::DrawHudLine() {
+void TaskMess::DrawHudLine() const {
     if (mMessageState == kMessNone) {
+        return;
+    }
+    // Подсказку ставят заново в каждом тике, пока она нужна: перерисовка без тика её не показывает
+    if (mMessageState == kMessHint && mTheGame->IsRedrawFrame()) {
         return;
     }
 
@@ -57,17 +59,6 @@ void TaskMess::DrawHudLine() {
         case kMessWaitServer: {
             lines[0]  = GetLocaleString(kStrWaitServerLoad);
             lineCount = 1;
-
-            InetMessage msg;
-
-            // Пакет 951 - три байта, заполняются два; третий нулевой.
-            uint8 payload[3] = {};
-            payload[0]       = static_cast<uint8>(gNetSession.mLobbySlot);
-            payload[1]       = 0;
-            msg.AddDataBlock(kNetMsgPlayerLoaded, payload, static_cast<int32>(sizeof(payload)));
-
-            // Транспорт - свободная функция, не SyncGame::SendMsgToAllPlayers.
-            SendMessageToAllPlayers(msg.GetData(), msg.GetDataLength());
             break;
         }
 
@@ -144,13 +135,6 @@ void TaskMess::DrawHudLine() {
                 lastY = baseY + 319;
             }
             DrawMenuText(screen->pGraphicsData, lastX, lastY, font, dest, 6, 0);
-
-            if (mRunCount == 2) {
-                Sound* const snd = NamedResourceStorage::GetByName<Sound>("ovationSound");
-                if (snd) {
-                    snd->Play(1.0f, 1.0f);
-                }
-            }
             return;
         }
 
@@ -267,10 +251,5 @@ void TaskMess::DrawHudLine() {
             DrawMenuText(screen->pGraphicsData, (screenW - len) / 2, lineY, gMatrix1Font, line, 6, 0);
             lineY += 10;
         }
-    }
-
-    // Состояние перечитывается из поля, а не из снимка в начале тела.
-    if (mMessageState == kMessHint) {
-        mMessageState = kMessNone;
     }
 }

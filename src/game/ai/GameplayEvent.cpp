@@ -47,6 +47,7 @@
 #include "game/world/Room.h"
 #include "math/EngineAxes.h"
 #include "math/Matrix.h"
+#include "math/Plane.h"
 #include "math/Vector3.h"
 #include "net/InetMessage.h"
 #include "ui/Locale.h"
@@ -182,11 +183,10 @@ void UpdateJumpEventPoints(const ShapeParams* params, const Vector3* vehPos, Jum
         return;
     }
 
-    const float* rec = reinterpret_cast<const float*>(params->mValues);
     float bestDistSq = 10000000.0f;
     for (int32 i = 0; i < table->mCount; ++i) {
-        table->mPos[i] = {rec[0], rec[1], rec[2]};
-        table->mDir[i] = {rec[3], rec[4], rec[5]};
+        table->mPos[i] = params->GetVector(6 * i);
+        table->mDir[i] = params->GetVector(6 * i + 3);
         // dx и dy округляются до float, dz остаётся в double
         const float dx      = table->mPos[i].x - vehPos->x;
         const float dy      = table->mPos[i].y - vehPos->y;
@@ -197,7 +197,6 @@ void UpdateJumpEventPoints(const ShapeParams* params, const Vector3* vehPos, Jum
             table->mNearestPos = table->mPos[i];
             table->mNearestDir = table->mDir[i];
         }
-        rec += 6;
     }
 
     const int32 count = table->mCount;
@@ -219,8 +218,8 @@ void UpdateJumpEventPoints(const ShapeParams* params, const Vector3* vehPos, Jum
 
     BlockBase* block = BlockContainer::FindBlockByName(nullptr, name);
     if (!block) {
-        Room* const room = gTheGame->mCurrentRoom;
-        block            = room ? room->GetRoom() : nullptr;
+        Vehicle* const veh = gViewerInstance->mAttachedVehicle;
+        block              = veh ? veh->GetTaskBlock() : nullptr;
     }
     if (block) {
         std::strcpy(table->mRoomName, block->mName);
@@ -259,7 +258,7 @@ void OfferServiceMenu(MenuT* menu) {
         }
         return;
     }
-    if (gTaskMess && !gTaskMess->mMessageState && gGameApp.mInputScreen != menu) {
+    if (gTaskMess && gTaskMess->GetState() == TaskMess::kMessNone && gGameApp.mInputScreen != menu) {
         gTaskMess->ShowMessage(TaskMess::kMessHint, BindKeyHints(GetLocaleString(kStrStopForService)).c_str());
     }
 }
@@ -449,7 +448,7 @@ int32 OnTownOrder(const ShapeParams* pkt) {
             }
         }
     }
-    if (gTaskMess && !gTaskMess->mMessageState) {
+    if (gTaskMess && gTaskMess->GetState() == TaskMess::kMessNone) {
         gTaskMess->ShowMessage(TaskMess::kMessHint, BindKeyHints(GetLocaleString(kStrLoadUnloadHint)).c_str());
     }
     gTaskInfo->mPanelEvent = pkt->mFlags;
@@ -513,13 +512,13 @@ int32 OnPresentCargo(const ShapeParams* pkt) {
             LogError("Incorrect vrPresentId", nullptr);
         }
         if (obj && obj->mSpawned) {
-            static_cast<MovingItem*>(obj->mSpawned)->CreateNode(0);
+            static_cast<MovingItem*>(obj->mSpawned)->DestroyNow();
             registry.BindAndSyncObj(nullptr, obj, 0);
             registry.RemoveById(obj->mId);
         }
         shown = gPresents.end();
     } else {
-        if (gTaskMess && !gTaskMess->mMessageState) {
+        if (gTaskMess && gTaskMess->GetState() == TaskMess::kMessNone) {
             gTaskMess->ShowMessage(TaskMess::kMessHint, BindKeyHints(GetLocaleString(kStrLoadUnloadHint)).c_str());
         }
         gTaskInfo->mPanelEvent = pkt->mFlags;
@@ -594,12 +593,12 @@ int32 OnWeatherZone(const ShapeParams* pkt) {
     if (!gTaskWeather) {
         return 1;
     }
-    const float* plane = reinterpret_cast<const float*>(pkt->mValues);
-    if (!plane) {
+    if (!pkt->mValues) {
         return 1;
     }
+    const Plane plane {pkt->GetVector(0), pkt->GetFloat(3)};
     const Vector3 pos = gViewerInstance->mAttachedVehicle->GetTaskPosMatrix().pos;
-    double weight     = (static_cast<double>(pos.z) * plane[2] + static_cast<double>(pos.y) * plane[1] + static_cast<double>(pos.x) * plane[0] + plane[3]) * 0.02f;
+    double weight     = (static_cast<double>(pos.z) * plane.normal.z + static_cast<double>(pos.y) * plane.normal.y + static_cast<double>(pos.x) * plane.normal.x + plane.dist) * 0.02f;
     if (!(weight >= 0.0f)) {
         weight = 0.0f;
     } else if (weight > 1.0f) {
@@ -616,7 +615,7 @@ int32 OnDisqualify(const ShapeParams* pkt) {
     }
     if (pkt->mParam == 0) {
         if (gByte68D188) {
-            gViewerInstance->mTaskTrafficLight->Start();
+            gViewerInstance->mTaskTrafficLight->StartSequence();
         }
         return 1;
     }
@@ -663,10 +662,10 @@ int32 OnSpeedRadar(const ShapeParams* pkt) {
     if (!veh->mCarData) {
         return 1;
     }
-    const float* zone = reinterpret_cast<const float*>(pkt->mValues);
     if (pkt->mParam == -1) {
-        const Vector3 front = veh->GetTaskPosMatrix().TransformDir(gWorldFront);
-        if (static_cast<double>(zone[3]) * front.z + static_cast<double>(zone[2]) * front.y + static_cast<double>(zone[1]) * front.x > 0.0) {
+        const Vector3 controlDir = pkt->GetVector(1);
+        const Vector3 front      = veh->GetTaskPosMatrix().TransformDir(gWorldFront);
+        if (static_cast<double>(controlDir.z) * front.z + static_cast<double>(controlDir.y) * front.y + static_cast<double>(controlDir.x) * front.x > 0.0) {
             gViewerInstance->mAttachedVehicle->mRadarSignal = 0.5f;
         }
         return 1;
@@ -684,14 +683,15 @@ int32 OnSpeedRadar(const ShapeParams* pkt) {
     if (systems[kSystemStealthBodyPaint].mId != 0) {
         return 1;
     }
-    if (!(static_cast<double>(zone[1]) * front.x + static_cast<double>(zone[3]) * front.z + static_cast<double>(zone[2]) * front.y > 0.0)) {
+    const Vector3 controlDir = pkt->GetVector(1);
+    if (!(static_cast<double>(controlDir.x) * front.x + static_cast<double>(controlDir.z) * front.z + static_cast<double>(controlDir.y) * front.y > 0.0)) {
         return 1;
     }
     gViewerInstance->mAttachedVehicle->mRadarSignal = 0.5f;
 
     VrStateObj* const obj = gTheGame->mModuleRegistry.GetById(pkt->mParam);
     const double kmh      = speed * 3.6;
-    const float limit     = zone[0];
+    const float limit     = pkt->GetFloat(0);
     if (limit >= kmh) {
         return 1;
     }
@@ -699,14 +699,14 @@ int32 OnSpeedRadar(const ShapeParams* pkt) {
         return 1;
     }
     ItemRadar* const radar = static_cast<ItemRadar*>(obj->mSpawned);
-    if (!radar || static_cast<BlockAnmObj*>(radar)->IsFlagSet(BlockFlag::Hidden) || radar->mState != ItemRadar::kRadarIdle) {
+    if (!radar || static_cast<BlockAnmObj*>(radar)->IsFlagSet(BlockFlag::Hidden) || radar->GetState() != ItemRadar::kRadarIdle) {
         return 1;
     }
-    radar->mState     = ItemRadar::kRadarAlarm;
+    radar->SetState(ItemRadar::kRadarAlarm);
     radar->mAlarmTime = gTheGame->mTimePassed;
     radar->mSentState = ItemRadar::kRadarAlarm;
     SendItemStateMessage(radar->mVrIndex, ItemRadar::kRadarIdle);
-    SendItemStateMessage(radar->mVrIndex, radar->mState);
+    SendItemStateMessage(radar->mVrIndex, radar->GetState());
 
     gTicketSpeedLimit       = Ftol(limit) - 5;
     gTicketSpeed            = Ftol(kmh);
@@ -787,7 +787,7 @@ int32 HandleGameplayEvent(ShapeParams* pkt) {
             if (gMenuControls->GetRecordPlayState() > kRecordOn) {
                 return 0;
             }
-            const float threshold = *reinterpret_cast<const float*>(pkt->mValues);
+            const float threshold = pkt->GetFloat(0);
             if (!(gViewerInstance->mAttachedVehicle->GetTaskPosMatrix().pos.z >= threshold)) {
                 gPendingMovieRequest = 1;
             }

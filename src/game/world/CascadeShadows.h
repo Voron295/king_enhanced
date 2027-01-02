@@ -1,7 +1,10 @@
 #pragma once
+#include "game/world/SceneView.h"
+#include "graphics/CollectedView.h"
 #include "graphics/frame/ShadowMaps.h"
 #include "math/Matrix.h"
 
+#include <memory>
 #include <vector>
 
 class BlockLamp;
@@ -62,8 +65,10 @@ public:
 
     // Направленная лампа без поддерева: номер в списке вида gDeferredRenderer
     void OfferLight(const BlockLamp* lamp, int32 index);
-    // После обхода главного вида, в G-фазе: выбор источника, карты, тень записи
-    void Render(SceneElement* game);
+    // Подготовка кадра после света главного вида: выбор источника, подгонка, каскады - на сбор
+    void Prepare(SceneElement* game);
+    // В G-фазе главного вида: карты собранных каскадов, кадр каскадов и тень записи
+    void Draw();
     void Shutdown();
 
     // Отладка: каскады не перерисовываются (камера летает, карты стоят); прямой
@@ -115,7 +120,6 @@ private:
         float mStrength {};
     };
 
-    bool PrepareRenderer(SceneElement* game);
     void Invalidate();
     // Центр сфер каскадов вокруг машины игрока или камеры eye; step - время кадра, с
     Vector3 UpdateCenter(const Vector3& eye, float step);
@@ -124,14 +128,31 @@ private:
     // Камера каскада по срезу [start, end] глубины вида главной камеры (глаз eye,
     // взгляд forward, tanSq - сумма квадратов тангенсов половин углов обзора)
     ShadowCascade FitSlice(float start, float end, const Matrix& basis, float tanSq, const Vector3& eye, const Vector3& forward, float margin) const;
-    void RenderCascade(SceneElement* game, uint32 index, const ShadowCascade& fit);
+    // Каскад рисуется в два шага: сбор своего вида, затем рисование в свою цель
+    void AddCascadeView(SceneElement* game, uint32 index, const ShadowCascade& fit);
+    void DrawCascade(uint32 index);
 
     std::vector<Offer> mOffers;
     uint32 mOfferSerial {};
     std::vector<Candidate> mCandidates;
-    Renderer* mRenderer {};
-    uint64 mLastTicks {};
+    // Вид каскада между сбором и рисованием
+    struct CascadeView {
+        CollectedView mCollected;
+        SceneViewDesc mDesc;
+        SceneViewCapture mCapture;
+        ShadowCascade mFit;
+        Vector3 mLodEye;
+    };
+    CascadeView mViews[kMaxCascades];
     uint32 mFrame {};
+    // Подготовка кадра прошла: какие каскады перерисовать и с чем собрать кадр каскадов
+    bool mDrawPending {};
+    bool mDue[kMaxCascades] {};
+    uint32 mDrawCount {};
+    float mDrawNearPlane {};
+    ShadowFilter mDrawFilter {};
+    float mDrawPcfRadius {};
+    uint64 mPrepareTicks {};
 
     // Источник с каскадами и доля его тени при смене источника
     const BlockLamp* mLamp {};

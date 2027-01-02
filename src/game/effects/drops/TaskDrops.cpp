@@ -16,15 +16,15 @@
 #include "graphics/Material.h"
 
 // 0x6F33E0 - эффекты заморожены: пропускаются все Update и публикации,
-// но сброс счётчиков вершин и перевзвод задачи идут как обычно
+// но сброс счётчиков вершин идёт как обычно
 int32 gEffectsFrozen = 0;
 
 // 0x4C0F40
 TaskDrops::TaskDrops(TheGame* game, Material* drop, Material* second)
-    : Task(kTaskIdEffects, "CDrops") {
+    : Task("CDrops", TaskPhase::kEffects) {
     mTheGame = game;
     game->mTaskManager.Add(this);
-    Task::Activate(1);
+    Task::Start();
 
     mDropMaterial       = drop;
     drop->mTransparency = 1.0f;
@@ -50,7 +50,7 @@ TaskDrops::TaskDrops(TheGame* game, Material* drop, Material* second)
     mStreakBlock->InitDropBatch(
         BlockContainer::FindBlockByName(game->mForegroundObject, "afterThis"), mSecondMaterial, 2000);
 
-    // Блок-гейт: пока его активный список пуст, задача только перевзводится
+    // Блок-гейт: пока его активный список пуст, задача только сбрасывает счётчики вершин
     mGateBlock = BlockContainer::FindBlockByName(game->mForegroundObject, "rain_key");
 }
 
@@ -68,12 +68,11 @@ TaskDrops::~TaskDrops() {
 }
 
 // 0x4C42D0
-void TaskDrops::Process() {
+void TaskDrops::OnEffects() {
     // Гейт по блоку-ссылке "rain_key": пустой активный список = осадков нет
     if (mGateBlock && BlockRef::GetActiveList(mGateBlock) == 0) {
         mSplashBlock->ResetVertexCount();
         mStreakBlock->ResetVertexCount();
-        AddNodeToManager(1);
         return;
     }
 
@@ -146,6 +145,4 @@ void TaskDrops::Process() {
     if (!gEffectsFrozen) {
         mSnowEmitter->Publish(mStreakBlock);
     }
-
-    AddNodeToManager(1);
 }

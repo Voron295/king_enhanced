@@ -12,6 +12,7 @@
 #include "graphics/Renderer.h"
 #include "graphics/frame/DeferredRenderer.h"
 #include "graphics/frame/FrameRenderer.h"
+#include "graphics/frame/ViewRecorder.h"
 #include "graphics/rhi/ColorSpace.h"
 #include "graphics/rhi/FrameCounters.h"
 #include "graphics/scene3d/Scene3D.h"
@@ -138,17 +139,6 @@ void CascadeShadows::OfferLight(const BlockLamp* lamp, int32 index) {
     }
 }
 
-bool CascadeShadows::PrepareRenderer(SceneElement* game) {
-    if (mRenderer && mRenderer->mSurface != game->pGraphicsData) {
-        delete mRenderer;
-        mRenderer = nullptr;
-    }
-    if (!mRenderer && game->pGraphicsData) {
-        mRenderer = new Renderer(game->pGraphicsData);
-    }
-    return mRenderer != nullptr;
-}
-
 void CascadeShadows::Invalidate() {
     for (ShadowCascade& cascade : mCascades) {
         cascade.mValid = false;
@@ -228,29 +218,40 @@ ShadowCascade CascadeShadows::FitSlice(float start, float end, const Matrix& bas
     return fit;
 }
 
-void CascadeShadows::RenderCascade(SceneElement* game, uint32 index, const ShadowCascade& fit) {
-    const ShadowSettings& s = gShadowSettings;
-    const uint32 size       = gShadowMaps.GetCascadeSize();
-    Renderer* const main    = game->mRenderer;
-    const Vector3 lodEye    = *main->GetWorldCameraPos();
-    const Matrix& mainProj  = main->mProjMatrixStack[1];
-    SceneViewCapture capture;
-    SceneViewDesc desc;
-    desc.mModules         = game->mGameModules;
-    desc.mRenderer        = mRenderer;
-    desc.mParams          = game->mIniParams;
-    desc.mPass            = Renderer::PassKind::Shadow;
-    desc.mFlags           = BlockBase::kDrawSkipShapes | BlockBase::kDrawSkipSound | BlockBase::kDrawDepthOnly;
-    desc.mCamera          = fit.mCamera;
-    desc.mOrthoHalfWidth  = fit.mHalfSize;
-    desc.mOrthoHalfHeight = fit.mHalfSize;
-    desc.mNearPlane       = fit.mNear;
-    desc.mFarPlane        = fit.mFar;
-    desc.mLodEye          = &lodEye;
-    desc.mLodProjScale    = std::max(mainProj.right.x, mainProj.front.y);
-    desc.mTimePassed      = main->mTimePassed;
-    desc.mCapture         = &capture;
-    mRenderer->SetTerrainSkipped(!s.terrainShadows);
+void CascadeShadows::AddCascadeView(SceneElement* game, uint32 index, const ShadowCascade& fit) {
+    const RenderView& main                     = game->mView;
+    const Matrix& mainProj                     = main.mProjection;
+    CascadeView& view                          = mViews[index];
+    view.mFit                                  = fit;
+    view.mLodEye                               = main.GetWorldCameraPos();
+    view.mCapture                              = {};
+    view.mDesc                                 = {};
+    SceneViewDesc& desc                        = view.mDesc;
+    desc.mModules                              = game->mGameModules;
+    desc.mCollected                            = &view.mCollected;
+    desc.mParams                               = game->mIniParams;
+    desc.mPass                                 = RenderPass::Shadow;
+    desc.mFlags                                = BlockBase::kDrawSkipShapes | BlockBase::kDrawSkipSound | BlockBase::kDrawDepthOnly;
+    desc.mCamera                               = fit.mCamera;
+    desc.mOrthoHalfWidth                       = fit.mHalfSize;
+    desc.mOrthoHalfHeight                      = fit.mHalfSize;
+    desc.mNearPlane                            = fit.mNear;
+    desc.mFarPlane                             = fit.mFar;
+    desc.mLodEye                               = &view.mLodEye;
+    desc.mLodProjScale                         = std::max(mainProj.right.x, mainProj.front.y);
+    desc.mTimePassed                           = main.mTimePassed;
+    desc.mCapture                              = &view.mCapture;
+    view.mCollected.EditView().mTerrainSkipped = !gShadowSettings.terrainShadows;
+    view.mCollected.EditView().SetTarget(game->pGraphicsData);
+    gSceneViewCollection.Add(desc);
+}
+
+void CascadeShadows::DrawCascade(uint32 index) {
+    const ShadowSettings& s         = gShadowSettings;
+    const uint32 size               = gShadowMaps.GetCascadeSize();
+    const CascadeView& view         = mViews[index];
+    const ShadowCascade& fit        = view.mFit;
+    const SceneViewCapture& capture = view.mCapture;
 
     OffscreenView offscreen;
     offscreen.mTarget   = gShadowMaps.GetCascadeTarget(index);
@@ -258,12 +259,12 @@ void CascadeShadows::RenderCascade(SceneElement* game, uint32 index, const Shado
     offscreen.mHeight   = size;
     offscreen.mClear    = OffscreenView::Clear::Region;
     const uint32 draws0 = rhi::gFrameCounters.mDraws3D;
-    gFrameRenderer.BeginOffscreenView(offscreen);
+    Renderer& renderer  = gViewRecorder.Begin(offscreen);
     // Отбрасывающие между ближней плоскостью и рамкой и пересекающие ближнюю плоскость - с зажатой глубиной
-    gScene3D.SetShadowRaster(s.cascadeDepthBias, s.cascadeSlopeBias, false, s.twoSided);
-    RenderSceneView(desc);
-    gScene3D.ResetShadowRaster();
-    gFrameRenderer.EndOffscreenView();
+    renderer.GetScene().SetShadowRaster(s.cascadeDepthBias, s.cascadeSlopeBias, false, s.twoSided);
+    DrawSceneView(view.mDesc, &renderer);
+    renderer.GetScene().ResetShadowRaster();
+    gViewRecorder.End();
 
     ShadowCascade& cascade        = mCascades[index];
     cascade                       = fit;
@@ -285,12 +286,12 @@ void CascadeShadows::RenderCascade(SceneElement* game, uint32 index, const Shado
     cascade.mDrawn      = true;
 }
 
-void CascadeShadows::Render(SceneElement* game) {
+void CascadeShadows::Prepare(SceneElement* game) {
+    mDrawPending               = false;
     const ShadowSettings& s    = gShadowSettings;
     const ShadowPreset& preset = s.Active();
-    const uint64 now           = platform::PerfCounter();
-    const float step           = mLastTicks != 0 ? std::min(static_cast<float>(static_cast<double>(now - mLastTicks) / static_cast<double>(platform::PerfFrequency())), kMaxFadeStep) : 0.0f;
-    mLastTicks                 = now;
+    // Переход идёт по времени кадра игры; кадр без расчёта завершает его сразу
+    const float step = game ? std::min(static_cast<float>(game->mView.mGlobalRate), kMaxFadeStep) : 0.0f;
     ++mFrame;
     for (ShadowCascade& cascade : mCascades) {
         cascade.mDrawn = false;
@@ -301,7 +302,7 @@ void CascadeShadows::Render(SceneElement* game) {
         }
     }
     mBlobWeight        = 0.0f;
-    const bool usable  = game && game->mRenderer && game->mIniParams && game->mGameModules && gFrameRenderer.InGBufferPhase() && !gFrameRenderer.InOffscreenView();
+    const bool usable  = game && game->mIniParams && game->mGameModules && gFrameRenderer.WillLightScene();
     const bool enabled = usable && gShadowUserSettings.enabled && preset.cascadeCount > 0;
 
     // Кандидаты: направленные записи списка этого вида, лампа - один раз
@@ -357,7 +358,7 @@ void CascadeShadows::Render(SceneElement* game) {
     if (best && best != current && best->mStrength > 0.0f && (!current || best->mStrength > kSwitchRatio * current->mStrength)) {
         desired = best;
     }
-    const float fade = s.cascadeFadeTime > 0.0f ? step / s.cascadeFadeTime : 1.0f;
+    const float fade = s.cascadeFadeTime > 0.0f && step > 0.0f ? step / s.cascadeFadeTime : 1.0f;
     if (desired && desired == current) {
         mFade = std::min(mFade + fade, 1.0f);
     } else if (current && mFade > 0.0f) {
@@ -398,7 +399,7 @@ void CascadeShadows::Render(SceneElement* game) {
         return;
     }
     const uint32 count = std::min(preset.cascadeCount, kMaxCascades);
-    if (!gShadowMaps.PrepareCascades(count, preset.cascadeSize) || !PrepareRenderer(game)) {
+    if (!gShadowMaps.PrepareCascades(count, preset.cascadeSize) || !game->pGraphicsData) {
         return;
     }
 
@@ -464,8 +465,8 @@ void CascadeShadows::Render(SceneElement* game) {
     const float radius        = current->mMoon ? preset.moonPcfRadius : preset.cascadePcfRadius;
     const float margin        = ShadowSettings::FilterReach(filter, radius) + kFrameMarginTexels;
     const uint64 start        = platform::PerfCounter();
-    bool drawn                = false;
     for (uint32 i = 0; i < count; ++i) {
+        mDue[i] = false;
         ShadowCascade fit;
         if (spheres) {
             fit             = FitSphere(center, splits[i], basis, margin);
@@ -475,21 +476,45 @@ void CascadeShadows::Render(SceneElement* game) {
             fit = FitSlice(i == 0 ? nearPlane : splits[i - 1], splits[i], basis, tanX * tanX + tanY * tanY, eye, forward, margin);
         }
         const ShadowCascade& map = mCascades[i];
-        bool due                 = !map.mValid || map.mGeneration != gShadowMaps.GetCascadeGeneration() || !preset.cascadeStagger || IsDue(i, count, mFrame);
-        due                      = due || std::fabs(fit.mRadius - map.mRadius) > 0.001f || std::fabs(fit.mMap.mSplit - map.mMap.mSplit) > 0.001f;
-        due                      = due || (fit.mCenter - map.mCenter).Length() > kRedrawShift * fit.mRadius;
+        bool redraw              = !map.mValid || map.mGeneration != gShadowMaps.GetCascadeGeneration() || !preset.cascadeStagger || IsDue(i, count, mFrame);
+        redraw                   = redraw || std::fabs(fit.mRadius - map.mRadius) > 0.001f || std::fabs(fit.mMap.mSplit - map.mMap.mSplit) > 0.001f;
+        redraw                   = redraw || (fit.mCenter - map.mCenter).Length() > kRedrawShift * fit.mRadius;
         // Шаг квантованного направления света - все каскады в этом же кадре: при
         // разнесённой перерисовке на стыках каскадов несколько кадров видна ступенька.
         // Без квантования направление ползёт непрерывно, и разница кадров незаметна
-        due = due || (s.cascadeAngleStep > 0.0f && (fit.mCamera.front - map.mCamera.front).LengthSq() > kDirectionEpsilon * kDirectionEpsilon);
-        if (due && !mFrozen) {
-            RenderCascade(game, i, fit);
+        redraw = redraw || (s.cascadeAngleStep > 0.0f && (fit.mCamera.front - map.mCamera.front).LengthSq() > kDirectionEpsilon * kDirectionEpsilon);
+        if (redraw && !mFrozen) {
+            AddCascadeView(game, i, fit);
+            mDue[i] = true;
+        }
+    }
+    mDrawCount     = count;
+    mDrawNearPlane = nearPlane;
+    mDrawFilter    = filter;
+    mDrawPcfRadius = radius;
+    mPrepareTicks  = platform::PerfCounter() - start;
+    mDrawPending   = true;
+}
+
+void CascadeShadows::Draw() {
+    if (!mDrawPending) {
+        return;
+    }
+    mDrawPending               = false;
+    const ShadowSettings& s    = gShadowSettings;
+    const ShadowPreset& preset = s.Active();
+    const uint32 count         = mDrawCount;
+    const uint64 start         = platform::PerfCounter();
+    bool drawn                 = false;
+    for (uint32 i = 0; i < count; ++i) {
+        if (mDue[i]) {
+            DrawCascade(i);
             drawn = true;
         }
     }
     if (drawn) {
         rhi::ShadowCounters& counters = rhi::gFrameCounters.mShadows;
-        counters.mCascadeTicks += platform::PerfCounter() - start;
+        counters.mCascadeTicks += mPrepareTicks + platform::PerfCounter() - start;
         ++counters.mFrames;
     }
 
@@ -506,9 +531,9 @@ void CascadeShadows::Render(SceneElement* game) {
     }
     frame.mBlend       = preset.cascadeBlend;
     frame.mSpheres     = mSpheres;
-    frame.mStart       = mSpheres ? 0.0f : nearPlane;
-    frame.mFilter      = filter;
-    frame.mPcfRadius   = radius;
+    frame.mStart       = mSpheres ? 0.0f : mDrawNearPlane;
+    frame.mFilter      = mDrawFilter;
+    frame.mPcfRadius   = mDrawPcfRadius;
     frame.mDebugColors = mDebugColors;
     gShadowMaps.SetCascades(frame);
     mCount = frame.mCount;
@@ -523,7 +548,7 @@ void CascadeShadows::Render(SceneElement* game) {
 }
 
 float CascadeShadows::BlobAlpha(BlobKind kind) const {
-    if (!gFrameRenderer.InGBufferPhase() || gFrameRenderer.InOffscreenView() || gFrameRenderer.GetView() != FrameView::Main) {
+    if (!gFrameRenderer.InGBufferPhase()) {
         return 1.0f;
     }
     const ShadowSettings& s = gShadowSettings;
@@ -542,8 +567,6 @@ float CascadeShadows::BlobAlpha(BlobKind kind) const {
 }
 
 void CascadeShadows::Shutdown() {
-    delete mRenderer;
-    mRenderer = nullptr;
     mOffers.clear();
     mCandidates.clear();
     Invalidate();
@@ -551,9 +574,9 @@ void CascadeShadows::Shutdown() {
     mHasSource     = false;
     mFade          = 0.0f;
     mBlobWeight    = 0.0f;
-    mLastTicks     = 0;
     mSourceName[0] = '\0';
     mCount         = 0;
     mHasCenter     = false;
     mCenterSource  = CenterSource::None;
+    mDrawPending   = false;
 }

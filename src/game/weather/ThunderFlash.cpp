@@ -17,10 +17,10 @@ static uint8 gFlashSavedColor[4] = {};
 static const int32 kFlashColorIndex = 8;
 
 // 0x5A5090. Аргументы TaskMotion фиксированные: 7 кадров атласа 8x1, кадр 0.1 с, жизнь 0.7 с,
-// taskId 100, один элемент свечения. Ширина столба - lifeTime вызывателя (20.0 у
+// один элемент свечения. Ширина столба - lifeTime вызывателя (20.0 у
 // TaskThunders), высота - lifeTime * 4.
 ThunderFlash::ThunderFlash(TheGame* game, BlockBase* host, Vector3 pos, double lifeTime, const char* materialName, const char* soundName)
-    : TaskMotion(game, host, pos, (float)lifeTime, (float)(lifeTime * 4.0), materialName, 7, 8, 1, 0.1f, 0.7f, 100, 1) {
+    : TaskMotion(game, host, pos, (float)lifeTime, (float)(lifeTime * 4.0), materialName, 7, 8, 1, 0.1f, 0.7f, 1) {
     // Материалу вспышки взводится NOF (не затуманивать). Поиск - по массиву материалов первого
     // модуля списка
     GameModule* const module = game->mGameModules;
@@ -49,7 +49,7 @@ ThunderFlash::ThunderFlash(TheGame* game, BlockBase* host, Vector3 pos, double l
 }
 
 // 0x5A5590
-void ThunderFlash::Process() {
+void ThunderFlash::OnEffects() {
     // Гром бьёт в конце жизни вспышки; NaN уводит мимо звука
     if (mTheGame->mGlobalRate + mElapsed >= mLifeTime) {
         if (!mSoundPlayed) {
@@ -75,7 +75,7 @@ void ThunderFlash::Process() {
     }
 
     // Невиртуальный вызов базы
-    TaskMotion::Process();
+    TaskMotion::OnEffects();
 
     // Подмена цвета палитры на время вспышки: кадр 0 запоминает и белит,
     // кадр 1 возвращает. Только в 16-битном режиме и вне режима intensity

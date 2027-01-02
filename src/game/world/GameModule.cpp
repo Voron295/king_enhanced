@@ -226,15 +226,6 @@ void GameModule::LinkRoadsInAllRooms() {
     }
 }
 
-// 0x5EB220
-Room* GameModule::RenderRoom(Room* room, RoomRenderParams* ini, int32 pass, Renderer* renderer) {
-    Room* const result = ApplyIniParams(room, room->GetRoom(), ini, pass, renderer);
-    if (mOvlFile) {
-        mOvlFile->ApplyActivePalette(renderer);
-    }
-    return result;
-}
-
 // 0x5EACF0 - вертикальная полоса шириной width back-текстуры с горизонтальным заворотом
 // по texX; над и под текстурой - заливка цветом fillTop/fillBottom (-1 - нет, 0 - пиксель края)
 static void DrawTerrainStrip(GfxSurface* surface, Texture* texture, int32 texX, int32 width, int32 x, int32 y, int32 fillTop, int32 fillBottom) {
@@ -291,7 +282,7 @@ static void DrawTerrainStrip(GfxSurface* surface, Texture* texture, int32 texX, 
 // 0x5EAEE0 - back-текстура разворачивается по углам вида: горизонтальный сдвиг из yaw и FOV
 // по X, высота горизонта из pitch и FOV по Y. Полосы шириной step идут от центра экрана вправо
 // и влево, при ненулевом наклоне каждая следующая полоса сдвинута по вертикали на dir
-void GameModule::RenderTerrainLayer(Room* room, float yaw, float pitch, float fov, Renderer* renderer, RoomRenderParams* ini) {
+void GameModule::RenderTerrainLayer(Room* room, float yaw, float pitch, float fov, GfxSurface* surface, RoomRenderParams* ini) {
     const int32 backFile = ini->mBackFile;
     if (!mBackFiles || backFile < 0 || backFile >= mBackFileCount) {
         return;
@@ -300,9 +291,8 @@ void GameModule::RenderTerrainLayer(Room* room, float yaw, float pitch, float fo
     if (!texture) {
         return;
     }
-    GfxSurface* const surface = renderer->mSurface;
-    const int32 width         = surface->mWidth;
-    const int32 height        = surface->mHeight;
+    const int32 width  = surface->mWidth;
+    const int32 height = surface->mHeight;
 
     const double halfFovX = std::atan(static_cast<double>(room->GetViewScaleX()) * 0.5);
     const double halfFovY = std::atan(static_cast<double>(room->GetViewScaleY()) * 0.5);

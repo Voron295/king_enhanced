@@ -68,7 +68,7 @@ const Vector3 kFireVelocities[12] = {
 } // namespace
 
 TaskBlowProcessTank::TaskBlowProcessTank(TheGame* game, Vehicle* vehicle, TankBlowCallback callback)
-    : Task(0, "BlowProcessTank") {
+    : Task("BlowProcessTank", TaskPhase::kLate) {
     mGame = game;
     game->mTaskManager.Add(this);
     mVehicle  = vehicle;
@@ -92,7 +92,7 @@ TaskBlowProcessTank::TaskBlowProcessTank(TheGame* game, Vehicle* vehicle, TankBl
         }
     }
     mEndTime = mMaxBlowTime + 2.0f;
-    Task::Activate(1);
+    Task::Start();
 }
 
 // Сначала поза машины, затем mBodyMatrixInv
@@ -101,7 +101,7 @@ Vector3 TaskBlowProcessTank::ToWorld(const Vector3& local) const {
     return bodyInv.TransformPoint(mVehicle->GetTaskPosMatrix().TransformPoint(local));
 }
 
-void TaskBlowProcessTank::Process() {
+void TaskBlowProcessTank::OnLate() {
     mElapsed = static_cast<float>(mGame->mGlobalRate + mElapsed);
     for (int32 i = 0; i < 14; ++i) {
         if (!(mElapsed > mBlowTimes[i])) {
@@ -117,7 +117,7 @@ void TaskBlowProcessTank::Process() {
         }
         mBlowStarted[i]       = 1;
         const Vector3 blowPos = ToWorld(mBlowPoints[i]);
-        (new TaskMnBlow(mGame, &blowPos))->Activate(1);
+        (new TaskMnBlow(mGame, &blowPos))->Start();
         const Matrix toWorld = mGame->GetViewMatrix().GetInverse();
         // Звук выбирается и при пустом слоте
         SoundRef* const sound = gAEffectsSounds[VisualRand() * static_cast<double>(kKingRandScale) > 0.5f ? 1 : 0];
@@ -138,15 +138,13 @@ void TaskBlowProcessTank::Process() {
             }
             const Vector3 firePos = ToWorld(mFirePoints[j]);
             // Скорость дыма остаётся в осях цистерны, без поворота в мир
-            (new TaskFire(mGame, &firePos, &mFireVelocities[j], lifetime))->Activate(1);
+            (new TaskFire(mGame, &firePos, &mFireVelocities[j], lifetime))->Start();
         }
         new TaskTankNotify(mGame, mCallback, mVehicle, maxLifetime);
     }
 
     if (mElapsed > mEndTime) {
-        CreateNode(1);
-    } else {
-        AddNodeToManager(1);
+        Destroy();
     }
 }
 

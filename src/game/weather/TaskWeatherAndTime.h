@@ -27,7 +27,7 @@ public:
         kStateClockStopped = 0x10000 // часы стоят (мультиплеер до старта)
     };
 
-    // 0x20..0x4F пишет Process перед вызовом SetEnv
+    // 0x20..0x4F пишет OnWorld перед вызовом SetEnv
     double mSunHeightEnv {}; // 0x20 - копия mSunHeight, ключ цветовых таблиц
     double mSunHeight {};    // 0x30 - sin(mDayFraction * 6.2831852 - 1.5707963) + 0.5: -0.5 в 02:00 .. 1.5 в 14:00
     double mCloudiness {};   // 0x38 - GetCloudiness(0.0), > 0.7 - дождь
@@ -93,7 +93,11 @@ public:
     ~TaskWeatherAndTime() override;
 
     // 0x5A9D40
-    void Process() override;
+    void OnWorld() override;
+
+    // Данные кадра: посчитанное окружение в сцену - параметры комнаты, блок неба, палитра,
+    // лампы, уровни освещённости, дождь, мокрая дорога
+    void ApplyToScene();
 
     // 0x5A88E0 - стартовые время суток и погода; только weatherStart умножается на 6.2831852
     void SetTimeAndWeather(double timeStart, double weatherStart, double timeRate, double weatherRate);
@@ -137,12 +141,33 @@ public:
     static ProfileBlend GetProfileBlend();
 
 private:
+    // Окружение сцены, посчитанное SetEnv
+    struct SceneEnv {
+        bool mReady {};
+        double mFogFar {};
+        double mFogNear {};
+        double mFarPlane {};
+        float mSky[3] {}; // ambient блока неба
+        float mFog[3] {};
+        float mSun[3] {};
+        float mSkyLamp[3] {};
+        float mSkyLamp1[3] {};
+        float mMoon[3] {};
+        float mSunIntensity {1.0f};
+        bool mIllum[16] {};
+    };
+
     // 0x5A94C0 - окружение по профилям weather.ini: ambient, туман, дальняя плоскость, лампы неба,
     // блик, яркость дня, уровни освещённости
     void SetEnv();
-    // 0x5A8920 - мокрая дорога: отражение материалов и цвет 4 палитры
+    // 0x5A8920 - сила дождя для мокрой дороги
     void SetPuddle();
+    // Мокрая дорога: отражение материалов и цвет 4 палитры
+    void ApplyPuddle();
 
+    SceneEnv mEnv;
+    // Мокрая дорога пересчитывается раз в четыре тика расчёта
+    bool mPuddleDue {};
     double mCloudinessOverride {-1.0};
     bool mWeatherCycleLocked {};
 };

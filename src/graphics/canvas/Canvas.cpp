@@ -115,9 +115,11 @@ void Canvas::Shutdown() {
     mSpriteProgram = {};
     mColorProgram  = {};
     mLineProgram   = {};
-    for (auto& row : mPipelines) {
-        for (rhi::Pipeline& pipeline : row) {
-            pipeline = {};
+    for (auto& target : mPipelines) {
+        for (auto& row : target) {
+            for (rhi::Pipeline& pipeline : row) {
+                pipeline = {};
+            }
         }
     }
     mSamplerPoint   = {};
@@ -279,13 +281,14 @@ void Canvas::Flush() {
     if (mDevice && mHost && Upload(&baseVertex)) {
         const rhi::Texture none;
         mDevice->SetTextures(0, 1, &none);
-        const bool bound = mHost->BindCanvas();
+        const bool bound  = mHost->BindCanvas();
+        const bool linear = mHost->IsCanvasLinear();
         for (const Batch& batch : mBatches) {
             if (!bound) {
                 break;
             }
             rhi::SwitchSection(rhi::kSectionBind);
-            mDevice->SetPipeline(GetPipeline(batch.mKind, batch.mBlend));
+            mDevice->SetPipeline(GetPipeline(batch.mKind, batch.mBlend, linear));
             mDevice->SetVertexBuffer(mVertexBuffer, sizeof(CanvasVertex));
             if (batch.mKind == Kind::Textured) {
                 mDevice->SetTextures(0, 1, &batch.mTexture);
@@ -357,8 +360,19 @@ CanvasVertex* Canvas::Append(Kind kind, Blend blend, bool smooth, rhi::Texture t
     return mVertices.data() + first;
 }
 
-rhi::Pipeline Canvas::GetPipeline(Kind kind, Blend blend) {
-    rhi::Pipeline& pipeline = mPipelines[static_cast<uint32>(kind)][static_cast<uint32>(blend)];
+rhi::ProgramId Canvas::LinearProgram(Kind kind, Blend blend) {
+    switch (kind) {
+        case Kind::Textured:
+            return blend == Blend::Premultiplied ? rhi::ProgramId::Sprite2DPremultipliedLinear : rhi::ProgramId::Sprite2DLinear;
+        case Kind::ThickLines:
+            return rhi::ProgramId::Line2DLinear;
+        default:
+            return rhi::ProgramId::Color2DLinear;
+    }
+}
+
+rhi::Pipeline Canvas::GetPipeline(Kind kind, Blend blend, bool linear) {
+    rhi::Pipeline& pipeline = mPipelines[linear ? 1 : 0][static_cast<uint32>(kind)][static_cast<uint32>(blend)];
     if (pipeline.IsValid()) {
         return pipeline;
     }
@@ -373,6 +387,9 @@ rhi::Pipeline Canvas::GetPipeline(Kind kind, Blend blend) {
         default:
             desc.mProgram = mColorProgram;
             break;
+    }
+    if (linear) {
+        desc.mProgram = mDevice->CreateProgram(LinearProgram(kind, blend));
     }
     desc.mLayout = mLayout;
     if (blend == Blend::Premultiplied) {

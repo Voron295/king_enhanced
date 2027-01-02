@@ -93,7 +93,7 @@ void CommandPlayer::Play(const uint8* begin, const uint8* end) {
     if (mLog) {
         logLock.lock();
     }
-    mPlayStart = gFrameTiming ? platform::PerfCounter() : 0;
+    mPlayStart = gFrameTiming && !mDirect ? platform::PerfCounter() : 0;
     CommandBuffer::ForEachIn(begin, end, [this](const CommandBuffer::Header& header, const void* payload) {
         const CommandType type = static_cast<CommandType>(header.mType);
         if (mLog) {
@@ -291,9 +291,11 @@ void CommandPlayer::Execute(CommandType type, const void* payload) {
             mBackend->SetVertexBuffer(Buffer {Find(mBuffers, cmd.mId)}, cmd.mStride);
             break;
         }
-        case CommandType::SetIndexBuffer:
-            mBackend->SetIndexBuffer(Buffer {Find(mBuffers, static_cast<const CmdSetIndexBuffer*>(payload)->mId)});
+        case CommandType::SetIndexBuffer: {
+            const CmdSetIndexBuffer& cmd = *static_cast<const CmdSetIndexBuffer*>(payload);
+            mBackend->SetIndexBuffer(Buffer {Find(mBuffers, cmd.mId)}, cmd.mFormat);
             break;
+        }
         case CommandType::SetConstantBuffer: {
             const CmdSetConstantBuffer& cmd = *static_cast<const CmdSetConstantBuffer*>(payload);
             mBackend->SetConstantBuffer(cmd.mStages, cmd.mSlot, Buffer {Find(mBuffers, cmd.mId)}, cmd.mOffset, cmd.mSize);
@@ -486,9 +488,11 @@ void CommandPlayer::LogCommand(CommandType type, const void* payload) {
             fprintf(log, "SetVertexBuffer %u stride %u\n", cmd.mId, cmd.mStride);
             break;
         }
-        case CommandType::SetIndexBuffer:
-            fprintf(log, "SetIndexBuffer %u\n", static_cast<const CmdSetIndexBuffer*>(payload)->mId);
+        case CommandType::SetIndexBuffer: {
+            const CmdSetIndexBuffer& cmd = *static_cast<const CmdSetIndexBuffer*>(payload);
+            fprintf(log, "SetIndexBuffer %u%s\n", cmd.mId, cmd.mFormat == IndexFormat::Uint32 ? " uint32" : "");
             break;
+        }
         case CommandType::SetConstantBuffer: {
             const CmdSetConstantBuffer& cmd = *static_cast<const CmdSetConstantBuffer*>(payload);
             fprintf(log, "SetConstantBuffer stages %u slot %u %u +%u %u\n", cmd.mStages, cmd.mSlot, cmd.mId, cmd.mOffset, cmd.mSize);

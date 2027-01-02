@@ -34,10 +34,10 @@ float RandUnitF() {
 } // namespace
 
 TaskWindDebris::TaskWindDebris(TheGame* game)
-    : Task(kTaskIdEffects, "CWindDebris") {
+    : Task("CWindDebris", TaskPhase::kEffects) {
     mTheGame = game;
     game->mTaskManager.Add(this);
-    Task::Activate(1);
+    Task::Start();
 }
 
 TaskWindDebris::~TaskWindDebris() {
@@ -46,7 +46,7 @@ TaskWindDebris::~TaskWindDebris() {
     }
 }
 
-void TaskWindDebris::Process() {
+void TaskWindDebris::OnEffects() {
     RGB* const c = &mTheGame->pGraphicsData->GetPalette()->mColors[249];
     c->r         = DaylightGrayChannel();
     c->g         = DaylightGrayChannel();
@@ -127,6 +127,4 @@ void TaskWindDebris::Process() {
             }
         }
     }
-
-    AddNodeToManager(1);
 }

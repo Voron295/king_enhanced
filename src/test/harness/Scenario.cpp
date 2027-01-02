@@ -20,7 +20,7 @@ bool Scenario::Load(const char* path) {
             step.mRelative = true;
             ++text;
         }
-        if (sscanf(text, "%u %63s %255s", &step.mFrame, command, arg) < 2) {
+        if (sscanf(text, "%u %63s %255[^\r\n]", &step.mFrame, command, arg) < 2) {
             continue;
         }
         step.mCommand = command;

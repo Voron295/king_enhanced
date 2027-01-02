@@ -73,17 +73,19 @@ void DebugOutput(const char* text) {
 
 namespace {
 
-void (*sCrashHandler)() = nullptr;
+void (*sCrashHandler)(const char* what) = nullptr;
 
 void CrashSignal(int sig) {
-    sCrashHandler();
+    char what[32];
+    snprintf(what, sizeof(what), "signal %d", sig);
+    sCrashHandler(what);
     std::signal(sig, SIG_DFL);
     std::raise(sig);
 }
 
 } // namespace
 
-void SetCrashHandler(void (*handler)()) {
+void SetCrashHandler(void (*handler)(const char* what)) {
     sCrashHandler = handler;
     for (const int sig : {SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT}) {
         std::signal(sig, CrashSignal);

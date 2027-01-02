@@ -29,7 +29,7 @@ int BlockStaticContainer::ReadFromFile(FILE* f, void* data1, void* data2) {
 
     char name[64];
     ReadNameFromFile(name, f);
-    gNamedResourceStorage.SetLink(name, &mAttachSpace);
+    mOnSpace = gNamedResourceStorage.SetLink(name, &mAttachSpace);
     ReadNameFromFile(name, f);
     gNamedResourceStorage.SetLink(name, &mCollisionProxy);
 
@@ -45,13 +45,32 @@ int BlockStaticContainer::Render(int renderFlags, Renderer* renderer) {
         return 0;
     }
 
-    Matrix* world = mAttachSpace->GetMatrix(local);
-    renderer->SetupWorldTransform(&local, world);
-    if (renderer->IsPointVisible(&mPos)) {
-        RenderChildList(0, renderFlags, renderer);
+    const bool relative  = mAttachSpace->GetMatrix(local, renderer->GetInstanceState());
+    const int visibility = renderer->IsSphereVisible(mPos, local, relative);
+    if (!visibility) {
+        return 1;
     }
+    const Renderer::SubtreeAcceptScope accept(renderer, visibility);
+    renderer->SetupWorldTransform(&local, relative);
+    RenderChildList(0, renderFlags, renderer);
     renderer->ResetWorldTransform();
     return 1;
+}
+
+void BlockStaticContainer::Collect(int renderFlags, RenderCollector& collector) {
+    if (!BeginCollect(collector)) {
+        return;
+    }
+    Matrix local;
+    const bool relative  = mAttachSpace->GetMatrix(local, collector.GetInstanceState());
+    const int visibility = collector.IsSphereVisible(mPos, local, relative);
+    if (!visibility) {
+        return;
+    }
+    const RenderCollector::SubtreeAcceptScope accept(collector, visibility);
+    collector.PushWorld(local, relative);
+    CollectChildList(0, renderFlags, collector);
+    collector.PopWorld();
 }
 
 // 0x5F4360 - матрица запроса домножается на обратную матрицу пространства; восстанавливается только при промахе,
@@ -64,16 +83,7 @@ int BlockStaticContainer::ProcessColPoint(int colFlags, ColPoint& point) {
 
     Matrix backup = point.mMatrix;
 
-    // Матрица пространства стартует нулевой: режим >= 3 оставит её нулевой, не identity
-    Matrix spaceM(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
-    int mode = (int)(intptr_t)mAttachSpace->GetMatrix(spaceM);
-    Matrix inv;
-    inv = spaceM.GetInverse();
-    if (mode == 1) {
-        point.mMatrix = point.mMatrix * inv;
-    } else if (mode == 0) {
-        point.mMatrix = inv;
-    }
+    mAttachSpace->EnterSpace(point.mMatrix, point.mInstanceState);
 
     int r;
     if (colFlags & kColQueryInProxy) {
@@ -103,12 +113,12 @@ int BlockStaticContainer::PreRender(int renderFlags, Matrix* nodeMatrix, Matrix*
     }
 
     Matrix local;
-    Matrix* result = mAttachSpace->GetMatrix(local);
+    const bool relative = mAttachSpace->GetMatrix(local, renderer->GetInstanceState());
 
     Matrix saved = *nodeMatrix;
     *nodeMatrix  = local * (*viewMatrix);
 
-    renderer->SetupWorldTransform(&local, result);
+    renderer->SetupWorldTransform(&local, relative);
     PreRenderChildList(0, renderFlags, nodeMatrix, viewMatrix, renderer);
     renderer->ResetWorldTransform();
 

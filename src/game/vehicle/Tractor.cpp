@@ -596,7 +596,7 @@ int32 Tractor::CoupleSemiTrailer(Vehicle* tractorVeh, Vehicle* trailerVeh, int32
             static_cast<BlockContainer*>(trailerTask->GetBlock()), &trailerPose.pos, &newPose.pos);
         if (room == nullptr) {
             room = trailerTask->GetBlock();
-            trailerTask->CreateNode(1);
+            trailerTask->Destroy();
         }
         trailer->DistributePoseNoCarData(room, &newPose);
         trailerTask->SetIW(&gZeroVector, nullptr);
@@ -846,8 +846,8 @@ void Tractor::PlaceAtPose(void* room, const Matrix* pose, int32 mode) {
         static_cast<BlockContainer*>(trailerTask->GetBlock()), &trailerPose.pos, &newPose.pos);
     if (!room2) {
         room2 = trailerTask->GetBlock();
-        // В ветке ошибки CreateNode зовётся у задачи тягача, хотя комната бралась у полуприцепа
-        task->CreateNode(1);
+        // В ветке ошибки на удаление встаёт задача тягача, хотя комната бралась у полуприцепа
+        task->Destroy();
     }
     trailer->DistributePoseNoCarData(room2, &newPose);
 }
@@ -880,6 +880,10 @@ void Tractor::SetAngularVelocity(Vector3* w) {
     }
     Vehicle::SetAngularVelocity(w);
 }
+Vehicle* Tractor::GetCoupledVehicle() {
+    return mTrailer;
+}
+
 // 0x55E510 / 0x55E530 - слоты 25/26: своё тело, затем тот же слот полуприцепа
 void Tractor::LeaveCabView() {
     Vehicle::LeaveCabView();
@@ -1076,9 +1080,9 @@ void Tractor::RunTractorTick() {
     MovingBox* const task = GetTask();
 
     // --- полуприцепа нет - обычный тик машины ---
-    // Vehicle::Process квалифицирован, иначе рекурсия
+    // Vehicle::OnPhysics квалифицирован, иначе рекурсия
     if (mTrailer == nullptr) {
-        Vehicle::Process();
+        Vehicle::OnPhysics();
         mNetVehIn.mFlags &= ~NetVehIn::kFlagHasTrailerCoupled;
         return;
     }
@@ -1193,18 +1197,6 @@ void Tractor::RunTractorTick() {
             trailer->UpdateLightsAndState();
         }
     }
-
-    // --- хвост: тени и блики ---
-    if (mVisibleInFrame != 0) {
-        DrawShadowAndLightFlares();
-        mVisibleInFrame = 0;
-        // После расцепки mTrailer уже обнулён: перечитывание поля и проверка на ноль обязательны, кэшированный указатель
-        // нарисовал бы тени у отцепленного полуприцепа
-        Trailer* const again = mTrailer;
-        if (again != nullptr) {
-            again->DrawShadowAndLightFlares();
-        }
-    }
 }
 
 // 0x5589C0 - жёсткая посадка полуприцепа на седло (ветка vehin-состояния 1), без ветвлений
@@ -1285,13 +1277,14 @@ void Tractor::SetWMP(const Vector3* w, const char* context) {
 // --- Task-слоты 5/10 и блочный 12 ---
 
 // 0x4D2710 - Task-слот 5 тягача
-void Tractor::Process() {
+void Tractor::OnPhysics() {
     // Сперва 0, затем (если машина за игроком) его флаги
     uint32 flags = 0;
     if (mPlayerId != gPlayersPool.end()) {
         flags = GetPlayerFlags(mPlayerId);
     }
     if (Vehicle_Run(this, &flags) == 0) {
+        Suspend();
         return;
     }
     RunTrace("_Vehicle::run tractor\n");
@@ -1317,9 +1310,13 @@ void Tractor::AttachToContainer(void* container, const char* moduleName) {
     static_cast<BlockBase*>(container)->PushBlock(static_cast<BlockAnmObj*>(this));
 }
 // 0x4D11C0 - слот 12, общее тело Truck/PassCar/Tractor
-int Tractor::Render(int renderFlags, Renderer* renderer) {
+bool Tractor::HasDebugOverlay() const {
+    return Vehicle::HasDebugOverlay() || IsCarShowEnabled();
+}
+
+void Tractor::DrawDebugMarkers(Renderer* renderer) {
     DrawCarShowOverlay(this, renderer);
-    return Vehicle::Render(renderFlags, renderer);
+    Vehicle::DrawDebugMarkers(renderer);
 }
 
 // 0x558EB0 - физика связанной пары "тягач + полуприцеп" (vehin-состояние 3). Особенности: при полном кольце
@@ -1722,14 +1719,14 @@ void Tractor::CommitCoupledSubstepPose(Matrix* tractorPose, Matrix* trailerPose)
     BlockBase* roomS = ResolveRoomForBoxSegment(
         static_cast<BlockContainer*>(S->mCarData->mPoseRoot), &bodyPose.pos, &trailerPose->pos);
 
-    // Сперва полуприцеп, потом тягач; mPoseRoot читается до вызова слота 7
+    // Сперва полуприцеп, потом тягач
     if (roomS == nullptr) {
         roomS = S->mCarData->mPoseRoot;
-        S->CreateNode(1); // слот 7 Task-стороны, виртуально
+        S->Destroy();
     }
     if (roomT == nullptr) {
         roomT = mCarData->mPoseRoot;
-        CreateNode(1);
+        Destroy();
     }
 
     // Тягач

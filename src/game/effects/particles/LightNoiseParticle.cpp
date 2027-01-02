@@ -131,13 +131,13 @@ int LightNoiseParticle::Render(int renderFlags, Renderer* renderer) {
     effect.mSetFlags = MATERIAL_IS_TRANSPARENT;
     effect.SetTransparency(mDepthFade);
     effect.mEmissive = true;
-    if (renderer == mGame->mRenderer) {
+    if (renderer->GetView().Has(kViewPrimary)) {
         return RenderParticle(renderFlags, renderer, &effect);
     }
 
     // Другой вид (зеркало): квад обрезается объёмом по оси взгляда этого вида
     VehLightVolume* const volume = gTaskVehGlowManager->FindLive(mOwner, mLightId);
-    const Vector3 front          = renderer->mProjMatrixStack[0].TransformDir(gWorldFront).Normalized();
+    const Vector3 front          = renderer->GetView().mCameraToWorld.TransformDir(gWorldFront).Normalized();
     float pointsX[4];
     float pointsY[4];
     if (!volume || !ClipQuad(*volume, front, pointsX, pointsY)) {

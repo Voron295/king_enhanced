@@ -25,15 +25,19 @@ public:
     int32 mFormatFlag;
     // Пространство-аниматор (первое имя из файла)
     BlockSpace* mSpace;
+    // Имя пространства задано в файле: блок подвижный ещё до связывания модуля
+    bool mOnSpace {};
     // Задача-владелец блока (TaskTouch::AttachBlock): уходит в ColPoint::mHitOwner
     TaskTouch* mCollisionOwner;
 
     BlockModel6(const char* name, int32 hasFormat);
-    ~BlockModel6() override;                                                                             // 0x5F0680
+    ~BlockModel6() override;                                      // 0x5F0680
 
-    bool GetPos(Vector3& pos) override;                                                                  // 0x5F2E30
-    int ReadFromFile(FILE* f, void* data1, void* data2) override;                                        // 0x5F3150
-    int Render(int renderFlags, Renderer* renderer) override;                                            // 0x5F2F00
+    bool GetPos(Vector3& pos) override;                           // 0x5F2E30
+    int ReadFromFile(FILE* f, void* data1, void* data2) override; // 0x5F3150
+    int Render(int renderFlags, Renderer* renderer) override;     // 0x5F2F00
+    void Collect(int renderFlags, RenderCollector& collector) override;
+    int GetViewVisibility(RenderCollector& collector) override;
     int ProcessColPoint(int flags, ColPoint& point) override;                                            // 0x5F33D0
     int PreRender(int renderFlags, Matrix* nodeMatrix, Matrix* viewMatrix, Renderer* renderer) override; // 0x5F3020
     BlockBase* GetLinkedBlock() override;                                                                // 0x5F0670 - возвращает mLinkedBlock

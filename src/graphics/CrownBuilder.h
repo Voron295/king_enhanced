@@ -1,40 +1,51 @@
 #pragma once
-
+#include "core/common.h"
 #include "math/Matrix.h"
+#include "math/Vector3.h"
 
-class Vector3;
-struct CrownCluster;
 struct TreeNode;
 
-// Строитель кластеров кроны. Конфиг-поля (углы, масштабы, глубина) задаёт конструктор; build-код
-// их только читает, массив кластеров и счётчик пишет.
-struct CrownBuilder {
-    CrownCluster* clusters;     // буфер 100 кластеров
-    int count {};               // сколько кластеров построено
-    float leafBase {4.0f};      // база размера листа (пишет PlaceCrownPuff)
-    float branchAngleZ {10.0f}; // множитель угла раздвоения по Z
-    float branchAngleX {45.0f}; // наклон ветки по X, градусы
-    float splitBias {0.5f};     // смещение раздвоения [0..1]
-    float lengthScale {0.95f};  // множитель длины на уровень
-    int maxDepth {4};           // глубина рекурсии (build пишет 4)
-    TreeNode* rootNode;         // корневой узел-курсор (ctor создаёт)
-    float timeSec {};           // время качания в секундах, одно на кадр
-    // cos((double)timeSec) - общий для всех узлов всех деревьев кадра
-    double mTimeCos;
-    // RotationZ наклона ветки branchAngleX - одинаков для всех узлов
-    Matrix mBranchTilt;
+// Лист кроны - ромб; длины в долях длины пуфа, смещения углов - от нижнего
+struct CrownLeaf {
+    Vector3 mOffset; // нижний угол от места пуфа
+    Vector3 mLeft;
+    Vector3 mTop;
+    Vector3 mRight;
+    float mBright {}; // добавка к цвету листа
+};
 
-    // 0x5CC8F0
-    CrownBuilder();
+// Форма кроны кадра: пять пуфов листвы, каждый - ветка, которая раздваивается до
+// предельной глубины. Повороты веток зависят только от узлов и времени качания, поэтому форма
+// одна у всех деревьев; у дерева свои места и длины пуфов
+class CrownBuilder {
+public:
+    static constexpr uint32 kPuffCount  = 5;
+    static constexpr int32 kDepth       = 4;
+    static constexpr uint32 kPuffLeaves = 1u << kDepth;
+
+    struct Puff {
+        CrownLeaf mLeaves[kPuffLeaves];
+        uint32 mCount {};
+    };
+
+    CrownBuilder(); // 0x5CC8F0
     ~CrownBuilder();
+    CrownBuilder(const CrownBuilder&)            = delete;
+    CrownBuilder& operator=(const CrownBuilder&) = delete;
 
-    // Время качания кроны на кадр, игровые часы в секундах
+    // Время качания на кадр, игровые часы в секундах
     void SetSwayTime(float time);
+    // Массив из kPuffCount пуфов
+    const Puff* GetPuffs();
 
-    void CopyLeafCluster(const Matrix* mat, float leafBright);                                                                         // 0x5CC5E0
-    void SprigRecurse(int depth, const Matrix* parent, TreeNode* node);                                                                // 0x5CC670
-    TreeNode* GrowSprigAndAdvance(const Matrix* mat, TreeNode* node);                                                                  // 0x5CC640
-    TreeNode* PlaceCrownPuff(TreeNode* node, float posX, float posY, float posZ,
-        float puffLen);                                                                                                                // 0x5CCA20
-    void BuildTreeCrownClusters(const Vector3* spine, const Vector3* angleParams, float scale, int treeType, float divisor, int flag); // 0x5CCAE0
+private:
+    void AddLeaf(Puff& puff, const Matrix& branch, float bright) const;                                 // 0x5CC5E0
+    void GrowBranch(Puff& puff, int32 depth, const Matrix& parent, TreeNode* node, float length) const; // 0x5CC670
+
+    TreeNode* mRoot;
+    float mTime {};
+    double mTimeCos {1.0};
+    Matrix mBranchTilt;
+    Puff mPuffs[kPuffCount];
+    bool mBuilt {};
 };

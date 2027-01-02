@@ -6,7 +6,6 @@
 #include "game/blocks/BlockRoom.h"
 #include "game/ovl/Cluster.h"
 #include "game/ovl/Overlay.h"
-#include "game/ovl/OvlRoom.h"
 #include "game/world/GameModule.h"
 #include "game/world/NamedResourceStorage.h"
 #include "graphics/GfxSurface.h"
@@ -87,30 +86,7 @@ static Texture* gImageListTmp[kMaxTmpImages];
 static Mask* gMaskListTmp[kMaxTmpMasks];
 static SoundFile* gAudioListTmp[kMaxTmpAudio];
 
-// 0x5EE3A0
-void OverlayModule::ApplyActivePalette(Renderer* renderer) {
-    if (!mRoomList) {
-        return;
-    }
-    uint32 mask        = static_cast<uint32>(mActivePaletteMask);
-    mActivePaletteMask = -1;
-    if (!mask) {
-        return;
-    }
-    int32 index = 0;
-    while (!(mask & 1)) {
-        mask >>= 1;
-        ++index;
-    }
-    GameModule* const module = mResModule;
-    if (module->mMainPaletteId != index && module->mPaletteFileCount > index) {
-        module->mMainPaletteId = index;
-        renderer->mSurface->SetPalette(mResModule->mPaletteTextures[index]);
-    }
-}
-
-// 0x5EE420 - осушает два верхнеуровневых списка модуля - overlay'и (mOverlayList) и ovl-комнаты
-// (mRoomList), удаляя каждый узел. Кластеры (mClusterList) не трогаются: они живут в дереве overlay
+// 0x5EE420 - осушает список overlay'ев модуля (mOverlayList), удаляя каждый узел. Кластеры (mClusterList) не трогаются: они живут в дереве overlay
 // как дети и в NamedResourceStorage
 OverlayModule::~OverlayModule() {
     for (Overlay* node = mOverlayList; node;) {
@@ -121,20 +97,13 @@ OverlayModule::~OverlayModule() {
         delete node;
         node = next;
     }
-    for (OvlRoom* room = mRoomList; room;) {
-        OvlRoom* next = (OvlRoom*)room->mNext;
-        delete room;
-        room = next;
-    }
 }
 
 // 0x5EE510
 OverlayModule::OverlayModule(const char* filename, GameModule* res, bool useCommonMem) {
-    mResModule         = res;
-    mOverlayList       = nullptr;
-    mClusterList       = nullptr;
-    mRoomList          = nullptr;
-    mActivePaletteMask = -1;
+    mResModule   = res;
+    mOverlayList = nullptr;
+    mClusterList = nullptr;
 
     if (!filename)
         return;
@@ -353,105 +322,12 @@ OverlayModule::OverlayModule(const char* filename, GameModule* res, bool useComm
             }
 
         } else if (!strcmp(keyword, "ROOM")) {
-            char* roomNameTok = GameStrtok(&linePos);
-            if (!roomNameTok) {
-                LogError("Room have not name.");
-            }
-            char* roomName = new char[strlen(roomNameTok) + 1];
-            strcpy(roomName, roomNameTok);
-
-            BlockRoom* block = BlockContainer::FindBlockByName<BlockRoom>(nullptr, roomNameTok);
-            if (!block) {
-                char dest[80];
-                snprintf(dest, sizeof(dest), "Not found room %s.", roomNameTok);
-                LogError(dest);
-            }
-
-            Cluster* roomCluster = nullptr;
-            Texture* backTex     = (res->mBackFileCount > 0) ? res->mBackFiles[0] : nullptr;
-            uint32 paletteMask   = 0;
-
-            while (true) {
-                char* tok                = nullptr;
-                OverayModuleSection type = GetFileTypeInFileLine(file, &tok);
-
-                switch (type) {
-                    case OverayModuleSection::None:
-                    case OverayModuleSection::EndOfFile:
-                        if (type != OverayModuleSection::None) {
-                            continue;
-                        }
-                        {
-                            delete[] roomName;
-
-                            int32 backFileId;
-                            if (res->mBackFileCount > 0) {
-                                backFileId = -1;
-                                for (int32 i = 0; i < res->mBackFileCount; ++i) {
-                                    if (backTex == res->mBackFiles[i]) {
-                                        backFileId = i;
-                                        break;
-                                    }
-                                }
-                            } else {
-                                backFileId = -2;
-                            }
-
-                            OvlRoom* room      = new OvlRoom();
-                            room->mRoomBlock   = block;
-                            room->mPaletteMask = static_cast<int>(paletteMask);
-                            room->mCluster     = roomCluster;
-                            room->mBackFileId  = backFileId;
-                            block->SetOvlRoom(room);
-
-                            if (mRoomList) {
-                                room->InsertAfter(mRoomList);
-                            } else {
-                                mRoomList = room;
-                            }
-                        }
-                        break;
-
-                    case OverayModuleSection::Image:
-                        backTex = NamedResourceStorage::GetByName<Texture>(tok);
-                        if (!backTex && strcmp(tok, "null.txr") != 0) {
-                            sprintf(tmpString, "Not found %s image", tok);
-                            LogError(tmpString);
-                        }
-                        continue;
-
-                    case OverayModuleSection::InvalidName1: // кластер
-                        gNamedResourceStorage.Get(tok, reinterpret_cast<void**>(&roomCluster));
-                        if (!roomCluster) {
-                            sprintf(tmpString, "Not found cluster %s.", tok);
-                            LogError(tmpString);
-                        }
-                        continue;
-
-                    case OverayModuleSection::Plm: {
-                        void* palette = nullptr;
-                        gNamedResourceStorage.Get(tok, &palette);
-                        if (!palette) {
-                            sprintf(tmpString, "Not found Palette %s.", tok);
-                            LogError(tmpString);
-                        }
-                        int32 paletteIdx = 0;
-                        for (; paletteIdx < res->mPaletteFileCount; ++paletteIdx) {
-                            if (palette == res->mPaletteTextures[paletteIdx]) {
-                                break;
-                            }
-                        }
-                        paletteMask = (1u << paletteIdx) | paletteMask;
-                    }
-                        continue;
-
-                    default:
-                        sprintf(tmpString, "Unrecognize error in ROOM OVL DESCRIPTION %s.", roomName);
-                        LogError(tmpString);
-                        continue;
-                }
-                break;
-            }
+            // Раздел комнаты задавал её кластер, фон и палитры 8-битного режима; пропускается
+            char* tok = nullptr;
+            OverayModuleSection type;
+            do {
+                type = GetFileTypeInFileLine(file, &tok);
+            } while (type != OverayModuleSection::None && type != OverayModuleSection::EndOfFile);
         }
     }
 

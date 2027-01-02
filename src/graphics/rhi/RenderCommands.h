@@ -220,6 +220,7 @@ struct CmdSetVertexBuffer {
 struct CmdSetIndexBuffer {
     static constexpr CommandType kType = CommandType::SetIndexBuffer;
     uint32 mId;
+    IndexFormat mFormat;
 };
 
 struct CmdSetConstantBuffer {

@@ -56,40 +56,38 @@ int Room::LoadFromFile(FILE* f) {
 }
 
 void Room::SetupCamera(Renderer* renderer) {
+    Matrix view;
+    Matrix proj;
+    BuildCamera(renderer->GetView(), &view, &proj);
+    renderer->SetCameraTransform(&view, &proj);
+    CaptureDebugCamera(*renderer);
+}
+
+void Room::CaptureDebugCamera(const Renderer& renderer) const {
+    // Кабина и зеркала рисуются своими камерами, отладочному слою нужна камера мира
+    if (gTheGame && gTheGame->mCurrentRoom == this) {
+        const RenderView& view = renderer.GetView();
+        DebugCaptureCamera(view.mViewMatrix * view.mProjection, renderer.mViewportOutX, renderer.mViewportOutY, renderer.mViewportOutHalfW, renderer.mViewportOutHalfH);
+    }
+}
+
+void Room::BuildCamera(const RenderView& base, Matrix* outView, Matrix* outProj) {
     Matrix view = kIdentityMatrix;
     GetSpace()->GetMatrix(view);
     view = view.GetInverse();
 
-    if (gRenderStateFlags & kRenderStereo) {
-        float shift = (float)(renderer->mStereoEyeShift * 0.5);
-        float tilt;
-        if (renderer->mStereoEye) {
-            tilt = (float)renderer->mStereoTilt;
-        } else {
-            tilt  = -(float)renderer->mStereoTilt;
-            shift = -shift;
-        }
-        Matrix eye = Matrix::Translation(shift, 0.0f, 0.0f) * Matrix::RotationZ(tilt);
-        view.MultiplyInPlace(eye);
-    }
-
-    const Rect wr = renderer->mSurface->GetWindowRect();
-    double hRatio = 1.0;
-    double vRatio = 1.0;
+    const Rect& wr = base.mArea;
+    double hRatio  = 1.0;
+    double vRatio  = 1.0;
     if (wr.left < 0) {
         hRatio = (double)wr.right / (double)(wr.right - wr.left);
     }
     if (wr.top < 0) {
         vRatio = (double)wr.bottom / (double)(wr.bottom - wr.top);
     }
-    int xNum    = GetMirrorFlag() ? -2 : 2;
-    float sx    = (float)((double)xNum / ((double)GetViewScaleX() * hRatio));
-    float sz    = (float)(2.0 / (vRatio * (double)GetViewScaleY()));
-    Matrix proj = Matrix::Scale(sx, 1.0f, sz);
-
-    renderer->SetCameraTransform(&view, &proj);
-    // Кабина и зеркала рисуются своими камерами, отладочному слою нужна камера мира
-    if (gTheGame && gTheGame->mCurrentRoom == this) {
-        DebugCaptureCamera(view * proj, renderer->mViewportOutX, renderer->mViewportOutY, renderer->mViewportOutHalfW, renderer->mViewportOutHalfH);
-    }
+    int xNum = GetMirrorFlag() ? -2 : 2;
+    float sx = (float)((double)xNum / ((double)GetViewScaleX() * hRatio));
+    float sz = (float)(2.0 / (vRatio * (double)GetViewScaleY()));
+    *outView = view;
+    *outProj = Matrix::Scale(sx, 1.0f, sz);
 }

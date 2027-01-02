@@ -120,9 +120,10 @@ MenuInGameLoad::MenuInGameLoad(ScreenElement* screen, int /*flag*/)
     mParent->AddChild(backdrop);
 }
 
-// 0x51EC80 - фон-скриншот паузы + отрисовка контейнера.
+// 0x51EC80
 int MenuInGameLoad::RenderMenu(GfxSurface* data) {
-    return InGameMenuRenderBackdrop(this, data);
+    DrawContainer(data);
+    return 1;
 }
 
 // 0x51E7D0
@@ -138,18 +139,13 @@ void MenuInGameLoad::SpriteClicked(int spriteId) {
         gInGameLeftMenu->ScreenElement::Preload();
     } else if (spriteId == kBtnLoad) { // запросить загрузку выбранной сохранёнки
         // Имя уходит в глобал, загрузку делает обработчик конца сессии
-        // (mSessionEndPending). При пустом списке strcpy получает nullptr.
+        // (RequestSessionRestart). При пустом списке strcpy получает nullptr.
         strcpy(gSaveGameToLoad, mSaveGameList->GetActiveRowText());
         SetActive();
         PutMouseAt320x240();
         joySendFFBCommand(8);
-        if (gPauseScreenshot) {
-            delete gPauseScreenshot;
-        }
-        gPauseScreenshot = nullptr;
-        gTheGame->bFlags |= ScreenElement::kScreenShown;
-        ResetPagerFlag();
-        gTheGame->mSessionEndPending = 1;
+        CloseFrozenPause();
+        gTheGame->RequestSessionRestart();
         gTheGame->Preload();
     }
 }
@@ -171,7 +167,7 @@ void QuickLoadGame() {
     }
     snprintf(gSaveGameToLoad, sizeof(gSaveGameToLoad), "%s", GetLocaleString(kStrQuickSaveName));
     gTheGame->ResetRecordAndReplay();
-    gTheGame->mSessionEndPending = 1;
+    gTheGame->RequestSessionRestart();
     if (gMenuControls->GetEnableMusic()) {
         MidiPlayerDestroy();
     }

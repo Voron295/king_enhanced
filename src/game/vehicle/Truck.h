@@ -11,11 +11,12 @@ public:
     ~Truck() override;
 
     // 0x4D10C0 - сверяет mPlayerId с концом gPlayersPool и уходит в Vehicle_Run.
-    void Process() override;
+    void OnPhysics() override;
     // 0x4D0F70 - сверяет режим сессии (мультиплеер, гонка типа 2), режим реплея и род водителя и
     // либо уходит в базовое тело, либо вписывает блок машины в блок-приёмник. Тело общее с
     // PassCar и Tractor.
     void AttachToContainer(void* a1, const char* moduleName) override;
-    // 0x4D11C0 - общее тело с PassCar и Tractor: DrawCarShowOverlay, затем Vehicle::Render.
-    int Render(int renderFlags, Renderer* renderer) override;
+    // 0x4D11C0 - общее тело Truck/PassCar/Tractor: оверлей carshow, затем метки машины
+    bool HasDebugOverlay() const override;
+    void DrawDebugMarkers(Renderer* renderer) override;
 };

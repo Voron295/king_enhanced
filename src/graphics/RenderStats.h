@@ -27,8 +27,5 @@ inline int32 gRastrCount = 0; // 0x72009C
 // Счётчик отрисованных пикселей (сброс в начале кадра BeginFrame)
 inline uint32 gPixelsCount = 0; // 0x702EB0
 
-// Счётчик отладочных "тест-инфо" за кадр: DrawFrame обнуляет, инкрементит BlockBase
-inline int32 gTestInfoCount = 0; // 0x720740
-
 // ini RENDER/showfacemode (отладочная раскраска граней)
 inline int32 gShowFaceMode = 0; // 0x721790

@@ -13,7 +13,7 @@
 #include "io/CfbStream.h"
 #include "io/GameFile.h"
 #include "platform/Platform.h"
-#include "ui/menu/ingame/InGameMenu.h" // gPauseScreenshot
+#include "ui/menu/ingame/InGameMenu.h" // gSaveThumbnailShot
 
 #include <cstdio>
 #include <cstring>
@@ -113,12 +113,12 @@ void WriteSaveThumbnail(CfbStream* stream, int32 width, int32 height, int32 useF
     const uint8* data;
     int32 pitch;
     if (useFrozenScreenshot) {
-        gSurfaces.ReadFrameCopy(gPauseScreenshot);
-        data  = reinterpret_cast<const uint8*>(gPauseScreenshot->mImageData);
-        pitch = gPauseScreenshot->mWidth * gPauseScreenshot->mDepth;
+        gSurfaces.ReadFrameCopy(gSaveThumbnailShot);
+        data  = reinterpret_cast<const uint8*>(gSaveThumbnailShot->mImageData);
+        pitch = gSaveThumbnailShot->mWidth * gSaveThumbnailShot->mDepth;
         // Кадр мог сменить размер после съёмки
-        srcWidth  = gPauseScreenshot->mWidth - 2;
-        srcHeight = gPauseScreenshot->mHeight - 2;
+        srcWidth  = gSaveThumbnailShot->mWidth - 2;
+        srcHeight = gSaveThumbnailShot->mHeight - 2;
     } else {
         if (!gGraphicsDevice.LockFrame(&desc, FrameAccess::Read)) {
             return;

@@ -347,7 +347,7 @@ void EnvProbe::DrawFace(rhi::Pipeline pipeline, rhi::RenderTarget target, uint32
     view.mTarget = target;
     view.mWidth  = extent;
     view.mHeight = extent;
-    view.mClear  = OffscreenView::Clear::None;
+    view.mClear  = OffscreenView::Clear::Overwrite;
     gFrameRenderer.BeginOffscreenView(view);
     mDevice->SetPipeline(pipeline);
     mDevice->SetConstantBuffer(rhi::kStagePixel, 0, mFilterConstants, 0, 0);

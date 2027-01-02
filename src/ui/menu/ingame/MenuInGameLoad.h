@@ -13,7 +13,7 @@ class SpriteList;
 
 // 0x64E598 - внутриигровое меню загрузки игры (список сохранёнок + кнопки
 // nsave/delgame/load). Создаёт InitInGameMenus. Кнопка load пишет выбранное имя в
-// gSaveGameToLoad и просит конец сессии (mSessionEndPending) - загрузку делает
+// gSaveGameToLoad и просит конец сессии (RequestSessionRestart) - загрузку делает
 // обработчик конца сессии.
 class MenuInGameLoad : public Menu {
 public:

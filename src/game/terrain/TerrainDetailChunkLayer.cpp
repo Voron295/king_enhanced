@@ -23,7 +23,6 @@ static void InitRandomTables(int32 seed) {
 
     const double kInv = 1.0 / 32768.0;
 
-    float* vec         = gVegNormals; // 256 единичных векторов
     int32* const alive = gVegAlive;
     int32* const types = gVegTypes;
     float* const scale = gVegCellScale;
@@ -44,9 +43,7 @@ static void InitRandomTables(int32 seed) {
             sumSq           = nz * nz + nx * nx + ny * ny; // порядок суммы значим
         } while (sumSq > 1.0);
         const double len = sqrt(sumSq);
-        vec[0]           = static_cast<float>(nx / len);
-        vec[1]           = static_cast<float>(ny / len);
-        vec[2]           = static_cast<float>(nz / len);
+        gVegNormals[k]   = {static_cast<float>(nx / len), static_cast<float>(ny / len), static_cast<float>(nz / len)};
 
         alive[k] = (MsvcRandNext(state) * kInv > 0.0) ? 1 : 0;
 
@@ -57,8 +54,6 @@ static void InitRandomTables(int32 seed) {
         }
 
         scale[k] = static_cast<float>(MsvcRandNext(state) * (1.5 / 65536.0) + 0.25);
-
-        vec += 3;
     }
 
     // Фаза 2: перестановка индексов
@@ -78,13 +73,11 @@ static void InitRandomTables(int32 seed) {
     // Фаза 3: дубль первых 258 записей в хвост
     // Сэмплеры индексируют таблицы до 513
     for (int32 i = 0; i < kVegTableDup; ++i) {
-        gVegShuffle[256 + i]           = gVegShuffle[i];
-        gVegNormals[3 * (256 + i)]     = gVegNormals[3 * i];
-        gVegNormals[3 * (256 + i) + 1] = gVegNormals[3 * i + 1];
-        gVegNormals[3 * (256 + i) + 2] = gVegNormals[3 * i + 2];
-        gVegAlive[256 + i]             = gVegAlive[i];
-        gVegTypes[256 + i]             = gVegTypes[i];
-        gVegCellScale[256 + i]         = gVegCellScale[i];
+        gVegShuffle[256 + i]   = gVegShuffle[i];
+        gVegNormals[256 + i]   = gVegNormals[i];
+        gVegAlive[256 + i]     = gVegAlive[i];
+        gVegTypes[256 + i]     = gVegTypes[i];
+        gVegCellScale[256 + i] = gVegCellScale[i];
     }
 }
 
@@ -102,8 +95,8 @@ TerrainDetailChunkLayer::TerrainDetailChunkLayer(TheGame* game, int32 count, con
 // gTheGamePtr. Отсутствие материала не фатально: отчёт один раз, слой не рисуется
 void TerrainDetailChunkLayer::Render(Renderer* renderer) {
     // Растительность теней не отбрасывает; в отражении она мелочь
-    const Renderer::PassKind pass = renderer->GetPassKind();
-    if (mVerts.empty() || pass == Renderer::PassKind::Shadow || (pass == Renderer::PassKind::EnvFace && !gReflectionSettings.Active().probeGrass)) {
+    const RenderPass pass = renderer->GetView().mPass;
+    if (mVerts.empty() || pass == RenderPass::Shadow || (pass == RenderPass::EnvFace && !gReflectionSettings.Active().probeGrass)) {
         return;
     }
     if (!mMaterial) {
@@ -122,8 +115,8 @@ void TerrainDetailChunkLayer::Render(Renderer* renderer) {
     draw.mVertices    = mVerts.data();
     draw.mVertexCount = static_cast<uint32>(mVerts.size());
     draw.mSource      = &mFrameVertices;
-    rhi::CountEffectDraw(rhi::kEffectVegetation, gScene3D.IsFrameCurrent(mFrameVertices) ? 0 : draw.mVertexCount);
-    gScene3D.DrawDynamic(material, draw);
+    rhi::CountEffectDraw(rhi::kEffectVegetation, renderer->GetScene().IsFrameCurrent(mFrameVertices) ? 0 : draw.mVertexCount);
+    renderer->GetScene().DrawDynamic(material, draw);
 }
 
 // 0x619770. Копии *pos и *dir защищают от их мутации в цикле раскладчика

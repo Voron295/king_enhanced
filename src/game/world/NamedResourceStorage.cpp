@@ -96,12 +96,13 @@ bool NamedResourceStorage::FindResource(const char* name, void** data) const {
 }
 
 // 0x5D25C0
-void NamedResourceStorage::SetLink(const char* name, void* outPtr) {
+bool NamedResourceStorage::SetLink(const char* name, void* outPtr) {
     if (!name || IsBlankName(name)) {
-        return;
+        return false;
     }
     const std::lock_guard<std::mutex> lock(mMutex);
     mLinks.push_back(Link {name, outPtr, mCurrentModule});
+    return true;
 }
 
 // 0x5D2730

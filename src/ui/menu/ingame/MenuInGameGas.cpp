@@ -151,9 +151,36 @@ int MenuInGameGas::ProcessEvents(void* controllerData) {
     return 1;
 }
 
-// 0x520690. Датчик уровня бака, три цифровых табло (стоимость налитого / литры /
-// цена литра), ёмкость и остаток к наливу, плюс покадровая анимация налива,
-// которая по завершении пишет бак, списывает деньги и выходит в игру.
+// Часть 0x520690. Налив: по mGlobalRate*10 литров за кадр, пока не выбран заказанный объём;
+// по завершении пишет бак, списывает деньги и выходит в игру
+void MenuInGameGas::UpdateMenu() {
+    SpriteContainerMenu::UpdateMenu();
+    if (mRefuelAmount <= 0.0) {
+        return;
+    }
+    const double delta = gTheGame->mGlobalRate * 10.0;
+    mRefuelAmount -= delta;
+    mFuelPumped += delta;
+    if (mRefuelAmount > 0.0) {
+        return;
+    }
+    mFuelPumped += mRefuelAmount; // снять перелив последнего кадра
+
+    Vehicle* vehicle = gViewerInstance->mAttachedVehicle;
+    vehicle->mCarData->mFuelCurve.SetCurveFraction((float)(mFuelPumped + mFuelCurrent));
+
+    const PlayerId player = GetCurrentPlayerId();
+    const double cost     = GetFuelPricePerLiter(vehicle->GetTaskPosMatrix().pos) * mFuelPumped;
+    SetPlayerMoney(player, GetPlayerMoney(player) - cost);
+
+    SetActive();
+    gTheGame->Preload();
+    vehicle->mCarData->mCabState.mSeatMode = 2;
+    joySendFFBCommand(8);
+}
+
+// Часть 0x520690. Датчик уровня бака, три цифровых табло (стоимость налитого / литры /
+// цена литра), ёмкость и остаток к наливу
 int MenuInGameGas::RenderMenu(GfxSurface* data) {
     Font* iconFont = GetPagerIconFont();
 
@@ -201,32 +228,6 @@ int MenuInGameGas::RenderMenu(GfxSurface* data) {
         DrawMenuText(pGraphicsData, gSideBarOffsetX + 75, gSideBarOffsetY + 724, gMatrix1Font, text, 0, 0);
         std::sprintf(text, "%3.2f", GetFuelPricePerLiter(pos) * remaining);
         DrawMenuText(pGraphicsData, gSideBarOffsetX + 155, gSideBarOffsetY + 724, gMatrix1Font, text, 0, 0);
-    }
-
-    // Анимация налива: льём по mGlobalRate*10 за кадр, пока не выбран заказанный
-    // объём.
-    if (mRefuelAmount > 0.0) {
-        const double delta = gTheGame->mGlobalRate * 10.0;
-        mRefuelAmount -= delta;
-        mFuelPumped += delta;
-
-        if (mRefuelAmount <= 0.0) {
-            mFuelPumped += mRefuelAmount; // снять перелив последнего кадра
-
-            CarVBase* car = gViewerInstance->mAttachedVehicle->mCarData;
-            car->mFuelCurve.SetCurveFraction((float)(mFuelPumped + mFuelCurrent));
-
-            PlayerId player    = GetCurrentPlayerId();
-            const double money = GetPlayerMoney(player);
-            const double cost  = GetFuelPricePerLiter(pos) * mFuelPumped;
-            player             = GetCurrentPlayerId();
-            SetPlayerMoney(player, money - cost);
-
-            SetActive();
-            gTheGame->Preload();
-            gViewerInstance->mAttachedVehicle->mCarData->mCabState.mSeatMode = 2;
-            joySendFFBCommand(8);
-        }
     }
     return 0;
 }

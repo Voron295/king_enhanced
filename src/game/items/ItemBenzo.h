@@ -14,6 +14,7 @@ public:
     char mKeyName[0x20] {};   // 0x180 <- ItemSpawnRecord::mKeyName (strcpy)
     // Поля mBlownMask: по kPumpBits бит на колонку 0..2
     enum : int32 {
+        kPumpCount = 3,
         kPumpBits  = 2,
         kPumpMask  = 0x3,
         kPumpBlown = 1,
@@ -22,7 +23,14 @@ public:
         kPump1Mask = kPumpMask << kPumpBits,
         kPump2Mask = kPumpMask << (2 * kPumpBits),
     };
-    int32 mBlownMask {}; // 0x1A0 <- ItemSpawnRecord::mState
+
+    int32 GetBlownMask() const { return mBlownMask; }
+    // Маска задаёт списки четырёх ключевых узлов; узлы задаются раньше маски
+    void SetBlownMask(int32 mask);
+    // Признаки колонки pump: 0 - цела, иначе биты kPumpBlown и kPumpBurnt
+    int32 GetPumpState(int32 pump) const { return (mBlownMask >> (pump * kPumpBits)) & kPumpMask; }
+    // Добавить колонке pump признак kPumpBlown или kPumpBurnt
+    void AddPumpState(int32 pump, int32 state) { SetBlownMask(mBlownMask | (state << (pump * kPumpBits))); }
 
     ItemBenzo(TheGame* game, BlockBase* container, BlockBase* anmObj);
 
@@ -32,14 +40,11 @@ public:
     // 0x573690 - записать состояние в реестр модулей (0x4C байт).
     ~ItemBenzo() override;
 
-    // Слот 5, 0x573660 - только перепланировать себя.
-    void Process() override;
-    // Блочный слот 8, 0x5735C0 - выставить списки узлов по маске и отдать
-    // колбэку только себя.
+    // Слот 5, 0x573660 - пустой обработчик.
+    void OnWorld() override {}
+    // Блочный слот 8, 0x5735C0 - отдать колбэку только себя.
     int TraverseTree(BlockVisitCallback callback, void* data) override;
-    // Блочный слот 12, 0x573520.
-    int Render(int renderFlags, Renderer* renderer) override;
 
-    // Списки четырёх ключевых узлов по mBlownMask (общая часть слотов 8 и 12).
-    void ApplyBlownMask();
+private:
+    int32 mBlownMask {}; // 0x1A0 <- ItemSpawnRecord::mState
 };

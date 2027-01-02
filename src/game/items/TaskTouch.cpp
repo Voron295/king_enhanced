@@ -11,8 +11,8 @@
 #include <stddef.h>
 
 // 0x5A3E60
-TaskTouch::TaskTouch(GameBase* game, int32 taskId, BlockBase* block)
-    : Task(taskId, "touch") {
+TaskTouch::TaskTouch(GameBase* game, uint32 phases, BlockBase* block)
+    : Task("touch", phases) {
     AttachBlock(block);
     mGame = game;
     game->mTaskManager.Add(this);

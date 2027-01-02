@@ -8,9 +8,9 @@
 TaskTrfLights* gTaskTrafficLights = nullptr; // 0x696358
 
 // 0x4CE210. Оба блока ищутся по имени через gNamedResourceStorage, а не по дереву.
-// Конструктор только регистрирует задачу; Activate(1) зовёт вызыватель.
+// Конструктор только регистрирует задачу; Start зовёт вызыватель.
 TaskTrfLights::TaskTrfLights(TheGame* game, const char* key0, const char* key1)
-    : Task(0, "TRFLights") {
+    : Task("TRFLights", TaskPhase::kLate) {
     mTheGame = game;
 
     mLightBlock0 = BlockContainer::FindBlockByName(nullptr, key0);
@@ -19,6 +19,8 @@ TaskTrfLights::TaskTrfLights(TheGame* game, const char* key0, const char* key1)
     mTheGame->mTaskManager.Add(this);
 
     mLightsState = 0;
+    mLightList0  = 0;
+    mLightList1  = 3;
 }
 
 TaskTrfLights::~TaskTrfLights() {
@@ -34,7 +36,7 @@ TaskTrfLights::~TaskTrfLights() {
 //   6..9  : block0 <- 3         block1 <- 0          state 1
 //   10    : block0 <- 3+(blink) block1 <- blink      state 1   (мигание)
 //   11    : block0 <- 5         block1 <- 2          state 0
-void TaskTrfLights::Process() {
+void TaskTrfLights::OnLate() {
     double time = mTheGame->mTimePassed;
     if (gMenuControls->GetRecordPlayState() == kReplayPlayback) {
         // В реплее время обязано приходить из записи, иначе воспроизведение недетерминировано.
@@ -46,31 +48,34 @@ void TaskTrfLights::Process() {
 
     if (phase < 4) {
         mLightsState = 0;
-        BlockRef::SetActiveList(mLightBlock0, 0);
-        BlockRef::SetActiveList(mLightBlock1, 3);
+        mLightList0  = 0;
+        mLightList1  = 3;
     } else if (phase == 4) {
         mLightsState      = 0;
         const int32 blink = static_cast<int32>(time + time) % 2;
-        BlockRef::SetActiveList(mLightBlock0, blink);
-        BlockRef::SetActiveList(mLightBlock1, blink != 0 ? 4 : 3);
+        mLightList0       = blink;
+        mLightList1       = blink != 0 ? 4 : 3;
     } else if (phase == 5) {
         mLightsState = 0;
-        BlockRef::SetActiveList(mLightBlock0, 2);
-        BlockRef::SetActiveList(mLightBlock1, 5);
+        mLightList0  = 2;
+        mLightList1  = 5;
     } else if (phase < 10) {
         mLightsState = 1;
-        BlockRef::SetActiveList(mLightBlock0, 3);
-        BlockRef::SetActiveList(mLightBlock1, 0);
+        mLightList0  = 3;
+        mLightList1  = 0;
     } else if (phase == 10) {
         mLightsState      = 1;
         const int32 blink = static_cast<int32>(time + time) % 2;
-        BlockRef::SetActiveList(mLightBlock0, blink != 0 ? 4 : 3);
-        BlockRef::SetActiveList(mLightBlock1, blink);
+        mLightList0       = blink != 0 ? 4 : 3;
+        mLightList1       = blink;
     } else {
         mLightsState = 0;
-        BlockRef::SetActiveList(mLightBlock0, 5);
-        BlockRef::SetActiveList(mLightBlock1, 2);
+        mLightList0  = 5;
+        mLightList1  = 2;
     }
+}
 
-    Task::AddNodeToManager(1);
+void TaskTrfLights::ApplyToScene() {
+    BlockRef::SetActiveList(mLightBlock0, mLightList0);
+    BlockRef::SetActiveList(mLightBlock1, mLightList1);
 }

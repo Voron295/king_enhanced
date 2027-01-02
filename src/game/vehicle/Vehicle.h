@@ -22,6 +22,7 @@
 class BlockBase;
 class BlockContainer;
 class BlockSpace;
+struct RenderView;
 class CarVBase;
 class Car_V;
 class Sound;
@@ -40,7 +41,7 @@ inline const uint32 kVehicleVmtOffsets[4] = {0x000, 0x010, 0x110, 0x188};
 //   +0x010 MovingBox   -> Task-сторона
 //   +0x110 MovingBox   -> блочная ветка ItemNode : ..., BlockAnmObj
 //   +0x188 MovingBox   -> MovingItem : ..., SelfListItem
-// Подобъектов SelfListItem (а значит ListItem) и DoubleLinkedNode по два: машина вписана в
+// Подобъектов SelfListItem (а значит ListItem) два: машина вписана в
 // список машин gVehicleListHead через VehicleBase и в реестр боксов gMovingBoxRegistry через
 // MovingBox. Поэтому mPrev/mNext/mHeadPtr, Reset/Unlink/PutOnHead/PutOnTail и приведение
 // Vehicle* -> ListItem* без квалификации неоднозначны: брать их через VehicleBase:: (список
@@ -60,8 +61,8 @@ public:
     int mNumWheelSlots {};           // 0x28B8 - полное число колёсных слотов; по нему крутятся все колёсные циклы
     int mNumWheels {};               // 0x28BC - число "настоящих" колёс; слоты [mNumWheels, mNumWheelSlots) - доборные
     VehicleWearWeights mWearWeights; // 0x28C0
-    int32 mVisibleInFrame {};        // 0x2954 - 1 = сфера блока прошла frustum в Render; Process по нему рисует тень и блики и гасит в 0
-    double mDrawnTime {-1.0};        // время игры последней отрисовки машины в кадре; по нему дымят шины (TyreSmoke)
+    int32 mVisibleInFrame {};        // 0x2954 - 1 = сфера блока в пирамиде главного вида или зеркала; ставит подготовка кадра, по нему строятся тень и блики
+    double mDrawnTime {-1.0};        // время игры последнего кадра, где машина видна; по нему дымят шины (TyreSmoke)
     float mSuspTravelMax[8] {};      // 0x2958 - ход подвески колеса; доборные слоты копируют значение последнего настоящего колеса
     // Колёсные точки: сырые копии techData.mAuxWheelRs[i] и они же, переведённые матрицей
     // VehicleNodes::mCenterMassMatrixInv. Порядок слагаемых трансформа асимметричен по компонентам.
@@ -204,18 +205,16 @@ public:
         kHeadlightsHigh = 2
     };
     int mHeadlightMode {kHeadlightsOff}; // 0x51B8 - режим фар. У машин трафика Vehicle_Run включает ближний свет ночью (время суток > 22 или < 6, без флага &4); машине главного игрока кладётся опция сейва gSaveStatOpt1 (0..2).
-    // Пятна фар на земле за кадр: считает первая отрисовка машины в кадре (пробы
-    // сцены), прочие виды кадра берут готовые
+    // Пятна фар на земле: пробы сцены в шаге сцены
     struct HeadlightSpot {
         Vector3 mHitPoint;
         Vector3 mHitNormal;
         float mLight {}; // видимость пятна с камеры, <= 0 - лампа погашена
     };
     HeadlightSpot mHeadlightSpots[2] {};
-    int32 mHeadlightSpotCount {};
-    uint32 mHeadlightSpotFrame {}; // GameBase::mPreparedFrame расчёта пятен
-    int mIsSirenOn {};             // 0x51BC
-    int mIsUncoupled {1};          // 0x51C8 - = 1
+    // GameBase::mPreparedFrame последнего обхода света вида с эффектами, дошедшего до машины
+    uint32 mLightPassFrame {};
+    int mIsUncoupled {1}; // 0x51C8 - = 1
     // Значения mWantedState: 1..9 - погоня, 11..19 - тревога полиции, 21..29 - мафия,
     // 31..39 - въезд в запретную зону; единицы - стадия внутри диапазона
     enum {
@@ -227,7 +226,7 @@ public:
     int mWantedState {kWantedNone}; // 0x51D0
     // 0x51D4 - номер записи реестра у вертолёта (id % 1000); у остальных машин -1000.
     int mCopterSlot {-1000};         // 0x51D4
-    float mRadarSignal {};           // 0x51D8 - пишет PassCar::Process
+    float mRadarSignal {};           // 0x51D8 - пишет PassCar::OnPhysics
     void (*mCallback51DC)(int32) {}; // 0x51DC - callback (dtor зовёт с 0); attach - DetachViewerVehicleCb, детач - nullptr
 
     // --- Состояние для приборов и звука, 0x51E0..0x522F. ---
@@ -499,8 +498,7 @@ public:
     virtual void SetVelocity(Vector3* v);
     // Слот 24, 0x5573B0 - SetIW задачи, контекст nullptr
     virtual void SetAngularVelocity(Vector3* w);
-    // Слот 25, 0x5573D0 - cleanup при отцеплении от камеры: при непустом mCargo.mIsCabView -
-    // DrawShadowAndLightFlares, затем поле обнуляется безусловно.
+    // Слот 25, 0x5573D0
     virtual void LeaveCabView();
     // Слот 26, 0x5573E0 - mCargo.mIsCabView = 1.
     virtual void EnterCabView();
@@ -524,6 +522,13 @@ public:
 
     // --- Геттеры груза: общий гейт mCargo.mHasMassData, фолбэки разные. ---
     // Слот 34, 0x556560
+    virtual bool WantsSiren() const {
+        return false;
+    }
+    // Разбитая машина сирену не включает; NaN состояния её гасит
+    bool IsSirenOn() {
+        return WantsSiren() && GetConditionFactor() > 0.4;
+    }
     virtual float GetCargoPickLoadCur() const {
         return mCargo.mHasMassData != 0 ? mCargo.mMassCapacity : -1.0f;
     }
@@ -566,7 +571,7 @@ public:
     // --- Переопределения виртуалов MovingBox ---
 
     // Task-сторона
-    void Process() override;                                     // 0x556A00
+    void OnPhysics() override;                                   // 0x556A00
     int TraceMoveSegment(ColPoint* ctx) override;                // 0x54C660
     int MakeNewPos() override;                                   // 0x54A310
     int32 SetPoseSafe(void* room, Matrix* pose) override;        // 0x54C860
@@ -584,12 +589,17 @@ public:
     void ReceiveClassChange(const char* data);
     void ReceiveMember(const char* data);
     void ApplyWearRecords() override; // 0x52D540
+    void UpdateModelState() override;
 
     // Блочная ветка
     int Render(int renderFlags, Renderer* renderer) override; // 0x546FC0
-    int ProcessColPoint(int flags, ColPoint& point) override; // 0x546A60
+    void Collect(int renderFlags, RenderCollector& collector) override;
+    void DrawDebugMarkers(Renderer* renderer) override;
+    // Вид машину не рисует вовсе
+    bool IsSkippedInPass(const RenderView& view) const;
+    void SyncCollisionKey();          // 0x546A60
     int PreRender(int renderFlags, Matrix* nodeMatrix, Matrix* viewMatrix,
-        Renderer* renderer) override;                         // 0x546AF0
+        Renderer* renderer) override; // 0x546AF0
     bool PartsIgnorePortalWindows() const override { return true; }
 
     // --- Диспетчеры по номеру категории износа (0..6) ---
@@ -656,7 +666,19 @@ public:
     void EmitParticles();
     // 0x5528D0 - тень по точкам контакта и, ночью либо в дождь, отложенные эффекты четырёх фар:
     // блик на мокрой дороге, ореол, пылинки.
-    void DrawShadowAndLightFlares();
+    void BuildShadowAndLightFlares();
+    // Шаг эффектов: тени и блики машин, видимых в кадре
+    static void BuildVisibleShadowsAndFlares();
+    // Лампы фар машин в виде этого кадра и тех, до кого в прошлом кадре дошёл обход света;
+    // остальным - погашены
+    static void UpdateAllHeadlightLamps();
+    void UpdateHeadlightLamps();
+    // Данные кадра: матрицы колёс машин-гостей по принятому состоянию
+    static void UpdateGuestWheels();
+    // Видимость машин в кадре: сфера машины против пирамид главного вида и зеркала
+    static void UpdateFrameVisibility();
+    // Вторая машина автопоезда: полуприцеп у тягача, тягач у полуприцепа
+    virtual Vehicle* GetCoupledVehicle() { return nullptr; }
     // Лучи фар, стоп-сигналы и задний ход всех машин - источники главного вида
     // отложенного освещения; зовётся в начале G-фазы
     static void SubmitDeferredLights();
@@ -667,6 +689,8 @@ public:
     int32 GatherLights(int32 beamMode, VehicleLight* out);
     // Машина, за которой следит камера (в повторе - просматриваемая)
     bool IsViewerVehicle() const;
+    // Машина игрока или её прицеп
+    bool IsOwnVehicle() const;
     // Огни машины подаются в кадр отложенного освещения: не вертолёт и не дальше
     // HeadlightSettings::mMaxDistance от камеры
     bool IsInDeferredLightRange();

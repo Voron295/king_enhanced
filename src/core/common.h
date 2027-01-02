@@ -29,6 +29,7 @@ inline int32 BitsFromFloat(float f) {
 }
 
 #define ARRAY_SIZE(array) (sizeof(array) / sizeof(array[0]))
+#define BIT(index)        (1u << (index))
 
 // --------
 

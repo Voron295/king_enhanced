@@ -70,9 +70,10 @@ MenuInGameExit::MenuInGameExit(ScreenElement* screen)
     mParent->AddChild(backdrop);
 }
 
-// 0x51EC80 - фон-скриншот паузы + отрисовка контейнера.
+// 0x51EC80
 int MenuInGameExit::RenderMenu(GfxSurface* data) {
-    return InGameMenuRenderBackdrop(this, data);
+    DrawContainer(data);
+    return 1;
 }
 
 // 0x51ECC0
@@ -91,12 +92,7 @@ void MenuInGameExit::SpriteClicked(int spriteId) {
 
         case kBtnExitNoSave: // выйти без сохранения
             SetActive();
-            if (gPauseScreenshot) {
-                delete gPauseScreenshot;
-            }
-            gPauseScreenshot = nullptr;
-            gTheGame->bFlags |= ScreenElement::kScreenShown;
-            ResetPagerFlag();
+            CloseFrozenPause();
             PutMouseAt320x240();
             joySendFFBCommand(4);
             if (mMode == MenuInGameSave::kAfterSaveMainMenu) {

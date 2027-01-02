@@ -2,6 +2,7 @@
 
 #include "game/blocks/BlockContainer.h"
 #include "game/blocks/BlockRef.h"
+#include "game/blocks/ModelInstanceState.h"
 
 #include <cmath>
 #include <cstdio>
@@ -33,15 +34,15 @@ void VehicleWearRecord::AddWear(float amount) {
 
 // 0x546840. У зоны FrontCenter, добитой до максимума (mValue == mSource), выставляется
 // список 2 вместо уровня повреждения
-void ApplyWearRecordsTable(VehicleWearRecord* records, int32 count) {
+void ApplyWearRecordsTable(ModelInstanceState& state, const VehicleWearRecord* records, int32 count) {
     if (records == nullptr) {
         return;
     }
     for (int32 i = 0; i < count; ++i) {
         if (i == kWearZoneFrontCenter && records[kWearZoneFrontCenter].mValue == records[kWearZoneFrontCenter].mSource) {
-            BlockRef::SetActiveList(records[kWearZoneFrontCenter].mDamageKeyBlock, 2);
+            state.SetList(records[kWearZoneFrontCenter].mDamageKeyBlock, 2);
         } else {
-            BlockRef::SetActiveList(records[i].mDamageKeyBlock, records[i].mValue);
+            state.SetList(records[i].mDamageKeyBlock, records[i].mValue);
         }
     }
 }

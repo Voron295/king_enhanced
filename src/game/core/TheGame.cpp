@@ -17,7 +17,7 @@
 #include "game/blocks/BlockRef.h"
 #include "game/blocks/BlockRoom.h"
 #include "game/blocks/BlockSpace.h"
-#include "game/core/CabChan.h" // gCabChan - слот 17 при завершении уровня
+#include "game/core/CabChan.h"
 #include "game/core/SceneElement.h"
 #include "game/core/TheGame.h"
 #include "game/economy/Merchandise.h" // GetMerchandiseProperties
@@ -85,7 +85,7 @@
 #include "graphics/Mirrors.h"
 #include "graphics/Renderer.h"
 #include "graphics/TreeRender.h"
-#include "graphics/scene3d/Scene3D.h"
+#include "graphics/scene3d/SceneResources.h"
 #include "input/InputManager.h"
 #include "io/ConfigHelpers.h"
 #include "io/FilePath.h"
@@ -121,6 +121,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <initializer_list>
 #include <new>
 
 class BlockBase;
@@ -299,7 +300,7 @@ static void InitPaletteKeyColors(GraphicsPalette* palette) {
 
 // 0x597260 - FOV-множители текущей комнаты: X = 2.0 при Viewer::mCameraMode != 0, иначе ini EFFECTS/xpyramid
 // (1.6, читается один раз); Y = 3/4 от X; затем X расширяется под форму кадра. Второй вызыватель -
-// TaskTvCameraMonitor::Process. В кабине те же множители получает комната кабины
+// TaskTvCameraMonitor::OnView. В кабине те же множители получает комната кабины
 void UpdateRoomViewScale(TheGame* game) {
     if (gViewerInstance->mCameraMode != Viewer::kCameraCab) {
         game->mCurrentRoom->SetViewScaleX(2.0f);
@@ -372,7 +373,7 @@ static void SpawnWeatherAndSceneTasks(TheGame* game) {
     weather->mWipers = gTaskWipers;
     gTaskWipers->SetWipersOn(gSaveStatWipersOn);
     if (gTaskWipers) {
-        gTaskWipers->Activate(1);
+        gTaskWipers->Start();
         gTaskWipers->SetFlags(0);
     }
 
@@ -395,7 +396,7 @@ static void SpawnWeatherAndSceneTasks(TheGame* game) {
     }
 
     TaskAnmKey* const anmKey = new TaskAnmKey(game, "Faza8Key", 8, 1.0);
-    anmKey->Activate(1);
+    anmKey->Start();
 
     gMirrorObj.GetMirrors()->mIniParams->mFarPlane = 200.0;
     game->mIniParams->mFarPlane                    = 1000.0;
@@ -522,7 +523,7 @@ struct ReplayItemStateRecord {
 
 // 0x56D060 - колбэк взрыва колонки при воспроизведении: у заправки уже есть взорванные колонки
 static int32 IsBenzoBlownReplay(int32 /*pump*/, int32 /*mode*/, ItemBenzo* benzo) {
-    return benzo->mBlownMask != 0 ? 1 : 0;
+    return benzo->GetBlownMask() != 0 ? 1 : 0;
 }
 
 // 0x56F8A0 - пересадка камеры из сообщения реплея 0x3BE. Машина уже порождена - камера садится на неё; иначе
@@ -614,16 +615,15 @@ static int ProcessReplayGameMessage(int msgId, char* data, int size) {
             if (!mine) {
                 return 0;
             }
-            mine->mState = state;
+            mine->SetState(state);
             if (state != ItemTrap::kTrapTriggered) {
                 return 0;
             }
             // Позиция из той же развилки, что у GetMatrix
-            Matrix pose;
-            mine->ItemBase::GetMatrix(&pose);
+            Matrix pose = mine->ItemBase::GetMatrix();
             // Имя звука - пустая строка
             Task* const blast = new TaskEffectAnim(gMenuControls->GetTheGame(), static_cast<BlockAnmObj*>(mine)->GetRoot(), pose.pos, 2.0, "mineExplose", gPoolFreeListsText, 3, 0.1);
-            blast->Activate(1);
+            blast->Start();
             return 0;
         }
         case kNetMsgPinState:
@@ -637,12 +637,12 @@ static int ProcessReplayGameMessage(int msgId, char* data, int size) {
                 static_cast<ItemSpawnRecord*>(obj->mPayload)->mState = rec->mValue;
                 ItemPin* const pin                                   = static_cast<ItemPin*>(obj->mSpawned);
                 if (pin) {
-                    pin->mState = rec->mValue;
+                    pin->SetState(rec->mValue);
                 }
             } else {
                 ItemRadar* const radar = static_cast<ItemRadar*>(obj->mSpawned);
                 if (radar) {
-                    radar->mState = rec->mValue;
+                    radar->SetState(rec->mValue);
                 }
             }
             return 0;
@@ -658,18 +658,17 @@ static int ProcessReplayGameMessage(int msgId, char* data, int size) {
             if (!benzo) {
                 return 0;
             }
-            if (benzo->mBlownMask == 0 && mask != 0) {
+            if (benzo->GetBlownMask() == 0 && mask != 0) {
                 int32 bits = 0;
                 for (int32 m = mask; m != 0; m >>= 1) {
                     ++bits;
                 }
                 // Для бита "сгорела" колонки p выходит p + 1
                 const int32 pump = bits / 2;
-                Matrix pose;
-                benzo->ItemBase::GetMatrix(&pose);
+                Matrix pose      = benzo->ItemBase::GetMatrix();
                 CreateTaskBlowBenzo(&pose, pump, IsBenzoBlownReplay, benzo);
             }
-            benzo->mBlownMask = mask;
+            benzo->SetBlownMask(mask);
             return 0;
         }
         case kNetMsgVehicleSwitch: {
@@ -943,7 +942,7 @@ void TheGame::OnModuleLoaded(GameModule* module) {
             mat.mReflection = 0.65f;
         }
     }
-    gScene3D.InvalidateMaterials();
+    gSceneResources.InvalidateMaterials();
     TreeRender::BuildModuleTrees(module);
 }
 
@@ -977,28 +976,17 @@ bool TheGame::UpdateForegroundStage() {
         if (item->mIsGuest) {
             item->RunAfterSRMIEvents();
         }
-        // Гнущиеся придорожные объекты, ушедшие от камеры дальше sqrt(100000)
-        // либо от точки спавна дальше 500, снимаются слотом 7 (CreateNode).
+        // Гнущиеся придорожные объекты, ушедшие от игрока дальше sqrt(100000)
+        // либо от точки спавна дальше 500, удаляются на следующем кадре.
         if (item->mShapeKind == MovingItem::kShapeBox && static_cast<MovingBox*>(item)->mBoxKind == MovingBox::kBoxKindTree) {
             TreeBox* const tree = static_cast<TreeBox*>(item);
             // NaN не снимает
-            if ((gCameraPos - tree->GetPosMatrix().pos).LengthSq() > 100000.0f || (tree->mSpawnPose.pos - tree->GetPosMatrix().pos).LengthSq() > 250000.0f) {
-                tree->CreateNode(1);
+            if ((GetPlayerReferencePos() - tree->GetPosMatrix().pos).LengthSq() > 100000.0f || (tree->mSpawnPose.pos - tree->GetPosMatrix().pos).LengthSq() > 250000.0f) {
+                tree->Destroy();
                 break;
             }
         }
         link = node->mNext;
-    }
-
-    for (BlockBase* block = gThatSortNode->GetSubBlockAt(0); block;) {
-        BlockBase* const next = static_cast<BlockBase*>(block->mNext);
-        if (block->mName && std::strcmp(block->mName, "winkerGlow") == 0) {
-            block->Remove();
-            BlockAnmObj* const glow = static_cast<BlockAnmObj*>(block);
-            delete glow->mSpace;
-            delete glow;
-        }
-        block = next;
     }
     return true;
 }
@@ -1007,8 +995,43 @@ void TheGame::DrawForegroundOverlay() {
     gViewerInstance->DrawSoftwareHud();
 }
 
-void TheGame::PrepareFrame() {
-    GameBase::PrepareFrame();
+void TheGame::SyncViewRects() {
+    const Rect view = {0, GetTopBarBottom(), gGameApp.mWidth, gGameApp.mHeight};
+    for (ScreenElement* const e : std::initializer_list<ScreenElement*> {this, gCabChan}) {
+        if (!e) {
+            continue;
+        }
+        const Rect rect = e->GetWinRect();
+        if (rect.left != view.left || rect.top != view.top || rect.right != view.right || rect.bottom != view.bottom) {
+            e->InitGraphicsRect(view);
+        }
+    }
+}
+
+void TheGame::PrepareScene() {
+    GameBase::PrepareScene();
+    if (gViewerInstance) {
+        SyncViewRects();
+    }
+    const Vehicle* const own = gViewerInstance ? gViewerInstance->mAttachedVehicle : nullptr;
+    mView.SetCaps(kViewHidesOwnVehicle, own && own->mCargo.mIsCabView != 0);
+    if (gTaskWeather) {
+        gTaskWeather->ApplyToScene();
+    }
+    if (gTaskTrafficLights) {
+        gTaskTrafficLights->ApplyToScene();
+    }
+    if (gViewerInstance && gViewerInstance->mTaskTrafficLight) {
+        gViewerInstance->mTaskTrafficLight->ApplyToScene();
+    }
+    Vehicle::UpdateGuestWheels();
+    MovingItem::UpdateModelStates();
+    if (mCurrentRoom) {
+        Vehicle::UpdateFrameVisibility();
+    }
+}
+
+void TheGame::StepScene() {
     if (!mCurrentRoom) {
         return;
     }
@@ -1023,19 +1046,22 @@ void TheGame::PrepareFrame() {
         gMarineNode->StepFrame(mGlobalRate);
     }
     TreeRender::PrepareFrame(static_cast<float>(mGlobalRate));
+    Vehicle::BuildVisibleShadowsAndFlares();
+    Vehicle::UpdateAllHeadlightLamps();
+    MovingItem::BuildContactShadows(viewPos);
+    StepWeldingSparkles();
 }
 
 // Логика слота 26 (0x4E0BD0)
 void TheGame::UpdateBackgroundStage() {
     const ClockTrackScope clock(platform::ClockTrack::Logic);
-    ProcessEventQueue(); // слот 19
     GameBase::UpdateBackgroundStage();
 }
 
-// 0x50C1D0 - при открытой панели F1..F3 и живом скриншоте паузы снять панели, закрыть паузу и вернуть руль
+// 0x50C1D0 - при открытой панели F1..F3, остановившей мир, снять панели, отпустить мир и вернуть руль
 // из FFB-паузы; 1 - клавиша поглощена
 static int32 CloseGamePauseOverlay() {
-    if (!gMenuControls->IsAnyHudPanelOpen() || !gPauseScreenshot) {
+    if (!gMenuControls->IsAnyHudPanelOpen() || !gTheGame->IsWorldStopRequested()) {
         return 0;
     }
     gMenuControls->CloseHudPanels();
@@ -1156,7 +1182,7 @@ static TaskTrafficLight* SpawnWorldObjectByName(TheGame* game, char* moduleName,
         if (game == gTheGame) {
             gViewerInstance->mTaskTrafficLight->mStartsRace = 1;
         }
-        gViewerInstance->mTaskTrafficLight->Start();
+        gViewerInstance->mTaskTrafficLight->StartSequence();
         return gViewerInstance->mTaskTrafficLight;
     }
 
@@ -1302,8 +1328,26 @@ int TheGame::GetPathsForModuleName(const char* moduleName, std::string& outPath,
     return 0;
 }
 
+// Вспышки мигалок живут один кадр: расчёт создаёт их заново
+static void RemoveSirenGlows() {
+    if (!gThatSortNode) {
+        return;
+    }
+    for (BlockBase* block = gThatSortNode->GetSubBlockAt(0); block;) {
+        BlockBase* const next = static_cast<BlockBase*>(block->mNext);
+        if (block->mName && std::strcmp(block->mName, "winkerGlow") == 0) {
+            block->Remove();
+            BlockAnmObj* const glow = static_cast<BlockAnmObj*>(block);
+            delete glow->mSpace;
+            delete glow;
+        }
+        block = next;
+    }
+}
+
 // 0x4E0660 (слот 17) - завершение уровня
 int TheGame::EndLevel() {
+    RemoveSirenGlows();
     AEffectsShutdown();   // teardown кластера aeffects
     GameBase::EndLevel(); // реализация слота 17 уровня L1
     EndLevelCleanup();
@@ -1364,7 +1408,7 @@ void TheGame::OnSessionEnd() {
 
     mIsViewCollisionEnabled = 0;
     gGameApp.SetMousePos(gGameApp.mWidth / 2, gGameApp.mHeight / 2);
-    // Сброс состояния ввода; вторую его половину (ReleaseUnboundKeys) GameApp::Draw2D зовёт отдельно
+    // Сброс состояния ввода; вторую его половину (ReleaseUnboundKeys) GameApp::PollDeviceInput зовёт отдельно
     ResetInGameKeyStates();
 
     memset(gPadButtonHeld, 0, sizeof(gPadButtonHeld));
@@ -1756,9 +1800,10 @@ static void ResetSharpFrameStats() {
     memset(sSharpFrameStats, 0, sizeof(sSharpFrameStats));
 }
 
-// 0x4E0C00 (слот 45) - стадия кадра 400. gGameTimeBias = mTimePassed - GameTimeMs()*0.001; результат никто не читает
+// 0x4E0C00 (слот 45) - начало кадра. gGameTimeBias = mTimePassed - GameTimeMs()*0.001; результат никто не читает
 int TheGame::BeginFrame() {
     GameBase::BeginFrame();
+    RemoveSirenGlows();
     AdvanceReplay();
     UpdateNetSendDue();
 
@@ -1788,7 +1833,7 @@ void TheGame::InitInternalTasks() {
     // Невиртуальный вызов базы
     GameBase::InitInternalTasks();
 
-    Viewer* viewer  = new Viewer(99, this, &gGameApp);
+    Viewer* viewer  = new Viewer(this, &gGameApp);
     gViewerInstance = viewer;
     viewer->mFlags |= 0x80;
 
@@ -1977,7 +2022,7 @@ void InitHudAndSpawnTasks(TheGame* game, const char* iniPath) {
 
     TaskInfo* const taskInfo = new TaskInfo();
     game->mTaskManager.Add(taskInfo);
-    taskInfo->Task::Activate(1); // прямой вызов, не диспатч
+    taskInfo->Task::Start();
     gTaskInfo = taskInfo;
 
     TaskPager* const taskPager = new TaskPager(game);
@@ -1987,8 +2032,7 @@ void InitHudAndSpawnTasks(TheGame* game, const char* iniPath) {
     TaskTrfLights* const taskTrfLights =
         new TaskTrfLights(game, "TrafficLightKey0", "TrafficLightKey1");
     gTaskTrafficLights = taskTrfLights;
-    // Активация через vtable, не прямым вызовом
-    taskTrfLights->Activate(1);
+    taskTrfLights->Start();
 
     SpawnWeatherAndSceneTasks(game);
     ApplyHudFlagMask(0x372);

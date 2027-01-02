@@ -58,7 +58,7 @@ static_assert(sizeof(TrafficLightNetRecord) == 0xFA, "сетевой форма�
 // 0x53E2D0. Разбор блоков -> регистрация реплицируемой записи цвета -> рассылка пакета
 // "Traffic_Light" всем игрокам.
 TaskTrafficLight::TaskTrafficLight(TheGame* game)
-    : Task(100, "_Traffic_Light") {
+    : Task("_Traffic_Light", TaskPhase::kWorld) {
     LoadBlockKeys();
 
     const int32 channelId = static_cast<int32>(static_cast<int16>(gInetMsgIdTrafficLight));
@@ -79,12 +79,15 @@ TaskTrafficLight::TaskTrafficLight(TheGame* game)
 
 // 0x53E3D0
 TaskTrafficLight::TaskTrafficLight(TheGame* game, int32 netId)
-    : Task(100, "_Traffic_Light") {
+    : Task("_Traffic_Light", TaskPhase::kWorld) {
     LoadBlockKeys();
     mSyncNode = game->mNetSyncRegistry.AddRecord(netId, &mLightState, 4);
 }
 
 TaskTrafficLight::~TaskTrafficLight() {
+    if (gViewerInstance && gViewerInstance->mTaskTrafficLight == this) {
+        gViewerInstance->mTaskTrafficLight = nullptr;
+    }
     if (mSyncNode) {
         mSyncNode->Remove();
         delete mSyncNode;
@@ -104,53 +107,42 @@ void TaskTrafficLight::LoadBlockKeys() {
     mLightBlocks[1]        = green;
     mLightBlocks[0]        = BlockContainer::FindBlockByName(nullptr, "RedSvetKey");
 
-    // Заготовки; реальные времена кладёт Start()
+    // Заготовки; реальные времена кладёт StartSequence()
     mPhaseTime[0] = 2.0f;
     mPhaseTime[1] = 2.0f;
     mPhaseTime[2] = 5.0f;
     mPhase        = 0;
     mAlarmSound   = NamedResourceStorage::GetByName<Sound>("alarmSound");
 
+    mLightState = kLightRed;
+
     if (gViewerInstance) {
-        if (gViewerInstance->mFlags & Viewer::kViewerHostRaceSeat) {
-            SetLightState(kLightOff);
-            Vehicle* const vehicle = gViewerInstance->mAttachedVehicle;
-            if (vehicle) {
-                CarVBase* const carData = vehicle->mCarData;
-                if (carData) {
-                    carData->mCabState.mSeatMode = 0;
-                    mLightState                  = kLightRed;
-                    SetLightState(kLightRed);
-                    return;
-                }
-            }
-        } else {
-            Vehicle* const vehicle = gViewerInstance->mAttachedVehicle;
-            if (vehicle) {
-                CarVBase* const carData = vehicle->mCarData;
-                if (carData) {
-                    carData->mCabState.mSeatMode = 2;
-                }
-            }
+        Vehicle* const vehicle = gViewerInstance->mAttachedVehicle;
+        if (vehicle && vehicle->mCarData) {
+            vehicle->mCarData->mCabState.mSeatMode = (gViewerInstance->mFlags & Viewer::kViewerHostRaceSeat) ? 0 : 2;
         }
     }
-
-    mLightState = kLightRed;
-    SetLightState(kLightRed);
 }
 
 // 0x53E440. GetGameTickCount зовётся трижды; mPhaseTime[3] здесь не трогается
-void TaskTrafficLight::Start() {
+void TaskTrafficLight::StartSequence() {
     mPhaseTime[0]     = static_cast<float>(GetGameTickCount() + 2.0f);
     mPhaseTime[1]     = static_cast<float>(GetGameTickCount() + 4.0f);
     mPhaseTime[2]     = static_cast<float>(GetGameTickCount() + 6.0f);
     mPhase            = 0;
     mGreenSoundPlayed = 0;
-    Task::Activate(1);
+    Start();
 }
 
-// 0x53E480. Лампе с номером state ставится подсписок 1, остальным 0.
-void TaskTrafficLight::SetLightState(int32 state) {
+// 0x53E480. Лампе с номером цвета ставится подсписок 1, остальным 0; после отработанной
+// последовательности горит зелёный. Блоки ламп живут в подгружаемом модуле, поэтому в них
+// пишется только смена цвета
+void TaskTrafficLight::ApplyToScene() {
+    const int32 state = mLightState == kLightDone ? kLightGreen : mLightState;
+    if (state == mShownState) {
+        return;
+    }
+    mShownState = state;
     for (int32 i = 0; i < 3; ++i) {
         BlockRef::SetActiveList(mLightBlocks[i], (state == i + 1) ? 1 : 0);
     }
@@ -158,15 +150,17 @@ void TaskTrafficLight::SetLightState(int32 state) {
 
 // 0x53E4C0. Время кадра сразу округляется до float, дальше арифметика идёт от float; слагаемое
 // мигания 0.01 - double. Проверки фаз - последовательные if, каждый перечитывает mPhase.
-void TaskTrafficLight::Process() {
+void TaskTrafficLight::OnWorld() {
     if (!gViewerInstance) {
+        Task::Suspend();
         return;
     }
 
     if ((gViewerInstance->mFlags & Viewer::kViewerHostRaceSeat) == 0) {
-        // Камера ни к чему не привязана: если светофор наш - просто отпустить
-        // заезд и больше себя не планировать
+        // Камера ни к чему не привязана: если светофор наш - отпустить заезд; задача
+        // останавливается
         if (!mStartsRace) {
+            Task::Suspend();
             return;
         }
         Vehicle* const vehicle = gViewerInstance->mAttachedVehicle;
@@ -177,6 +171,7 @@ void TaskTrafficLight::Process() {
             }
         }
         StartRaces();
+        Task::Suspend();
         return;
     }
 
@@ -243,9 +238,8 @@ void TaskTrafficLight::Process() {
 
     const int32 state = mLightState;
     if (state == kLightDone) {
-        // Последовательность отработала: зелёный остаётся гореть, задача
-        // больше себя не планирует
-        SetLightState(kLightGreen);
+        // Последовательность отработала: зелёный остаётся гореть, задача останавливается
+        Task::Suspend();
     } else if (state == kLightGreen) {
         if (!mGreenSoundPlayed) {
             Sound* const alarmSound = mAlarmSound;
@@ -266,10 +260,5 @@ void TaskTrafficLight::Process() {
                 StartRaces();
             }
         }
-        SetLightState(kLightGreen);
-        Task::AddNodeToManager(1);
-    } else {
-        SetLightState(state);
-        Task::AddNodeToManager(1);
     }
 }

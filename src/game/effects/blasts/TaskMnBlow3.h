@@ -34,5 +34,5 @@ public:
     ~TaskMnBlow3() override;
 
     // 0x4DCAB0
-    void Process() override;
+    void OnLate() override;
 };
