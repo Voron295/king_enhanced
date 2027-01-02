@@ -33,6 +33,19 @@ SDL_Gamepad* sGamepad    = nullptr;
 SDL_Haptic* sHaptic      = nullptr;
 uint32 sHapticGeneration = 0;
 JoystickSelectParams sParams {};
+bool sAdaptiveTriggers = false;
+TriggerEffect sLeftTrigger;
+TriggerEffect sRightTrigger;
+
+// Отчёт эффектов DualSense (DS5EffectsState_t в SDL): биты разрешения, затем блоки курков
+constexpr int32 kDualSenseReportSize    = 47;
+constexpr int32 kDualSenseRightTrigger  = 10;
+constexpr int32 kDualSenseLeftTrigger   = 21;
+constexpr uint8 kDualSenseEnableRight   = 0x04;
+constexpr uint8 kDualSenseEnableLeft    = 0x08;
+constexpr uint8 kDualSenseModeOff       = 0x05;
+constexpr uint8 kDualSenseModeFeedback  = 0x21;
+constexpr uint8 kDualSenseModeVibration = 0x26;
 
 void LogSdlError(const char* what) {
     char text[300];
@@ -154,7 +167,36 @@ const char* KindName(JoyDeviceKind kind) {
     }
 }
 
+// Блок курка: режим, маска зон (16 бит), сила зон (по 3 бита), частота в байте 9
+void WriteTriggerBlock(const TriggerEffect& effect, uint8* block) {
+    if (effect.mMode == TriggerEffect::Mode::Off) {
+        block[0] = kDualSenseModeOff;
+        return;
+    }
+    const uint32 force = static_cast<uint32>(std::clamp(effect.mForce, 1, TriggerEffect::kMaxForce) - 1);
+    uint32 zones       = 0;
+    uint32 forces      = 0;
+    for (int32 zone = std::max(effect.mZone, 0); zone < TriggerEffect::kZones; ++zone) {
+        zones |= 1u << zone;
+        forces |= force << (3 * zone);
+    }
+    const bool vibration = effect.mMode == TriggerEffect::Mode::Vibration;
+    block[0]             = vibration ? kDualSenseModeVibration : kDualSenseModeFeedback;
+    block[1]             = static_cast<uint8>(zones);
+    block[2]             = static_cast<uint8>(zones >> 8);
+    for (int32 i = 0; i < 4; ++i) {
+        block[3 + i] = static_cast<uint8>(forces >> (8 * i));
+    }
+    if (vibration) {
+        block[9] = static_cast<uint8>(std::clamp(effect.mFrequencyHz, 1, 255));
+    }
+}
+
 void CloseSelected() {
+    JoystickSetTriggerEffects({}, {});
+    sAdaptiveTriggers = false;
+    sLeftTrigger      = {};
+    sRightTrigger     = {};
     if (sHaptic) {
         SDL_CloseHaptic(sHaptic);
         sHaptic = nullptr;
@@ -179,7 +221,8 @@ bool OpenSelected(int32 index) {
             LogSdlError("SDL_OpenGamepad");
             return false;
         }
-        sJoystick = SDL_GetGamepadJoystick(sGamepad);
+        sJoystick         = SDL_GetGamepadJoystick(sGamepad);
+        sAdaptiveTriggers = SDL_GetRealGamepadType(sGamepad) == SDL_GAMEPAD_TYPE_PS5;
         return true;
     }
 
@@ -422,6 +465,7 @@ int32 JoystickAcquire(bool acquire) {
         if (sHaptic) {
             SDL_StopHapticEffects(sHaptic);
         }
+        JoystickSetTriggerEffects({}, {});
         if (sGamepad) {
             SDL_RumbleGamepad(sGamepad, 0, 0, 0);
         }
@@ -456,6 +500,27 @@ int32 JoystickRumble(float low, float high, uint32 durationMs) {
         return kSdlResultUnsupported;
     }
     return kJoyResultOk;
+}
+
+bool JoystickHasAdaptiveTriggers() {
+    return sAdaptiveTriggers;
+}
+
+void JoystickSetTriggerEffects(const TriggerEffect& left, const TriggerEffect& right) {
+    if (!sAdaptiveTriggers || (left == sLeftTrigger && right == sRightTrigger)) {
+        return;
+    }
+    uint8 report[kDualSenseReportSize] {};
+    report[0] = kDualSenseEnableRight | kDualSenseEnableLeft;
+    WriteTriggerBlock(right, report + kDualSenseRightTrigger);
+    WriteTriggerBlock(left, report + kDualSenseLeftTrigger);
+    // Без драйвера HIDAPI команды не проходят, и каждая попытка задерживает кадр
+    if (!SDL_SendGamepadEffect(sGamepad, report, sizeof(report))) {
+        LogSdlError("SDL_SendGamepadEffect");
+        sAdaptiveTriggers = false;
+    }
+    sLeftTrigger  = left;
+    sRightTrigger = right;
 }
 
 } // namespace platform

@@ -24,6 +24,7 @@
 #include "graphics/GfxSurface.h"
 #include "input/InputManager.h"
 #include "input/TouchControls.h"
+#include "io/AdaptiveTriggers.h"
 #include "math/EngineAxes.h"
 
 #include <algorithm>
@@ -306,6 +307,7 @@ void Viewer::ReadCabControls(CarVBase* car) {
     mAttachedVehicle->mCarData->TractionRatio();
     car->mCabState.mBrakeInput    = 0.0f;
     car->mCabState.mThrottleInput = 0.0f;
+    car->mCabState.mThrottleLimit = CarVCabState::ThrottleLimit::Default;
 
     const int32 accel           = GetActionKeyState(kActionAccel) != 0;
     const int32 brake           = GetActionKeyState(kActionBrake) != 0;
@@ -325,6 +327,10 @@ void Viewer::ReadCabControls(CarVBase* car) {
         mThrottleAxisFilter.AddVal(pedalA, "injoyfilterA");
         car->mCabState.mThrottleInput = static_cast<float>((mThrottleAxisFilter.Calculate() + 1.0f) * 0.5);
         car->mCabState.mBrakeInput    = static_cast<float>(((double)pedalB + 1.0f) * 0.5);
+        if (gAdaptiveTriggers.HasGasWall()) {
+            const bool pastWall           = car->mCabState.mThrottleInput >= gAdaptiveTriggers.GasFreeTravel();
+            car->mCabState.mThrottleLimit = pastWall ? CarVCabState::ThrottleLimit::None : CarVCabState::ThrottleLimit::Grip;
+        }
     } else {
         const float pedal = static_cast<float>(GetActionAxis(2));
         mThrottleAxisFilter.AddVal(pedal, "injoyfilterA");
@@ -346,6 +352,8 @@ void Viewer::ReadCabControls(CarVBase* car) {
     if (car->mCabState.mSeatMode == 0) {
         car->mCabState.mBrakeKey   = 1;
         car->mCabState.mBrakeInput = 1.0f;
+    } else {
+        gAdaptiveTriggers.Drive(car->mAbsActive);
     }
     car->mCabState.mNoKbd = static_cast<uint8>(GetActionKeyState(kActionAccel2) != 0);
 

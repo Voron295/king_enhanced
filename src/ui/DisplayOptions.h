@@ -74,6 +74,14 @@ struct DisplayLabels {
     const char* mFeedbackRoadTip;
     const char* mFeedbackImpacts;
     const char* mFeedbackImpactsTip;
+    const char* mAdaptiveTriggers;
+    const char* mAdaptiveTriggersTip;
+    const char* mGasWall;
+    const char* mGasWallTip;
+    const char* mGasWallForce;
+    const char* mGasWallForceTip;
+    const char* mBrakeResistance;
+    const char* mBrakeResistanceTip;
 };
 
 extern const DisplayLabels kDisplayLabelsRussian;

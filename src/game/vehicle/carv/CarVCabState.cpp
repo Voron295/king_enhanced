@@ -60,6 +60,7 @@ int CarVCabState::AddExtTorque(const Vector3& torque, const Vector3& dampTorque)
 // 0x4EBAA0 - сброс динамического состояния cab/эффект-трекера.
 Vector3* CarVCabState::Reset() {
     mThrottleInput        = 0.0f;
+    mThrottleLimit        = ThrottleLimit::Default;
     mBrakeInput           = 1.0f;
     mHandbrakeFsm         = kHandbrakeOff;
     mHandbrakeKey         = 0;

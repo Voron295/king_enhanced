@@ -43,6 +43,7 @@
 #include "input/InputPoll.h"
 #include "input/JoyProfile.h"
 #include "input/TouchControls.h"
+#include "io/AdaptiveTriggers.h"
 #include "io/ConfigHelpers.h"
 #include "io/FilePath.h"
 #include "io/GameFile.h"
@@ -427,6 +428,7 @@ void GameApp::PollDeviceInput() {
             UpdateDeviceKeys(state, now);
             UpdateDeviceAxes(state);
         }
+        gAdaptiveTriggers.Update();
     }
 }
 

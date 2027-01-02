@@ -2964,6 +2964,7 @@ float CarVBase::DistributeWheelForces() {
         }
     }
 
+    mAbsActive = false;
     // Цикл C: распределение сил по контактным колёсам.
     float forceSum = 0.0f;
     for (int i = 0; i < mWheelsCount; ++i) {
@@ -2995,7 +2996,8 @@ float CarVBase::DistributeWheelForces() {
         // сохраняет боковые силы
         if (mCabState.mAbsFitted != 0 && std::fabs(diff) > std::fabs((double)slipLoad) &&
             std::fabs((double)torqueMag[i]) > std::fabs((double)drivenShare[i]) && std::fabs((double)mForwardSpeed) > gAbsSettings.minSpeed) {
-            diff = std::copysign(gAbsSettings.gripShare * std::fabs((double)slipLoad), diff);
+            diff       = std::copysign(gAbsSettings.gripShare * std::fabs((double)slipLoad), diff);
+            mAbsActive = true;
         }
 
         if (std::fabs((double)slipLoad) >= std::fabs(diff)) {
@@ -4024,7 +4026,11 @@ void CarVBase::make_inner_EngineGearboxUpdate() {
             if (!((double)throttle >= 0.1)) { // throttle < 0.1 или NaN
                 mThrottlePressStartTime = now;
             }
-            if ((mCabState.mAbsTractionLimit != 0 || (gClutchConfigFlag != 0 && mCabState.mIsPlayerDriven != 0)) && mCabState.mNoKbd == 0) {
+            bool gripLimit = mCabState.mAbsTractionLimit != 0 || (gClutchConfigFlag != 0 && mCabState.mIsPlayerDriven != 0);
+            if (mCabState.mIsPlayerDriven != 0 && mCabState.mThrottleLimit != CarVCabState::ThrottleLimit::Default) {
+                gripLimit = mCabState.mThrottleLimit == CarVCabState::ThrottleLimit::Grip;
+            }
+            if (gripLimit && mCabState.mNoKbd == 0) {
                 double throttleCap = (double)clutchCap * 0.9;
                 if ((double)throttle > throttleCap) {
                     throttle = (float)throttleCap;

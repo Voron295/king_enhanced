@@ -166,4 +166,26 @@ int32 JoystickPoll(JoystickState* state);
 // высокочастотный, 0..1. Без нового вызова моторы гаснут через durationMs.
 int32 JoystickRumble(float low, float high, uint32 durationMs);
 
+// Эффект адаптивного курка (DualSense) от зоны mZone до конца хода; ход делится на kZones зон
+struct TriggerEffect {
+    enum class Mode : uint8 {
+        Off,
+        Resistance,
+        Vibration,
+    };
+    static constexpr int32 kZones    = 10;
+    static constexpr int32 kMaxForce = 8;
+
+    Mode mMode {Mode::Off};
+    int32 mZone {};
+    int32 mForce {};       // 1..kMaxForce
+    int32 mFrequencyHz {}; // только Vibration, 1..255
+
+    bool operator==(const TriggerEffect&) const = default;
+};
+// Текущий геймпад - DualSense, и он принимает команды курков
+bool JoystickHasAdaptiveTriggers();
+// Эффекты держатся до следующего вызова; повтор тех же в устройство не уходит
+void JoystickSetTriggerEffects(const TriggerEffect& left, const TriggerEffect& right);
+
 } // namespace platform

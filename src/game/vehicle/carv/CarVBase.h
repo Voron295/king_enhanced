@@ -407,6 +407,7 @@ public:
     Vector3 mEngineSoundEmitterA;   // мировая позиция эмиттера звука двигателя A (mMatrix*(mWheelLocalPos[0]+gWorldUp*mSuspRefHeight[0]))
     Vector3 mEngineSoundEmitterB;   // мировая позиция эмиттера звука двигателя B (колесо 1)
     int mCurrentShiftDir;           // HUD: коммит переключения (= mShiftPending при завершении сдвига)
+    bool mAbsActive {};             // ABS держит колёса на последнем шаге
     float mCurrentThrottle;         // снимок mThrottle; уходит в сеть и в звук нагрузки двигателя
     float mCurrentEngineRpmRaw;     // снимок mEngineRpm без клампа
     float mCurrentEngineRpm;        // обороты, клампленные к TachScale.x

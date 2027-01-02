@@ -68,6 +68,14 @@ const DisplayLabels kDisplayLabelsRussian = {
     "Бордюры, ямы, гравий и бездорожье. У руля - ещё и мелкие толчки на обычной дороге",
     "Удары",
     "Толчок при столкновении",
+    "Адаптивные курки DualSense",
+    "Газ: до упора курка колёса не срываются в пробуксовку, за упором ограничения нет, как с Ctrl на клавиатуре. Тормоз: тугой, дрожит при работе ABS. Нужен DualSense без Steam Input",
+    "Упор газа",
+    "С какой части хода курок газа становится тугим. Газ всегда равен ходу курка, за упором колёса могут буксовать",
+    "Сила упора газа",
+    "Насколько туго идёт курок газа за упором. 0% - упора нет",
+    "Сопротивление тормоза",
+    "Насколько туго идёт курок тормоза. 0% - свободно",
 };
 
 const DisplayLabels kDisplayLabelsEnglish = {
@@ -130,6 +138,14 @@ const DisplayLabels kDisplayLabelsEnglish = {
     "Kerbs, potholes, gravel and off-road. Wheels also get small kicks on a normal road",
     "Impacts",
     "Kick on a collision",
+    "DualSense adaptive triggers",
+    "Throttle: up to the trigger stop the wheels do not break into a spin, past it there is no limit, as with Ctrl on the keyboard. Brake: stiff, shakes while the ABS works. Needs a DualSense without Steam Input",
+    "Throttle stop",
+    "At what part of its travel the throttle trigger becomes stiff. Throttle always follows the trigger travel, past the stop the wheels may spin",
+    "Throttle stop force",
+    "How stiff the throttle trigger is past the stop. 0% - no stop",
+    "Brake resistance",
+    "How stiff the brake trigger is. 0% - loose",
 };
 
 std::vector<std::string> MakeMonitorItems(const std::vector<platform::MonitorInfo>& monitors, const DisplayLabels& labels) {
@@ -244,6 +260,17 @@ float CheckboxWidth(const char* label) {
     return ImGui::GetFrameHeight() + ImGui::GetStyle().ItemInnerSpacing.x + ImGui::CalcTextSize(label).x;
 }
 
+// Подпись флажка рисует text: у текста флажка imgui тени нет
+bool DrawCheckbox(const char* id, const char* label, const char* tip, bool& value, void (*text)(const char*)) {
+    const bool changed = ImGui::Checkbox(id, &value);
+    ItemTooltip(tip);
+    ImGui::SameLine(0.0f, ImGui::GetStyle().ItemInnerSpacing.x);
+    ImGui::AlignTextToFramePadding();
+    text(label);
+    ItemTooltip(tip);
+    return changed;
+}
+
 // true - значение изменено
 bool DrawGameplayRow(const GameplayRow& row, const DisplayLabels& labels, GameplayValues& values, float startX, float fieldX, float fieldWidth, void (*text)(const char*)) {
     bool changed = false;
@@ -262,15 +289,7 @@ bool DrawGameplayRow(const GameplayRow& row, const DisplayLabels& labels, Gamepl
         }
         ItemTooltip(RowTip(row, labels));
     } else {
-        // Подпись флажка рисует text: у текста флажка imgui тени нет
-        if (ImGui::Checkbox("##value", &(values.*row.flag))) {
-            changed = true;
-        }
-        ItemTooltip(RowTip(row, labels));
-        ImGui::SameLine(0.0f, ImGui::GetStyle().ItemInnerSpacing.x);
-        ImGui::AlignTextToFramePadding();
-        text(RowLabel(row, labels));
-        ItemTooltip(RowTip(row, labels));
+        changed = DrawCheckbox("##value", RowLabel(row, labels), RowTip(row, labels), values.*row.flag, text);
     }
     ImGui::PopID();
     return changed;
@@ -322,6 +341,8 @@ namespace {
 
 // Шаг ползунков масштаба в процентах: каждое изменение в заезде пересобирает раскладку HUD
 constexpr int32 kScaleStep = 5;
+// Курок DualSense делит ход на десять зон
+constexpr int32 kGasWallStep = 10;
 
 int32 ScaleToPercent(double scale) {
     return static_cast<int32>(std::lround(scale * 100.0));
@@ -333,7 +354,7 @@ float InterfaceLabelsWidth(const DisplayLabels& labels) {
 }
 
 float FeedbackLabelsWidth(const DisplayLabels& labels) {
-    const float widest = std::max({ImGui::CalcTextSize(labels.mFeedbackStrength).x, ImGui::CalcTextSize(labels.mFeedbackWheel).x, ImGui::CalcTextSize(labels.mFeedbackSlip).x, ImGui::CalcTextSize(labels.mFeedbackRoad).x, ImGui::CalcTextSize(labels.mFeedbackImpacts).x});
+    const float widest = std::max({ImGui::CalcTextSize(labels.mFeedbackStrength).x, ImGui::CalcTextSize(labels.mFeedbackWheel).x, ImGui::CalcTextSize(labels.mFeedbackSlip).x, ImGui::CalcTextSize(labels.mFeedbackRoad).x, ImGui::CalcTextSize(labels.mFeedbackImpacts).x, ImGui::CalcTextSize(labels.mGasWall).x, ImGui::CalcTextSize(labels.mGasWallForce).x, ImGui::CalcTextSize(labels.mBrakeResistance).x});
     return widest + ImGui::GetStyle().ItemSpacing.x * 2.0f;
 }
 
@@ -351,7 +372,7 @@ void DrawGroupTitle(const char* title, float startX, float width, void (*text)(c
     }
 }
 
-bool DrawScaleSlider(const char* id, const char* label, const char* tip, double& value, double min, double max, float fieldX, float fieldWidth, void (*text)(const char*)) {
+bool DrawScaleSlider(const char* id, const char* label, const char* tip, double& value, double min, double max, float fieldX, float fieldWidth, void (*text)(const char*), int32 step = kScaleStep) {
     int32 percent = ScaleToPercent(value);
     ImGui::AlignTextToFramePadding();
     text(label);
@@ -360,9 +381,9 @@ bool DrawScaleSlider(const char* id, const char* label, const char* tip, double&
     ImGui::SetNextItemWidth(fieldWidth);
     bool changed = false;
     // Верхний предел может быть не на шаге: ползунок доходит до последнего шага под ним
-    const int32 maxPercent = static_cast<int32>(std::floor(max * 100.0 + 1e-6)) / kScaleStep * kScaleStep;
+    const int32 maxPercent = static_cast<int32>(std::floor(max * 100.0 + 1e-6)) / step * step;
     if (ImGui::SliderInt(id, &percent, ScaleToPercent(min), maxPercent, "%d%%", ImGuiSliderFlags_AlwaysClamp)) {
-        percent = (percent + kScaleStep / 2) / kScaleStep * kScaleStep;
+        percent = (percent + step / 2) / step * step;
         if (percent != ScaleToPercent(value)) {
             value   = percent / 100.0;
             changed = true;
@@ -425,7 +446,7 @@ bool DrawInterfaceOptions(const DisplayLabels& labels, InterfaceValues& values, 
 }
 
 float FeedbackOptionsWidth(const DisplayLabels& labels, float sliderWidth) {
-    return FeedbackLabelsWidth(labels) + sliderWidth;
+    return std::max(FeedbackLabelsWidth(labels) + sliderWidth, CheckboxWidth(labels.mAdaptiveTriggers));
 }
 
 bool DrawFeedbackOptions(const DisplayLabels& labels, FeedbackSettings& values, float width, void (*text)(const char*)) {
@@ -438,6 +459,13 @@ bool DrawFeedbackOptions(const DisplayLabels& labels, FeedbackSettings& values, 
     changed = DrawScaleSlider("##slip", labels.mFeedbackSlip, labels.mFeedbackSlipTip, values.slip, 0.0, 1.0, fieldX, fieldWidth, text) || changed;
     changed = DrawScaleSlider("##road", labels.mFeedbackRoad, labels.mFeedbackRoadTip, values.road, 0.0, 1.0, fieldX, fieldWidth, text) || changed;
     changed = DrawScaleSlider("##impacts", labels.mFeedbackImpacts, labels.mFeedbackImpactsTip, values.impacts, 0.0, 1.0, fieldX, fieldWidth, text) || changed;
+    ImGui::Spacing();
+    changed = DrawCheckbox("##adaptiveTriggers", labels.mAdaptiveTriggers, labels.mAdaptiveTriggersTip, values.adaptiveTriggers, text) || changed;
+    ImGui::BeginDisabled(!values.adaptiveTriggers);
+    changed = DrawScaleSlider("##gasWall", labels.mGasWall, labels.mGasWallTip, values.gasWall, 0.3, 0.9, fieldX, fieldWidth, text, kGasWallStep) || changed;
+    changed = DrawScaleSlider("##gasWallForce", labels.mGasWallForce, labels.mGasWallForceTip, values.gasWallForce, 0.0, 1.0, fieldX, fieldWidth, text) || changed;
+    changed = DrawScaleSlider("##brakeResistance", labels.mBrakeResistance, labels.mBrakeResistanceTip, values.brakeResistance, 0.0, 1.0, fieldX, fieldWidth, text) || changed;
+    ImGui::EndDisabled();
     ImGui::Spacing();
     ImGui::SetCursorPosX(fieldX);
     if (ImGui::Button(labels.mDefaultValues)) {
