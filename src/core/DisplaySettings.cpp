@@ -169,6 +169,7 @@ bool RunDisplayDialog(const char* commandLine) {
     choice.ssr              = gReflectionUserSettings.ssr;
     choice.paintReflections = gReflectionUserSettings.paint;
     choice.gameplay         = GameplayValues::Current();
+    choice.feedback         = gFeedbackSettings;
     choice.topBarScale      = gHudSettings.topBarScale;
     choice.sideScale        = gHudSettings.sideScale;
     choice.bottomScale      = gHudSettings.bottomScale;
@@ -203,6 +204,7 @@ bool RunDisplayDialog(const char* commandLine) {
                 }
             }
             choice.gameplay.Apply();
+            gFeedbackSettings         = choice.feedback;
             gHudSettings.topBarScale  = choice.topBarScale;
             gHudSettings.sideScale    = choice.sideScale;
             gHudSettings.bottomScale  = choice.bottomScale;

@@ -11,6 +11,7 @@ CareerSettings& gCareerSettings                 = gUserSettings.career;
 EffectsUserSettings& gEffectsUserSettings       = gUserSettings.effects;
 HudSettings& gHudSettings                       = gUserSettings.hud;
 ControlsSettings& gControlsSettings             = gUserSettings.controls;
+FeedbackSettings& gFeedbackSettings             = gUserSettings.feedback;
 NetSettings& gNetSettings                       = gUserSettings.net;
 
 UserSettings UserSettings::MakeBaseline() const {

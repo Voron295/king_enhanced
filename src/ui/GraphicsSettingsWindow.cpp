@@ -76,9 +76,11 @@ struct WindowState {
     int32 mQuality = 55;
     GameplayValues mGameplay;
     InterfaceValues mInterface;
+    FeedbackSettings mFeedback;
     // Ползунок двигают: значение уже действует, файл пишется по отпусканию
     bool mGameplayUnsaved  = false;
     bool mInterfaceUnsaved = false;
+    bool mFeedbackUnsaved  = false;
 };
 
 // Выбор игрока ждёт ApplyGraphicsSettingsChanges: окно рисуется посреди вывода кадра
@@ -91,9 +93,11 @@ struct PendingChanges {
     bool mSaveGameplay  = false;
     bool mInterface     = false;
     bool mSaveInterface = false;
+    bool mFeedback      = false;
+    bool mSaveFeedback  = false;
     bool mBack          = false;
 
-    bool Any() const { return mDisplay || mSaveDisplay || mShadows || mReflections || mGameplay || mSaveGameplay || mInterface || mSaveInterface || mBack; }
+    bool Any() const { return mDisplay || mSaveDisplay || mShadows || mReflections || mGameplay || mSaveGameplay || mInterface || mSaveInterface || mFeedback || mSaveFeedback || mBack; }
 };
 
 WindowState sState;
@@ -171,6 +175,7 @@ void InitState(WindowState& state, Place place, const DisplayLabels& labels) {
     state.mPaint           = gReflectionUserSettings.paint;
     state.mGameplay        = GameplayValues::Current();
     state.mInterface       = ReadInterfaceValues(gHudSettings);
+    state.mFeedback        = gFeedbackSettings;
     if (gMenuGraphics) {
         state.mDetail  = OriginalToPercent(gMenuGraphics->GetDetailLevel());
         state.mQuality = OriginalToPercent(gMenuGraphics->GetGraphicsQuality());
@@ -374,6 +379,17 @@ void DrawContents(float width) {
             }
             ImGui::EndTabItem();
         }
+        if (ImGui::BeginTabItem(labels.mFeedbackTab)) {
+            if (DrawFeedbackOptions(labels, state.mFeedback, width, DrawShadowText)) {
+                sPending.mFeedback     = true;
+                state.mFeedbackUnsaved = true;
+            }
+            if (state.mFeedbackUnsaved && !ImGui::IsAnyItemActive()) {
+                sPending.mSaveFeedback = true;
+                state.mFeedbackUnsaved = false;
+            }
+            ImGui::EndTabItem();
+        }
         ImGui::EndTabBar();
     }
     if (state.mPlace == Place::MainMenu) {
@@ -517,7 +533,10 @@ void ApplyGraphicsSettingsChanges() {
     if (pending.mInterface) {
         ApplyInterface();
     }
-    if (pending.mDisplay || pending.mSaveDisplay || pending.mShadows || pending.mReflections || pending.mSaveGameplay || pending.mSaveInterface) {
+    if (pending.mFeedback) {
+        gFeedbackSettings = state.mFeedback;
+    }
+    if (pending.mDisplay || pending.mSaveDisplay || pending.mShadows || pending.mReflections || pending.mSaveGameplay || pending.mSaveInterface || pending.mSaveFeedback) {
         SaveSettings();
     }
     // Выход тем же путём, что и переход к другому пункту главного меню: он же пишет grf и dtl в ini

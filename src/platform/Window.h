@@ -2,6 +2,7 @@
 
 #include "core/GameplayValues.h"
 #include "core/IntTypes.h"
+#include "input/FeedbackSettings.h"
 #include "math/Rect.h"
 #include "math/Size.h"
 #include "platform/Events.h"
@@ -192,6 +193,8 @@ struct DisplayChoice {
     bool paintReflections = true;
     // Вкладка "Геймплей"
     GameplayValues gameplay;
+    // Вкладка "Отдача"
+    FeedbackSettings feedback;
     // Вкладка "Интерфейс"
     double topBarScale  = 1.0;
     double sideScale    = 1.0;

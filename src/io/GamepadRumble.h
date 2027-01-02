@@ -11,8 +11,8 @@ public:
 
     // Увод руля от бокового проскальзывания колёс, -1..1
     void SetSlip(float force) { mSlip = force; }
-    // Кочки под передними колёсами, 0..1
-    void SetRoughness(float level) { mRoughness = level; }
+    // Пробой передней подвески на кочке, -1..1
+    void SetBump(float force) { mBump = force; }
     // Гравий и бездорожье: амплитуда вибрации offRoad, 0..0.5
     void SetOffRoad(float magnitude) { mOffRoad = magnitude; }
     // Удар: сила 0..1 на durationSec секунд
@@ -27,7 +27,7 @@ private:
     void Send(float low, float high);
 
     float mSlip         = 0.0f;
-    float mRoughness    = 0.0f;
+    float mBump         = 0.0f;
     float mOffRoad      = 0.0f;
     float mImpact       = 0.0f;
     double mImpactEndMs = 0.0;

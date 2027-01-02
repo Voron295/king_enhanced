@@ -57,6 +57,17 @@ const DisplayLabels kDisplayLabelsRussian = {
     "Толщина дорог и рамки на карте. 100% - автоматически: на экранах выше 1200 точек линии растут вместе с экраном",
     "Иконки и подписи",
     "Размер иконок и подписей на карте. 100% - автоматически: на экранах выше 1200 точек они растут вместе с экраном",
+    "Отдача",
+    "Общая сила",
+    "Сила всех эффектов отдачи руля и вибрации геймпада. 0% - выключены. То же, что ползунок обратной связи в настройках управления в паузе",
+    "Сопротивление руля",
+    "Возврат руля к центру, сопротивление повороту и увод повреждённого руля. На геймпад не действует",
+    "Занос",
+    "Отдача и вибрация, когда передние колёса скользят вбок",
+    "Неровности дороги",
+    "Бордюры, ямы, гравий и бездорожье. У руля - ещё и мелкие толчки на обычной дороге",
+    "Удары",
+    "Толчок при столкновении",
 };
 
 const DisplayLabels kDisplayLabelsEnglish = {
@@ -108,6 +119,17 @@ const DisplayLabels kDisplayLabelsEnglish = {
     "Width of the roads and the frame on the map. 100% - automatic: on screens taller than 1200 pixels the lines grow with the screen",
     "Icons and labels",
     "Size of the icons and labels on the map. 100% - automatic: on screens taller than 1200 pixels they grow with the screen",
+    "Feedback",
+    "Overall strength",
+    "Strength of all wheel force feedback and gamepad vibration effects. 0% - off. Same as the feedback slider in the control settings of the pause menu",
+    "Wheel resistance",
+    "Centring of the wheel, resistance to turning and pull of damaged steering. Does not affect gamepads",
+    "Skidding",
+    "Feedback and vibration when the front wheels slide sideways",
+    "Road bumps",
+    "Kerbs, potholes, gravel and off-road. Wheels also get small kicks on a normal road",
+    "Impacts",
+    "Kick on a collision",
 };
 
 std::vector<std::string> MakeMonitorItems(const std::vector<platform::MonitorInfo>& monitors, const DisplayLabels& labels) {
@@ -310,6 +332,11 @@ float InterfaceLabelsWidth(const DisplayLabels& labels) {
     return widest + ImGui::GetStyle().ItemSpacing.x * 2.0f;
 }
 
+float FeedbackLabelsWidth(const DisplayLabels& labels) {
+    const float widest = std::max({ImGui::CalcTextSize(labels.mFeedbackStrength).x, ImGui::CalcTextSize(labels.mFeedbackWheel).x, ImGui::CalcTextSize(labels.mFeedbackSlip).x, ImGui::CalcTextSize(labels.mFeedbackRoad).x, ImGui::CalcTextSize(labels.mFeedbackImpacts).x});
+    return widest + ImGui::GetStyle().ItemSpacing.x * 2.0f;
+}
+
 // Заголовок группы с линией до правого края колонки
 void DrawGroupTitle(const char* title, float startX, float width, void (*text)(const char*)) {
     ImGui::AlignTextToFramePadding();
@@ -393,6 +420,29 @@ bool DrawInterfaceOptions(const DisplayLabels& labels, InterfaceValues& values, 
         const InterfaceValues defaults = ReadInterfaceValues(HudSettings {});
         changed                        = changed || values != defaults;
         values                         = defaults;
+    }
+    return changed;
+}
+
+float FeedbackOptionsWidth(const DisplayLabels& labels, float sliderWidth) {
+    return FeedbackLabelsWidth(labels) + sliderWidth;
+}
+
+bool DrawFeedbackOptions(const DisplayLabels& labels, FeedbackSettings& values, float width, void (*text)(const char*)) {
+    const float startX     = ImGui::GetCursorPosX();
+    const float fieldX     = startX + FeedbackLabelsWidth(labels);
+    const float fieldWidth = std::max(startX + width - fieldX, ImGui::GetFontSize() * 4.0f);
+    bool changed           = DrawScaleSlider("##strength", labels.mFeedbackStrength, labels.mFeedbackStrengthTip, values.strength, 0.0, 1.0, fieldX, fieldWidth, text);
+    ImGui::Spacing();
+    changed = DrawScaleSlider("##wheel", labels.mFeedbackWheel, labels.mFeedbackWheelTip, values.wheel, 0.0, 1.0, fieldX, fieldWidth, text) || changed;
+    changed = DrawScaleSlider("##slip", labels.mFeedbackSlip, labels.mFeedbackSlipTip, values.slip, 0.0, 1.0, fieldX, fieldWidth, text) || changed;
+    changed = DrawScaleSlider("##road", labels.mFeedbackRoad, labels.mFeedbackRoadTip, values.road, 0.0, 1.0, fieldX, fieldWidth, text) || changed;
+    changed = DrawScaleSlider("##impacts", labels.mFeedbackImpacts, labels.mFeedbackImpactsTip, values.impacts, 0.0, 1.0, fieldX, fieldWidth, text) || changed;
+    ImGui::Spacing();
+    ImGui::SetCursorPosX(fieldX);
+    if (ImGui::Button(labels.mDefaultValues)) {
+        values  = {};
+        changed = true;
     }
     return changed;
 }

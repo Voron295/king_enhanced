@@ -2,6 +2,7 @@
 
 #include "core/GameplayValues.h"
 #include "core/IntTypes.h"
+#include "input/FeedbackSettings.h"
 #include "platform/Window.h"
 
 #include <string>
@@ -62,6 +63,17 @@ struct DisplayLabels {
     const char* mMapLineScaleTip;
     const char* mMapIconScale;
     const char* mMapIconScaleTip;
+    const char* mFeedbackTab;
+    const char* mFeedbackStrength;
+    const char* mFeedbackStrengthTip;
+    const char* mFeedbackWheel;
+    const char* mFeedbackWheelTip;
+    const char* mFeedbackSlip;
+    const char* mFeedbackSlipTip;
+    const char* mFeedbackRoad;
+    const char* mFeedbackRoadTip;
+    const char* mFeedbackImpacts;
+    const char* mFeedbackImpactsTip;
 };
 
 extern const DisplayLabels kDisplayLabelsRussian;
@@ -115,3 +127,7 @@ void WriteInterfaceValues(const InterfaceValues& values, HudSettings& settings);
 // поправок боковых панелей и строки сообщений на кадре заезда. true - значение изменено
 bool DrawInterfaceOptions(const DisplayLabels& labels, InterfaceValues& values, double sideScaleMax, double bottomScaleMax, float width, void (*text)(const char*));
 float InterfaceOptionsWidth(const DisplayLabels& labels, float sliderWidth);
+
+// Вкладка "Отдача" окна при запуске и окна настроек, колонка - как у DrawGameplayOptions
+bool DrawFeedbackOptions(const DisplayLabels& labels, FeedbackSettings& values, float width, void (*text)(const char*));
+float FeedbackOptionsWidth(const DisplayLabels& labels, float sliderWidth);
